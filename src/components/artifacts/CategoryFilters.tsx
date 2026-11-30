@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-
 import { trackCategoryFilterUsed } from "@/lib/analytics";
 import { getCategoryIcon } from "@/lib/categoryIcons";
 
@@ -24,43 +22,11 @@ export function CategoryFilters({
   basePath = "/artifacts",
   categories,
 }: CategoryFiltersProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [scrolledStart, setScrolledStart] = useState(true);
-  const [scrolledEnd, setScrolledEnd] = useState(false);
-
-  const checkScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) {
-      return;
-    }
-    const atStart = el.scrollLeft <= 1;
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
-    setScrolledStart(atStart);
-    setScrolledEnd(atEnd);
-  }, []);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) {
-      return;
-    }
-    checkScroll();
-    el.addEventListener("scroll", checkScroll, { passive: true });
-    window.addEventListener("resize", checkScroll);
-    return () => {
-      el.removeEventListener("scroll", checkScroll);
-      window.removeEventListener("resize", checkScroll);
-    };
-  }, [checkScroll]);
-
   return (
-    <div
-      className={`scroll-shadow-x${scrolledStart ? " scrolled-start" : ""}${scrolledEnd ? " scrolled-end" : ""}`}
-    >
+    <div className="scroll-shadow-x">
       <div
-        className="fade-x flex gap-2 overflow-x-auto scrollbar-hide"
+        className="fade-x flex gap-2 overflow-x-auto scroll-px-12 scrollbar-hide"
         id="category-filters"
-        ref={scrollRef}
       >
         {categories.map((cat) => {
           const Icon = getCategoryIcon(cat.id);

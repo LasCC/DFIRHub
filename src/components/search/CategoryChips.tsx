@@ -3,7 +3,6 @@ import type { CategoryIcon } from "@/lib/categoryIcons";
 import { cn } from "@/lib/utils";
 
 import type { CategoryCounts } from "./pagefindClient";
-import { useHorizontalScrollEdges } from "./useHorizontalScrollEdges";
 
 interface CategoryChipsProps {
   activeCategory: string | null;
@@ -18,20 +17,6 @@ interface ChipProps {
   label: string;
   onClick: () => void;
 }
-
-const FADE_WIDTH_PX = 28;
-
-const buildFadeMask = (
-  canScrollStart: boolean,
-  canScrollEnd: boolean
-): string | undefined => {
-  if (!(canScrollStart || canScrollEnd)) {
-    return undefined;
-  }
-  const startAlpha = canScrollStart ? 0 : 1;
-  const endAlpha = canScrollEnd ? 0 : 1;
-  return `linear-gradient(to right, rgba(0, 0, 0, ${startAlpha}), #000 ${FADE_WIDTH_PX}px, #000 calc(100% - ${FADE_WIDTH_PX}px), rgba(0, 0, 0, ${endAlpha}))`;
-};
 
 const Chip = ({ count, Icon, isActive, label, onClick }: ChipProps) => (
   <button
@@ -72,12 +57,9 @@ export function CategoryChips({
   if (activeCategory && !categories.includes(activeCategory)) {
     categories.push(activeCategory);
   }
-  const { edges, scrollRef } = useHorizontalScrollEdges();
   if (categories.length < 2) {
     return null;
   }
-  const fadeMask = buildFadeMask(edges.canScrollStart, edges.canScrollEnd);
-
   const sortedCategories = categories.toSorted(
     (first, second) => (counts[second] ?? 0) - (counts[first] ?? 0)
   );
@@ -89,11 +71,7 @@ export function CategoryChips({
   return (
     <fieldset className="min-w-0 border-overlay/[0.06] border-b">
       <legend className="sr-only">Filter by category</legend>
-      <div
-        className="scrollbar-hide fade-x flex gap-1.5 overflow-x-auto px-4 py-2.5"
-        ref={scrollRef}
-        style={{ maskImage: fadeMask, WebkitMaskImage: fadeMask }}
-      >
+      <div className="scrollbar-hide fade-x fade-size-x-7 flex gap-1.5 overflow-x-auto scroll-px-7 px-4 py-2.5">
         <Chip
           count={totalCount}
           Icon={getCategoryIcon("all")}

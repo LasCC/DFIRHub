@@ -309,7 +309,10 @@ const fullTitle =
         // Escape - Close modals, blur inputs
         if (e.key === "Escape") {
           const activeElement = document.activeElement as HTMLElement;
-          if (activeElement?.blur) {
+          const nativeOverlayHandlesEscape = activeElement?.closest(
+            "[popover], dialog[open]"
+          );
+          if (!nativeOverlayHandlesEscape && activeElement?.blur) {
             activeElement.blur();
           }
         }
