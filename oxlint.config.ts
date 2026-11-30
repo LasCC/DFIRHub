@@ -5,7 +5,15 @@ import react from "ultracite/oxlint/react";
 
 export default defineConfig({
   extends: [core, astro, react],
-  ignorePatterns: ["**/*.astro"],
+  ignorePatterns: [
+    "**/*.astro",
+    "/*",
+    "!/src/",
+    "!/scripts/",
+    "!/*.ts",
+    "!/*.mjs",
+    "/src/content/",
+  ],
   rules: {
     "unicorn/filename-case": "off",
     "unicorn/no-nested-ternary": "off",

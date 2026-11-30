@@ -14,6 +14,14 @@
   "bracketSameLine": false,
   "arrowParens": "always",
   "endOfLine": "lf",
+  "ignorePatterns": [
+    "/*",
+    "!/src/",
+    "!/scripts/",
+    "!/*.ts",
+    "!/*.mjs",
+    "/src/content/",
+  ],
   "experimentalSortPackageJson": true,
   "experimentalSortImports": {
     "ignoreCase": true,
