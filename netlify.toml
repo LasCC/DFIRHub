@@ -2,6 +2,9 @@
 command = "rm -rf .astro/content-cache && git submodule sync --recursive && git submodule update --init --recursive --remote src/content/kapefiles src/content/recmd src/content/evtx && rm -rf node_modules && bun install --frozen-lockfile && bun run build"
 publish = "dist"
 
+[[plugins]]
+package = "/netlify/plugins/indexnow"
+
 [build.environment]
 # Astro 7 requires Node >= 22.12
 NODE_VERSION = "24"

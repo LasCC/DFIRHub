@@ -1,9 +1,10 @@
-import { readGitDates } from "./gitDates";
-import { createSlug } from "./slug";
 import fs from "node:fs";
 import path from "node:path";
 
 import * as yaml from "js-yaml";
+
+import { readGitDates } from "./gitDates";
+import { createSlug } from "./slug";
 
 export const EVENTLOG_REPO_URL = "https://github.com/EricZimmerman/evtx";
 export const EVENTLOG_MAPS_URL = `${EVENTLOG_REPO_URL}/tree/master/evtx/Maps`;
@@ -617,14 +618,4 @@ export function getEventLogEventsForKapeTarget(
     return events.filter((event) => event.category === REMOTE_ACCESS_CATEGORY);
   }
   return [];
-}
-
-const THIN_EVENT_MAX_FIELDS = 1;
-
-export function isThinEventLogEvent(event: EventLogEvent): boolean {
-  const mostFields = Math.max(0, ...event.maps.map((map) => map.fields.length));
-  const hasContext = event.maps.some(
-    (map) => map.notes.length > 0 || map.references.length > 0
-  );
-  return mostFields <= THIN_EVENT_MAX_FIELDS && !hasContext && !event.summary;
 }

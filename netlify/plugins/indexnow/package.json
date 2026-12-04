@@ -1,0 +1,6 @@
+{
+  "name": "netlify-plugin-indexnow-local",
+  "private": true,
+  "type": "module",
+  "main": "index.js"
+}

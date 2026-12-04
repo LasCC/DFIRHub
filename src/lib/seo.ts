@@ -3,16 +3,12 @@ import path from "node:path";
 
 import { getArtifactEvidence } from "./artifactEvidence";
 import { getArtifactInsight } from "./artifactInsights";
+import type { EventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
 import type { RegistryArtifact } from "./registry";
 
-export {
-  GITHUB_URL,
-  LOGO_URL,
-  SITE_NAME,
-  SITE_URL,
-} from "./site";
+export { GITHUB_URL, LOGO_URL, SITE_NAME, SITE_URL } from "./site";
 import { SITE_NAME, SITE_URL } from "./site";
 
 const MAX_DESCRIPTION_LENGTH = 158;
@@ -372,7 +368,13 @@ function describeEventLogFields(event: EventLogEvent): string {
   return `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
 }
 
-export function buildEventLogDescription(event: EventLogEvent): string {
+export function buildEventLogDescription(
+  event: EventLogEvent,
+  insight?: EventLogInsight
+): string {
+  if (insight) {
+    return truncateAtWord(insight.answer, MAX_DESCRIPTION_LENGTH);
+  }
   const lead = `${event.channelLabel} event ID ${event.eventId}: ${collapseWhitespace(event.title).replace(TRAILING_PUNCTUATION_PATTERN, "")}`;
   const contexts = [
     `The ${describeEventLogFields(event)} EvtxECmd extracts from ${event.logFile}, a sample event and the command to parse it.`,
@@ -415,4 +417,21 @@ export function buildEventLogChooserDescription(
     `Windows event ID ${first?.eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and sample event.`,
     MAX_DESCRIPTION_LENGTH
   );
+}
+
+interface FaqEntry {
+  question: string;
+  answer: string;
+}
+
+export function buildFaqJsonLd(entries: FaqEntry[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: entries.map((entry) => ({
+      "@type": "Question",
+      acceptedAnswer: { "@type": "Answer", text: entry.answer },
+      name: entry.question,
+    })),
+  };
 }
