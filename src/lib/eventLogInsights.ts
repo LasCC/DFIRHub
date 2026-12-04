@@ -1,5 +1,6 @@
 import { loadEventLogEvents } from "./eventlogs";
 import type { EventLogEvent } from "./eventlogs";
+import { readGitDates } from "./gitDates";
 
 export interface EventLogInsight {
   answer: string;
@@ -962,4 +963,28 @@ export function isThinEventLogEvent(event: EventLogEvent): boolean {
     (map) => map.notes.length > 0 || map.references.length > 0
   );
   return mostFields <= THIN_EVENT_MAX_FIELDS && !hasContext && !event.summary;
+}
+
+const INSIGHTS_SOURCE_FILE = "src/lib/eventLogInsights.ts";
+let insightsModifiedCache: string | null | undefined;
+
+function getInsightsModifiedDate(): string | null {
+  if (insightsModifiedCache === undefined) {
+    insightsModifiedCache =
+      readGitDates(process.cwd(), INSIGHTS_SOURCE_FILE)?.modified ?? null;
+  }
+  return insightsModifiedCache;
+}
+
+export function getEventModifiedDate(
+  event: EventLogEvent,
+  sourceModified: string
+): string {
+  const insightsModified = getInsightsModifiedDate();
+  if (!(insightsModified && getEventLogInsight(event.slug))) {
+    return sourceModified;
+  }
+  return Date.parse(insightsModified) > Date.parse(sourceModified)
+    ? insightsModified
+    : sourceModified;
 }
