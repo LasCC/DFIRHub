@@ -40,6 +40,11 @@ from = "/shimcache"
 to = "/artifact/shimcache"
 status = 301
 
+[[redirects]]
+from = "/anydesk"
+to = "/artifact/anydesk"
+status = 301
+
 # Browser artifacts
 [[redirects]]
 from = "/chrome"

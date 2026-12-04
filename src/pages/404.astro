@@ -20,6 +20,12 @@ import Layout from "../layouts/Layout.astro";
       <p class="text-sm sm:text-base text-muted-foreground mb-8">
         The page you are looking for does not exist or has been moved.
       </p>
+      <p id="missing-event-hint" class="mb-8 text-sm text-muted-foreground" hidden>
+        The map for this event changed or moved.
+        <a id="missing-event-link" href="/eventlogs" class="text-primary hover:underline">
+          Search event logs for this ID
+        </a>
+      </p>
       <div class="flex items-center justify-center gap-4">
         <a
           href="/"
@@ -39,3 +45,22 @@ import Layout from "../layouts/Layout.astro";
 
   <Footer />
 </Layout>
+
+<script>
+  const MISSING_EVENT_PATH_PATTERN = /^\/eventlogs\/(?:[^/]+\/)?(?<eventId>\d+)\/?$/u;
+
+  const showMissingEventHint = () => {
+    const eventId = MISSING_EVENT_PATH_PATTERN.exec(window.location.pathname)?.groups?.eventId;
+    const hint = document.getElementById("missing-event-hint");
+    const link = document.getElementById("missing-event-link");
+    if (!(eventId && hint && link)) {
+      return;
+    }
+    link.setAttribute("href", `/eventlogs?q=${eventId}`);
+    link.textContent = `Search event logs for event ID ${eventId}`;
+    hint.hidden = false;
+  };
+
+  showMissingEventHint();
+  document.addEventListener("astro:page-load", showMissingEventHint);
+</script>
