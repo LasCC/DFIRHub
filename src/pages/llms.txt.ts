@@ -38,7 +38,7 @@ const TOOLS = [
   },
   {
     description:
-      "Windows event IDs from the EvtxECmd maps, with fields, sample XML and the command to parse them.",
+      "Windows event IDs with what each field means, sample XML and PowerShell queries to find them.",
     name: "Windows event logs",
     path: "/eventlogs",
   },

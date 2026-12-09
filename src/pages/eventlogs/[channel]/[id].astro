@@ -1,6 +1,9 @@
 ---
 import { parseReferenceLink } from "../../../lib/referenceLinks";
-import { ArrowUpRight, FileText, Info, ListTree, ScrollText, Tag } from "lucide-react";
+import { ArrowUpRight, ChevronDown, FileText, Info, ListTree, ScrollText, Tag } from "lucide-react";
+import { getEventFields, getKeyFields } from "../../../lib/eventFields";
+import { describeEventField } from "../../../lib/eventFieldGlossary";
+import { buildEventQueries } from "../../../lib/eventQueries";
 import Footer from "../../../components/layout/Footer.astro";
 import { Header } from "../../../components/layout/Header";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
@@ -55,8 +58,30 @@ const MAX_RELATED_EVENTS = 12;
 const EVENTLOGS_KAPE_TARGET = "eventlogs";
 
 const hasSeveralProviders = event.maps.length > 1;
-const fieldCount = event.maps.reduce((total, map) => total + map.fields.length, 0);
+const lookupsByField = new Map(
+  event.maps.flatMap((map) => map.lookups).map((lookup) => [lookup.name, lookup.values])
+);
+const NO_VALUE_SAMPLES = new Set(["-", "", "0x0", "00000000-0000-0000-0000-000000000000"]);
+const rawEventFields = getEventFields(event, insight);
+const describeField = (field: (typeof rawEventFields)[number]) => {
+  const info = describeEventField(field.name, event.channelSlug);
+  return {
+    ...field,
+    meaning: info?.meaning,
+    sample: NO_VALUE_SAMPLES.has(field.sample) ? "" : field.sample,
+    values: lookupsByField.get(field.name) ?? info?.values ?? [],
+  };
+};
+const eventFields = rawEventFields.map(describeField);
+const keyFields = getKeyFields(rawEventFields).map(describeField);
+const primaryFields = keyFields.length > 0 ? keyFields : eventFields;
+const primaryNames = new Set(primaryFields.map((field) => field.name));
+const otherFields = eventFields.filter((field) => !primaryNames.has(field.name));
+const fieldCount = eventFields.length;
 const fieldLabel = `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
+const mapFieldCount = event.maps.reduce((total, map) => total + map.fields.length, 0);
+const queries = buildEventQueries(event, rawEventFields);
+const MAX_INLINE_VALUES = 4;
 const providers = [...new Set(event.maps.map((map) => map.provider))];
 const authors = [...new Set(event.maps.map((map) => map.author).filter(Boolean))];
 const notes = [...new Set(event.maps.flatMap((map) => map.notes))];
@@ -117,7 +142,7 @@ const jsonLd = {
     `event id ${event.eventId}`,
     `${event.channelLabel} event ${event.eventId}`,
     "Windows event log forensics",
-    "EvtxECmd",
+    "Get-WinEvent",
     "DFIR",
     event.category,
   ].join(", "),
@@ -155,8 +180,8 @@ const faqJsonLd =
         ]
       : []),
     {
-      answer: `Run EvtxECmd on ${event.logFile}: ${evtxCommand}`,
-      question: `How do I parse event ID ${event.eventId}?`,
+      answer: `On a live system, run Get-WinEvent -FilterHashtable @{ LogName = '${event.channel}'; Id = ${event.eventId} }. On a collected log, replace LogName with Path and the path to ${event.logFile}.`,
+      question: `How do I find event ID ${event.eventId}?`,
     },
   ]);
 
@@ -260,10 +285,12 @@ const codeChipClass =
             <Tag aria-hidden="true" className="h-4 w-4" />
             {event.category}
           </li>
-          <li class="inline-flex items-center gap-1.5">
-            <ListTree aria-hidden="true" className="h-4 w-4" />
-            {fieldLabel}
-          </li>
+          {fieldCount > 0 && (
+            <li class="inline-flex items-center gap-1.5">
+              <ListTree aria-hidden="true" className="h-4 w-4" />
+              {fieldLabel}
+            </li>
+          )}
           <li class="inline-flex flex-wrap items-center gap-1.5">
             <FileText aria-hidden="true" className="h-4 w-4" />
             <code class={codeChipClass}>{event.logFile}</code>
@@ -317,63 +344,74 @@ const codeChipClass =
             </Panel>
           )}
 
-          {event.maps.map((map, mapIndex) => (
-            <Panel headingId={`fields-heading-${mapIndex}`}>
-              <Fragment slot="title">
-                {hasSeveralProviders ? map.description : "Fields EvtxECmd extracts"}
-              </Fragment>
+          {fieldCount > 0 && (
+            <Panel headingId="fields-heading">
+              <Fragment slot="title">Fields in event {event.eventId}</Fragment>
               <Fragment slot="subtitle">
-                {hasSeveralProviders
-                  ? `Provider ${map.provider}`
-                  : `${map.fields.length} ${map.fields.length === 1 ? "column" : "columns"} in the EvtxECmd CSV`}
+                {otherFields.length > 0
+                  ? `The ${primaryFields.length} fields to read first, from the event XML`
+                  : "From the event XML"}
               </Fragment>
-              {map.fields.length === 0 ? (
-                <p class="px-4 py-3 text-sm text-muted-foreground">
-                  The map has no custom fields. EvtxECmd keeps the standard columns only.
-                </p>
-              ) : (
-                <ul class="divide-y divide-border">
-                  {map.fields.map((field) => (
-                    <li class="flex flex-col gap-1.5 px-4 py-3">
-                      <div class="flex flex-wrap items-baseline gap-2">
-                        <span class="font-mono text-xs font-medium text-primary">{field.property}</span>
-                        <code class="font-mono text-sm wrap-break-word text-foreground">{field.template}</code>
-                      </div>
-                      {field.values.length > 0 && (
-                        <ul class="flex flex-col gap-0.5" data-pagefind-ignore>
-                          {field.values.map((value) => (
-                            <li class="font-mono text-xs wrap-break-word text-muted-foreground">
-                              <span class="text-foreground">%{value.name}%</span>
-                              {" = "}
-                              {value.xpath}
-                            </li>
-                          ))}
-                        </ul>
+              <ul class="divide-y divide-border">
+                {primaryFields.map((field) => (
+                  <li class="flex flex-col gap-1 px-4 py-3">
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
+                      {field.sample && (
+                        <code
+                          class="max-w-full truncate font-mono text-xs text-muted-foreground"
+                          title={field.sample}
+                          data-pagefind-ignore
+                        >
+                          e.g. {field.sample}
+                        </code>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          ))}
-
-          {event.maps.flatMap((map) => map.lookups).length > 0 && (
-            <Panel headingId="lookups-heading">
-              <Fragment slot="title">Value lookups</Fragment>
-              <Fragment slot="subtitle">Codes that EvtxECmd turns into text</Fragment>
-              {event.maps.flatMap((map) => map.lookups).map((lookup) => (
-                <div class="border-b border-border last:border-b-0">
-                  <p class="px-4 pt-3 pb-1 font-mono text-xs font-medium text-primary">{lookup.name}</p>
-                  <dl class="grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1 px-4 pb-3 text-sm">
-                    {lookup.values.map(([code, label]) => (
-                      <>
-                        <dt class="font-mono text-xs leading-5 text-foreground tabular-nums">{code}</dt>
-                        <dd class="text-muted-foreground">{label}</dd>
-                      </>
+                    </div>
+                    {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
+                    {field.values.length > 0 && (
+                      <details class="group mt-1 text-sm" open={field.values.length <= MAX_INLINE_VALUES}>
+                        <summary class="cursor-pointer text-xs text-primary select-none hover:underline">
+                          {field.values.length} known values
+                        </summary>
+                        <dl class="mt-2 grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1">
+                          {field.values.map(([code, label]) => (
+                            <>
+                              <dt class="font-mono text-xs leading-5 text-foreground tabular-nums">{code}</dt>
+                              <dd class="text-muted-foreground">{label}</dd>
+                            </>
+                          ))}
+                        </dl>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {otherFields.length > 0 && (
+                <details class="border-t border-border">
+                  <summary class="cursor-pointer px-4 py-2.5 text-sm text-primary select-none hover:underline">
+                    Show {otherFields.length} more {otherFields.length === 1 ? "field" : "fields"}
+                  </summary>
+                  <ul class="divide-y divide-border border-t border-border">
+                    {otherFields.map((field) => (
+                      <li class="flex flex-col gap-1 px-4 py-2.5">
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span class="font-mono text-sm text-foreground">{field.name}</span>
+                          {field.sample && (
+                            <code
+                              class="max-w-full truncate font-mono text-xs text-muted-foreground"
+                              title={field.sample}
+                              data-pagefind-ignore
+                            >
+                              e.g. {field.sample}
+                            </code>
+                          )}
+                        </div>
+                        {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
+                      </li>
                     ))}
-                  </dl>
-                </div>
-              ))}
+                  </ul>
+                </details>
+              )}
             </Panel>
           )}
 
@@ -424,20 +462,68 @@ const codeChipClass =
               </ul>
             </Panel>
           )}
+
+          {mapFieldCount > 0 && (
+            <details class="group panel" data-pagefind-ignore>
+              <summary class="panel-header cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                <div class="min-w-0">
+                  <h2 class="panel-title">EvtxECmd map</h2>
+                  <p class="panel-subtitle">
+                    For EvtxECmd users: how the map fills the CSV columns
+                  </p>
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <div class="panel-card">
+                {event.maps.map((map) => (
+                  <>
+                    {hasSeveralProviders && (
+                      <p class="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
+                        {map.description} · {map.provider}
+                      </p>
+                    )}
+                    <ul class="divide-y divide-border">
+                      {map.fields.map((field) => (
+                        <li class="flex flex-wrap items-baseline gap-2 px-4 py-2.5">
+                          <span class="font-mono text-xs font-medium text-primary">{field.property}</span>
+                          <code class="font-mono text-sm wrap-break-word text-foreground">{field.template}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ))}
+                <p class="border-t border-border px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">EvtxECmd</p>
+                <CodeBlock client:idle code={evtxCommand} language="powershell" flush />
+                <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
+                <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+              </div>
+            </details>
+          )}
         </div>
 
         <aside
           data-pagefind-ignore
-          aria-label="Parse and related information"
+          aria-label="Queries and related events"
           class="flex min-w-0 flex-col gap-8 lg:col-span-5"
         >
-          <Panel headingId="parse-heading">
-            <Fragment slot="title">Parse it</Fragment>
-            <Fragment slot="subtitle">Extract this event from {event.logFile}</Fragment>
-            <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">EvtxECmd</p>
-            <CodeBlock client:idle code={evtxCommand} language="powershell" flush />
-            <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
-            <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+          <Panel headingId="query-heading">
+            <Fragment slot="title">Find it</Fragment>
+            <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
+            {queries.map((query, queryIndex) => (
+              <div class:list={[queryIndex > 0 && "border-t border-border"]}>
+                <p class="px-4 pt-3 pb-1 text-xs font-medium text-foreground">{query.label}</p>
+                {query.note && <p class="px-4 pb-2 text-xs text-muted-foreground">{query.note}</p>}
+                <CodeBlock
+                  client:idle
+                  code={query.code}
+                  language={query.label.startsWith("Event Viewer") ? "xml" : "powershell"}
+                  flush
+                />
+              </div>
+            ))}
           </Panel>
 
           {eventLogsTarget && (

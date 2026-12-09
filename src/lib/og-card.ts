@@ -5,6 +5,7 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import type { Font } from "satori";
 
+import { getEventFields } from "./eventFields";
 import type { EventLogEvent } from "./eventlogs";
 import {
   artifactCommandConfig,
@@ -589,12 +590,10 @@ export function renderDefaultCard(): Promise<Uint8Array> {
 }
 
 function describeEventLogFields(event: EventLogEvent): string {
-  const fieldCount = event.maps.reduce(
-    (total, map) => total + map.fields.length,
-    0
-  );
-  const fieldLabel = `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
-  return `${fieldLabel} parsed by EvtxECmd`;
+  const fieldCount = getEventFields(event).length;
+  return fieldCount === 0
+    ? event.logFile
+    : `${fieldCount} ${fieldCount === 1 ? "field" : "fields"} explained`;
 }
 
 export function renderEventLogCard(event: EventLogEvent): Promise<Uint8Array> {
@@ -603,7 +602,7 @@ export function renderEventLogCard(event: EventLogEvent): Promise<Uint8Array> {
     commandRow: buildKeyPathRow(event.logFile, `Event ID ${event.eventId}`),
     description:
       event.summary ||
-      `${event.channelLabel} event ${event.eventId}: what it records, the fields EvtxECmd extracts and a sample event.`,
+      `${event.channelLabel} event ${event.eventId}: what it records, what each field means and how to find it.`,
     eyebrow: `${EVENTLOG_EYEBROW} · ${event.channelLabel}`,
     footer: describeEventLogFields(event),
     seed: `eventlog-${event.slug}`,

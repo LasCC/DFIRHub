@@ -29,7 +29,7 @@ const groupedEvents = EVENTLOG_CATEGORY_ORDER.flatMap((category) => {
 const channelCount = new Set(events.map((event) => event.channel)).size;
 
 const seoDescription = truncateAtWord(
-  `Browse ${events.length} Windows event IDs from ${channelCount} event logs, from Security 4624 and 4688 to Sysmon, PowerShell and RDP, with the fields EvtxECmd extracts.`,
+  `Browse ${events.length} Windows event IDs from ${channelCount} event logs, from Security 4624 and 4688 to Sysmon, PowerShell and RDP, with what each field means.`,
   158
 );
 
@@ -130,7 +130,7 @@ const eventLogEventsJson = serializeJsonForScript(
           <span class="font-medium text-foreground">{events.length}</span>
           {" event IDs from "}
           <span class="font-medium text-foreground">{channelCount}</span>
-          {" event logs, with the fields EvtxECmd extracts and a sample event for each one"}
+          {" event logs, with what each field means, a sample event and how to find it"}
         </p>
       </header>
 
