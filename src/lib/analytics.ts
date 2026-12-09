@@ -61,6 +61,10 @@ export function trackConverterExport(format: string, backendCount: number) {
   capture("converter_export", { format, backend_count: backendCount });
 }
 
+export function trackConverterInputRejected(language: string) {
+  capture("converter_input_rejected", { language });
+}
+
 export function trackConverterShareLink() {
   capture("converter_share_link");
 }

@@ -13,10 +13,12 @@ import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import {
   trackConverterBackendChanged,
   trackConverterConvert,
+  trackConverterInputRejected,
   trackConverterShareLink,
   trackSigmaRuleImported,
 } from "@/lib/analytics";
 import { getBackend, toAvailableBackendId } from "@/lib/sigma/backends";
+import { detectRuleInput } from "@/lib/sigma/input-kind";
 import { locateRuleChecks, toEditorDiagnostics } from "@/lib/sigma/rule-checks";
 import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
 import { SigmaConverter } from "@/lib/sigma/sigma-converter";
@@ -28,8 +30,9 @@ import { Panel } from "../ui/Panel";
 import { AdvancedOptions } from "./AdvancedOptions";
 import { ConverterInspector } from "./ConverterInspector";
 import { DiffView } from "./DiffView";
+import { EngineStatus } from "./EngineStatus";
 import { ExportDialog } from "./ExportDialog";
-import { LoadingOverlay } from "./LoadingOverlay";
+import { InputGuide } from "./InputGuide";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { OutputPanel } from "./OutputPanel";
 import { PipelineSelector } from "./PipelineSelector";
@@ -45,6 +48,7 @@ import { TargetSelector } from "./TargetSelector";
 
 const STORAGE_KEY = "dfirhub-converter-settings";
 const RULE_CHECK_DEBOUNCE_MS = 600;
+const INPUT_REJECTED_TRACK_DELAY_MS = 1500;
 
 interface ConverterSettings {
   selectedBackend: string;
@@ -138,6 +142,10 @@ export function ConverterLayout() {
   const [lineToReveal, setLineToReveal] = useState<LineRevealRequest | null>(
     null
   );
+
+  const ruleInput = useMemo(() => detectRuleInput(rule), [rule]);
+  const isSigmaInput = ruleInput.kind === "sigma";
+  const outputRef = useRef<HTMLDivElement>(null);
 
   // Pipeline state
   const [selectedPipeline, setSelectedPipeline] = useState(
@@ -259,7 +267,7 @@ export function ConverterLayout() {
 
   const handleConvert = useCallback(async () => {
     const converter = converterRef.current;
-    if (!(converter?.isReady() && rule.trim())) {
+    if (!(converter?.isReady() && isSigmaInput)) {
       return;
     }
 
@@ -308,6 +316,7 @@ export function ConverterLayout() {
     setIsConverting(false);
   }, [
     rule,
+    isSigmaInput,
     selectedBackend,
     multiMode,
     selectedMulti,
@@ -321,11 +330,11 @@ export function ConverterLayout() {
   // Auto-convert on first load (one-shot: run immediately when Pyodide is ready)
   const hasAutoConverted = useRef(false);
   useEffect(() => {
-    if (isReady && !hasAutoConverted.current && rule.trim()) {
+    if (isReady && !hasAutoConverted.current && isSigmaInput) {
       hasAutoConverted.current = true;
       handleConvert();
     }
-  }, [isReady, rule, handleConvert]);
+  }, [isReady, isSigmaInput, handleConvert]);
 
   // Auto-convert with debounce (when toggle is on)
   useEffect(() => {
@@ -345,6 +354,11 @@ export function ConverterLayout() {
     if (!(isReady && converter)) {
       return;
     }
+    if (!isSigmaInput) {
+      setRuleChecks(null);
+      setIsCheckingRule(false);
+      return;
+    }
     let isStale = false;
     setIsCheckingRule(true);
     const timer = setTimeout(async () => {
@@ -360,7 +374,25 @@ export function ConverterLayout() {
       isStale = true;
       clearTimeout(timer);
     };
-  }, [isReady, rule]);
+  }, [isReady, isSigmaInput, rule]);
+
+  // Record pasted queries (KQL, SPL...) so we can see what people expect.
+  const rejectedLanguage =
+    ruleInput.kind === "query"
+      ? ruleInput.language
+      : ruleInput.kind === "unknown"
+        ? "unknown"
+        : null;
+  useEffect(() => {
+    if (!rejectedLanguage) {
+      return;
+    }
+    const timer = setTimeout(
+      () => trackConverterInputRejected(rejectedLanguage),
+      INPUT_REJECTED_TRACK_DELAY_MS
+    );
+    return () => clearTimeout(timer);
+  }, [rejectedLanguage]);
 
   const locatedRuleChecks = useMemo(
     () => (ruleChecks ? locateRuleChecks(checkedRule, ruleChecks) : null),
@@ -377,6 +409,24 @@ export function ConverterLayout() {
       line,
       requestId: (previous?.requestId ?? 0) + 1,
     }));
+  }, []);
+
+  const handleMobileConvert = useCallback(async () => {
+    await handleConvert();
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    outputRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [handleConvert]);
+
+  const handleLoadFirstExample = useCallback(() => {
+    setRule(sigmaExamples[0].yaml);
+    setResult(null);
+    setMultiResults(new Map());
+    trackSigmaRuleImported("example");
   }, []);
 
   const handleShare = useCallback(async () => {
@@ -418,6 +468,14 @@ export function ConverterLayout() {
   }, []);
 
   const backendConfig = getBackend(selectedBackend);
+  const targetName = multiMode
+    ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
+    : (backendConfig?.name ?? selectedBackend);
+  const canConvert = isReady && !isConverting && isSigmaInput;
+  const convertLabel = isReady ? "Convert" : "Loading engine…";
+  const convertTitle = isSigmaInput
+    ? `Convert the Sigma rule to ${targetName} (⌘↵)`
+    : "Paste a Sigma rule (YAML) to convert it";
 
   // Gather all successful conversions for export
   const exportConversions = useMemo(() => {
@@ -434,27 +492,53 @@ export function ConverterLayout() {
     return conversions;
   }, [multiMode, multiResults, result, selectedBackend]);
 
+  const renderOutput = () => {
+    if (ruleInput.kind !== "sigma") {
+      return (
+        <InputGuide
+          input={ruleInput}
+          onLoadExample={handleLoadFirstExample}
+          onSearchSigma={() => setShowSigmaSearch(true)}
+          targetName={targetName}
+        />
+      );
+    }
+    if (!isReady) {
+      return (
+        <EngineStatus
+          error={initError ?? undefined}
+          onRetry={handleRetry}
+          progress={loadingProgress}
+        />
+      );
+    }
+    if (multiMode) {
+      return <DiffView isLoading={isConverting} results={multiResults} />;
+    }
+    return (
+      <OutputPanel
+        backend={backendConfig?.name ?? selectedBackend}
+        error={result?.error}
+        isLoading={isConverting}
+        language={backendConfig?.language ?? "text"}
+        query={result?.query ?? ""}
+      />
+    );
+  };
+
   return (
     <div className="relative space-y-4">
-      {/* Loading Overlay */}
-      <LoadingOverlay
-        error={initError ?? undefined}
-        isVisible={!isReady}
-        onRetry={handleRetry}
-        progress={loadingProgress}
-      />
-
       <Panel
         actions={
           <div className="hidden items-center gap-2 md:flex">
             <button
               className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
-              disabled={!isReady || isConverting || !rule.trim()}
+              disabled={!canConvert}
               onClick={handleConvert}
-              title="Convert Sigma rule to the selected backend (⌘↵)"
+              title={convertTitle}
               type="button"
             >
-              {isConverting ? "Converting…" : "Convert"}
+              {isConverting ? "Converting…" : convertLabel}
               {!isConverting && (
                 <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
               )}
@@ -473,12 +557,12 @@ export function ConverterLayout() {
         headingId="converter-heading"
         title={
           <span className="flex items-center gap-1.5">
-            Rule
+            Sigma rule
             <ArrowRight
               aria-hidden="true"
               className="h-3.5 w-3.5 text-muted-foreground"
             />
-            query
+            {targetName} query
           </span>
         }
         toolbar={
@@ -544,19 +628,19 @@ export function ConverterLayout() {
                 type="button"
               >
                 <Zap aria-hidden="true" className="h-3.5 w-3.5" />
-                Auto
+                Auto-convert
               </button>
             </div>
 
             <div className="flex w-full items-center gap-2 md:hidden">
               <button
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50"
-                disabled={!isReady || isConverting || !rule.trim()}
-                onClick={handleConvert}
-                title="Convert Sigma rule to the selected backend (⌘↵)"
+                disabled={!canConvert}
+                onClick={handleMobileConvert}
+                title={convertTitle}
                 type="button"
               >
-                {isConverting ? "Converting…" : "Convert"}
+                {isConverting ? "Converting…" : convertLabel}
                 {!isConverting && (
                   <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                 )}
@@ -610,24 +694,14 @@ export function ConverterLayout() {
               />
             </Suspense>
           </div>
-          <div>
-            {multiMode ? (
-              <DiffView isLoading={isConverting} results={multiResults} />
-            ) : (
-              <OutputPanel
-                backend={backendConfig?.name ?? selectedBackend}
-                error={result?.error}
-                isLoading={isConverting}
-                language={backendConfig?.language ?? "text"}
-                query={result?.query ?? ""}
-              />
-            )}
+          <div className="scroll-mt-20" ref={outputRef}>
+            {renderOutput()}
           </div>
         </div>
 
         <ConverterInspector
-          checks={locatedRuleChecks}
-          isChecking={isCheckingRule}
+          checks={isSigmaInput ? locatedRuleChecks : null}
+          isChecking={isSigmaInput && isCheckingRule}
           isEngineReady={isReady}
           onRevealLine={handleRevealLine}
           rule={rule}
