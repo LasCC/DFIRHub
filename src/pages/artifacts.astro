@@ -321,14 +321,6 @@ const seoDescription = `List of ${stats.total} Windows forensic artifacts (artef
               <Fragment slot="subtitle">
                 {`${total} ${total === 1 ? "artifact" : "artifacts"}`}
               </Fragment>
-              <a
-                slot="actions"
-                href={`/category/${category.toLowerCase()}`}
-                class="panel-action focus-ring"
-              >
-                View all
-                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </a>
               <ul class="divide-y divide-border">
                 {visibleTargets.map((target) => {
                   const pathCount = target.entries.length;
@@ -355,11 +347,19 @@ const seoDescription = `List of ${stats.total} Windows forensic artifacts (artef
                   );
                 })}
               </ul>
-              {total > visibleTargets.length && (
-                <Fragment slot="footer">
-                  <span class="tabular-nums">Showing {visibleTargets.length} of {total}</span>
-                </Fragment>
-              )}
+              <Fragment slot="footer">
+                <span class="tabular-nums">
+                  Showing {visibleTargets.length} of {total}
+                </span>
+                <a
+                  href={`/category/${category.toLowerCase()}`}
+                  class="focus-ring inline-flex items-center gap-1 rounded-sm font-medium text-primary transition-colors hover:underline"
+                >
+                  View all {total}
+                  <span class="sr-only">{category} artifacts</span>
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
+              </Fragment>
             </Panel>
           );
         })}
