@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { getArtifactEvidence } from "./artifactEvidence";
 import { getArtifactInsight } from "./artifactInsights";
+import { getEventFields } from "./eventFields";
 import type { EventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
@@ -361,11 +362,10 @@ export function buildEventLogTitle(event: EventLogEvent): string {
 }
 
 function describeEventLogFields(event: EventLogEvent): string {
-  const fieldCount = event.maps.reduce(
-    (total, map) => total + map.fields.length,
-    0
-  );
-  return `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
+  const fieldCount = getEventFields(event).length;
+  return fieldCount === 0
+    ? "The event"
+    : `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
 }
 
 export function buildEventLogDescription(
@@ -377,9 +377,9 @@ export function buildEventLogDescription(
   }
   const lead = `${event.channelLabel} event ID ${event.eventId}: ${collapseWhitespace(event.title).replace(TRAILING_PUNCTUATION_PATTERN, "")}`;
   const contexts = [
-    `The ${describeEventLogFields(event)} EvtxECmd extracts from ${event.logFile}, a sample event and the command to parse it.`,
-    `${describeEventLogFields(event)} EvtxECmd extracts from ${event.logFile}, with a sample event.`,
-    `Parsed from ${event.logFile} with EvtxECmd.`,
+    `${describeEventLogFields(event)} in ${event.logFile} explained, a sample event and PowerShell to find it.`,
+    `${describeEventLogFields(event)} in ${event.logFile} explained, with a sample event.`,
+    `Logged in ${event.logFile}.`,
   ];
   const context =
     contexts.find(
