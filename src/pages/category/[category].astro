@@ -124,15 +124,65 @@ const collectionJsonLd = {
         <a href="/artifacts" slot="actions" class="panel-action focus-ring">
           All artifacts
         </a>
-        <ul class="divide-y divide-border">
+        <div class="border-b border-border p-2">
+          <div class="relative">
+            <svg
+              aria-hidden="true"
+              class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+              id="category-search"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder={`Filter ${targets.length} ${category} targets`}
+              aria-label={`Filter ${category} targets`}
+              aria-controls="category-targets"
+              class="h-9 w-full rounded-lg border border-input bg-card pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 [&::-webkit-search-cancel-button]:hidden"
+            />
+            <button
+              id="category-search-clear"
+              type="button"
+              aria-label="Clear filter"
+              class="absolute top-1/2 right-2 hidden -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-overlay/[0.06] hover:text-foreground"
+            >
+              <svg
+                aria-hidden="true"
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <ul id="category-targets" class="divide-y divide-border">
           {
             targets.map((target) => {
               const pathCount = target.entries.length;
               const countLabel = target.isCompound
                 ? `${target.referencedTargets.length} targets`
                 : `${pathCount} ${pathCount === 1 ? "path" : "paths"}`;
+              const searchText = [target.name, target.slug, target.description]
+                .join(" ")
+                .toLowerCase();
               return (
-                <li>
+                <li data-search={searchText}>
                   <a
                     data-artifact-link
                     href={`/artifact/${target.slug}`}
@@ -159,8 +209,17 @@ const collectionJsonLd = {
             })
           }
         </ul>
+        <p id="category-empty" class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
+          No {category} targets match "<span
+            id="category-empty-query"
+            class="font-medium text-foreground"></span>".{" "}
+          <a
+            id="category-empty-link"
+            href="/artifacts"
+            class="text-primary hover:underline">Search all artifacts</a>
+        </p>
         <Fragment slot="footer">
-          <span class="tabular-nums">{targets.length} targets</span>
+          <span id="category-count" class="tabular-nums" aria-live="polite">{targets.length} targets</span>
           <a
             href={`https://github.com/EricZimmerman/KapeFiles/tree/master/Targets/${category}`}
             target="_blank"
@@ -197,3 +256,123 @@ const collectionJsonLd = {
 
   <Footer />
 </Layout>
+
+<script is:inline>
+(() => {
+  if (window.__categoryFilterBound) {
+    return;
+  }
+  window.__categoryFilterBound = true;
+
+  const SEARCH_INPUT_ID = "category-search";
+  const SEARCH_CLEAR_ID = "category-search-clear";
+  const SEARCH_DEBOUNCE_MS = 100;
+  let searchTimer = null;
+
+  const targetLabel = (count) => `${count} ${count === 1 ? "target" : "targets"}`;
+
+  const applyFilter = (query) => {
+    const list = document.getElementById("category-targets");
+    const emptyState = document.getElementById("category-empty");
+    const count = document.getElementById("category-count");
+    if (!(list && emptyState && count)) {
+      return;
+    }
+    const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
+    const rows = list.querySelectorAll("li[data-search]");
+    let visible = 0;
+    for (const row of rows) {
+      const text = row.getAttribute("data-search") ?? "";
+      const isMatch = terms.every((term) => text.includes(term));
+      row.hidden = !isMatch;
+      visible += isMatch ? 1 : 0;
+    }
+    emptyState.classList.toggle("hidden", visible > 0);
+    document.getElementById("category-empty-query").textContent = query;
+    document
+      .getElementById("category-empty-link")
+      ?.setAttribute("href", `/artifacts?q=${encodeURIComponent(query)}`);
+    count.textContent = terms.length
+      ? `${visible} of ${targetLabel(rows.length)}`
+      : targetLabel(rows.length);
+  };
+
+  const syncClearButton = (input) => {
+    document
+      .getElementById(SEARCH_CLEAR_ID)
+      ?.classList.toggle("hidden", !input.value.trim());
+  };
+
+  const submitSearch = (input) => {
+    const value = input.value.trim();
+    const url = new URL(window.location.href);
+    if (value) {
+      url.searchParams.set("q", value);
+    } else {
+      url.searchParams.delete("q");
+    }
+    history.replaceState(history.state, "", url);
+    applyFilter(value);
+  };
+
+  document.addEventListener("input", (event) => {
+    if (event.target?.id !== SEARCH_INPUT_ID) {
+      return;
+    }
+    syncClearButton(event.target);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => submitSearch(event.target), SEARCH_DEBOUNCE_MS);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const input = event.target;
+    if (input?.id !== SEARCH_INPUT_ID) {
+      return;
+    }
+    if (event.key === "Escape" && input.value) {
+      event.preventDefault();
+      input.value = "";
+      syncClearButton(input);
+      submitSearch(input);
+      return;
+    }
+    if (event.key === "Enter") {
+      // Open the only match, or the first one, without leaving the keyboard.
+      const firstMatch = document.querySelector(
+        "#category-targets li[data-search]:not([hidden]) a"
+      );
+      if (firstMatch) {
+        event.preventDefault();
+        firstMatch.click();
+      }
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!event.target?.closest?.(`#${SEARCH_CLEAR_ID}`)) {
+      return;
+    }
+    const input = document.getElementById(SEARCH_INPUT_ID);
+    if (!input) {
+      return;
+    }
+    input.value = "";
+    syncClearButton(input);
+    submitSearch(input);
+    input.focus();
+  });
+
+  const refreshPage = () => {
+    const input = document.getElementById(SEARCH_INPUT_ID);
+    if (!input) {
+      return;
+    }
+    input.value = new URLSearchParams(window.location.search).get("q") ?? "";
+    syncClearButton(input);
+    applyFilter(input.value.trim());
+  };
+
+  refreshPage();
+  document.addEventListener("astro:page-load", refreshPage);
+})();
+</script>
