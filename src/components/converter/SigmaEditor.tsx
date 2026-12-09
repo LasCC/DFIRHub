@@ -232,9 +232,11 @@ export function SigmaEditor({
             YAML
           </span>
         </span>
-        <kbd className="kbd" title="Convert (⌘↵)">
-          ⌘↵
-        </kbd>
+        <span className="hidden md:block">
+          <kbd className="kbd" title="Convert (⌘↵)">
+            ⌘↵
+          </kbd>
+        </span>
       </div>
       <div className="flex-1">
         <Editor

@@ -1,0 +1,83 @@
+import * as yaml from "js-yaml";
+
+/**
+ * Tells a Sigma rule apart from text that the converter cannot use.
+ * Users paste KQL, SPL and other queries here and expect a translation;
+ * pySigma then fails with errors such as "'str' object has no attribute 'get'".
+ */
+export type RuleInputKind =
+  | { kind: "empty" }
+  | { kind: "sigma" }
+  | { kind: "query"; language: string }
+  | { kind: "unknown" };
+
+// Top-level keys that only a Sigma rule, correlation or filter document has.
+const SIGMA_DOCUMENT_KEYS = ["detection", "correlation", "filter", "logsource"];
+const SIGMA_KEY_LINE = /^(title|logsource|detection|correlation)\s*:/mu;
+
+const QUERY_SIGNATURES: { language: string; patterns: RegExp[] }[] = [
+  {
+    language: "CrowdStrike LogScale",
+    patterns: [/#event_simpleName\s*=/iu, /\|\s*groupBy\s*\(/iu],
+  },
+  {
+    language: "KQL (Kusto)",
+    patterns: [
+      /^\s*let\s+\w+\s*=/mu,
+      /\|\s*(where|project|extend|summarize|join|take|mv-expand|render|make-series)\b/iu,
+      /\bago\s*\(\s*\d+[dhms]\s*\)/iu,
+    ],
+  },
+  {
+    language: "Splunk SPL",
+    patterns: [
+      /\b(index|sourcetype)\s*=\s*\S+/iu,
+      /\|\s*(stats|eval|table|rex|tstats|timechart|dedup|search|inputlookup)\b/iu,
+    ],
+  },
+  {
+    language: "Elastic EQL",
+    patterns: [
+      /^\s*(process|file|network|registry|any|sequence)\s+(where|by)\b/imu,
+    ],
+  },
+  {
+    language: "SQL",
+    patterns: [/^\s*select\s[\s\S]+\sfrom\s/iu],
+  },
+  {
+    language: "YARA",
+    patterns: [/^\s*(private\s+|global\s+)?rule\s+\w+[^{]*\{/mu],
+  },
+];
+
+function hasSigmaDocument(input: string): boolean {
+  try {
+    const documents = yaml.loadAll(input);
+    return documents.some(
+      (doc) =>
+        doc !== null &&
+        typeof doc === "object" &&
+        !Array.isArray(doc) &&
+        SIGMA_DOCUMENT_KEYS.some((key) => key in doc)
+    );
+  } catch {
+    // Broken YAML that still reads like a rule: let the editor show the YAML error.
+    return SIGMA_KEY_LINE.test(input);
+  }
+}
+
+export function detectRuleInput(input: string): RuleInputKind {
+  if (!input.trim()) {
+    return { kind: "empty" };
+  }
+  if (hasSigmaDocument(input)) {
+    return { kind: "sigma" };
+  }
+  for (const { language, patterns } of QUERY_SIGNATURES) {
+    if (patterns.some((pattern) => pattern.test(input))) {
+      return { kind: "query", language };
+    }
+  }
+  return { kind: "unknown" };
+}

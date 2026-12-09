@@ -41,7 +41,7 @@ export function PipelineSelector({
               ? "border-overlay/[0.12] bg-overlay/[0.04] text-foreground"
               : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
           }`}
-          title="Select a processing pipeline"
+          title="Map Sigma field names to the fields of your log source"
           type="button"
         >
           {selectedPipeline ? (
@@ -55,7 +55,7 @@ export function PipelineSelector({
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80">
+      <PopoverContent className="w-80 max-w-[calc(100vw-2rem)]">
         <div className="mb-1 flex items-center justify-between px-2 pt-2">
           <span className="text-xs font-medium text-muted-foreground">
             Processing pipeline
@@ -73,6 +73,11 @@ export function PipelineSelector({
             </button>
           )}
         </div>
+
+        <p className="px-2 pb-2 text-muted-foreground text-xs leading-relaxed">
+          Renames Sigma fields to the field names of your log source, for
+          example Sysmon or Windows audit logs.
+        </p>
 
         {/* None option */}
         <button

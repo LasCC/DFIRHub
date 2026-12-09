@@ -34,10 +34,10 @@ export function RuleImportMenu({
       <PopoverTrigger asChild>
         <button
           className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] px-2.5 text-muted-foreground text-sm transition-colors hover:border-overlay/[0.12] hover:text-foreground active:scale-[0.98]"
-          title="Import a rule from SigmaHQ or load an example"
+          title="Load a Sigma rule from SigmaHQ or an example"
           type="button"
         >
-          Import
+          Load rule
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
