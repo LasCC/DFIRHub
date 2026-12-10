@@ -7,7 +7,10 @@ import { CodeBlock } from "../../components/ui/CodeBlock";
 import Panel from "../../components/ui/Panel.astro";
 import { isThinRegistryArtifact } from "../../lib/registry";
 import Layout from "../../layouts/Layout.astro";
-import { getRegistryInsight } from "../../lib/registryInsights";
+import {
+  getRegistryInsight,
+  getRegistryModifiedDate,
+} from "../../lib/registryInsights";
 import {
   buildRegistryQueries,
   getHiveInfo,
@@ -137,7 +140,7 @@ const jsonLd = {
     url: SITE_URL,
   },
   ...(sourceDates && {
-    dateModified: sourceDates.modified,
+    dateModified: getRegistryModifiedDate(artifact.slug, sourceDates.modified),
     datePublished: sourceDates.published,
   }),
 };
