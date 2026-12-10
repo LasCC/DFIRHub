@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Columns, Zap } from "lucide-react";
+import { ArrowRight, Check, Columns, Search, Zap } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
+import { useIsMac } from "@/hooks/useIsMac";
 import {
   trackConverterBackendChanged,
   trackConverterConvert,
@@ -127,6 +128,7 @@ export function ConverterLayout() {
   const [initError, setInitError] = useState<string | null>(null);
   const [autoConvert, setAutoConvert] = useState(initial.autoConvert);
   const [shareCopied, triggerShareCopied] = useCopyFeedback();
+  const isMac = useIsMac();
   // A manual convert often gives the same query (auto-convert already ran),
   // so confirm it ran; else the button looks dead and users click it again.
   const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
@@ -501,7 +503,7 @@ export function ConverterLayout() {
     );
   }
   const convertTitle = isSigmaInput
-    ? `Convert the Sigma rule to ${targetName} (⌘↵)`
+    ? `Convert the Sigma rule to ${targetName} (${isMac ? "⌘↵" : "Ctrl+Enter"})`
     : "Paste a Sigma rule (YAML) to convert it";
 
   // Gather all successful conversions for export
@@ -592,10 +594,20 @@ export function ConverterLayout() {
         toolbar={
           <>
             <div className="flex w-full flex-wrap items-center gap-2">
-              <RuleImportMenu
-                onExampleSelect={handleExampleSelect}
-                onSearchSigma={() => setShowSigmaSearch(true)}
-              />
+              <button
+                className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-foreground text-sm transition-colors hover:bg-primary/15 active:scale-[0.98]"
+                onClick={() => setShowSigmaSearch(true)}
+                title={`Search the SigmaHQ rule repository (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
+                type="button"
+              >
+                <Search
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-primary"
+                />
+                Search SigmaHQ rules
+              </button>
+
+              <RuleImportMenu onExampleSelect={handleExampleSelect} />
 
               <div
                 aria-hidden="true"

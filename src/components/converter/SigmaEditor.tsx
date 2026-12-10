@@ -2,6 +2,7 @@ import Editor from "@monaco-editor/react";
 import { Command, CornerDownLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { detectMacPlatform, useIsMac } from "@/hooks/useIsMac";
 import { trackSigmaRuleImported } from "@/lib/analytics";
 import type { SigmaDiagnostic } from "@/lib/sigma/validate";
 import { validateSigmaRule, validateYamlSyntax } from "@/lib/sigma/validate";
@@ -30,6 +31,27 @@ interface SigmaEditorProps {
 export interface LineRevealRequest {
   line: number;
   requestId: number;
+}
+
+const PASTE_COMMAND_ID = "editor.action.clipboardPasteAction";
+
+// biome-ignore lint/suspicious/noExplicitAny: Monaco types are complex
+async function pasteFromClipboard(editor: any) {
+  editor.focus();
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) {
+      editor.trigger("contextmenu", "paste", { text });
+    }
+  } catch {
+    const shortcut = detectMacPlatform() ? "⌘V" : "Ctrl+V";
+    editor
+      .getContribution("editor.contrib.messageController")
+      ?.showMessage(
+        `The browser blocked clipboard access. Press ${shortcut} to paste.`,
+        editor.getPosition()
+      );
+  }
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: Monaco types are complex
@@ -65,6 +87,10 @@ export function SigmaEditor({
   const dragCounter = useRef(0);
   // biome-ignore lint/suspicious/noExplicitAny: Monaco types are complex
   const monacoRef = useRef<any>(null);
+  const pasteCommandRef = useRef<{ dispose: () => void } | null>(null);
+  const isMac = useIsMac();
+
+  useEffect(() => () => pasteCommandRef.current?.dispose(), []);
   // biome-ignore lint/suspicious/noExplicitAny: Monaco types are complex
   const editorRef = useRef<any>(null);
   // biome-ignore lint/suspicious/noExplicitAny: setTimeout type varies between Node/browser
@@ -187,6 +213,15 @@ export function SigmaEditor({
     (editor: any) => {
       editorRef.current = editor;
 
+      // Monaco's context-menu Paste only runs while the editor text has
+      // focus, but the open menu takes focus, so it did nothing. The newest
+      // registration of a command id wins, so this replaces it.
+      pasteCommandRef.current?.dispose();
+      pasteCommandRef.current = monacoRef.current?.editor.registerCommand(
+        PASTE_COMMAND_ID,
+        () => pasteFromClipboard(editor)
+      );
+
       editor.addAction({
         id: "convert-sigma-rule",
         label: "Convert Sigma Rule",
@@ -234,10 +269,19 @@ export function SigmaEditor({
           </span>
         </span>
         <span className="hidden md:block">
-          <kbd className="kbd gap-0.5" title="Convert (⌘↵)">
-            <Command aria-hidden="true" className="h-3 w-3" />
+          <kbd
+            className="kbd gap-0.5"
+            title={`Convert (${isMac ? "⌘↵" : "Ctrl+Enter"})`}
+          >
+            {isMac ? (
+              <Command aria-hidden="true" className="h-3 w-3" />
+            ) : (
+              <span aria-hidden="true">Ctrl</span>
+            )}
             <CornerDownLeft aria-hidden="true" className="h-3 w-3" />
-            <span className="sr-only">Command Enter</span>
+            <span className="sr-only">
+              {isMac ? "Command Enter" : "Control Enter"}
+            </span>
           </kbd>
         </span>
       </div>

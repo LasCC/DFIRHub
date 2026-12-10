@@ -1,11 +1,5 @@
 import { ArrowRight, Search as SearchIcon, X } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   CommandDialog,
@@ -14,8 +8,9 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { announce } from "@/lib/announce";
+import { useIsMac } from "@/hooks/useIsMac";
 import { trackSearchQuery, trackSearchResultSelected } from "@/lib/analytics";
+import { announce } from "@/lib/announce";
 import { cn } from "@/lib/utils";
 
 import { CategoryChips } from "./CategoryChips";
@@ -56,10 +51,6 @@ const KINDS_WITHOUT_KAPE_COMMAND = new Set<RecentArtifact["kind"]>([
 const COPIED_FEEDBACK_MS = 1500;
 const SKELETON_ROW_COUNT = 3;
 
-const subscribeToNothing = () => () => null;
-const detectMacPlatform = () => navigator.userAgent.includes("Mac");
-const assumeNonMacPlatform = () => false;
-
 const toRecentArtifact = ({
   category,
   kind,
@@ -92,11 +83,7 @@ export function Search({ showTrigger = true }: SearchProps) {
   const [category, setCategory] = useState<string | null>(null);
   const [selectedValue, setSelectedValue] = useState("");
   const [copied, setCopied] = useState(false);
-  const isMac = useSyncExternalStore(
-    subscribeToNothing,
-    detectMacPlatform,
-    assumeNonMacPlatform
-  );
+  const isMac = useIsMac();
   const { categoryCounts, hits, reset, search, status, total } =
     usePagefindSearch();
   const { recent, refresh, remember } = useRecentArtifacts();
