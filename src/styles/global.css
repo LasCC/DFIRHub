@@ -1007,3 +1007,31 @@
 ::view-transition-new(main) {
   animation: none !important;
 }
+
+/* Highlighted code blocks: CodeBlock.tsx (browser) and CodeBlock.astro (build time). */
+.shiki-wrapper .shiki,
+.shiki-wrapper pre {
+  margin: 0;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  max-height: 24rem;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  background: var(--console) !important;
+  border: 1px solid var(--console-line);
+}
+.shiki-flush .shiki,
+.shiki-flush pre {
+  border: 0;
+  border-radius: 0;
+}
+.shiki-wrapper .shiki code,
+.shiki-wrapper pre code {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: transparent !important;
+}
+    

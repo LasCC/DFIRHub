@@ -6,7 +6,7 @@ import { describeEventField } from "../../../lib/eventFieldGlossary";
 import { buildEventQueries } from "../../../lib/eventQueries";
 import Footer from "../../../components/layout/Footer.astro";
 import { Header } from "../../../components/layout/Header";
-import { CodeBlock } from "../../../components/ui/CodeBlock";
+import CodeBlock from "../../../components/ui/CodeBlock.astro";
 import Panel from "../../../components/ui/Panel.astro";
 import {
   getEventLogInsight,
@@ -422,7 +422,7 @@ const codeChipClass =
                 {hasSeveralProviders ? `${map.provider} event XML` : "Event XML from the map file"}
               </Fragment>
               <div data-pagefind-ignore>
-                <CodeBlock client:visible code={map.sampleXml} language="xml" flush />
+                <CodeBlock code={map.sampleXml} language="xml" flush />
               </div>
             </Panel>
           ))}
@@ -496,9 +496,9 @@ const codeChipClass =
                   </>
                 ))}
                 <p class="border-t border-border px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">EvtxECmd</p>
-                <CodeBlock client:idle code={evtxCommand} language="powershell" flush />
+                <CodeBlock code={evtxCommand} language="powershell" flush />
                 <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
-                <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+                <CodeBlock code={kapeCommand} language="powershell" flush />
               </div>
             </details>
           )}
@@ -517,7 +517,6 @@ const codeChipClass =
                 <p class="px-4 pt-3 pb-1 text-xs font-medium text-foreground">{query.label}</p>
                 {query.note && <p class="px-4 pb-2 text-xs text-muted-foreground">{query.note}</p>}
                 <CodeBlock
-                  client:idle
                   code={query.code}
                   language={query.label.startsWith("Event Viewer") ? "xml" : "powershell"}
                   flush

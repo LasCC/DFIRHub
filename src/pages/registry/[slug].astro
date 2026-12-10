@@ -3,7 +3,7 @@ import { parseReferenceLink } from "../../lib/referenceLinks";
 import { ArrowUpRight, ChevronDown, Database, Info, KeyRound, Tag } from "lucide-react";
 import Footer from "../../components/layout/Footer.astro";
 import { Header } from "../../components/layout/Header";
-import { CodeBlock } from "../../components/ui/CodeBlock";
+import CodeBlock from "../../components/ui/CodeBlock.astro";
 import Panel from "../../components/ui/Panel.astro";
 import { isThinRegistryArtifact } from "../../lib/registry";
 import Layout from "../../layouts/Layout.astro";
@@ -380,9 +380,9 @@ const externalLinkClass =
                 ))}
               </ul>
               <p class="border-t border-border px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">RECmd</p>
-              <CodeBlock client:idle code={recmdCommand} language="powershell" flush />
+              <CodeBlock code={recmdCommand} language="powershell" flush />
               <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
-              <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+              <CodeBlock code={kapeCommand} language="powershell" flush />
             </div>
           </details>
         </div>
@@ -401,7 +401,7 @@ const externalLinkClass =
                   <p class="text-xs font-medium text-foreground">{query.label}</p>
                   {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
                 </div>
-                <CodeBlock client:idle code={query.code} language={query.language} flush />
+                <CodeBlock code={query.code} language={query.language} flush />
               </div>
             ))}
             {regeditPaths.length > 0 && (

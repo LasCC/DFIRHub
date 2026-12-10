@@ -1,24 +1,8 @@
 import { codeToHtml } from "shiki";
-import type { ShikiTransformer } from "shiki";
 
-export const SHIKI_THEMES = {
-  dark: "vesper",
-  light: "github-light",
-} as const;
+import { batchCommandColor, SHIKI_THEMES } from "./highlightShared";
 
-// Vesper shows batch keywords in gray, so "reg" at the start of a line read
-// dimmer than a PowerShell cmdlet. Give it the theme's function colors.
-const BATCH_COMMANDS = new Set(["reg"]);
-const COMMAND_STYLE = "--shiki-dark:#FFC799;--shiki-light:#6F42C1";
-
-export const batchCommandColor: ShikiTransformer = {
-  span(node, _line, col, _lineElement, token) {
-    if (col === 0 && BATCH_COMMANDS.has(token.content.toLowerCase())) {
-      node.properties.style = COMMAND_STYLE;
-    }
-  },
-};
-
+/** Build-time highlighting for Astro pages. The browser uses shikiClient.ts. */
 export async function highlightCodeToHtml(
   code: string,
   language: string

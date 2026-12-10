@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { codeToHtml } from "shiki";
 
-import { batchCommandColor } from "../../lib/highlight";
+import { batchCommandColor } from "../../lib/highlightShared";
+import { highlightOnClient } from "../../lib/shikiClient";
 
 interface CodeBlockProps {
   code: string;
@@ -27,15 +27,11 @@ export function CodeBlock({ code, language, flush = false }: CodeBlockProps) {
 
     async function highlight() {
       try {
-        const html = await codeToHtml(code, {
-          defaultColor: false,
-          lang: languageMap[language] || "text",
-          themes: {
-            dark: "vesper",
-            light: "github-light",
-          },
-          transformers: language === "batch" ? [batchCommandColor] : [],
-        });
+        const html = await highlightOnClient(
+          code,
+          languageMap[language] || "text",
+          language === "batch" ? [batchCommandColor] : []
+        );
         if (mounted) {
           setHighlightedHtml(html);
           setIsLoading(false);
@@ -73,33 +69,6 @@ export function CodeBlock({ code, language, flush = false }: CodeBlockProps) {
         className="shiki-content"
         dangerouslySetInnerHTML={{ __html: highlightedHtml }}
       />
-      <style>{`
-				.shiki-wrapper .shiki,
-				.shiki-wrapper pre {
-					margin: 0;
-					padding: 1rem;
-					border-radius: 0.5rem;
-					overflow-x: auto;
-					max-height: 24rem;
-					font-size: 13px;
-					font-weight: 700;
-					line-height: 1.6;
-					background: var(--console) !important;
-					border: 1px solid var(--console-line);
-				}
-				.shiki-flush .shiki,
-				.shiki-flush pre {
-					border: 0;
-					border-radius: 0;
-				}
-				.shiki-wrapper .shiki code,
-				.shiki-wrapper pre code {
-					font-family: var(--font-mono);
-					white-space: pre-wrap;
-					word-break: break-word;
-					background: transparent !important;
-				}
-			`}</style>
     </div>
   );
 }

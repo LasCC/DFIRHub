@@ -1,10 +1,8 @@
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { getSingletonHighlighter } from "shiki";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { SHIKI_THEMES } from "@/lib/highlight";
-import { luceneGrammar } from "@/lib/sigma/luceneGrammar";
+import { highlightOnClient } from "@/lib/shikiClient";
 
 interface OutputPanelProps {
   query: string;
@@ -59,15 +57,7 @@ export function OutputPanel({
     async function highlight() {
       try {
         const lang = shikiLangMap[language] ?? "text";
-        const highlighter = await getSingletonHighlighter({
-          langs: [lang === "lucene" ? luceneGrammar : lang],
-          themes: Object.values(SHIKI_THEMES),
-        });
-        const html = highlighter.codeToHtml(query, {
-          defaultColor: false,
-          lang,
-          themes: SHIKI_THEMES,
-        });
+        const html = await highlightOnClient(query, lang);
         if (!cancelled) {
           setHighlightedHtml(html);
         }
