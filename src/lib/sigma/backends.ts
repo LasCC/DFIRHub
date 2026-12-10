@@ -98,6 +98,14 @@ const allBackends: BackendConfig[] = [
     backendClass: "NetwitnessBackend",
     language: "netwitness",
   },
+  {
+    id: "sumologic_cse",
+    name: "Sumo Logic CSE",
+    category: "siem",
+    package: "pySigma-backend-sumologic",
+    backendClass: "SumoLogicCSEBackend",
+    language: "json",
+  },
   // EDR
   {
     id: "log_scale",
@@ -106,6 +114,14 @@ const allBackends: BackendConfig[] = [
     package: "pySigma-backend-crowdstrike",
     backendClass: "LogScaleBackend",
     language: "crowdstrike",
+  },
+  {
+    id: "cortex_xdr",
+    name: "Cortex XDR",
+    category: "edr",
+    package: "pySigma-backend-cortexxdr",
+    backendClass: "CortexXDRBackend",
+    language: "xql",
   },
   {
     id: "carbon_black",
@@ -190,6 +206,8 @@ export function getFileExtension(backendId: string): string {
     quickwit: "txt",
     net_witness: "txt",
     log_scale: "txt",
+    sumologic_cse: "json",
+    cortex_xdr: "xql",
     carbon_black: "txt",
     sentinel_one_pq: "txt",
     uberagent: "txt",

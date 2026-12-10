@@ -1,4 +1,4 @@
-import { ArrowRight, Columns, Zap } from "lucide-react";
+import { ArrowRight, Check, Columns, Zap } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -127,6 +127,9 @@ export function ConverterLayout() {
   const [initError, setInitError] = useState<string | null>(null);
   const [autoConvert, setAutoConvert] = useState(initial.autoConvert);
   const [shareCopied, triggerShareCopied] = useCopyFeedback();
+  // A manual convert often gives the same query (auto-convert already ran),
+  // so confirm it ran; else the button looks dead and users click it again.
+  const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [filterYml, setFilterYml] = useState(initial.filterYml);
   const [correlationMethod, setCorrelationMethod] = useState(
@@ -265,10 +268,10 @@ export function ConverterLayout() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleConvert = useCallback(async () => {
+  const handleConvert = useCallback(async (): Promise<boolean> => {
     const converter = converterRef.current;
     if (!(converter?.isReady() && isSigmaInput)) {
-      return;
+      return false;
     }
 
     setIsConverting(true);
@@ -296,7 +299,7 @@ export function ConverterLayout() {
         advancedOpts
       );
       if (!mountedRef.current) {
-        return;
+        return false;
       }
       setMultiResults(results);
     } else {
@@ -308,12 +311,13 @@ export function ConverterLayout() {
         advancedOpts
       );
       if (!mountedRef.current) {
-        return;
+        return false;
       }
       setResult(res);
     }
 
     setIsConverting(false);
+    return true;
   }, [
     rule,
     isSigmaInput,
@@ -411,8 +415,15 @@ export function ConverterLayout() {
     }));
   }, []);
 
+  const handleManualConvert = useCallback(async () => {
+    const converted = await handleConvert();
+    if (converted && mountedRef.current) {
+      triggerJustConverted();
+    }
+  }, [handleConvert, triggerJustConverted]);
+
   const handleMobileConvert = useCallback(async () => {
-    await handleConvert();
+    await handleManualConvert();
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
@@ -420,7 +431,7 @@ export function ConverterLayout() {
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [handleConvert]);
+  }, [handleManualConvert]);
 
   const handleLoadFirstExample = useCallback(() => {
     setRule(sigmaExamples[0].yaml);
@@ -473,6 +484,22 @@ export function ConverterLayout() {
     : (backendConfig?.name ?? selectedBackend);
   const canConvert = isReady && !isConverting && isSigmaInput;
   const convertLabel = isReady ? "Convert" : "Loading engine…";
+  let convertButtonContent = (
+    <>
+      {convertLabel}
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+    </>
+  );
+  if (isConverting) {
+    convertButtonContent = <>Converting…</>;
+  } else if (justConverted) {
+    convertButtonContent = (
+      <>
+        Converted
+        <Check aria-hidden="true" className="h-3.5 w-3.5" />
+      </>
+    );
+  }
   const convertTitle = isSigmaInput
     ? `Convert the Sigma rule to ${targetName} (⌘↵)`
     : "Paste a Sigma rule (YAML) to convert it";
@@ -534,14 +561,11 @@ export function ConverterLayout() {
             <button
               className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
               disabled={!canConvert}
-              onClick={handleConvert}
+              onClick={handleManualConvert}
               title={convertTitle}
               type="button"
             >
-              {isConverting ? "Converting…" : convertLabel}
-              {!isConverting && (
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
+              {convertButtonContent}
             </button>
             <MoreActionsMenu
               canExport={exportConversions.size > 0}
@@ -640,10 +664,7 @@ export function ConverterLayout() {
                 title={convertTitle}
                 type="button"
               >
-                {isConverting ? "Converting…" : convertLabel}
-                {!isConverting && (
-                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                )}
+                {convertButtonContent}
               </button>
               <MoreActionsMenu
                 autoConvert={autoConvert}
@@ -689,7 +710,7 @@ export function ConverterLayout() {
                 engineDiagnostics={engineDiagnostics}
                 lineToReveal={lineToReveal}
                 onChange={setRule}
-                onConvert={handleConvert}
+                onConvert={handleManualConvert}
                 value={rule}
               />
             </Suspense>

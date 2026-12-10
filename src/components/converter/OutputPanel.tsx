@@ -18,6 +18,7 @@ const shikiLangMap: Record<string, string> = {
   datadog: "text",
   eql: "python",
   esql: "sql",
+  json: "json",
   kql: "kusto",
   logql: "kusto",
   lucene: "text",
@@ -29,6 +30,7 @@ const shikiLangMap: Record<string, string> = {
   sql: "sql",
   surrealql: "sql",
   uaql: "text",
+  xql: "sql",
   "yara-l": "javascript",
 };
 
