@@ -5,10 +5,9 @@ import ToolShowcase from "../components/home/ToolShowcase.astro";
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
 import { HomeSearch } from "../components/search/HomeSearch";
-import type { HomeSearchItem } from "../components/search/HomeSearch";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
-import { getIndividualTargets, getTargetBySlug } from "../lib/kapefiles";
+import { getTargetBySlug } from "../lib/kapefiles";
 
 const {
   totalTargets,
@@ -34,28 +33,10 @@ const popularSlugs = [
   "jumplists",
 ];
 
-const popular: HomeSearchItem[] = popularSlugs.flatMap((slug) => {
+const popular = popularSlugs.flatMap((slug) => {
   const target = getTargetBySlug(slug);
-  return target
-    ? [
-        {
-          n: target.name,
-          s: target.slug,
-          c: target.category,
-          d: "",
-          p: target.entries.length,
-        },
-      ]
-    : [];
+  return target ? [{ name: target.name, slug: target.slug }] : [];
 });
-
-const searchIndex: HomeSearchItem[] = getIndividualTargets().map((target) => ({
-  n: target.name,
-  s: target.slug,
-  c: target.category,
-  d: target.description || "",
-  p: target.entries.length,
-}));
 ---
 
 <Layout title="DFIRHub">
@@ -78,17 +59,17 @@ const searchIndex: HomeSearchItem[] = getIndividualTargets().map((target) => ({
             </p>
 
             <div class="mt-8">
-              <HomeSearch client:load data={searchIndex} popular={popular} />
+              <HomeSearch client:load />
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-2">
               <span class="text-sm text-muted-foreground">Popular</span>
               {popular.map((item) => (
                 <a
-                  href={`/artifact/${item.s}`}
+                  href={`/artifact/${item.slug}`}
                   class="rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                 >
-                  {item.n}
+                  {item.name}
                 </a>
               ))}
             </div>
