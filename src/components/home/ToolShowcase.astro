@@ -1,5 +1,12 @@
 ---
-import { ChevronRight, FileSearch, Hammer, Layers } from "lucide-react";
+import {
+  ChevronRight,
+  FileSearch,
+  Hammer,
+  KeyRound,
+  Layers,
+  ScrollText,
+} from "lucide-react";
 
 import { highlightCodeToHtml } from "../../lib/highlight";
 import { ConverterIcon } from "../ui/ConverterIcon";
@@ -8,6 +15,7 @@ import Panel from "../ui/Panel.astro";
 import type {
   CategoryBar,
   CollectionPreview,
+  ReferencePreview,
   SigmaPreview,
 } from "../../lib/homepage";
 
@@ -17,10 +25,19 @@ interface Props {
   collection: CollectionPreview;
   builderLines: string[];
   sigma: SigmaPreview;
+  registry: ReferencePreview;
+  eventLog: ReferencePreview;
 }
 
-const { totalTargets, categoryBars, collection, builderLines, sigma } =
-  Astro.props;
+const {
+  totalTargets,
+  categoryBars,
+  collection,
+  builderLines,
+  sigma,
+  registry,
+  eventLog,
+} = Astro.props;
 
 const BAR_LABEL_RESERVE_PERCENT = 82;
 const numberFormat = new Intl.NumberFormat("en-US");
@@ -43,6 +60,10 @@ const builderScriptHtml = await highlightCodeToHtml(
   "powershell"
 );
 const sigmaExcerptHtml = await highlightCodeToHtml(sigma.excerpt, "yaml");
+const referenceCommandHtml = await Promise.all([
+  highlightCodeToHtml(registry.command, "bat"),
+  highlightCodeToHtml(eventLog.command, "powershell"),
+]);
 
 const iconBoxClass =
   "mb-4 flex h-9 w-9 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground";
@@ -60,7 +81,7 @@ const linkClass =
     id="tools-heading"
     class="max-w-xl text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
   >
-    Find it, collect it, then hunt for it
+    Find it, read it, collect it, then hunt for it
   </h2>
 
   <ul class="mt-10 flex flex-col gap-16">
@@ -110,6 +131,39 @@ const linkClass =
         </Panel>
       </div>
     </li>
+
+    {[
+      { icon: KeyRound, href: "/registry", label: "Registry", preview: registry,
+        text: `${registry.count} registry artifacts with the key, what each value means, and reg query and PowerShell to read it.` },
+      { icon: ScrollText, href: "/eventlogs", label: "Event logs", preview: eventLog,
+        text: `${numberFormat.format(eventLog.count)} Windows event IDs with what each field means and the PowerShell to find them.` },
+    ].map((section, index) => (
+      <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
+        <div class="md:col-span-5">
+          <span class={iconBoxClass}><section.icon aria-hidden="true" className="h-4 w-4" /></span>
+          <h3>
+            <a class={linkClass} href={section.href}>
+              {section.label}
+              <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+            </a>
+          </h3>
+          <p class="mt-2 max-w-sm text-muted-foreground">{section.text}</p>
+        </div>
+        <div class="md:col-span-7">
+          <Panel aria-hidden="true" data-reveal headingTag="h4">
+            <Fragment slot="title">{section.preview.name}</Fragment>
+            <Fragment slot="subtitle">{section.preview.location}</Fragment>
+            <p class="reveal-item p-4 text-sm text-muted-foreground" style="--reveal-index: 0">
+              {section.preview.answer}
+            </p>
+            <div
+              class={`${codeStripClass} [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]`}
+              set:html={referenceCommandHtml[index]}
+            />
+          </Panel>
+        </div>
+      </li>
+    ))}
 
     <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
       <div class="md:col-span-5">

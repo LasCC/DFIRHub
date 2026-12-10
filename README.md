@@ -1,18 +1,18 @@
 # DFIRHub
 
-DFIRHub is a reference for Windows forensic artifacts. It lists the KAPE targets from Eric Zimmerman's KapeFiles repository, shows what each one collects, and gives you the command to run. It also converts Sigma rules into queries for your SIEM.
+DFIRHub is a reference for Windows forensic artifacts, registry keys and event IDs. It shows where the evidence lives, what it proves, and how to read or collect it. It lists the KAPE targets from Eric Zimmerman's KapeFiles repository with the command to run, and it converts Sigma rules into queries for your SIEM.
 
 ![DFIRHub landing page](docs/screenshot.png)
 
 ## What it does
 
-You can search artifacts by name, or start from a question on the home page, such as "Did this program run?". Each artifact page lists the paths KAPE collects, adds notes, and links to CyberChef recipes for the data inside. A side panel builds the collection command for KAPE, PowerShell, Batch, or WSL.
+You can search artifacts by name, or start from a question on the home page, such as "Did this program run?". Each question links the files, registry keys and event IDs that answer it. Each artifact page lists the paths KAPE collects, adds notes, and links to CyberChef recipes for the data inside. A side panel builds the collection command for KAPE, PowerShell, Batch, or WSL.
 
 Collections group related artifacts. The KAPE command builder starts from an incident scenario, combines targets and modules, and exports a KAPE command, a `_kape.cli` batch file or a fallback script; its URL keeps every choice except secrets. Short links open an artifact directly: `/prefetch` works for popular ones, and `/a/<slug>` works for every artifact.
 
-The registry section lists Windows registry artifacts from the `DFIRBatch.reb` batch file in Eric Zimmerman's RECmd repository. Each page shows the hive, key path and values, the reference links from the batch file, and the RECmd or KAPE command that parses them.
+The registry section lists Windows registry artifacts from the `DFIRBatch.reb` batch file in Eric Zimmerman's RECmd repository. Each page says what the artifact tells an analyst, how attackers show up in it, what to check in each value, and its limits. It gives the live key path and the hive file, `reg query` and PowerShell commands for a live system or a collected hive, and the Regedit path. The RECmd batch entries and the RECmd and KAPE commands are in a collapsed panel, with the reference links from the batch file.
 
-The event log section lists Windows event IDs from the EvtxECmd maps in Eric Zimmerman's evtx repository. Each page, at `/eventlogs/<channel>/<id>`, shows the fields EvtxECmd extracts, value lookups, a sample event, the reference links from the map, and the EvtxECmd or KAPE command that parses the log. When several logs use the same ID, `/eventlogs/<id>` lists them; otherwise it redirects to the only one.
+The event log section lists Windows event IDs from the EvtxECmd maps in Eric Zimmerman's evtx repository. Each page, at `/eventlogs/<channel>/<id>`, says what the event proves and how attackers show up in it, explains each field, shows a sample event, and gives PowerShell, `wevtutil` and Event Viewer queries to find it. The EvtxECmd map, the reference links and the EvtxECmd or KAPE command are in a collapsed panel. When several logs use the same ID, `/eventlogs/<id>` lists them; otherwise it redirects to the only one.
 
 The converter turns a Sigma rule into one of 12 backends, including Splunk, Elastic, KQL, CrowdStrike, and Cortex XDR. It runs pySigma in the browser through Pyodide. You can also search the SigmaHQ repository and import a rule from the results.
 

@@ -5,17 +5,19 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import type { Font } from "satori";
 
-import { getEventFields } from "./eventFields";
-import type { EventLogEvent } from "./eventlogs";
 import {
   artifactCommandConfig,
   buildKapeArguments,
   KAPE_EXECUTABLE,
 } from "./builder/kapeCommand";
+import { getEventFields } from "./eventFields";
+import { getEventLogInsight } from "./eventLogInsights";
+import type { EventLogEvent } from "./eventlogs";
 import { getSiteCounts } from "./homepage";
 import { getResolvedEntries } from "./kapefiles";
 import type { KapeTarget } from "./kapefiles";
 import type { RegistryArtifact } from "./registry";
+import { getRegistryInsight } from "./registryInsights";
 import { SITE_URL } from "./seo";
 
 const CARD_WIDTH = 1200;
@@ -31,7 +33,7 @@ const GRID_REACH = 0.85;
 const GRID_LIT_THRESHOLD = 0.04;
 const DEFAULT_EYEBROW = "Windows forensic artifacts reference";
 const DEFAULT_HEADLINE =
-  "Where the evidence lives, and the command to collect it";
+  "Where the evidence lives, what it proves, and how to collect it";
 const ARTIFACT_EYEBROW = "Windows forensic artifact";
 const COLLECTION_EYEBROW = "KAPE triage collection";
 const REGISTRY_EYEBROW = "Windows registry artifact";
@@ -42,7 +44,7 @@ const MIN_KEY_PATH_FONT_SIZE = 20;
 const KEY_PATH_SEPARATOR = "\\";
 const KEY_PATH_ELLIPSIS = "…";
 const SANS_FONT = "IBM Plex Sans";
-const MONO_FONT = "JetBrains Mono";
+const MONO_FONT = "OpenMono";
 const SITE_DOMAIN = new URL(SITE_URL).host;
 
 const COLORS = {
@@ -93,6 +95,12 @@ function readFontFile(packageName: string, fileName: string): Promise<Buffer> {
   );
 }
 
+// The site's OpenMono files are WOFF2, which satori cannot read. These are
+// WOFF subsets of the same font (SIL OFL 1.1), Latin and box drawing only.
+function readMonoFontFile(fileName: string): Promise<Buffer> {
+  return readFile(path.join(process.cwd(), "src", "assets", "fonts", fileName));
+}
+
 function loadFonts(): Promise<Font[]> {
   fontsPromise ??= Promise.all([
     readFontFile(
@@ -107,14 +115,8 @@ function loadFonts(): Promise<Font[]> {
       "@fontsource/ibm-plex-sans",
       "ibm-plex-sans-latin-700-normal.woff"
     ),
-    readFontFile(
-      "@fontsource/jetbrains-mono",
-      "jetbrains-mono-latin-400-normal.woff"
-    ),
-    readFontFile(
-      "@fontsource/jetbrains-mono",
-      "jetbrains-mono-latin-700-normal.woff"
-    ),
+    readMonoFontFile("OpenMono-Regular.woff"),
+    readMonoFontFile("OpenMono-Bold.woff"),
   ]).then(([sans400, sans600, sans700, mono400, mono700]): Font[] => [
     { data: sans400, name: SANS_FONT, style: "normal", weight: 400 },
     { data: sans600, name: SANS_FONT, style: "normal", weight: 600 },
@@ -568,8 +570,9 @@ export function renderRegistryCard(
     chip: REGISTRY_CHIP,
     commandRow: buildKeyPathRow(firstEntry.hive, firstEntry.keyPath),
     description:
+      getRegistryInsight(artifact.slug)?.answer ||
       artifact.summary ||
-      `Where ${artifact.name} lives in the registry and how to parse it.`,
+      `Where ${artifact.name} lives in the registry and what it proves.`,
     eyebrow: REGISTRY_EYEBROW,
     footer: describeRegistryKeys(artifact),
     seed: `registry-${artifact.slug}`,
@@ -579,11 +582,13 @@ export function renderRegistryCard(
 }
 
 export function renderDefaultCard(): Promise<Uint8Array> {
-  const { totalTargets, distinctPathCount, sigmaRuleCount } = getSiteCounts();
+  const { totalTargets, registryCount, eventLogCount, sigmaRuleCount } =
+    getSiteCounts();
   const formatCount = (count: number) => count.toLocaleString("en-US");
   const stats: DefaultCardStat[] = [
     { label: "forensic artifacts", value: formatCount(totalTargets) },
-    { label: "paths on disk", value: formatCount(distinctPathCount) },
+    { label: "registry artifacts", value: formatCount(registryCount) },
+    { label: "event IDs", value: formatCount(eventLogCount) },
     { label: "Sigma rules", value: formatCount(sigmaRuleCount) },
   ];
   return renderCard((logoUri) => buildDefaultCard(stats, logoUri));
@@ -601,6 +606,7 @@ export function renderEventLogCard(event: EventLogEvent): Promise<Uint8Array> {
     chip: EVENTLOG_CHIP,
     commandRow: buildKeyPathRow(event.logFile, `Event ID ${event.eventId}`),
     description:
+      getEventLogInsight(event.slug)?.answer ||
       event.summary ||
       `${event.channelLabel} event ${event.eventId}: what it records, what each field means and how to find it.`,
     eyebrow: `${EVENTLOG_EYEBROW} · ${event.channelLabel}`,

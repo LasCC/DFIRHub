@@ -23,7 +23,7 @@ const { questions } = Astro.props;
         </h2>
         <p class="mt-4 max-w-sm text-muted-foreground">
           Evidence only matters when it answers something. Pick a question to
-          see which artifacts hold the answer.
+          see which files, registry keys and events hold the answer.
         </p>
       </div>
     </div>
@@ -38,13 +38,14 @@ const { questions } = Astro.props;
             </p>
           </div>
           <ul class="flex flex-wrap content-start gap-2">
-            {row.artifacts.map((artifact) => (
+            {row.links.map((link) => (
               <li>
                 <a
-                  href={`/artifact/${artifact.slug}`}
+                  href={link.href}
+                  title={link.kind}
                   class="inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                 >
-                  {artifact.name}
+                  {link.name}
                 </a>
               </li>
             ))}
