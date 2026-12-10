@@ -394,8 +394,10 @@ const externalLinkClass =
             <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
             {queries.map((query, queryIndex) => (
               <div class:list={[queryIndex > 0 && "border-t border-border"]}>
-                <p class="px-4 pt-3 pb-1 text-xs font-medium text-foreground">{query.label}</p>
-                {query.note && <p class="px-4 pb-2 text-xs text-muted-foreground">{query.note}</p>}
+                <div class="px-4 pt-3 pb-2">
+                  <p class="text-xs font-medium text-foreground">{query.label}</p>
+                  {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
+                </div>
                 <CodeBlock client:idle code={query.code} language={query.language} flush />
               </div>
             ))}

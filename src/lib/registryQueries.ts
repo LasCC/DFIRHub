@@ -127,35 +127,54 @@ const quotePowerShell = (value: string): string =>
 
 interface QueryTarget {
   path: string;
-  valueName?: string;
+  /** Value names to read. Empty means the whole key. */
+  valueNames: string[];
   recursive: boolean;
 }
 
-/** One target per distinct path and value, so no command repeats. */
+/**
+ * One target per key, with all its values, so a key with four values gives
+ * one command and not four.
+ */
 function collectTargets(
   entries: RegistryEntry[],
   toPath: (entry: RegistryEntry) => string | undefined
 ): QueryTarget[] {
-  const targets = new Map<string, QueryTarget>();
+  const targets = new Map<string, QueryTarget & { wholeKey: boolean }>();
   for (const entry of entries) {
     const path = toPath(entry);
     if (!path) {
       continue;
     }
     const recursive = entry.recursive || WILDCARD_SEGMENT.test(path);
-    const key = `${path}|${entry.valueName ?? ""}|${recursive}`;
-    if (!targets.has(key)) {
-      targets.set(key, { path, recursive, valueName: entry.valueName });
+    const key = `${path}|${recursive}`;
+    const target = targets.get(key) ?? {
+      path,
+      recursive,
+      valueNames: [],
+      wholeKey: false,
+    };
+    if (!entry.valueName) {
+      target.wholeKey = true;
+    } else if (!target.valueNames.includes(entry.valueName)) {
+      target.valueNames.push(entry.valueName);
     }
+    targets.set(key, target);
   }
-  return [...targets.values()].slice(0, MAX_PATHS);
+  return [...targets.values()]
+    .map(({ wholeKey, ...target }) => ({
+      ...target,
+      valueNames: wholeKey ? [] : target.valueNames,
+    }))
+    .slice(0, MAX_PATHS);
 }
 
 function regQueryLine(target: QueryTarget): string {
   const path = target.recursive ? withoutWildcards(target.path) : target.path;
   const parts = [`reg query "${path}"`];
-  if (target.valueName) {
-    parts.push(`/v "${target.valueName}"`);
+  // reg query takes one /v. For several values, list the whole key.
+  if (target.valueNames.length === 1) {
+    parts.push(`/v "${target.valueNames[0]}"`);
   }
   if (target.recursive) {
     parts.push("/s");
@@ -174,9 +193,10 @@ function toPowerShellPath(path: string): string {
 function powerShellLine(target: QueryTarget): string {
   // The registry provider accepts wildcards in -Path.
   const path = quotePowerShell(toPowerShellPath(target.path));
-  const name = target.valueName
-    ? ` -Name ${quotePowerShell(target.valueName)}`
-    : "";
+  const name =
+    target.valueNames.length > 0
+      ? ` -Name ${target.valueNames.map(quotePowerShell).join(", ")}`
+      : "";
   if (target.recursive) {
     return `Get-ChildItem -Path ${path} -Recurse | Get-ItemProperty${name} -ErrorAction SilentlyContinue`;
   }

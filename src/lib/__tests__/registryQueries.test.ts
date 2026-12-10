@@ -39,7 +39,7 @@ describe("buildRegistryQueries", () => {
 
   it("uses CurrentControlSet live and ControlSet001 offline", () => {
     expect(codeFor("wdigest", "reg query on a live system")).toContain(
-      String.raw`"HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest" /v "UseLogonCredential"`
+      String.raw`"HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"`
     );
     expect(codeFor("wdigest", "Collected hive file")).toContain(
       String.raw`"HKLM\DFIR_SYSTEM\ControlSet001\Control\SecurityProviders\WDigest"`
@@ -74,5 +74,18 @@ describe("buildRegistryQueries", () => {
     expect(getRegeditPaths(findArtifact("stored-identities"))).toEqual([
       String.raw`HKEY_USERS\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities`,
     ]);
+  });
+});
+
+describe("buildRegistryQueries grouping", () => {
+  it("reads several values of one key with one command", () => {
+    expect(
+      codeFor("controlset-configuration", "reg query on a live system")
+    ).toBe(String.raw`reg query "HKLM\SYSTEM\Select"`);
+    expect(
+      codeFor("controlset-configuration", "PowerShell on a live system")
+    ).toBe(
+      String.raw`Get-ItemProperty -Path 'HKLM:\SYSTEM\Select' -Name 'Current', 'Default', 'Failed', 'LastKnownGood'`
+    );
   });
 });
