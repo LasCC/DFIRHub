@@ -1,4 +1,4 @@
-import { ArrowRight, Columns, Zap } from "lucide-react";
+import { ArrowRight, Check, Columns, Search, Zap } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
+import { useIsMac } from "@/hooks/useIsMac";
 import {
   trackConverterBackendChanged,
   trackConverterConvert,
@@ -127,6 +128,10 @@ export function ConverterLayout() {
   const [initError, setInitError] = useState<string | null>(null);
   const [autoConvert, setAutoConvert] = useState(initial.autoConvert);
   const [shareCopied, triggerShareCopied] = useCopyFeedback();
+  const isMac = useIsMac();
+  // A manual convert often gives the same query (auto-convert already ran),
+  // so confirm it ran; else the button looks dead and users click it again.
+  const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [filterYml, setFilterYml] = useState(initial.filterYml);
   const [correlationMethod, setCorrelationMethod] = useState(
@@ -265,10 +270,10 @@ export function ConverterLayout() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleConvert = useCallback(async () => {
+  const handleConvert = useCallback(async (): Promise<boolean> => {
     const converter = converterRef.current;
     if (!(converter?.isReady() && isSigmaInput)) {
-      return;
+      return false;
     }
 
     setIsConverting(true);
@@ -296,7 +301,7 @@ export function ConverterLayout() {
         advancedOpts
       );
       if (!mountedRef.current) {
-        return;
+        return false;
       }
       setMultiResults(results);
     } else {
@@ -308,12 +313,13 @@ export function ConverterLayout() {
         advancedOpts
       );
       if (!mountedRef.current) {
-        return;
+        return false;
       }
       setResult(res);
     }
 
     setIsConverting(false);
+    return true;
   }, [
     rule,
     isSigmaInput,
@@ -411,8 +417,15 @@ export function ConverterLayout() {
     }));
   }, []);
 
+  const handleManualConvert = useCallback(async () => {
+    const converted = await handleConvert();
+    if (converted && mountedRef.current) {
+      triggerJustConverted();
+    }
+  }, [handleConvert, triggerJustConverted]);
+
   const handleMobileConvert = useCallback(async () => {
-    await handleConvert();
+    await handleManualConvert();
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
@@ -420,7 +433,7 @@ export function ConverterLayout() {
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [handleConvert]);
+  }, [handleManualConvert]);
 
   const handleLoadFirstExample = useCallback(() => {
     setRule(sigmaExamples[0].yaml);
@@ -473,8 +486,24 @@ export function ConverterLayout() {
     : (backendConfig?.name ?? selectedBackend);
   const canConvert = isReady && !isConverting && isSigmaInput;
   const convertLabel = isReady ? "Convert" : "Loading engine…";
+  let convertButtonContent = (
+    <>
+      {convertLabel}
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+    </>
+  );
+  if (isConverting) {
+    convertButtonContent = <>Converting…</>;
+  } else if (justConverted) {
+    convertButtonContent = (
+      <>
+        Converted
+        <Check aria-hidden="true" className="h-3.5 w-3.5" />
+      </>
+    );
+  }
   const convertTitle = isSigmaInput
-    ? `Convert the Sigma rule to ${targetName} (⌘↵)`
+    ? `Convert the Sigma rule to ${targetName} (${isMac ? "⌘↵" : "Ctrl+Enter"})`
     : "Paste a Sigma rule (YAML) to convert it";
 
   // Gather all successful conversions for export
@@ -534,14 +563,11 @@ export function ConverterLayout() {
             <button
               className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
               disabled={!canConvert}
-              onClick={handleConvert}
+              onClick={handleManualConvert}
               title={convertTitle}
               type="button"
             >
-              {isConverting ? "Converting…" : convertLabel}
-              {!isConverting && (
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
+              {convertButtonContent}
             </button>
             <MoreActionsMenu
               canExport={exportConversions.size > 0}
@@ -568,10 +594,20 @@ export function ConverterLayout() {
         toolbar={
           <>
             <div className="flex w-full flex-wrap items-center gap-2">
-              <RuleImportMenu
-                onExampleSelect={handleExampleSelect}
-                onSearchSigma={() => setShowSigmaSearch(true)}
-              />
+              <button
+                className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-foreground text-sm transition-colors hover:bg-primary/15 active:scale-[0.98]"
+                onClick={() => setShowSigmaSearch(true)}
+                title={`Search the SigmaHQ rule repository (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
+                type="button"
+              >
+                <Search
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 text-primary"
+                />
+                Search SigmaHQ rules
+              </button>
+
+              <RuleImportMenu onExampleSelect={handleExampleSelect} />
 
               <div
                 aria-hidden="true"
@@ -640,10 +676,7 @@ export function ConverterLayout() {
                 title={convertTitle}
                 type="button"
               >
-                {isConverting ? "Converting…" : convertLabel}
-                {!isConverting && (
-                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                )}
+                {convertButtonContent}
               </button>
               <MoreActionsMenu
                 autoConvert={autoConvert}
@@ -689,7 +722,7 @@ export function ConverterLayout() {
                 engineDiagnostics={engineDiagnostics}
                 lineToReveal={lineToReveal}
                 onChange={setRule}
-                onConvert={handleConvert}
+                onConvert={handleManualConvert}
                 value={rule}
               />
             </Suspense>

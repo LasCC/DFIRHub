@@ -34,6 +34,17 @@
       "unvendored_tests": false,
       "version": "3.4.7"
     },
+    "defusedxml": {
+      "name": "defusedxml",
+      "version": "0.7.1",
+      "file_name": "defusedxml-0.7.1-py2.py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61",
+      "imports": [
+        "defusedxml"
+      ],
+      "depends": []
+    },
     "diskcache": {
       "depends": [],
       "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/diskcache-5.6.3-py3-none-any.whl",
@@ -154,6 +165,17 @@
         "pysigma"
       ]
     },
+    "pysigma-backend-cortexxdr": {
+      "name": "pysigma-backend-cortexxdr",
+      "version": "0.1.6",
+      "file_name": "pysigma_backend_cortexxdr-0.1.6-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "ef40fab75f07ff95abe5b70a816e6977a90169e41442912a8700ad2f20e95cde",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
     "pysigma-backend-crowdstrike": {
       "name": "pysigma-backend-crowdstrike",
       "version": "3.0.0",
@@ -189,30 +211,6 @@
         "pysigma"
       ]
     },
-    "pysigma-backend-loki": {
-      "name": "pySigma-backend-loki",
-      "version": "0.13.0",
-      "file_name": "pysigma_backend_loki-0.13.0-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "96eed1443d4f3cf8b4457af58f82c13e26facf21b60d6f3c985fffd3bceecc2e",
-      "imports": [],
-      "depends": [
-        "pysigma"
-      ]
-    },
-    "pysigma-backend-netwitness": {
-      "name": "pySigma-backend-netwitness",
-      "version": "0.3.0",
-      "file_name": "pysigma_backend_netwitness-0.3.0-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "8654cb63a40f55ba0f6a14923a67102f7110b68a6c8d0ca6cb2ed8684d7e6ca7",
-      "imports": [
-        "sigma"
-      ],
-      "depends": [
-        "pysigma"
-      ]
-    },
     "pysigma-backend-opensearch": {
       "name": "pySigma-backend-opensearch",
       "version": "2.0.3",
@@ -223,17 +221,6 @@
       "depends": [
         "pysigma",
         "pysigma-backend-elasticsearch"
-      ]
-    },
-    "pysigma-backend-quickwit": {
-      "name": "pySigma-backend-quickwit",
-      "version": "0.1.4",
-      "file_name": "pysigma_backend_quickwit-0.1.4-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "d978339384fb77e9f01b6c74348f618b8819328ccca4a4fae7cc3dd0395f1c00",
-      "imports": [],
-      "depends": [
-        "pysigma"
       ]
     },
     "pysigma-backend-secops": {
@@ -270,15 +257,17 @@
         "pysigma"
       ]
     },
-    "pysigma-backend-sqlite": {
-      "name": "pySigma-backend-sqlite",
-      "version": "1.2.4",
-      "file_name": "pysigma_backend_sqlite-1.2.4-py3-none-any.whl",
+    "pysigma-backend-sumologic": {
+      "name": "pysigma-backend-sumologic",
+      "version": "0.2.5",
+      "file_name": "pysigma_backend_sumologic-0.2.5-py3-none-any.whl",
       "install_dir": "site",
-      "sha256": "30fcebe9c114872725bced20c7aaa2deffd9e43c29e893c4176d6dd5c348d61a",
+      "sha256": "2b9f888c58371f7f3f22af569dcc5d1c8aa07525cb8755ec53f23fe3fd25e6ef",
       "imports": [],
       "depends": [
-        "pysigma"
+        "defusedxml",
+        "pysigma",
+        "pyyaml"
       ]
     },
     "pysigma-pipeline-sysmon": {

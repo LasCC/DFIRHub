@@ -1,12 +1,28 @@
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { useState } from "react";
 
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { trackConverterBackendRequest } from "@/lib/analytics";
 import { getBackend, getBackendsByCategory } from "@/lib/sigma/backends";
 import type { BackendConfig } from "@/lib/sigma/types";
+import { GITHUB_URL } from "@/lib/site";
+
+const BACKEND_REQUEST_URL = `${GITHUB_URL}/issues/new?${new URLSearchParams({
+  title: "Converter: add the <name> backend",
+  labels: "enhancement",
+  body: [
+    "**SIEM or EDR:** ",
+    "**Query language:** (for example AQL, XQL, LEQL)",
+    "**pySigma backend, if you know one:** https://github.com/SigmaHQ/pySigma-plugin-directory",
+    "",
+    "**What do you use it for?**",
+    "",
+  ].join("\n"),
+})}`;
 
 interface TargetSelectorProps {
   selected: string;
@@ -47,7 +63,7 @@ function BackendButton({
               : "border-overlay/20"
           }`}
         >
-          {isSelected && "\u2713"}
+          {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
         </span>
       )}
       <span className="font-medium">{backend.name}</span>
@@ -104,7 +120,7 @@ export function TargetSelector({
 }: TargetSelectorProps) {
   const siemBackends = getBackendsByCategory("siem");
   const edrBackends = getBackendsByCategory("edr");
-  const otherBackends = getBackendsByCategory("other");
+  const [open, setOpen] = useState(false);
 
   const handleClick = (backendId: string) => {
     if (multiSelect && onMultiSelect) {
@@ -114,6 +130,8 @@ export function TargetSelector({
       onMultiSelect(newSelection);
     } else {
       onSelect(backendId);
+      // One target: the choice is made, so close like a select does.
+      setOpen(false);
     }
   };
 
@@ -125,7 +143,7 @@ export function TargetSelector({
     : (getBackend(selected)?.name ?? selected);
 
   return (
-    <Popover>
+    <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
         <button
           aria-label={`Convert to: ${triggerLabel}`}
@@ -156,13 +174,18 @@ export function TargetSelector({
           multiSelect={multiSelect}
           onSelect={handleClick}
         />
-        <BackendGroup
-          backends={otherBackends}
-          isSelected={isSelected}
-          label="Other"
-          multiSelect={multiSelect}
-          onSelect={handleClick}
-        />
+        <div className="border-border border-t pt-3">
+          <a
+            className="inline-flex items-center gap-1.5 text-muted-foreground text-xs transition-colors hover:text-primary"
+            href={BACKEND_REQUEST_URL}
+            onClick={trackConverterBackendRequest}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Need another SIEM or EDR? Request it on GitHub
+            <ExternalLink aria-hidden="true" className="h-3 w-3" />
+          </a>
+        </div>
       </PopoverContent>
     </Popover>
   );

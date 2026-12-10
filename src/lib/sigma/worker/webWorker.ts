@@ -35,7 +35,10 @@ interface PyodideInterface {
 }
 
 let pyodide: PyodideInterface | null = null;
-const installedBackends = new Set<string>();
+// One promise per package: a backend change can start two converts at once
+// (picker plus auto-convert), and both must wait for the same install and
+// plugin discovery. Else the second converts against the old backend list.
+const backendInstalls = new Map<string, Promise<void>>();
 let sigmahqValidatorsPromise: Promise<void> | null = null;
 
 const SIGMAHQ_VALIDATOR_DATA_MODULES = {
@@ -124,8 +127,8 @@ function ensureSigmahqValidators(): Promise<void> {
   return sigmahqValidatorsPromise;
 }
 
-async function installBackendPackage(packageName: string): Promise<void> {
-  if (!pyodide || installedBackends.has(packageName)) {
+async function loadBackendPackage(packageName: string): Promise<void> {
+  if (!pyodide) {
     return;
   }
 
@@ -138,8 +141,18 @@ async function installBackendPackage(packageName: string): Promise<void> {
   await pyodide.loadPackage(lockPackageName, {
     messageCallback: ignoreMessage,
   });
-  installedBackends.add(packageName);
   await pyodide.runPythonAsync("refresh_plugins()");
+}
+
+function installBackendPackage(packageName: string): Promise<void> {
+  let install = backendInstalls.get(packageName);
+  if (!install) {
+    install = loadBackendPackage(packageName);
+    backendInstalls.set(packageName, install);
+    // Let a failed install run again on the next convert.
+    install.catch(() => backendInstalls.delete(packageName));
+  }
+  return install;
 }
 
 const CONVERT_PYTHON = `

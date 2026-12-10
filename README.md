@@ -14,7 +14,7 @@ The registry section lists Windows registry artifacts from the `DFIRBatch.reb` b
 
 The event log section lists Windows event IDs from the EvtxECmd maps in Eric Zimmerman's evtx repository. Each page, at `/eventlogs/<channel>/<id>`, shows the fields EvtxECmd extracts, value lookups, a sample event, the reference links from the map, and the EvtxECmd or KAPE command that parses the log. When several logs use the same ID, `/eventlogs/<id>` lists them; otherwise it redirects to the only one.
 
-The converter turns a Sigma rule into one of 17 backends, including Splunk, Elastic, KQL, Loki, and CrowdStrike. It runs pySigma in the browser through Pyodide. You can also search the SigmaHQ repository and import a rule from the results.
+The converter turns a Sigma rule into one of 12 backends, including Splunk, Elastic, KQL, CrowdStrike, and Cortex XDR. It runs pySigma in the browser through Pyodide. You can also search the SigmaHQ repository and import a rule from the results.
 
 The site is dark by default. The header switch also offers a light theme and an auto setting that follows your browser. Every artifact page has its own social preview image, rendered at build time.
 

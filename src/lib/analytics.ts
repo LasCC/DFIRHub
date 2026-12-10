@@ -57,6 +57,10 @@ export function trackConverterBackendChanged(backend: string) {
   capture("converter_backend_changed", { backend });
 }
 
+export function trackConverterBackendRequest() {
+  capture("converter_backend_request");
+}
+
 export function trackConverterExport(format: string, backendCount: number) {
   capture("converter_export", { format, backend_count: backendCount });
 }

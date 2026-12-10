@@ -51,12 +51,15 @@ const PINNED_REQUIREMENTS = [
   "pyyaml>=6.0.3",
   "pySigma==1.3.3",
   "pyparsing>=3.2.5,<3.3",
-  "pySigma-pipeline-windows",
-  "pySigma-pipeline-sysmon",
-  "pySigma-validators-sigmahq",
+  // Newer releases of these need pySigma 2.x. Many backends (CrowdStrike,
+  // Kusto, SentinelOne, Cortex XDR, ...) still need 1.x, so hold them on the
+  // last 1.x-compatible release. micropip does not backtrack to find these.
+  "pySigma-pipeline-windows==2.0.1",
+  "pySigma-pipeline-sysmon==2.0.0",
+  "pySigma-validators-sigmahq==0.21.0",
   "pySigma-backend-elasticsearch==2.1.0",
-  "pySigma-backend-loki==0.13.0",
-  "pySigma-backend-sqlite==1.2.4",
+  "pySigma-backend-opensearch==2.0.3",
+  "pySigma-backend-splunk==2.1.0",
 ];
 
 const TYPING_ONLY_PACKAGE = /^types-|-stubs$/u;
