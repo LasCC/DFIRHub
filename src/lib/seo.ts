@@ -8,6 +8,7 @@ import type { EventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
 import type { RegistryArtifact } from "./registry";
+import { getRegistryInsight } from "./registryInsights";
 
 export { GITHUB_URL, LOGO_URL, SITE_NAME, SITE_URL } from "./site";
 import { SITE_NAME, SITE_URL } from "./site";
@@ -236,14 +237,14 @@ export function buildRegistryDescription(artifact: RegistryArtifact): string {
   const keyLabel = `${keyCount} ${keyCount === 1 ? "key" : "keys"}`;
   const hiveLabel = `${artifact.hives.join(", ")} ${artifact.hives.length === 1 ? "hive" : "hives"}`;
   const contexts = [
-    `Windows registry artifact: ${keyLabel} in the ${hiveLabel} and the RECmd command to parse them.`,
-    `${keyLabel} in the ${hiveLabel}, with the RECmd command to parse them.`,
-    `${keyLabel} in the ${hiveLabel}, parsed with RECmd.`,
+    `Windows registry artifact: ${keyLabel} in the ${hiveLabel}, what to check and how to read them with reg query.`,
+    `${keyLabel} in the ${hiveLabel}, with reg query and PowerShell to read them.`,
+    `${keyLabel} in the ${hiveLabel}.`,
   ];
-  const summary = collapseWhitespace(artifact.summary).replace(
-    TRAILING_PUNCTUATION_PATTERN,
-    ""
-  );
+  // Prefer the analyst summary over the batch file text ("Displays ...").
+  const summary = collapseWhitespace(
+    getRegistryInsight(artifact.slug)?.answer ?? artifact.summary
+  ).replace(TRAILING_PUNCTUATION_PATTERN, "");
 
   if (!summary) {
     return truncateAtWord(
@@ -253,10 +254,13 @@ export function buildRegistryDescription(artifact: RegistryArtifact): string {
   }
 
   const [firstSentence] = summary.split(SENTENCE_BREAK_PATTERN);
-  const leads = [summary, firstSentence].map(
-    (text) =>
-      `${artifact.name}: ${text.replace(TRAILING_PUNCTUATION_PATTERN, "")}`
-  );
+  const leads = [summary, firstSentence].map((text) => {
+    const sentence = text.replace(TRAILING_PUNCTUATION_PATTERN, "");
+    // "UserAssist: UserAssist shows ..." reads badly; keep one name.
+    return sentence.startsWith(artifact.name)
+      ? sentence
+      : `${artifact.name}: ${sentence}`;
+  });
   const fitsWith = (lead: string, context: string) =>
     lead.length + context.length + 2 <= MAX_DESCRIPTION_LENGTH;
   const fittingLead = leads.find((lead) =>

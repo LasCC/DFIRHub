@@ -1,12 +1,19 @@
 ---
 import { parseReferenceLink } from "../../lib/referenceLinks";
-import { ArrowUpRight, Database, KeyRound, Tag } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Database, Info, KeyRound, Tag } from "lucide-react";
 import Footer from "../../components/layout/Footer.astro";
 import { Header } from "../../components/layout/Header";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import Panel from "../../components/ui/Panel.astro";
 import { isThinRegistryArtifact } from "../../lib/registry";
 import Layout from "../../layouts/Layout.astro";
+import { getRegistryInsight } from "../../lib/registryInsights";
+import {
+  buildRegistryQueries,
+  getHiveInfo,
+  getRegeditPaths,
+  toLivePath,
+} from "../../lib/registryQueries";
 import { loadAllTargets } from "../../lib/kapefiles";
 import {
   getKapeTargetSlugForHive,
@@ -62,10 +69,27 @@ const collectTargets = [
   .map((slug) => kapeTargets.get(slug))
   .filter((target) => target !== undefined);
 
-const relatedArtifacts = loadRegistryArtifacts()
+const allArtifacts = loadRegistryArtifacts();
+const artifactsBySlug = new Map(allArtifacts.map((candidate) => [candidate.slug, candidate]));
+const insight = getRegistryInsight(artifact.slug);
+// The batch file describes what RECmd shows ("Displays ..."). Lead with what
+// the artifact tells an investigator when we have it.
+const lede = insight?.answer ?? summary;
+const insightArtifacts = (insight?.related ?? [])
+  .map((slug) => artifactsBySlug.get(slug))
+  .filter((candidate) => candidate !== undefined);
+const insightSlugs = new Set(insightArtifacts.map((candidate) => candidate.slug));
+
+const queries = buildRegistryQueries(artifact);
+const regeditPaths = getRegeditPaths(artifact);
+const hiveFiles = artifact.hives.map((hive) => getHiveInfo(hive));
+
+const relatedArtifacts = allArtifacts
   .filter(
     (candidate) =>
-      candidate.category === artifact.category && candidate.slug !== artifact.slug
+      candidate.category === artifact.category &&
+      candidate.slug !== artifact.slug &&
+      !insightSlugs.has(candidate.slug)
   )
   .slice(0, MAX_RELATED_ARTIFACTS);
 
@@ -200,7 +224,7 @@ const externalLinkClass =
           </span>
           {artifact.name}
         </h1>
-        {summary && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{summary}</p>}
+        {lede && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{lede}</p>}
         <ul data-pagefind-ignore class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
           <li class="inline-flex items-center gap-1.5">
             <Tag aria-hidden="true" className="h-4 w-4" />
@@ -212,9 +236,12 @@ const externalLinkClass =
           </li>
           <li class="inline-flex flex-wrap items-center gap-1.5">
             <Database aria-hidden="true" className="h-4 w-4" />
-            {artifact.hives.map((hive) => (
-              <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                {hive}
+            {hiveFiles.map((hiveInfo) => (
+              <code
+                class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                title={hiveInfo.file}
+              >
+                {hiveInfo.fileName}
               </code>
             ))}
           </li>
@@ -223,31 +250,63 @@ const externalLinkClass =
 
       <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
         <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
-          <Panel headingId="keys-heading">
-            <Fragment slot="title">Registry keys</Fragment>
-            <Fragment slot="subtitle">
-              {`${keyLabel} that RECmd reads for this artifact`}
-            </Fragment>
-            <ul class="divide-y divide-border">
-              {artifact.entries.map((entry) => (
-                <li class="flex flex-col gap-1.5 px-4 py-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                      {entry.hive}
-                    </code>
-                    {entry.valueName && (
-                      <span class="font-mono text-xs text-primary">{entry.valueName}</span>
-                    )}
-                    {entry.recursive && (
-                      <span class="text-xs text-muted-foreground">recursive</span>
-                    )}
+          {insight && (
+            <Panel headingId="insight-heading">
+              <Fragment slot="title">What it tells you</Fragment>
+              <Fragment slot="subtitle">Investigation value and what to check</Fragment>
+              <div class="space-y-5 p-5 text-sm leading-relaxed">
+                {insight.attackerUse && (
+                  <div class="flex gap-3 rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-muted-foreground">
+                    <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <div>
+                      <h3 class="mb-1 font-medium text-foreground">How attacker activity shows up</h3>
+                      <p>{insight.attackerUse}</p>
+                    </div>
                   </div>
-                  <code class="font-mono text-sm break-all text-foreground">{entry.keyPath}</code>
-                  {entry.comment && (
-                    <p class="text-sm text-muted-foreground">{entry.comment}</p>
-                  )}
-                </li>
-              ))}
+                )}
+                <div>
+                  <h3 class="mb-2 font-medium text-foreground">What to check</h3>
+                  <ul class="list-disc space-y-1.5 pl-5 text-muted-foreground marker:text-primary">
+                    {insight.check.map((item) => <li>{item}</li>)}
+                  </ul>
+                </div>
+                {insight.caveats && (
+                  <div>
+                    <h3 class="mb-1 font-medium text-foreground">Limits</h3>
+                    <p class="text-muted-foreground">{insight.caveats}</p>
+                  </div>
+                )}
+              </div>
+            </Panel>
+          )}
+
+          <Panel headingId="keys-heading">
+            <Fragment slot="title">Keys and values</Fragment>
+            <Fragment slot="subtitle">Where the evidence is in the registry</Fragment>
+            <ul class="divide-y divide-border">
+              {artifact.entries.map((entry) => {
+                const livePath = toLivePath(entry);
+                const hiveInfo = getHiveInfo(entry.hive);
+                return (
+                  <li class="flex flex-col gap-1.5 px-4 py-3">
+                    <code class="font-mono text-sm break-all text-foreground">
+                      {livePath ?? entry.keyPath}
+                    </code>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      {entry.valueName && (
+                        <span class="font-mono text-primary">{entry.valueName}</span>
+                      )}
+                      <span class="text-muted-foreground">
+                        {`In ${hiveInfo.fileName}`}
+                        {entry.recursive && " · includes subkeys"}
+                      </span>
+                    </div>
+                    {entry.comment && (
+                      <p class="text-sm text-muted-foreground">{entry.comment}</p>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </Panel>
 
@@ -286,33 +345,117 @@ const externalLinkClass =
               </ul>
             </Panel>
           )}
+
+          <details class="group panel" data-pagefind-ignore>
+            <summary class="panel-header cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+              <div class="min-w-0">
+                <h2 class="panel-title">RECmd batch file</h2>
+                <p class="panel-subtitle">
+                  For RECmd and KAPE users: how {REGISTRY_BATCH_FILE} reads this artifact
+                </p>
+              </div>
+              <ChevronDown
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div class="panel-card">
+              <ul class="divide-y divide-border">
+                {artifact.entries.map((entry) => (
+                  <li class="flex flex-col gap-1 px-4 py-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                        {entry.hive}
+                      </code>
+                      {entry.valueName && (
+                        <span class="font-mono text-xs text-primary">{entry.valueName}</span>
+                      )}
+                      {entry.recursive && <span class="text-xs text-muted-foreground">recursive</span>}
+                    </div>
+                    <code class="font-mono text-sm break-all text-foreground">{entry.keyPath}</code>
+                  </li>
+                ))}
+              </ul>
+              <p class="border-t border-border px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">RECmd</p>
+              <CodeBlock client:idle code={recmdCommand} language="powershell" flush />
+              <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
+              <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+            </div>
+          </details>
         </div>
 
         <aside
           data-pagefind-ignore
-          aria-label="Parse and related information"
+          aria-label="Queries and related artifacts"
           class="flex min-w-0 flex-col gap-8 lg:col-span-5"
         >
-          <Panel headingId="parse-heading">
-            <Fragment slot="title">Parse it</Fragment>
-            <Fragment slot="subtitle">
-              Run the {REGISTRY_BATCH_FILE} batch file on collected hives
-            </Fragment>
-            <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">RECmd</p>
-            <CodeBlock client:idle code={recmdCommand} language="powershell" flush />
-            <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
-            <CodeBlock client:idle code={kapeCommand} language="powershell" flush />
+          <Panel headingId="query-heading">
+            <Fragment slot="title">Look at it</Fragment>
+            <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
+            {queries.map((query, queryIndex) => (
+              <div class:list={[queryIndex > 0 && "border-t border-border"]}>
+                <div class="px-4 pt-3 pb-2">
+                  <p class="text-xs font-medium text-foreground">{query.label}</p>
+                  {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
+                </div>
+                <CodeBlock client:idle code={query.code} language={query.language} flush />
+              </div>
+            ))}
+            {regeditPaths.length > 0 && (
+              <div class="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                <p class="mb-1 font-medium text-foreground">Regedit</p>
+                <p class="mb-2">Paste the path in the address bar:</p>
+                <ul class="mb-2 space-y-1">
+                  {regeditPaths.map((path) => (
+                    <li><code class="font-mono break-all text-foreground">{path}</code></li>
+                  ))}
+                </ul>
+                <p>
+                  To see when a key last changed, select it and use File &gt; Export with Save as
+                  type Text Files. The text file shows the Last Write Time of each key.
+                </p>
+              </div>
+            )}
           </Panel>
 
-          {collectTargets.length > 0 && (
-            <Panel headingId="collect-heading">
-              <Fragment slot="title">Collect the hives</Fragment>
-              <Fragment slot="subtitle">KAPE targets that copy these hives</Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
+          <Panel headingId="collect-heading">
+            <Fragment slot="title">Collect the hives</Fragment>
+            <Fragment slot="subtitle">
+              {hiveFiles.length === 1 ? "The hive file on disk" : "The hive files on disk"}
+            </Fragment>
+            <ul class="divide-y divide-border">
+              {hiveFiles.map((hiveInfo) => (
+                <li class="flex flex-col gap-1 px-4 py-2.5">
+                  <code class="font-mono text-xs break-all text-foreground">{hiveInfo.file}</code>
+                  {hiveInfo.note && <p class="text-xs text-muted-foreground">{hiveInfo.note}</p>}
+                </li>
+              ))}
+            </ul>
+            <p class="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              Copy the .LOG1 and .LOG2 files next to each hive too. They hold changes not yet written to it.
+            </p>
+            {collectTargets.length > 0 && (
+              <ul class="flex flex-wrap gap-2 px-3 pb-3">
                 {collectTargets.map((target) => (
                   <li>
                     <a href={`/artifact/${target.slug}`} class={chipLinkClass}>
                       {target.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          {insightArtifacts.length > 0 && (
+            <Panel headingId="investigate-with-heading">
+              <Fragment slot="title">Investigate with</Fragment>
+              <Fragment slot="subtitle">Artifacts to correlate with {artifact.name}</Fragment>
+              <ul class="flex flex-wrap gap-2 p-3">
+                {insightArtifacts.map((related) => (
+                  <li>
+                    <a href={`/registry/${related.slug}`} class={chipLinkClass}>
+                      {related.name}
                     </a>
                   </li>
                 ))}

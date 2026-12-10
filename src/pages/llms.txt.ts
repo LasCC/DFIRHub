@@ -44,7 +44,7 @@ const TOOLS = [
   },
   {
     description:
-      "Registry keys from the RECmd DFIRBatch, with the plugins that parse them.",
+      "Windows registry artifacts with what each one proves, the key paths, and reg query and PowerShell to read them.",
     name: "Registry artifacts",
     path: "/registry",
   },
