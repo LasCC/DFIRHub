@@ -58,11 +58,8 @@ const PINNED_REQUIREMENTS = [
   "pySigma-pipeline-sysmon==2.0.0",
   "pySigma-validators-sigmahq==0.21.0",
   "pySigma-backend-elasticsearch==2.1.0",
-  "pySigma-backend-loki==0.13.0",
   "pySigma-backend-opensearch==2.0.3",
-  "pySigma-backend-quickwit==0.1.4",
   "pySigma-backend-splunk==2.1.0",
-  "pySigma-backend-sqlite==1.2.4",
 ];
 
 const TYPING_ONLY_PACKAGE = /^types-|-stubs$/u;

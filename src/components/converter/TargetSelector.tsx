@@ -120,7 +120,6 @@ export function TargetSelector({
 }: TargetSelectorProps) {
   const siemBackends = getBackendsByCategory("siem");
   const edrBackends = getBackendsByCategory("edr");
-  const otherBackends = getBackendsByCategory("other");
   const [open, setOpen] = useState(false);
 
   const handleClick = (backendId: string) => {
@@ -172,13 +171,6 @@ export function TargetSelector({
           backends={edrBackends}
           isSelected={isSelected}
           label="EDR"
-          multiSelect={multiSelect}
-          onSelect={handleClick}
-        />
-        <BackendGroup
-          backends={otherBackends}
-          isSelected={isSelected}
-          label="Other"
           multiSelect={multiSelect}
           onSelect={handleClick}
         />

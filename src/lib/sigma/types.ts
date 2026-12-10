@@ -25,7 +25,7 @@ export interface RuleCheck {
 export interface BackendConfig {
   id: string;
   name: string;
-  category: "siem" | "edr" | "other";
+  category: "siem" | "edr";
   package: string;
   backendClass: string;
   language: string;

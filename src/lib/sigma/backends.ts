@@ -50,14 +50,6 @@ const allBackends: BackendConfig[] = [
     language: "kql",
   },
   {
-    id: "loki",
-    name: "Grafana Loki",
-    category: "siem",
-    package: "pySigma-backend-loki",
-    backendClass: "LogQLBackend",
-    language: "logql",
-  },
-  {
     id: "opensearch_lucene",
     name: "OpenSearch",
     category: "siem",
@@ -66,37 +58,12 @@ const allBackends: BackendConfig[] = [
     language: "lucene",
   },
   {
-    id: "datadog",
-    name: "Datadog",
-    category: "siem",
-    package: "pySigma-backend-datadog",
-    backendClass: "DatadogBackend",
-    language: "datadog",
-    waitingForPysigmaRelease: true,
-  },
-  {
     id: "secops",
     name: "Google SecOps",
     category: "siem",
     package: "pySigma-backend-secops",
     backendClass: "SecOpsBackend",
     language: "yara-l",
-  },
-  {
-    id: "quickwit",
-    name: "Quickwit",
-    category: "siem",
-    package: "pySigma-backend-quickwit",
-    backendClass: "QuickwitBackend",
-    language: "quickwit",
-  },
-  {
-    id: "net_witness",
-    name: "NetWitness",
-    category: "siem",
-    package: "pySigma-backend-netwitness",
-    backendClass: "NetwitnessBackend",
-    language: "netwitness",
   },
   {
     id: "sumologic_cse",
@@ -139,33 +106,6 @@ const allBackends: BackendConfig[] = [
     backendClass: "SentinelOnePQBackend",
     language: "sentinelone",
   },
-  {
-    id: "uberagent",
-    name: "uberAgent",
-    category: "edr",
-    package: "pySigma-backend-uberagent",
-    backendClass: "uberagent",
-    language: "uaql",
-    waitingForPysigmaRelease: true,
-  },
-  // Other
-  {
-    id: "sqlite",
-    name: "SQLite",
-    category: "other",
-    package: "pySigma-backend-sqlite",
-    backendClass: "sqliteBackend",
-    language: "sql",
-  },
-  {
-    id: "surreal_ql",
-    name: "SurrealQL",
-    category: "other",
-    package: "pySigma-backend-surrealql",
-    backendClass: "SurrealQLBackend",
-    language: "surrealql",
-    waitingForPysigmaRelease: true,
-  },
 ];
 
 export const backends = allBackends.filter(
@@ -199,20 +139,13 @@ export function getFileExtension(backendId: string): string {
     lucene: "json",
     eql: "eql",
     kusto: "kql",
-    loki: "logql",
     opensearch_lucene: "json",
-    datadog: "txt",
     secops: "yaral",
-    quickwit: "txt",
-    net_witness: "txt",
     log_scale: "txt",
     sumologic_cse: "json",
     cortex_xdr: "xql",
     carbon_black: "txt",
     sentinel_one_pq: "txt",
-    uberagent: "txt",
-    sqlite: "sql",
-    surreal_ql: "txt",
   };
   return extensions[backendId] ?? "txt";
 }

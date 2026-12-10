@@ -211,30 +211,6 @@
         "pysigma"
       ]
     },
-    "pysigma-backend-loki": {
-      "name": "pySigma-backend-loki",
-      "version": "0.13.0",
-      "file_name": "pysigma_backend_loki-0.13.0-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "96eed1443d4f3cf8b4457af58f82c13e26facf21b60d6f3c985fffd3bceecc2e",
-      "imports": [],
-      "depends": [
-        "pysigma"
-      ]
-    },
-    "pysigma-backend-netwitness": {
-      "name": "pySigma-backend-netwitness",
-      "version": "0.3.0",
-      "file_name": "pysigma_backend_netwitness-0.3.0-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "8654cb63a40f55ba0f6a14923a67102f7110b68a6c8d0ca6cb2ed8684d7e6ca7",
-      "imports": [
-        "sigma"
-      ],
-      "depends": [
-        "pysigma"
-      ]
-    },
     "pysigma-backend-opensearch": {
       "name": "pySigma-backend-opensearch",
       "version": "2.0.3",
@@ -245,17 +221,6 @@
       "depends": [
         "pysigma",
         "pysigma-backend-elasticsearch"
-      ]
-    },
-    "pysigma-backend-quickwit": {
-      "name": "pySigma-backend-quickwit",
-      "version": "0.1.4",
-      "file_name": "pysigma_backend_quickwit-0.1.4-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "d978339384fb77e9f01b6c74348f618b8819328ccca4a4fae7cc3dd0395f1c00",
-      "imports": [],
-      "depends": [
-        "pysigma"
       ]
     },
     "pysigma-backend-secops": {
@@ -287,17 +252,6 @@
       "file_name": "pysigma_backend_splunk-2.1.0-py3-none-any.whl",
       "install_dir": "site",
       "sha256": "90da654b17c7a396ba23af14a29ed559c562ae5bb60c4ceda47cd9744dd3581c",
-      "imports": [],
-      "depends": [
-        "pysigma"
-      ]
-    },
-    "pysigma-backend-sqlite": {
-      "name": "pySigma-backend-sqlite",
-      "version": "1.2.4",
-      "file_name": "pysigma_backend_sqlite-1.2.4-py3-none-any.whl",
-      "install_dir": "site",
-      "sha256": "30fcebe9c114872725bced20c7aaa2deffd9e43c29e893c4176d6dd5c348d61a",
       "imports": [],
       "depends": [
         "pysigma"
