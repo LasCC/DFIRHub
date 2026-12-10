@@ -16,7 +16,7 @@ export interface RegistryQuery {
   label: string;
   note?: string;
   code: string;
-  language: "powershell" | "text";
+  language: "batch" | "powershell";
 }
 
 const EVIDENCE_FOLDER = String.raw`D:\Evidence`;
@@ -216,7 +216,7 @@ export function buildRegistryQueries(
           {
             code: liveTargets.map(regQueryLine).join("\n"),
             label: "reg query on a live system",
-            language: "text",
+            language: "batch",
             note: "Built into Windows. Binary values print as hex.",
           },
           {
@@ -232,7 +232,7 @@ export function buildRegistryQueries(
     {
       code: offlineBlock(artifact.entries),
       label: "Collected hive file",
-      language: "text",
+      language: "batch",
       note: "Run as administrator on a copy of the hive. reg load can write the transaction logs into the file.",
     },
   ];
