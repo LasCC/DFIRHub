@@ -229,6 +229,17 @@
    Base Styles & Resets
    ═══════════════════════════════════════════════════════════════════════════ */
 @layer base {
+  /* OpenMono reads best in bold at 13px. Text size and weight utilities
+     (text-xs, font-medium, ...) still win, as they are in a later layer. */
+  code,
+  kbd,
+  pre,
+  samp,
+  .font-mono {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   *,
   *::before,
   *::after {

@@ -93,7 +93,8 @@ export function CodeBlock({ code, language, flush = false }: CodeBlockProps) {
 					border-radius: 0.5rem;
 					overflow-x: auto;
 					max-height: 24rem;
-					font-size: 0.75rem;
+					font-size: 13px;
+					font-weight: 700;
 					line-height: 1.6;
 					background: var(--console) !important;
 					border: 1px solid var(--console-line);
