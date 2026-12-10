@@ -1,0 +1,32 @@
+---
+// Colors a registry key or file path the way artifact pages color paths:
+// roots and %variables% stand out, separators fade, wildcards use the accent.
+// Long paths wrap after a separator, not in the middle of a key name.
+interface Props {
+  path: string;
+  class?: string;
+}
+
+const { path, class: className } = Astro.props;
+
+type SegmentType = "root" | "variable" | "separator" | "wildcard" | "name";
+const SEGMENT_PATTERN =
+  /(?<root>^(?:HKEY_[A-Z_]+|HK(?:LM|CU|U|CR|CC)|[A-Za-z]:)(?=\\|$))|(?<variable>%[^%\\]+%)|(?<separator>\\)|(?<wildcard>\*)|(?<name>[^\\*%]+|%)/gu;
+
+const segments: { text: string; type: SegmentType }[] = [];
+for (const match of path.matchAll(SEGMENT_PATTERN)) {
+  const groups = match.groups ?? {};
+  const type = (Object.keys(groups) as SegmentType[]).find((key) => groups[key] !== undefined) ?? "name";
+  segments.push({ text: match[0], type });
+}
+
+const SEGMENT_CLASS: Record<SegmentType, string> = {
+  name: "text-foreground/85",
+  root: "rounded-sm bg-cyan-500/10 px-0.5 text-cyan-700 dark:text-cyan-400",
+  separator: "text-foreground/40",
+  variable: "rounded-sm bg-cyan-500/10 px-0.5 text-cyan-700 dark:text-cyan-400",
+  wildcard: "text-primary",
+};
+---
+
+<code class:list={["block font-mono text-[13px] leading-6 [overflow-wrap:anywhere]", className]}>{segments.map((segment) => segment.type === "separator" ? <><span class={SEGMENT_CLASS.separator}>{segment.text}</span><wbr /></> : <span class={SEGMENT_CLASS[segment.type]}>{segment.text}</span>)}</code>

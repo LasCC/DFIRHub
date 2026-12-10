@@ -1,0 +1,64 @@
+---
+import { CircleCheck, Info } from "lucide-react";
+
+import Panel from "./Panel.astro";
+
+interface Props {
+  headingId: string;
+  title: string;
+  answer?: string;
+  attackerUse?: string;
+  check: string[];
+  // Short closing sections, such as "Limits" or "How to turn it on".
+  notes?: { label: string; text: string }[];
+}
+
+const { headingId, title, answer, attackerUse, check, notes = [] } = Astro.props;
+
+// "Path: the value is under ..." reads better with the term set apart.
+const CHECK_TERM = /^(?<term>[^:.]{2,48}):\s+(?<rest>.+)$/su;
+const checkItems = check.map((item) => {
+  const match = CHECK_TERM.exec(item);
+  return match?.groups
+    ? { rest: match.groups.rest, term: match.groups.term }
+    : { rest: item, term: undefined };
+});
+const labelClass = "text-xs font-medium text-muted-foreground";
+---
+
+<Panel headingId={headingId}>
+  <Fragment slot="title">{title}</Fragment>
+  <Fragment slot="subtitle">Investigation value and what to check</Fragment>
+  {(answer || attackerUse) && (
+    <div class="space-y-3 border-b border-border p-4 text-sm leading-relaxed">
+      {answer && <p class="text-foreground">{answer}</p>}
+      {attackerUse && (
+        <div class="flex gap-3 rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-muted-foreground">
+          <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <div>
+            <h3 class="mb-1 font-medium text-foreground">How attacker activity shows up</h3>
+            <p>{attackerUse}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )}
+  <h3 class:list={[labelClass, "px-4 pt-3"]}>What to check</h3>
+  <ul class="divide-y divide-border">
+    {checkItems.map((item) => (
+      <li class="flex gap-3 px-4 py-3 text-sm leading-relaxed">
+        <CircleCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <p class="min-w-0 text-muted-foreground">
+          {item.term && <span class="font-medium text-foreground">{item.term}: </span>}
+          {item.rest}
+        </p>
+      </li>
+    ))}
+  </ul>
+  {notes.map((note) => (
+    <div class="border-t border-border px-4 py-3 text-sm leading-relaxed">
+      <h3 class:list={[labelClass, "mb-1"]}>{note.label}</h3>
+      <p class="text-muted-foreground">{note.text}</p>
+    </div>
+  ))}
+</Panel>

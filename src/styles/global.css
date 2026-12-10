@@ -1035,3 +1035,14 @@
   background: transparent !important;
 }
     
+/* Copy buttons on Astro pages (src/components/copy). */
+.copy-icon-done,
+[data-copied] .copy-icon-idle,
+.copy-action-done,
+[data-copied] .copy-action-idle {
+  display: none;
+}
+[data-copied] .copy-icon-done,
+[data-copied] .copy-action-done {
+  display: inline;
+}

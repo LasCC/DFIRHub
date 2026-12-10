@@ -1,0 +1,32 @@
+---
+import CopyIcon from "./CopyIcon.astro";
+
+interface Props {
+  text: string;
+  label: string;
+}
+
+// A list row that copies `text` when clicked, like the path rows on artifact
+// pages. Put the row content in the default slot.
+const { text, label } = Astro.props;
+---
+
+<button
+  type="button"
+  class="group focus-ring relative flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5"
+  data-copy={text}
+  data-copy-label={label}
+  aria-label={`Copy ${label.toLowerCase()}: ${text}`}
+>
+  <span class="block min-w-0 flex-1"><slot /></span>
+  <span
+    class="mt-0.5 rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100 group-hover:text-foreground group-focus-visible:opacity-100"
+    title={`Copy ${label.toLowerCase()}`}
+  >
+    <CopyIcon />
+  </span>
+</button>
+
+<script>
+  import "./copy";
+</script>

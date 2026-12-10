@@ -1,12 +1,16 @@
 ---
 import { parseReferenceLink } from "../../../lib/referenceLinks";
-import { ArrowUpRight, ChevronDown, FileText, Info, ListTree, ScrollText, Tag } from "lucide-react";
+import { ArrowUpRight, ChevronDown, FileText, ListTree, ScrollText, Tag } from "lucide-react";
 import { getEventFields, getKeyFields } from "../../../lib/eventFields";
 import { describeEventField } from "../../../lib/eventFieldGlossary";
 import { buildEventQueries } from "../../../lib/eventQueries";
 import Footer from "../../../components/layout/Footer.astro";
 import { Header } from "../../../components/layout/Header";
+import CopyButton from "../../../components/copy/CopyButton.astro";
+import CopyRow from "../../../components/copy/CopyRow.astro";
+import PathText from "../../../components/copy/PathText.astro";
 import CodeBlock from "../../../components/ui/CodeBlock.astro";
+import InsightPanel from "../../../components/ui/InsightPanel.astro";
 import Panel from "../../../components/ui/Panel.astro";
 import {
   getEventLogInsight,
@@ -74,14 +78,20 @@ const describeField = (field: (typeof rawEventFields)[number]) => {
 };
 const eventFields = rawEventFields.map(describeField);
 const keyFields = getKeyFields(rawEventFields).map(describeField);
-const primaryFields = keyFields.length > 0 ? keyFields : eventFields;
-const primaryNames = new Set(primaryFields.map((field) => field.name));
-const otherFields = eventFields.filter((field) => !primaryNames.has(field.name));
+// A "Show 1 more field" toggle hides almost nothing, so show short remainders.
+const MIN_HIDDEN_FIELDS = 3;
+const keyNames = new Set(keyFields.map((field) => field.name));
+const remainingFields = eventFields.filter((field) => !keyNames.has(field.name));
+const showAllFields = keyFields.length === 0 || remainingFields.length < MIN_HIDDEN_FIELDS;
+const primaryFields = showAllFields ? eventFields : keyFields;
+const otherFields = showAllFields ? [] : remainingFields;
 const fieldCount = eventFields.length;
 const fieldLabel = `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
 const mapFieldCount = event.maps.reduce((total, map) => total + map.fields.length, 0);
 const queries = buildEventQueries(event, rawEventFields);
 const MAX_INLINE_VALUES = 4;
+// Long event titles wrap to three lines at the large heading size.
+const LONG_TITLE_LENGTH = 48;
 const providers = [...new Set(event.maps.map((map) => map.provider))];
 const authors = [...new Set(event.maps.map((map) => map.author).filter(Boolean))];
 const notes = [...new Set(event.maps.flatMap((map) => map.notes))];
@@ -271,7 +281,12 @@ const codeChipClass =
       </nav>
 
       <header class="mb-12 page-enter [animation-delay:50ms]">
-        <h1 class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+        <h1
+          class:list={[
+            "max-w-4xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance",
+            event.title.length > LONG_TITLE_LENGTH ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
+          ]}
+        >
           <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
             Windows event log · {event.channel}
           </span>
@@ -305,34 +320,14 @@ const codeChipClass =
       <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
         <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
           {insight && (
-            <Panel headingId="insight-heading">
-              <Fragment slot="title">What event {event.eventId} means</Fragment>
-              <Fragment slot="subtitle">Investigation value and what to check</Fragment>
-              <div class="space-y-5 p-5 text-sm leading-relaxed">
-                <p class="text-foreground">{insight.answer}</p>
-                {insight.attackerUse && (
-                  <div class="flex gap-3 rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-muted-foreground">
-                    <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div>
-                      <h3 class="mb-1 font-medium text-foreground">How attacker activity shows up</h3>
-                      <p>{insight.attackerUse}</p>
-                    </div>
-                  </div>
-                )}
-                <div>
-                  <h3 class="mb-2 font-medium text-foreground">What to check</h3>
-                  <ul class="list-disc space-y-1.5 pl-5 text-muted-foreground marker:text-primary">
-                    {insight.check.map((item) => <li>{item}</li>)}
-                  </ul>
-                </div>
-                {insight.enable && (
-                  <div>
-                    <h3 class="mb-1 font-medium text-foreground">How to turn it on</h3>
-                    <p class="text-muted-foreground">{insight.enable}</p>
-                  </div>
-                )}
-              </div>
-            </Panel>
+            <InsightPanel
+              answer={insight.answer}
+              attackerUse={insight.attackerUse}
+              check={insight.check}
+              headingId="insight-heading"
+              notes={insight.enable ? [{ label: "How to turn it on", text: insight.enable }] : []}
+              title={`What event ${event.eventId} means`}
+            />
           )}
 
           {notes.length > 1 && (
@@ -350,21 +345,20 @@ const codeChipClass =
               <Fragment slot="subtitle">
                 {otherFields.length > 0
                   ? `The ${primaryFields.length} fields to read first, from the event XML`
-                  : "From the event XML"}
+                  : `${primaryFields.length} ${primaryFields.length === 1 ? "field" : "fields"} from the event XML`}
               </Fragment>
               <ul class="divide-y divide-border">
                 {primaryFields.map((field) => (
                   <li class="flex flex-col gap-1 px-4 py-3">
-                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
                       {field.sample && (
-                        <code
-                          class="max-w-full truncate font-mono text-xs text-muted-foreground"
-                          title={field.sample}
-                          data-pagefind-ignore
-                        >
-                          e.g. {field.sample}
-                        </code>
+                        <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
+                          Example
+                          <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
+                            {field.sample}
+                          </code>
+                        </span>
                       )}
                     </div>
                     {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
@@ -394,16 +388,15 @@ const codeChipClass =
                   <ul class="divide-y divide-border border-t border-border">
                     {otherFields.map((field) => (
                       <li class="flex flex-col gap-1 px-4 py-2.5">
-                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                          <span class="font-mono text-sm text-foreground">{field.name}</span>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
                           {field.sample && (
-                            <code
-                              class="max-w-full truncate font-mono text-xs text-muted-foreground"
-                              title={field.sample}
-                              data-pagefind-ignore
-                            >
-                              e.g. {field.sample}
-                            </code>
+                            <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
+                              Example
+                              <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
+                                {field.sample}
+                              </code>
+                            </span>
                           )}
                         </div>
                         {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
@@ -420,6 +413,9 @@ const codeChipClass =
               <Fragment slot="title">Sample event</Fragment>
               <Fragment slot="subtitle">
                 {hasSeveralProviders ? `${map.provider} event XML` : "Event XML from the map file"}
+              </Fragment>
+              <Fragment slot="actions">
+                <CopyButton label="Event XML" text={map.sampleXml} variant="action">Copy XML</CopyButton>
               </Fragment>
               <div data-pagefind-ignore>
                 <CodeBlock code={map.sampleXml} language="xml" flush />
@@ -495,10 +491,18 @@ const codeChipClass =
                     </ul>
                   </>
                 ))}
-                <p class="border-t border-border px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">EvtxECmd</p>
-                <CodeBlock code={evtxCommand} language="powershell" flush />
-                <p class="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">KAPE module</p>
-                <CodeBlock code={kapeCommand} language="powershell" flush />
+                {[
+                  { code: evtxCommand, label: "EvtxECmd" },
+                  { code: kapeCommand, label: "KAPE module" },
+                ].map((command) => (
+                  <div class="border-t border-border">
+                    <div class="flex items-center justify-between gap-3 py-1.5 pr-2 pl-4">
+                      <p class="text-xs font-medium text-muted-foreground">{command.label}</p>
+                      <CopyButton label="Command" text={command.code} />
+                    </div>
+                    <CodeBlock code={command.code} language="powershell" flush />
+                  </div>
+                ))}
               </div>
             </details>
           )}
@@ -514,8 +518,13 @@ const codeChipClass =
             <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
             {queries.map((query, queryIndex) => (
               <div class:list={[queryIndex > 0 && "border-t border-border"]}>
-                <p class="px-4 pt-3 pb-1 text-xs font-medium text-foreground">{query.label}</p>
-                {query.note && <p class="px-4 pb-2 text-xs text-muted-foreground">{query.note}</p>}
+                <div class="flex items-start justify-between gap-3 pt-2 pr-2 pb-2 pl-4">
+                  <div class="min-w-0 pt-1">
+                    <p class="text-xs font-medium text-foreground">{query.label}</p>
+                    {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
+                  </div>
+                  <CopyButton label="Command" text={query.code} />
+                </div>
                 <CodeBlock
                   code={query.code}
                   language={query.label.startsWith("Event Viewer") ? "xml" : "powershell"}
@@ -528,10 +537,11 @@ const codeChipClass =
           {eventLogsTarget && (
             <Panel headingId="collect-heading">
               <Fragment slot="title">Collect the log</Fragment>
-              <Fragment slot="subtitle">
-                <code class="font-mono text-xs break-all">{logPath}</code>
-              </Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
+              <Fragment slot="subtitle">The log file on disk</Fragment>
+              <CopyRow label="Log path" text={logPath}>
+                <PathText path={logPath} class="text-xs leading-5" />
+              </CopyRow>
+              <ul class="flex flex-wrap gap-2 border-t border-border p-3">
                 <li>
                   <a href={`/artifact/${eventLogsTarget.slug}`} class={chipLinkClass}>
                     {eventLogsTarget.name}
