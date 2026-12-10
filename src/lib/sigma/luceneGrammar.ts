@@ -22,7 +22,7 @@ export const luceneGrammar = {
         1: { name: "entity.name.tag.field.lucene" },
         2: { name: "punctuation.separator.key-value.lucene" },
       },
-      match: "((?:[A-Za-z_@][\\w.@-]*|\\\\.)+)(:)",
+      match: "((?:[A-Za-z_@]|\\\\.)(?:[\\w.@-]|\\\\.)*)(:)",
     },
     operator: {
       match: "\\b(?:AND|OR|NOT|TO)\\b|&&|\\|\\||!",

@@ -69,6 +69,16 @@ export function supportsCorrelations(
   );
 }
 
+/** One sentence on why a backend cannot convert these correlation types. */
+export function describeCorrelationLimit(
+  backend: BackendConfig,
+  types: string[]
+): string {
+  return backend.correlationTypes?.length
+    ? `${backend.name} cannot convert ${types.join(" and ")} correlations.`
+    : `${backend.name} cannot convert correlation rules.`;
+}
+
 function joinNames(names: string[]): string {
   if (names.length <= 1) {
     return names.join("");
@@ -98,7 +108,6 @@ export function findCorrelationProblem(
   if (supportsCorrelations(backend, summary.types)) {
     return null;
   }
-  const typeLabel = summary.types.join(" and ");
   const alternatives = backends
     .filter((b) => supportsCorrelations(b, summary.types))
     .map((b) => b.name);
@@ -106,9 +115,7 @@ export function findCorrelationProblem(
     alternatives.length > 0
       ? ` Choose ${joinNames(alternatives)} instead.`
       : " No target here can convert it.";
-  const reason = backend.correlationTypes?.length
-    ? `${backend.name} cannot convert ${typeLabel} correlations.`
-    : `${backend.name} cannot convert correlation rules.`;
+  const reason = describeCorrelationLimit(backend, summary.types);
   const unordered =
     summary.types.includes("temporal_ordered") &&
     backend.correlationTypes?.includes("temporal")

@@ -6,7 +6,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { cveExamples } from "@/lib/sigma/cve-examples";
+import type { SigmaExample } from "@/lib/sigma/sigma-examples";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
+
+const EXAMPLE_GROUPS: { label: string; examples: SigmaExample[] }[] = [
+  { examples: cveExamples, label: "Recent CVE detections" },
+  { examples: sigmaExamples, label: "Basics" },
+];
 
 interface RuleImportMenuProps {
   onExampleSelect: (yaml: string) => void;
@@ -32,25 +39,31 @@ export function RuleImportMenu({ onExampleSelect }: RuleImportMenuProps) {
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-1.5">
-        <p className="px-2.5 pt-1 pb-1 font-medium text-xs text-muted-foreground">
-          Examples
-        </p>
-        <div className="max-h-80 space-y-0.5 overflow-y-auto">
-          {sigmaExamples.map((example) => (
-            <button
-              className="focus-ring w-full rounded-md px-2.5 py-2 text-left transition-colors hover:bg-overlay/[0.05]"
-              key={example.title}
-              onClick={() => chooseExample(example.yaml)}
-              type="button"
-            >
-              <span className="block font-medium text-foreground text-sm">
-                {example.title}
-              </span>
-              <span className="mt-0.5 line-clamp-1 block text-muted-foreground text-xs">
-                {example.description}
-              </span>
-            </button>
+      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-1.5">
+        <div className="max-h-96 overflow-y-auto">
+          {EXAMPLE_GROUPS.map((group) => (
+            <div className="pb-1" key={group.label}>
+              <p className="px-2.5 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.examples.map((example) => (
+                  <button
+                    className="focus-ring w-full rounded-md px-2.5 py-2 text-left transition-colors hover:bg-overlay/[0.05]"
+                    key={example.title}
+                    onClick={() => chooseExample(example.yaml)}
+                    type="button"
+                  >
+                    <span className="block font-medium text-foreground text-sm">
+                      {example.title}
+                    </span>
+                    <span className="mt-0.5 line-clamp-1 block text-muted-foreground text-xs">
+                      {example.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
 

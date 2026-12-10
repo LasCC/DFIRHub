@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { getBackend } from "../backends";
 import { findCorrelationProblem, readCorrelations } from "../correlation";
+import { cveExamples } from "../cve-examples";
+import { detectRuleInput } from "../input-kind";
 import { sigmaExamples } from "../sigma-examples";
 
 const BASE_RULE = `title: Carrier read
@@ -65,5 +67,17 @@ describe("findCorrelationProblem", () => {
     expect(
       findCorrelationProblem(example?.yaml ?? "", backend("splunk"))
     ).toBeNull();
+  });
+});
+
+describe("CVE examples", () => {
+  it("each converts on the default target without a correlation problem", () => {
+    expect(cveExamples.length).toBeGreaterThanOrEqual(5);
+    for (const example of cveExamples) {
+      expect(detectRuleInput(example.yaml).kind).toBe("sigma");
+      expect(
+        findCorrelationProblem(example.yaml, backend("splunk"))
+      ).toBeNull();
+    }
   });
 });

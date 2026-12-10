@@ -1,0 +1,94 @@
+title: IIS Worker Read ASP.NET Web Administration Page From WinSxS
+name: nemesiis_winsxs_carrier_read_4663
+id: 6249429d-6d10-4a69-b478-6f40c5c215c7
+status: experimental
+description: Detects w3wp.exe reading the normally dormant WinSxS ASP.NET Web Administration default.aspx carrier used by the published NemesIIS chain. Requires a ReadData success SACL on matching files and File System success auditing.
+references:
+  - https://github.com/dinosn/CVE-2026-142748/blob/main/poc.py
+  - https://www.slcyber.io/research/nemesiis-writeup
+author: Andrew Schwartz (@4ndr3w6), Huntress Labs
+date: 2026-12-09
+logsource:
+  product: windows
+  service: security
+  definition: Requires Audit File System success auditing and a ReadData success SACL on the WinSxS aspnet_webadmin default.aspx files
+detection:
+  selection:
+    EventID: 4663
+    ObjectType: File
+    AccessList|contains: '%%4416'
+    # ReadData bit set, either alone or in a combined access mask.
+    AccessMask|re: '(?i)^0x[0-9a-f]*[13579bdf]$'
+    ProcessName|re: '(?i)^[a-z]:\\Windows\\(?:System32|SysWOW64)\\inetsrv\\w3wp\.exe$'
+    ObjectName|re: '(?i)^[a-z]:\\Windows\\WinSxS\\(?:x86|amd64)_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4\.0\.\d+\.\d+_none_[0-9a-f]{16}\\default\.aspx$'
+  condition: selection
+falsepositives:
+  - An administrator intentionally exposing or testing the legacy ASP.NET Web Site Administration Tool
+level: high
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - cve.2026-142748
+---
+title: ASP.NET Runtime Compiler Writes Generated Source Or Assembly
+name: aspnet_codegen_file_write_4663
+id: 52ebf846-bcad-43e8-88b6-412dfeac824a
+status: experimental
+description: Detects w3wp.exe or the .NET Framework VB compiler writing generated VB source, compiler inputs, or App_Web assemblies beneath the default ASP.NET code-generation directory. Intended for correlation with the NemesIIS WinSxS carrier-read rule.
+references:
+  - https://learn.microsoft.com/en-us/previous-versions/aspnet/ms366723(v=vs.100)
+  - https://learn.microsoft.com/en-us/dotnet/api/system.web.httpruntime.codegendir?view=netframework-4.8.1
+author: Andrew Schwartz (@4ndr3w6), Huntress Labs
+date: 2026-12-09
+logsource:
+  product: windows
+  service: security
+  definition: Requires Audit File System success auditing and inheritable WriteData and AppendData success SACLs on the ASP.NET code-generation roots
+detection:
+  selection:
+    EventID: 4663
+    ObjectType: File
+    AccessList|contains:
+      - '%%4417'
+      - '%%4418'
+    ProcessName|re: '(?i)^(?:[a-z]:\\Windows\\(?:System32|SysWOW64)\\inetsrv\\w3wp\.exe|[a-z]:\\Windows\\Microsoft\.NET\\Framework(?:64)?\\v4\.0\.30319\\vbc\.exe)$'
+    ObjectName|re: '(?i)^[a-z]:\\Windows\\Microsoft\.NET\\Framework(?:64)?\\v4\.0\.30319\\Temporary ASP\.NET Files\\.*\\(?:App_Web_[^\\]+\.dll|[^\\]+\.(?:vb|cmdline|rsp))$'
+  condition: selection
+falsepositives:
+  - Legitimate first-time or invalidated dynamic compilation of an ASP.NET application
+level: medium
+tags:
+  - attack.execution
+  - attack.t1059.005
+  - cve.2026-142748
+---
+title: NemesIIS Carrier Read Followed By ASP.NET Code Generation
+id: e23c1a65-0f33-4f31-b5e9-e5e4f8d6552b
+status: experimental
+description: Detects an IIS worker reading the NemesIIS WinSxS carrier followed by generated VB source, compiler input, or App_Web assembly writes from the same application-pool logon context.
+references:
+  - https://github.com/dinosn/CVE-2026-142748/blob/main/poc.py
+  - https://www.slcyber.io/research/nemesiis-writeup
+author: Andrew Schwartz (@4ndr3w6), Huntress Labs
+date: 2026-12-09
+correlation:
+  # The original rule uses temporal_ordered. Only OpenSearch PPL converts that,
+  # so this copy uses temporal, which Splunk and Elastic ES|QL convert. The query
+  # then matches both events in any order within the timespan.
+  type: temporal
+  rules:
+    - nemesiis_winsxs_carrier_read_4663
+    - aspnet_codegen_file_write_4663
+  group-by:
+    - Computer
+    - SubjectLogonId
+  timespan: 10s
+  generate: true
+falsepositives:
+  - An administrator deliberately compiling the legacy ASP.NET Web Administration Tool through IIS while the carrier SACL is enabled
+level: critical
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.execution
+  - cve.2026-142748
