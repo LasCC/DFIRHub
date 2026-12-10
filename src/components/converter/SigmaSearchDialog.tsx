@@ -1,4 +1,10 @@
-import { Loader2, Search as SearchIcon } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CornerDownLeft,
+  Loader2,
+  Search as SearchIcon,
+} from "lucide-react";
 import { useCallback, useState } from "react";
 
 import type { SigmaRuleEntry } from "@/lib/sigma/sigma-search";
@@ -200,13 +206,22 @@ export function SigmaSearchDialog({
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5">
             <div className="flex items-center gap-0.5">
-              <kbd className="kbd kbd-compact">↑</kbd>
-              <kbd className="kbd kbd-compact">↓</kbd>
+              <kbd className="kbd kbd-compact">
+                <ArrowUp aria-hidden="true" className="h-2.5 w-2.5" />
+                <span className="sr-only">Up</span>
+              </kbd>
+              <kbd className="kbd kbd-compact">
+                <ArrowDown aria-hidden="true" className="h-2.5 w-2.5" />
+                <span className="sr-only">Down</span>
+              </kbd>
             </div>
             <span>Navigate</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <kbd className="kbd kbd-compact">↵</kbd>
+            <kbd className="kbd kbd-compact">
+              <CornerDownLeft aria-hidden="true" className="h-2.5 w-2.5" />
+              <span className="sr-only">Enter</span>
+            </kbd>
             <span>Import</span>
           </span>
           <span className="flex items-center gap-1.5">

@@ -1,4 +1,5 @@
 import Editor from "@monaco-editor/react";
+import { Command, CornerDownLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { trackSigmaRuleImported } from "@/lib/analytics";
@@ -233,8 +234,10 @@ export function SigmaEditor({
           </span>
         </span>
         <span className="hidden md:block">
-          <kbd className="kbd" title="Convert (⌘↵)">
-            ⌘↵
+          <kbd className="kbd gap-0.5" title="Convert (⌘↵)">
+            <Command aria-hidden="true" className="h-3 w-3" />
+            <CornerDownLeft aria-hidden="true" className="h-3 w-3" />
+            <span className="sr-only">Command Enter</span>
           </kbd>
         </span>
       </div>

@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -8,8 +8,8 @@ import {
 } from "@/components/ui/popover";
 import { trackConverterBackendRequest } from "@/lib/analytics";
 import { getBackend, getBackendsByCategory } from "@/lib/sigma/backends";
-import { GITHUB_URL } from "@/lib/site";
 import type { BackendConfig } from "@/lib/sigma/types";
+import { GITHUB_URL } from "@/lib/site";
 
 const BACKEND_REQUEST_URL = `${GITHUB_URL}/issues/new?${new URLSearchParams({
   title: "Converter: add the <name> backend",
@@ -63,7 +63,7 @@ function BackendButton({
               : "border-overlay/20"
           }`}
         >
-          {isSelected && "\u2713"}
+          {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
         </span>
       )}
       <span className="font-medium">{backend.name}</span>
