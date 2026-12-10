@@ -600,14 +600,14 @@ export function ConverterLayout() {
           <>
             <div className="flex w-full flex-wrap items-center gap-2">
               <button
-                className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-foreground text-sm transition-colors hover:bg-primary/15 active:scale-[0.98]"
+                className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] px-2.5 text-muted-foreground text-sm transition-colors hover:border-overlay/[0.12] hover:text-foreground active:scale-[0.98]"
                 onClick={() => setShowSigmaSearch(true)}
                 title={`Search the SigmaHQ rule repository (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
                 type="button"
               >
                 <Search
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-primary"
+                  className="h-3.5 w-3.5"
                 />
                 Search SigmaHQ rules
               </button>
