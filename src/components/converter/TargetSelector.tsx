@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import { trackConverterBackendRequest } from "@/lib/analytics";
 import { getBackend, getBackendsByCategory } from "@/lib/sigma/backends";
+import { supportsCorrelations } from "@/lib/sigma/correlation";
 import type { BackendConfig } from "@/lib/sigma/types";
 import { GITHUB_URL } from "@/lib/site";
 
@@ -24,12 +25,16 @@ const BACKEND_REQUEST_URL = `${GITHUB_URL}/issues/new?${new URLSearchParams({
   ].join("\n"),
 })}`;
 
+const NO_CORRELATIONS: string[] = [];
+
 interface TargetSelectorProps {
   selected: string;
   onSelect: (backendId: string) => void;
   multiSelect?: boolean;
   selectedMulti?: string[];
   onMultiSelect?: (backendIds: string[]) => void;
+  // Correlation types in the rule; targets that cannot convert them are marked.
+  correlationTypes?: string[];
 }
 
 function BackendButton({
@@ -37,11 +42,13 @@ function BackendButton({
   isSelected,
   onClick,
   isCheckbox,
+  isUnsupported,
 }: {
   backend: BackendConfig;
   isSelected: boolean;
   onClick: () => void;
   isCheckbox?: boolean;
+  isUnsupported: boolean;
 }) {
   return (
     <button
@@ -66,7 +73,12 @@ function BackendButton({
           {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
         </span>
       )}
-      <span className="font-medium">{backend.name}</span>
+      <span className={`font-medium ${isUnsupported ? "opacity-50" : ""}`}>
+        {backend.name}
+      </span>
+      {isUnsupported && (
+        <span className="text-muted-foreground text-xs">no correlation</span>
+      )}
     </button>
   );
 }
@@ -77,12 +89,14 @@ function BackendGroup({
   isSelected,
   onSelect,
   multiSelect,
+  correlationTypes,
 }: {
   label: string;
   backends: BackendConfig[];
   isSelected: (id: string) => boolean;
   onSelect: (id: string) => void;
   multiSelect: boolean;
+  correlationTypes: string[];
 }) {
   if (backends.length === 0) {
     return null;
@@ -102,6 +116,10 @@ function BackendGroup({
             backend={b}
             isCheckbox={multiSelect}
             isSelected={isSelected(b.id)}
+            isUnsupported={
+              correlationTypes.length > 0 &&
+              !supportsCorrelations(b, correlationTypes)
+            }
             key={b.id}
             onClick={() => onSelect(b.id)}
           />
@@ -117,6 +135,7 @@ export function TargetSelector({
   multiSelect = false,
   selectedMulti = [],
   onMultiSelect,
+  correlationTypes = NO_CORRELATIONS,
 }: TargetSelectorProps) {
   const siemBackends = getBackendsByCategory("siem");
   const edrBackends = getBackendsByCategory("edr");
@@ -159,11 +178,14 @@ export function TargetSelector({
       <PopoverContent className="w-[min(540px,calc(100vw-2rem))] space-y-4 p-4">
         <p className="text-muted-foreground text-xs">
           Choose where the query will run.
+          {correlationTypes.length > 0 &&
+            ` This rule has a correlation (${correlationTypes.join(", ")}), and only some targets can convert it.`}
         </p>
         <BackendGroup
           backends={siemBackends}
           isSelected={isSelected}
           label="SIEM"
+          correlationTypes={correlationTypes}
           multiSelect={multiSelect}
           onSelect={handleClick}
         />
@@ -171,6 +193,7 @@ export function TargetSelector({
           backends={edrBackends}
           isSelected={isSelected}
           label="EDR"
+          correlationTypes={correlationTypes}
           multiSelect={multiSelect}
           onSelect={handleClick}
         />

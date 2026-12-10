@@ -16,6 +16,8 @@ const allBackends: BackendConfig[] = [
     package: "pySigma-backend-splunk",
     backendClass: "SplunkBackend",
     language: "splunk",
+    correlationTypes: ["event_count", "value_count", "temporal"],
+    correlationMethods: ["stats"],
   },
   {
     id: "esql",
@@ -24,6 +26,8 @@ const allBackends: BackendConfig[] = [
     package: "pySigma-backend-elasticsearch",
     backendClass: "ESQLBackend",
     language: "esql",
+    correlationTypes: ["event_count", "value_count", "temporal"],
+    correlationMethods: ["stats"],
   },
   {
     id: "lucene",
@@ -51,11 +55,26 @@ const allBackends: BackendConfig[] = [
   },
   {
     id: "opensearch_lucene",
-    name: "OpenSearch",
+    name: "OpenSearch Lucene",
     category: "siem",
     package: "pySigma-backend-opensearch",
     backendClass: "OpensearchLuceneBackend",
     language: "lucene",
+  },
+  {
+    id: "open_search_ppl",
+    name: "OpenSearch PPL",
+    category: "siem",
+    package: "pySigma-backend-opensearch",
+    backendClass: "OpenSearchPPLBackend",
+    language: "ppl",
+    correlationTypes: [
+      "event_count",
+      "value_count",
+      "temporal",
+      "temporal_ordered",
+    ],
+    correlationMethods: ["default"],
   },
   {
     id: "secops",
@@ -140,6 +159,7 @@ export function getFileExtension(backendId: string): string {
     eql: "eql",
     kusto: "kql",
     opensearch_lucene: "json",
+    open_search_ppl: "ppl",
     secops: "yaral",
     log_scale: "txt",
     sumologic_cse: "json",

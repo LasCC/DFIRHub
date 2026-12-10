@@ -123,4 +123,43 @@ tags:
     - attack.command_and_control
     - attack.t1105`,
   },
+  {
+    title: "Brute Force: Many Failed Logons (Correlation)",
+    description: "A correlation rule with the rule it counts, separated by ---",
+    yaml: `title: Failed Logon
+name: failed_logon
+id: 4e2a7c1d-8b3f-5a6e-9c0d-1f2e3a4b5c6d
+status: experimental
+description: A logon attempt failed
+author: DFIRHub
+date: 2026-12-10
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+    condition: selection
+level: low
+---
+title: Many Failed Logons From One Source
+id: 7b1c9d2e-3f4a-5b6c-8d7e-9f0a1b2c3d4e
+status: experimental
+description: Ten or more failed logons from the same source address in five minutes
+author: DFIRHub
+date: 2026-12-10
+correlation:
+    type: event_count
+    rules:
+        - failed_logon
+    group-by:
+        - IpAddress
+    timespan: 5m
+    condition:
+        gte: 10
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1110`,
+  },
 ];

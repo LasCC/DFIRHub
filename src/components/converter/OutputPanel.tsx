@@ -1,8 +1,10 @@
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { codeToHtml } from "shiki";
+import { getSingletonHighlighter } from "shiki";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
+import { SHIKI_THEMES } from "@/lib/highlight";
+import { luceneGrammar } from "@/lib/sigma/luceneGrammar";
 
 interface OutputPanelProps {
   query: string;
@@ -13,13 +15,14 @@ interface OutputPanelProps {
 }
 
 const shikiLangMap: Record<string, string> = {
-  carbonblack: "text",
+  carbonblack: "lucene",
   crowdstrike: "kusto",
   eql: "python",
   esql: "sql",
   json: "json",
   kql: "kusto",
-  lucene: "text",
+  lucene: "lucene",
+  ppl: "sql",
   python: "python",
   sentinelone: "sql",
   splunk: "kusto",
@@ -56,13 +59,14 @@ export function OutputPanel({
     async function highlight() {
       try {
         const lang = shikiLangMap[language] ?? "text";
-        const html = await codeToHtml(query, {
+        const highlighter = await getSingletonHighlighter({
+          langs: [lang === "lucene" ? luceneGrammar : lang],
+          themes: Object.values(SHIKI_THEMES),
+        });
+        const html = highlighter.codeToHtml(query, {
           defaultColor: false,
           lang,
-          themes: {
-            dark: "vesper",
-            light: "github-light",
-          },
+          themes: SHIKI_THEMES,
         });
         if (!cancelled) {
           setHighlightedHtml(html);
@@ -117,8 +121,13 @@ export function OutputPanel({
         )}
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-destructive text-sm">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <pre className="whitespace-pre-wrap font-mono text-xs">{error}</pre>
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0"
+            />
+            <p className="whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]">
+              {error}
+            </p>
           </div>
         )}
         {query &&

@@ -29,8 +29,18 @@ export interface BackendConfig {
   package: string;
   backendClass: string;
   language: string;
+  // Correlation rule types the backend converts, checked against pySigma 1.3.3.
+  correlationTypes?: CorrelationType[];
+  // Values for the backend's correlation_method argument; the first is the default.
+  correlationMethods?: string[];
   waitingForPysigmaRelease?: boolean;
 }
+
+export type CorrelationType =
+  | "event_count"
+  | "value_count"
+  | "temporal"
+  | "temporal_ordered";
 
 export interface ExportPackageOptions {
   rule: string;
@@ -92,11 +102,7 @@ export interface PipelineInfo {
   description: string;
 }
 
-export type MessageType =
-  | "convert"
-  | "validate"
-  | "install"
-  | "get_pipelines";
+export type MessageType = "convert" | "validate" | "install" | "get_pipelines";
 
 export interface WorkerMessage {
   type: MessageType;

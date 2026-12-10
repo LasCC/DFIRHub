@@ -1,7 +1,10 @@
 import { Minus, Plus } from "lucide-react";
 import { useCallback } from "react";
 
+import type { BackendConfig } from "@/lib/sigma/types";
+
 interface AdvancedOptionsProps {
+  backend?: BackendConfig;
   filterYml: string;
   onFilterChange: (val: string) => void;
   correlationMethod: string;
@@ -18,6 +21,7 @@ const DOCS = {
 };
 
 export function AdvancedOptions({
+  backend,
   filterYml,
   onFilterChange,
   correlationMethod,
@@ -26,6 +30,7 @@ export function AdvancedOptions({
   onBackendOptionsChange,
 }: AdvancedOptionsProps) {
   const optionEntries = Object.entries(backendOptions);
+  const correlationMethods = backend?.correlationMethods ?? [];
 
   const handleAddOption = useCallback(() => {
     onBackendOptionsChange({ ...backendOptions, "": "" });
@@ -112,18 +117,28 @@ export function AdvancedOptions({
               </a>
             </div>
             <select
-              className="w-full rounded-md border border-overlay/[0.06] bg-secondary px-2.5 py-1.5 text-foreground text-xs focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20"
+              className="w-full rounded-md border border-overlay/[0.06] bg-secondary px-2.5 py-1.5 text-foreground text-xs focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20 disabled:opacity-50"
+              disabled={!correlationMethods.length}
               id="correlation-method"
               name="correlation-method"
               onChange={(e) => onCorrelationMethodChange(e.target.value)}
-              value={correlationMethod}
+              value={
+                correlationMethods.includes(correlationMethod)
+                  ? correlationMethod
+                  : ""
+              }
             >
               <option value="">Default</option>
-              <option value="default">default</option>
-              <option value="multisearch">multisearch</option>
+              {correlationMethods.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
             </select>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Only affects correlation rules.
+              {correlationMethods.length
+                ? `Only affects correlation rules. ${backend?.name} converts ${backend?.correlationTypes?.join(", ")}.`
+                : `${backend?.name ?? "This target"} cannot convert correlation rules.`}
             </p>
           </div>
 

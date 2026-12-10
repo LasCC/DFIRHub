@@ -19,6 +19,7 @@ import {
   trackSigmaRuleImported,
 } from "@/lib/analytics";
 import { getBackend, toAvailableBackendId } from "@/lib/sigma/backends";
+import { readCorrelations } from "@/lib/sigma/correlation";
 import { detectRuleInput } from "@/lib/sigma/input-kind";
 import { locateRuleChecks, toEditorDiagnostics } from "@/lib/sigma/rule-checks";
 import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
@@ -150,6 +151,10 @@ export function ConverterLayout() {
 
   const ruleInput = useMemo(() => detectRuleInput(rule), [rule]);
   const isSigmaInput = ruleInput.kind === "sigma";
+  const correlationTypes = useMemo(
+    () => (isSigmaInput ? (readCorrelations(rule)?.types ?? []) : []),
+    [isSigmaInput, rule]
+  );
   const outputRef = useRef<HTMLDivElement>(null);
 
   // Pipeline state
@@ -615,6 +620,7 @@ export function ConverterLayout() {
               />
 
               <TargetSelector
+                correlationTypes={correlationTypes}
                 multiSelect={multiMode}
                 onMultiSelect={setSelectedMulti}
                 onSelect={(backend) => {
@@ -699,6 +705,7 @@ export function ConverterLayout() {
         {showAdvanced && (
           <div className="border-border border-b p-3">
             <AdvancedOptions
+              backend={backendConfig}
               backendOptions={backendOptions}
               correlationMethod={correlationMethod}
               filterYml={filterYml}

@@ -1,4 +1,6 @@
 import { getBackend } from "./backends";
+import { explainConversionError } from "./conversion-errors";
+import { findCorrelationProblem } from "./correlation";
 import type {
   ConversionResult,
   ConvertParams,
@@ -96,6 +98,18 @@ export class SigmaConverter {
       };
     }
 
+    const correlationProblem = findCorrelationProblem(rule, config);
+    if (correlationProblem) {
+      return { success: false, error: correlationProblem, backend };
+    }
+
+    // A method picked for another target would make pySigma fail.
+    const correlationMethod = config.correlationMethods?.includes(
+      options?.correlationMethod ?? ""
+    )
+      ? options?.correlationMethod
+      : undefined;
+
     try {
       const params: ConvertParams = {
         ruleYaml: rule,
@@ -104,7 +118,7 @@ export class SigmaConverter {
         pipelineNames,
         pipelineYmls,
         filterYml: options?.filterYml,
-        correlationMethod: options?.correlationMethod,
+        correlationMethod,
         backendOptions: options?.backendOptions,
       };
 
@@ -113,13 +127,15 @@ export class SigmaConverter {
       return {
         success: result.success,
         query: result.query,
-        error: result.error,
+        error: result.error ? explainConversionError(result.error) : undefined,
         backend,
       };
     } catch (error: unknown) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: explainConversionError(
+          error instanceof Error ? error.message : String(error)
+        ),
         backend,
       };
     }
