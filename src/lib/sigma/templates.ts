@@ -1,4 +1,4 @@
-import { SITE_URL } from "../seo";
+import { SITE_URL } from "../site";
 import type { ExportPackageOptions } from "./types";
 
 const MITRE_ATTACK_BASE = "https://attack.mitre.org/techniques";
