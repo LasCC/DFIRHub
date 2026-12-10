@@ -7,7 +7,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { trackConverterBackendRequest } from "@/lib/analytics";
-import { getBackend, getBackendsByCategory } from "@/lib/sigma/backends";
+import {
+  backends as allBackends,
+  getBackend,
+  getBackendsByCategory,
+} from "@/lib/sigma/backends";
 import { supportsCorrelations } from "@/lib/sigma/correlation";
 import type { BackendConfig } from "@/lib/sigma/types";
 import { GITHUB_URL } from "@/lib/site";
@@ -59,6 +63,7 @@ function BackendButton({
           : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.1] hover:text-foreground"
       }`}
       onClick={onClick}
+      title={isUnsupported ? "Cannot convert this correlation" : undefined}
       type="button"
     >
       {isCheckbox && (
@@ -76,9 +81,6 @@ function BackendButton({
       <span className={`font-medium ${isUnsupported ? "opacity-50" : ""}`}>
         {backend.name}
       </span>
-      {isUnsupported && (
-        <span className="text-muted-foreground text-xs">no correlation</span>
-      )}
     </button>
   );
 }
@@ -129,6 +131,33 @@ function BackendGroup({
   );
 }
 
+// A correlation rule puts the targets that can convert it first, so the
+// picker does not need a label on each target that cannot.
+function groupBackends(
+  correlationTypes: string[]
+): { label: string; backends: BackendConfig[] }[] {
+  if (correlationTypes.length === 0) {
+    return [
+      { backends: getBackendsByCategory("siem"), label: "SIEM" },
+      { backends: getBackendsByCategory("edr"), label: "EDR" },
+    ];
+  }
+  return [
+    {
+      backends: allBackends.filter((b) =>
+        supportsCorrelations(b, correlationTypes)
+      ),
+      label: "Converts this correlation",
+    },
+    {
+      backends: allBackends.filter(
+        (b) => !supportsCorrelations(b, correlationTypes)
+      ),
+      label: "Other targets",
+    },
+  ];
+}
+
 export function TargetSelector({
   selected,
   onSelect,
@@ -137,8 +166,7 @@ export function TargetSelector({
   onMultiSelect,
   correlationTypes = NO_CORRELATIONS,
 }: TargetSelectorProps) {
-  const siemBackends = getBackendsByCategory("siem");
-  const edrBackends = getBackendsByCategory("edr");
+  const groups = groupBackends(correlationTypes);
   const [open, setOpen] = useState(false);
 
   const handleClick = (backendId: string) => {
@@ -178,25 +206,18 @@ export function TargetSelector({
       <PopoverContent className="w-[min(540px,calc(100vw-2rem))] space-y-4 p-4">
         <p className="text-muted-foreground text-xs">
           Choose where the query will run.
-          {correlationTypes.length > 0 &&
-            ` This rule has a correlation (${correlationTypes.join(", ")}), and only some targets can convert it.`}
         </p>
-        <BackendGroup
-          backends={siemBackends}
-          isSelected={isSelected}
-          label="SIEM"
-          correlationTypes={correlationTypes}
-          multiSelect={multiSelect}
-          onSelect={handleClick}
-        />
-        <BackendGroup
-          backends={edrBackends}
-          isSelected={isSelected}
-          label="EDR"
-          correlationTypes={correlationTypes}
-          multiSelect={multiSelect}
-          onSelect={handleClick}
-        />
+        {groups.map((group) => (
+          <BackendGroup
+            backends={group.backends}
+            correlationTypes={correlationTypes}
+            isSelected={isSelected}
+            key={group.label}
+            label={group.label}
+            multiSelect={multiSelect}
+            onSelect={handleClick}
+          />
+        ))}
         <div className="border-border border-t pt-3">
           <a
             className="inline-flex items-center gap-1.5 text-muted-foreground text-xs transition-colors hover:text-primary"
