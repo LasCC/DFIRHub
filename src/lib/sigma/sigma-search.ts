@@ -1,9 +1,6 @@
 import MiniSearch from "minisearch";
 
-import {
-  SIGMA_RULES_DATA_PATH,
-  SIGMA_RULES_INDEX_PATH,
-} from "./paths";
+import { SIGMA_RULES_DATA_PATH, SIGMA_RULES_INDEX_PATH } from "./paths";
 import type { SigmaRuleEntry } from "./types";
 
 export type { SigmaRuleEntry } from "./types";
@@ -82,6 +79,23 @@ export function searchSigmaRules(query: string): SigmaRuleEntry[] {
 
   const results = searchInstance.search(query);
   return (results as unknown as SigmaRuleEntry[]).slice(0, 50);
+}
+
+const NEWEST_RULE_COUNT = 8;
+let newestRules: SigmaRuleEntry[] | null = null;
+
+/** Most recently created rules in the bundled SigmaHQ release, newest first. */
+export function getNewestSigmaRules(): SigmaRuleEntry[] {
+  if (!indexData) {
+    return [];
+  }
+  newestRules ??= indexData
+    .filter((entry) => entry.status !== "deprecated")
+    .toSorted(
+      (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)
+    )
+    .slice(0, NEWEST_RULE_COUNT);
+  return newestRules;
 }
 
 export function getSigmaRuleCount(): number {

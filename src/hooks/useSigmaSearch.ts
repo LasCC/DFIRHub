@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SigmaRuleEntry } from "../lib/sigma/types";
 import {
+  getNewestSigmaRules,
   getSigmaRuleCount,
   loadSigmaIndex,
   searchSigmaRules,
 } from "../lib/sigma/sigma-search";
+import type { SigmaRuleEntry } from "../lib/sigma/types";
 
 export function useSigmaSearch(enabled = false) {
   const [query, setQuery] = useState("");
@@ -68,6 +69,7 @@ export function useSigmaSearch(enabled = false) {
   );
 
   const ruleCount = getSigmaRuleCount();
+  const newestRules = indexReady ? getNewestSigmaRules() : [];
 
   return {
     query,
@@ -76,5 +78,6 @@ export function useSigmaSearch(enabled = false) {
     loading,
     indexReady,
     ruleCount,
+    newestRules,
   };
 }
