@@ -6,17 +6,25 @@ import {
   KAPE_EXECUTABLE,
 } from "./builder/kapeCommand";
 import { SCENARIO_PRESETS } from "./builder/presets";
+import { getEventFields } from "./eventFields";
+import { getEventLogInsight } from "./eventLogInsights";
+import { loadEventLogEvents } from "./eventlogs";
+import { buildEventQueries } from "./eventQueries";
 import type { KapeTargetEntry } from "./kapeEntries";
 import { joinPathAndMask } from "./kapeEntries";
 import type { KapeTarget } from "./kapefiles";
 import {
   findCollectionsContaining,
   getResolvedEntries,
+  getIndividualTargets,
   getStats,
   getTargetBySlug,
   loadAllTargets,
   resolveCompoundReferences,
 } from "./kapefiles";
+import { loadRegistryArtifacts } from "./registry";
+import { getRegistryInsight } from "./registryInsights";
+import { buildRegistryQueries, toLivePath } from "./registryQueries";
 import { backends } from "./sigma/backends";
 
 export interface ConsolePathRow {
@@ -37,11 +45,24 @@ export interface ConsolePreview {
   command: string;
 }
 
+export interface QuestionLink {
+  name: string;
+  href: string;
+  /** What the link opens, shown as a tooltip on the chip. */
+  kind: string;
+}
+
 export interface QuestionRow {
   question: string;
   note: string;
-  artifacts: { name: string; slug: string }[];
+  links: QuestionLink[];
 }
+
+/** A KAPE target, a registry artifact, or an event ID with a short label. */
+type QuestionSource =
+  | { artifact: string }
+  | { registry: string }
+  | { event: string; label: string };
 
 export interface CategoryBar {
   name: string;
@@ -67,8 +88,36 @@ export interface SigmaPreview {
   backendCount: number;
 }
 
+export interface ReferencePreview {
+  name: string;
+  href: string;
+  /** Hive file or log file the item lives in. */
+  location: string;
+  answer: string;
+  command: string;
+  count: number;
+}
+
+export type HomeSearchKind = "Artifact" | "Registry" | "Event";
+
+/** One row of the home search. Short keys keep the inlined index small. */
+export interface HomeSearchItem {
+  /** Name */
+  n: string;
+  /** Link */
+  h: string;
+  /** What the link opens */
+  k: HomeSearchKind;
+  /** Where the evidence lives: a path, a registry key or a log file */
+  w: string;
+  /** Extra text to match: description, category, event ID */
+  t: string;
+}
+
 export interface HomepageData {
   totalTargets: number;
+  registry: ReferencePreview;
+  eventLog: ReferencePreview;
   distinctPathCount: number;
   consolePreviews: ConsolePreview[];
   questions: QuestionRow[];
@@ -121,41 +170,86 @@ detection:
         - Company: AnyDesk Software GmbH
     condition: selection`;
 
-const QUESTION_DEFINITIONS = [
+const QUESTION_DEFINITIONS: {
+  question: string;
+  note: string;
+  sources: QuestionSource[];
+}[] = [
   {
     question: "Did this program run?",
-    note: "Prefetch and Amcache can still show a program after someone deletes it.",
-    slugs: ["prefetch", "amcache", "evidenceofexecution"],
+    note: "Prefetch, UserAssist and BAM record execution. Amcache and ShimCache can still show a program after someone deletes it.",
+    sources: [
+      { artifact: "prefetch" },
+      { artifact: "amcache" },
+      { registry: "userassist" },
+      { registry: "background-activity-moderator-bam" },
+      { registry: "appcompatcache" },
+    ],
   },
   {
     question: "Which files did the user open?",
-    note: "Jump lists and LNK files list recent files with timestamps. The Recycle Bin keeps what the user deleted.",
-    slugs: ["jumplists", "lnkfilesandjumplists", "recyclebin"],
+    note: "Jump lists and LNK files list recent files with timestamps. RecentDocs and OpenSaveMRU keep the names in the registry.",
+    sources: [
+      { artifact: "jumplists" },
+      { artifact: "lnkfilesandjumplists" },
+      { artifact: "recyclebin" },
+      { registry: "recentdocs" },
+      { registry: "opensavemru" },
+    ],
   },
   {
     question: "Who logged on, and from where?",
-    note: "Event logs record every logon. The RDP logs add the address it came from.",
-    slugs: ["eventlogs", "eventlogs-rdp", "rdplogs"],
+    note: "The Security log records every logon and failure. The RDP logs add the address it came from.",
+    sources: [
+      { event: "security/4624", label: "4624 Logon" },
+      { event: "security/4625", label: "4625 Failed logon" },
+      {
+        event: "terminalservices-remoteconnectionmanager/1149",
+        label: "1149 RDP connection",
+      },
+      { artifact: "eventlogs" },
+      { artifact: "eventlogs-rdp" },
+    ],
   },
   {
     question: "Did someone use remote access software?",
     note: "Attackers often reuse the tools IT already trusts. Each of these keeps its own logs.",
-    slugs: ["anydesk", "screenconnect", "teamviewerlogs"],
+    sources: [
+      { artifact: "anydesk" },
+      { artifact: "screenconnect" },
+      { artifact: "teamviewerlogs" },
+    ],
   },
   {
     question: "What did the user browse?",
     note: "Browser profiles hold history, downloads and cache for every user on the host.",
-    slugs: ["chrome", "edge", "firefox"],
+    sources: [
+      { artifact: "chrome" },
+      { artifact: "edge" },
+      { artifact: "firefox" },
+      { registry: "typedurls" },
+    ],
   },
   {
     question: "What was plugged in?",
-    note: "Windows remembers each USB device that connected, with the first and last time.",
-    slugs: ["usbdeviceslogs", "usbdetective"],
+    note: "Windows remembers each USB device that connected, with the first and last time, and which user opened it.",
+    sources: [
+      { registry: "usbstor" },
+      { registry: "mountpoints2" },
+      { event: "partition-diagnostic/1006", label: "1006 USB inserted" },
+      { artifact: "usbdeviceslogs" },
+    ],
   },
   {
     question: "What survives a reboot?",
-    note: "Scheduled tasks, BITS jobs and registry run keys keep attacker code alive after a restart.",
-    slugs: ["scheduledtasks", "bits", "registryhives"],
+    note: "Run keys, services and scheduled tasks keep attacker code alive after a restart. Windows logs when a task or service is created.",
+    sources: [
+      { registry: "run-ntuser" },
+      { registry: "run-system" },
+      { event: "security/4698", label: "4698 Task created" },
+      { event: "system/7045", label: "7045 Service installed" },
+      { artifact: "scheduledtasks" },
+    ],
   },
 ];
 
@@ -175,9 +269,7 @@ function toPathRow(entry: KapeTargetEntry): ConsolePathRow {
 function pickCompoundRows(target: KapeTarget): ConsolePathRow[] {
   const leaves = resolveCompoundReferences(target);
   const featuredRows = COMPOUND_FEATURED_SLUGS.flatMap((slug) => {
-    const entry = leaves
-      .find((leaf) => leaf.slug === slug)
-      ?.entries[0];
+    const entry = leaves.find((leaf) => leaf.slug === slug)?.entries[0];
     return entry ? [toPathRow(entry)] : [];
   });
   if (featuredRows.length > 0) {
@@ -215,15 +307,51 @@ function buildConsolePreviews(): ConsolePreview[] {
   });
 }
 
+function resolveQuestionSource(source: QuestionSource): QuestionLink[] {
+  if ("artifact" in source) {
+    const target = getTargetBySlug(source.artifact);
+    return target
+      ? [
+          {
+            href: `/artifact/${target.slug}`,
+            kind: "Artifact",
+            name: target.name,
+          },
+        ]
+      : [];
+  }
+  if ("registry" in source) {
+    const artifact = loadRegistryArtifacts().find(
+      (item) => item.slug === source.registry
+    );
+    return artifact
+      ? [
+          {
+            href: `/registry/${artifact.slug}`,
+            kind: "Registry key",
+            name: artifact.name,
+          },
+        ]
+      : [];
+  }
+  const event = loadEventLogEvents().find((item) => item.slug === source.event);
+  return event
+    ? [
+        {
+          href: `/eventlogs/${event.slug}`,
+          kind: `${event.channelLabel} event`,
+          name: source.label,
+        },
+      ]
+    : [];
+}
+
 function buildQuestions(): QuestionRow[] {
   return QUESTION_DEFINITIONS.map((definition) => ({
-    question: definition.question,
+    links: definition.sources.flatMap(resolveQuestionSource),
     note: definition.note,
-    artifacts: definition.slugs.flatMap((slug) => {
-      const target = getTargetBySlug(slug);
-      return target ? [{ name: target.name, slug: target.slug }] : [];
-    }),
-  })).filter((row) => row.artifacts.length > 0);
+    question: definition.question,
+  })).filter((row) => row.links.length > 0);
 }
 
 function buildCategoryBars(): CategoryBar[] {
@@ -334,18 +462,108 @@ function countDistinctPaths(): number {
 export function getSiteCounts(): {
   totalTargets: number;
   distinctPathCount: number;
+  registryCount: number;
+  eventLogCount: number;
   sigmaRuleCount: number;
 } {
   return {
     totalTargets: getStats().total,
     distinctPathCount: countDistinctPaths(),
+    registryCount: loadRegistryArtifacts().length,
+    eventLogCount: loadEventLogEvents().length,
     sigmaRuleCount: sigmaMeta.ruleCount,
   };
+}
+
+const REGISTRY_PREVIEW_SLUG = "userassist";
+const EVENT_PREVIEW_SLUG = "security/4624";
+
+function buildRegistryPreview(): ReferencePreview {
+  const artifacts = loadRegistryArtifacts();
+  const artifact = artifacts.find(
+    (item) => item.slug === REGISTRY_PREVIEW_SLUG
+  );
+  if (!artifact) {
+    throw new Error(`Registry artifact ${REGISTRY_PREVIEW_SLUG} not found`);
+  }
+  const [liveQuery] = buildRegistryQueries(artifact);
+  return {
+    answer: getRegistryInsight(artifact.slug)?.answer ?? artifact.summary,
+    command: liveQuery?.code ?? "",
+    count: artifacts.length,
+    href: `/registry/${artifact.slug}`,
+    location: "NTUSER.DAT",
+    name: artifact.name,
+  };
+}
+
+function buildEventLogPreview(): ReferencePreview {
+  const events = loadEventLogEvents();
+  const event = events.find((item) => item.slug === EVENT_PREVIEW_SLUG);
+  if (!event) {
+    throw new Error(`Event ${EVENT_PREVIEW_SLUG} not found`);
+  }
+  const collected = buildEventQueries(event, getEventFields(event)).find(
+    (query) => query.label.includes("collected")
+  );
+  return {
+    answer: getEventLogInsight(event.slug)?.answer ?? event.summary,
+    command: collected?.code ?? "",
+    count: events.length,
+    href: `/eventlogs/${event.slug}`,
+    location: event.logFile,
+    name: `${event.eventId} ${event.title}`,
+  };
+}
+
+// Prefer a current Windows path over the XP-era profile folder.
+const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
+
+function describeTargetLocation(target: KapeTarget): string {
+  const first =
+    target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
+    target.entries[0];
+  if (!first) {
+    return "";
+  }
+  return first.fileMask
+    ? joinPathAndMask(first.path, first.fileMask)
+    : first.path;
+}
+
+export function buildHomeSearchIndex(): HomeSearchItem[] {
+  const artifacts: HomeSearchItem[] = getIndividualTargets().map((target) => ({
+    h: `/artifact/${target.slug}`,
+    k: "Artifact",
+    n: target.name,
+    t: `${target.category} ${target.description ?? ""}`,
+    w: describeTargetLocation(target),
+  }));
+  const registry: HomeSearchItem[] = loadRegistryArtifacts().map((artifact) => {
+    const [first] = artifact.entries;
+    return {
+      h: `/registry/${artifact.slug}`,
+      k: "Registry",
+      n: artifact.name,
+      t: artifact.category,
+      w: first ? (toLivePath(first) ?? first.keyPath) : "",
+    };
+  });
+  const events: HomeSearchItem[] = loadEventLogEvents().map((event) => ({
+    h: `/eventlogs/${event.slug}`,
+    k: "Event",
+    n: `${event.eventId} ${event.title}`,
+    t: `${event.eventId} ${event.channelLabel}`,
+    w: event.logFile,
+  }));
+  return [...artifacts, ...registry, ...events];
 }
 
 export function getHomepageData(): HomepageData {
   return {
     totalTargets: getStats().total,
+    registry: buildRegistryPreview(),
+    eventLog: buildEventLogPreview(),
     distinctPathCount: countDistinctPaths(),
     consolePreviews: buildConsolePreviews(),
     questions: buildQuestions(),

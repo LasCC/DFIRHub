@@ -5,20 +5,20 @@ import ToolShowcase from "../components/home/ToolShowcase.astro";
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
 import { HomeSearch } from "../components/search/HomeSearch";
-import type { HomeSearchItem } from "../components/search/HomeSearch";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
-import { getIndividualTargets, getTargetBySlug } from "../lib/kapefiles";
+import { getTargetBySlug } from "../lib/kapefiles";
 
 const {
   totalTargets,
-  distinctPathCount,
   consolePreviews,
   questions,
   categoryBars,
   collection,
   builderLines,
   sigma,
+  registry,
+  eventLog,
 } = getHomepageData();
 
 const popularSlugs = [
@@ -33,28 +33,10 @@ const popularSlugs = [
   "jumplists",
 ];
 
-const popular: HomeSearchItem[] = popularSlugs.flatMap((slug) => {
+const popular = popularSlugs.flatMap((slug) => {
   const target = getTargetBySlug(slug);
-  return target
-    ? [
-        {
-          n: target.name,
-          s: target.slug,
-          c: target.category,
-          d: "",
-          p: target.entries.length,
-        },
-      ]
-    : [];
+  return target ? [{ name: target.name, slug: target.slug }] : [];
 });
-
-const searchIndex: HomeSearchItem[] = getIndividualTargets().map((target) => ({
-  n: target.name,
-  s: target.slug,
-  c: target.category,
-  d: target.description || "",
-  p: target.entries.length,
-}));
 ---
 
 <Layout title="DFIRHub">
@@ -67,30 +49,27 @@ const searchIndex: HomeSearchItem[] = getIndividualTargets().map((target) => ({
           <span class="mb-4 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
             Windows forensic artifacts reference
           </span>
-          Where the evidence lives, and the command to collect it
+          Where the evidence lives, what it proves, and how to collect it
         </h1>
 
         <div class="mt-10 grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
           <div class="lg:col-span-5">
             <p class="max-w-md text-base text-muted-foreground">
-              Search {totalTargets} forensic artifacts and the KAPE targets
-              that collect them, covering {distinctPathCount} paths on disk.
-              Copy a ready-to-run command, build a collection script, or
-              convert a Sigma rule for your SIEM.
+              {`Search ${totalTargets} forensic artifacts and the KAPE targets that collect them, ${registry.count} registry artifacts and ${eventLog.count} Windows event IDs. Each one says what it proves and how to read it with built-in Windows tools. Build a collection script, or convert a Sigma rule for your SIEM.`}
             </p>
 
             <div class="mt-8">
-              <HomeSearch client:load data={searchIndex} popular={popular} />
+              <HomeSearch client:load />
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-2">
               <span class="text-sm text-muted-foreground">Popular</span>
               {popular.map((item) => (
                 <a
-                  href={`/artifact/${item.s}`}
+                  href={`/artifact/${item.slug}`}
                   class="rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                 >
-                  {item.n}
+                  {item.name}
                 </a>
               ))}
             </div>
@@ -110,6 +89,8 @@ const searchIndex: HomeSearchItem[] = getIndividualTargets().map((target) => ({
         collection={collection}
         builderLines={builderLines}
         sigma={sigma}
+        registry={registry}
+        eventLog={eventLog}
       />
     </div>
   </main>
