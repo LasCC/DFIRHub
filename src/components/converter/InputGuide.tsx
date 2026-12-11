@@ -1,4 +1,4 @@
-import { ArrowRight, FileCode2, Search } from "lucide-react";
+import { ArrowRight, FileCode2, Search, WandSparkles } from "lucide-react";
 
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
 
@@ -7,12 +7,16 @@ interface InputGuideProps {
   targetName: string;
   onSearchSigma: () => void;
   onLoadExample: () => void;
+  onReplaceRule: (rule: string) => void;
 }
 
 const STARTS_WITH_VOWEL = /^[aeiou]/iu;
 const SIGMA_DOCS_URL = "https://sigmahq.io/docs/basics/rules.html";
 
 function heading(input: InputGuideProps["input"]): string {
+  if (input.kind === "indentation") {
+    return "This Sigma rule lost its indentation";
+  }
   if (input.kind === "query") {
     return `This looks like a ${input.language} query, not a Sigma rule`;
   }
@@ -26,6 +30,50 @@ function heading(input: InputGuideProps["input"]): string {
   return "Paste a Sigma rule to start";
 }
 
+interface IndentationGuideProps {
+  input: Extract<RuleInputKind, { kind: "indentation" }>;
+  onReplaceRule: (rule: string) => void;
+}
+
+/**
+ * Shown when a pasted rule lost its leading spaces, so "logsource" and
+ * "detection" are empty. Offers the repaired rule when the repair is safe.
+ */
+function IndentationGuide({ input, onReplaceRule }: IndentationGuideProps) {
+  const { repaired } = input;
+  return (
+    <div className="flex h-full flex-col justify-center gap-4 p-6 sm:p-8">
+      <div>
+        <p className="font-medium text-foreground text-sm" role="status">
+          {heading(input)}
+        </p>
+        <p className="mt-1.5 max-w-md text-muted-foreground text-sm leading-relaxed">
+          YAML uses leading spaces to put <code>category</code> under{" "}
+          <code>logsource</code> and the selections under <code>detection</code>
+          . The spaces were lost when the rule was copied, often from a web page
+          or chat.
+          {repaired
+            ? " The converter can put them back from the Sigma rule structure."
+            : " Copy the rule again from its source file, or from the raw view on GitHub."}
+        </p>
+      </div>
+
+      {repaired && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
+            onClick={() => onReplaceRule(repaired)}
+            type="button"
+          >
+            <WandSparkles aria-hidden="true" className="h-3.5 w-3.5" />
+            Fix indentation
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Explains what the converter takes as input when the editor holds
  * something else, such as a KQL or SPL query.
@@ -35,7 +83,11 @@ export function InputGuide({
   targetName,
   onSearchSigma,
   onLoadExample,
+  onReplaceRule,
 }: InputGuideProps) {
+  if (input.kind === "indentation") {
+    return <IndentationGuide input={input} onReplaceRule={onReplaceRule} />;
+  }
   return (
     <div className="flex h-full flex-col justify-center gap-4 p-6 sm:p-8">
       <div>

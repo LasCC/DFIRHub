@@ -113,6 +113,9 @@ function rejectedInputName(input: RuleInputKind): string | null {
   if (input.kind === "rule") {
     return input.format;
   }
+  if (input.kind === "indentation") {
+    return "sigma-lost-indentation";
+  }
   return input.kind === "unknown" ? "unknown" : null;
 }
 
@@ -454,6 +457,12 @@ export function ConverterLayout() {
     trackSigmaRuleImported("example");
   }, []);
 
+  const handleReplaceRule = useCallback((repaired: string) => {
+    setRule(repaired);
+    setResult(null);
+    setMultiResults(new Map());
+  }, []);
+
   const handleShare = useCallback(async () => {
     const encoded = encodeShareState({
       backend: selectedBackend,
@@ -539,6 +548,7 @@ export function ConverterLayout() {
         <InputGuide
           input={ruleInput}
           onLoadExample={handleLoadFirstExample}
+          onReplaceRule={handleReplaceRule}
           onSearchSigma={() => setShowSigmaSearch(true)}
           targetName={targetName}
         />
@@ -612,10 +622,7 @@ export function ConverterLayout() {
                 title={`Search the SigmaHQ rule repository (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
                 type="button"
               >
-                <Search
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5"
-                />
+                <Search aria-hidden="true" className="h-3.5 w-3.5" />
                 Search SigmaHQ rules
               </button>
 

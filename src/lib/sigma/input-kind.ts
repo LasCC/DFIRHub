@@ -1,5 +1,7 @@
 import * as yaml from "js-yaml";
 
+import { hasLostIndentation, repairIndentation } from "./indentation";
+
 /**
  * Tells a Sigma rule apart from text that the converter cannot use.
  * Users paste KQL, SPL and other queries here and expect a translation;
@@ -8,6 +10,7 @@ import * as yaml from "js-yaml";
 export type RuleInputKind =
   | { kind: "empty" }
   | { kind: "sigma" }
+  | { kind: "indentation"; repaired: string | null }
   | { kind: "query"; language: string }
   | { kind: "rule"; format: string }
   | { kind: "unknown" };
@@ -89,6 +92,9 @@ function hasSigmaDocument(input: string): boolean {
 export function detectRuleInput(input: string): RuleInputKind {
   if (!input.trim()) {
     return { kind: "empty" };
+  }
+  if (hasLostIndentation(input)) {
+    return { kind: "indentation", repaired: repairIndentation(input) };
   }
   if (hasSigmaDocument(input)) {
     return { kind: "sigma" };
