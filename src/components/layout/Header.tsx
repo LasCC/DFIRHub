@@ -1,22 +1,22 @@
-import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   FileSearch,
+  Hammer,
   HatGlasses,
   KeyRound,
   Layers,
   Menu,
   ScrollText,
-  Sigma,
-  Wrench,
   X,
 } from "lucide-react";
+import type { ComponentType } from "react";
 import { useEffect, useRef, useState } from "react";
 
-import { Search } from "../search/Search";
-import { ThemeToggle } from "./ThemeToggle";
 import { NAV_ITEMS } from "../../lib/navigation";
 import { GITHUB_URL } from "../../lib/site";
+import { Search } from "../search/Search";
+import { ConverterIcon } from "../ui/ConverterIcon";
+import { ThemeToggle } from "./ThemeToggle";
 
 const GitHubMark = ({ className }: { className?: string }) => (
   <svg
@@ -37,13 +37,17 @@ interface HeaderProps {
   currentPath?: string;
 }
 
-const NAV_ICONS: Record<string, LucideIcon> = {
+// Same icons as the search quick links and the home page tools.
+const NAV_ICONS: Record<
+  string,
+  ComponentType<{ className?: string; "aria-hidden"?: "true" }>
+> = {
   artifacts: FileSearch,
   collections: Layers,
   registry: KeyRound,
   eventlogs: ScrollText,
-  builder: Wrench,
-  converter: Sigma,
+  builder: Hammer,
+  converter: ConverterIcon,
 };
 
 export function Header({ showSearch = true, currentPath }: HeaderProps) {
