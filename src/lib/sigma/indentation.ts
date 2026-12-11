@@ -61,8 +61,6 @@ const DIGITS = /^\d+$/u;
 const LEADING_TABS = /^\t+/gmu;
 const HAS_LEADING_TAB = /^\t/mu;
 const DOCUMENT_SEPARATOR = /^---[ \t]*$/mu;
-const WILDCARD = /\*/gu;
-const REGEX_SPECIAL = /[.+?^${}()|[\]\\]/gu;
 
 type RuleDocument = Record<string, unknown>;
 
@@ -99,20 +97,46 @@ export function hasLostIndentation(input: string): boolean {
   );
 }
 
-// Search identifiers named in the condition, as patterns: "sel_*" matches
-// "sel_parent". Keys that match one sit directly under "detection".
-function conditionIdentifiers(text: string): RegExp[] {
-  const identifiers: RegExp[] = [];
+// Matches "sel_*" against "sel_parent" without building a regex from user
+// text. Literal parts between the stars must appear in order; the first part
+// anchors at the start and the last at the end. Linear in the key length.
+export function matchesGlob(pattern: string, key: string): boolean {
+  const parts = pattern.split("*");
+  if (parts.length === 1) {
+    return pattern === key;
+  }
+  const first = parts[0] ?? "";
+  const last = parts.at(-1) ?? "";
+  if (
+    first.length + last.length > key.length ||
+    !key.startsWith(first) ||
+    !key.endsWith(last)
+  ) {
+    return false;
+  }
+  let position = first.length;
+  const end = key.length - last.length;
+  for (const part of parts.slice(1, -1)) {
+    const found = key.indexOf(part, position);
+    if (found === -1 || found + part.length > end) {
+      return false;
+    }
+    position = found + part.length;
+  }
+  return true;
+}
+
+// Search identifiers named in the condition, such as "sel_*". Keys that
+// match one sit directly under "detection".
+function conditionIdentifiers(text: string): string[] {
+  const identifiers: string[] = [];
   for (const match of text.matchAll(CONDITION_LINE)) {
     const expression = match.groups?.expression ?? "";
     for (const [token] of expression.matchAll(CONDITION_TOKEN)) {
       if (CONDITION_WORDS.has(token.toLowerCase()) || DIGITS.test(token)) {
         continue;
       }
-      const pattern = token
-        .replaceAll(REGEX_SPECIAL, "\\$&")
-        .replaceAll(WILDCARD, ".*");
-      identifiers.push(new RegExp(`^${pattern}$`, "u"));
+      identifiers.push(token);
     }
   }
   return identifiers;
@@ -130,7 +154,7 @@ function sectionKeyIndent(
   section: string,
   key: string,
   hasValue: boolean,
-  identifiers: RegExp[],
+  identifiers: string[],
   previousWasSearchId: boolean
 ): number | null {
   if (section === "logsource" && LOGSOURCE_KEYS.has(key)) {
@@ -150,7 +174,7 @@ function sectionKeyIndent(
   }
   const isSearchId =
     identifiers.length > 0
-      ? identifiers.some((pattern) => pattern.test(key))
+      ? identifiers.some((pattern) => matchesGlob(pattern, key))
       : !(hasValue || key.includes("|") || previousWasSearchId);
   return isSearchId ? 1 : 2;
 }

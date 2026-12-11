@@ -2,7 +2,11 @@ import * as yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 import { cveExamples } from "../cve-examples";
-import { hasLostIndentation, repairIndentation } from "../indentation";
+import {
+  hasLostIndentation,
+  matchesGlob,
+  repairIndentation,
+} from "../indentation";
 import { sigmaExamples } from "../sigma-examples";
 
 // Pasted from a converter session: every line lost its leading spaces.
@@ -79,5 +83,23 @@ describe("repairIndentation", () => {
       expect(repaired, title).not.toBeNull();
       expect(yaml.loadAll(repaired ?? ""), title).toEqual(yaml.loadAll(rule));
     }
+  });
+});
+
+describe("matchesGlob", () => {
+  it("matches condition wildcards", () => {
+    expect(matchesGlob("sel_*", "sel_parent")).toBe(true);
+    expect(matchesGlob("*_child", "sel_child")).toBe(true);
+    expect(matchesGlob("a*b*c", "a_x_b_y_c")).toBe(true);
+    expect(matchesGlob("sel", "sel_parent")).toBe(false);
+    expect(matchesGlob("ab*ba", "aba")).toBe(false);
+  });
+
+  it("stays fast on many wildcards", () => {
+    const start = performance.now();
+    expect(matchesGlob(`${"a*".repeat(5000)}b`, "a".repeat(20_000))).toBe(
+      false
+    );
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });
