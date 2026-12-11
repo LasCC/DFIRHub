@@ -21,6 +21,7 @@ import {
 import { getBackend, toAvailableBackendId } from "@/lib/sigma/backends";
 import { readCorrelations } from "@/lib/sigma/correlation";
 import { detectRuleInput } from "@/lib/sigma/input-kind";
+import type { RuleInputKind } from "@/lib/sigma/input-kind";
 import { locateRuleChecks, toEditorDiagnostics } from "@/lib/sigma/rule-checks";
 import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
 import { SigmaConverter } from "@/lib/sigma/sigma-converter";
@@ -102,6 +103,17 @@ function saveSettings(settings: ConverterSettings) {
   } catch {
     // Ignore storage errors
   }
+}
+
+// Names what the user pasted instead of a Sigma rule, for analytics.
+function rejectedInputName(input: RuleInputKind): string | null {
+  if (input.kind === "query") {
+    return input.language;
+  }
+  if (input.kind === "rule") {
+    return input.format;
+  }
+  return input.kind === "unknown" ? "unknown" : null;
 }
 
 export function ConverterLayout() {
@@ -388,12 +400,7 @@ export function ConverterLayout() {
   }, [isReady, isSigmaInput, rule]);
 
   // Record pasted queries (KQL, SPL...) so we can see what people expect.
-  const rejectedLanguage =
-    ruleInput.kind === "query"
-      ? ruleInput.language
-      : ruleInput.kind === "unknown"
-        ? "unknown"
-        : null;
+  const rejectedLanguage = rejectedInputName(ruleInput);
   useEffect(() => {
     if (!rejectedLanguage) {
       return;

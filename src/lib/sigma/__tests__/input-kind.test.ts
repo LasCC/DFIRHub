@@ -52,6 +52,36 @@ describe("detectRuleInput", () => {
     });
   });
 
+  it("names other detection rule formats", () => {
+    const elastic = `[metadata]
+creation_date = "2026/12/09"
+maturity = "production"
+
+[rule]
+author = ["Elastic"]
+language = "esql"
+query = '''
+from logs-iis.access-* | where url.original like "*vbc*"
+'''
+`;
+    expect(detectRuleInput(elastic)).toEqual({
+      kind: "rule",
+      format: "Elastic detection rule (TOML)",
+    });
+    const sentinel =
+      "id: 1\nname: Test\nqueryFrequency: 1h\nquery: |\n  SigninLogs | where ResultType != 0\n";
+    expect(detectRuleInput(sentinel)).toEqual({
+      kind: "rule",
+      format: "Microsoft Sentinel analytics rule",
+    });
+    const escu =
+      "name: Test\nsearch: '| tstats count from datamodel=Endpoint'\nhow_to_implement: x\n";
+    expect(detectRuleInput(escu)).toEqual({
+      kind: "rule",
+      format: "Splunk ESCU detection",
+    });
+  });
+
   it("flags other text as unknown and blank text as empty", () => {
     expect(detectRuleInput("hello world")).toEqual({ kind: "unknown" });
     expect(detectRuleInput("name: pipeline\npriority: 10\n")).toEqual({

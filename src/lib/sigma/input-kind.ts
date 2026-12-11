@@ -9,11 +9,30 @@ export type RuleInputKind =
   | { kind: "empty" }
   | { kind: "sigma" }
   | { kind: "query"; language: string }
+  | { kind: "rule"; format: string }
   | { kind: "unknown" };
 
 // Top-level keys that only a Sigma rule, correlation or filter document has.
 const SIGMA_DOCUMENT_KEYS = ["detection", "correlation", "filter", "logsource"];
 const SIGMA_KEY_LINE = /^(title|logsource|detection|correlation)\s*:/mu;
+
+// Detection rules in other vendors' formats. People paste them from
+// advisories next to the Sigma rule, so name the format instead of
+// guessing a query language from the query inside them.
+const RULE_FORMAT_SIGNATURES: { format: string; patterns: RegExp[] }[] = [
+  {
+    format: "Elastic detection rule (TOML)",
+    patterns: [/^\s*\[rule\]\s*$/mu, /^\s*\[metadata\]\s*$/mu],
+  },
+  {
+    format: "Microsoft Sentinel analytics rule",
+    patterns: [/^queryFrequency\s*:/mu, /^triggerOperator\s*:/mu],
+  },
+  {
+    format: "Splunk ESCU detection",
+    patterns: [/^how_to_implement\s*:/mu, /^known_false_positives\s*:/mu],
+  },
+];
 
 const QUERY_SIGNATURES: { language: string; patterns: RegExp[] }[] = [
   {
@@ -73,6 +92,11 @@ export function detectRuleInput(input: string): RuleInputKind {
   }
   if (hasSigmaDocument(input)) {
     return { kind: "sigma" };
+  }
+  for (const { format, patterns } of RULE_FORMAT_SIGNATURES) {
+    if (patterns.some((pattern) => pattern.test(input))) {
+      return { kind: "rule", format };
+    }
   }
   for (const { language, patterns } of QUERY_SIGNATURES) {
     if (patterns.some((pattern) => pattern.test(input))) {

@@ -9,11 +9,16 @@ interface InputGuideProps {
   onLoadExample: () => void;
 }
 
+const STARTS_WITH_VOWEL = /^[aeiou]/iu;
 const SIGMA_DOCS_URL = "https://sigmahq.io/docs/basics/rules.html";
 
 function heading(input: InputGuideProps["input"]): string {
   if (input.kind === "query") {
     return `This looks like a ${input.language} query, not a Sigma rule`;
+  }
+  if (input.kind === "rule") {
+    const article = STARTS_WITH_VOWEL.test(input.format) ? "an" : "a";
+    return `This looks like ${article} ${input.format}, not a Sigma rule`;
   }
   if (input.kind === "unknown") {
     return "This is not a Sigma rule";
@@ -42,6 +47,8 @@ export function InputGuide({
           {targetName} query for it.
           {input.kind === "query" &&
             " It does not translate from one query language to another."}
+          {input.kind === "rule" &&
+            " It does not read other rule formats. Search SigmaHQ for a Sigma rule that covers the same threat."}
         </p>
       </div>
 
