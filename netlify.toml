@@ -37,7 +37,7 @@ status = 301
 
 [[redirects]]
 from = "/shimcache"
-to = "/artifact/shimcache"
+to = "/registry/appcompatcache"
 status = 301
 
 [[redirects]]
@@ -75,7 +75,7 @@ status = 301
 # User activity
 [[redirects]]
 from = "/shellbags"
-to = "/artifact/shellbags"
+to = "/artifact/registryhivesuser"
 status = 301
 
 [[redirects]]
@@ -85,7 +85,7 @@ status = 301
 
 [[redirects]]
 from = "/lnk"
-to = "/artifact/lnkfilesandumpdirectories"
+to = "/artifact/lnkfilesandjumplists"
 status = 301
 
 # Event logs
@@ -97,12 +97,12 @@ status = 301
 # Filesystem
 [[redirects]]
 from = "/mft"
-to = "/artifact/-mft"
+to = "/artifact/mft"
 status = 301
 
 [[redirects]]
 from = "/usnjrnl"
-to = "/artifact/-j"
+to = "/artifact/j"
 status = 301
 
 [[redirects]]
@@ -135,7 +135,7 @@ status = 301
 
 [[redirects]]
 from = "/sans"
-to = "/artifact/sans-triage"
+to = "/artifact/sans_triage"
 status = 301
 
 # Sigma converter shortcut

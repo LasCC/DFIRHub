@@ -52,23 +52,6 @@ export function buildBreadcrumbJsonLd(items: BreadcrumbItem[]) {
   };
 }
 
-interface FaqEntry {
-  question: string;
-  answer: string;
-}
-
-export function buildFaqJsonLd(entries: FaqEntry[]) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: entries.map((entry) => ({
-      "@type": "Question",
-      acceptedAnswer: { "@type": "Answer", text: entry.answer },
-      name: entry.question,
-    })),
-  };
-}
-
 export function buildCollectionJsonLd(
   name: string,
   description: string,
@@ -93,15 +76,13 @@ export function buildCollectionJsonLd(
 
 interface Article {
   about: string;
-  author: string | string[];
   description: string;
   headline: string;
   keywords: string[];
-  source?: string;
+  source: string;
 }
 
 export function buildArticleJsonLd(page: ReferencePage, article: Article) {
-  const person = (name: string) => ({ "@type": "Person", name });
   return {
     "@context": "https://schema.org",
     "@type": "TechArticle",
@@ -110,9 +91,7 @@ export function buildArticleJsonLd(page: ReferencePage, article: Article) {
       description: article.about,
       name: "Digital Forensics",
     },
-    author: Array.isArray(article.author)
-      ? article.author.map(person)
-      : person(article.author),
+    author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
     description: article.description,
     headline: article.headline.slice(0, 110),
     image: `${SITE_URL}${page.imagePath}`,
@@ -126,7 +105,6 @@ export function buildArticleJsonLd(page: ReferencePage, article: Article) {
       name: SITE_NAME,
       url: SITE_URL,
     },
-    dateModified: page.dates?.modified,
-    datePublished: page.dates?.published,
+    dateModified: page.modified,
   };
 }

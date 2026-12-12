@@ -14,7 +14,6 @@ interface Props {
   imageAlt: string;
   page: ReferencePage;
   article: object;
-  faq?: object;
   search: {
     title: string;
     kind: SearchSummary["kind"];
@@ -32,7 +31,6 @@ interface Props {
 
 const {
   article,
-  faq,
   search,
   current,
   page,
@@ -43,12 +41,14 @@ const {
   ...layout
 } = Astro.props;
 const links = [{ name: "Home", path: HOME_PATH }, ...breadcrumbs];
-const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: page.path }]), faq];
+// Filter controls are useful in the UI, but only canonical pages belong in the trail.
+const trail = links.filter(({ path }) => !path.includes("?"));
+const data = [article, buildBreadcrumbJsonLd([...trail, { name: current, path: page.path }])];
 ---
 
 <Layout {...layout} type="article" image={page.imagePath} noindex={page.noindex}>
   <Fragment slot="head">
-    {data.map((item) => item && (
+    {data.map((item) => (
       <script is:inline type="application/ld+json" set:html={serializeJsonForScript(item)} />
     ))}
   </Fragment>

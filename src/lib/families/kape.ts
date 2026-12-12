@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { getArtifactInsight, isThinArtifact } from "../artifactInsights";
-import { fileDates } from "../gitDates";
+import { fileDates, pageModified } from "../gitDates";
 import { loadAllTargets, TARGETS_FOLDER, targetSourcePath } from "../kapefiles";
 import { KAPEFILES_DIRECTORY } from "../kapeSource";
 import { artifactOgImagePath, artifactPath } from "../routes";
@@ -12,7 +12,13 @@ export function artifactPages() {
     const { slug, name } = target;
     const insight = getArtifactInsight(slug);
     const page = {
-      dates: dates.get(targetSourcePath(target)),
+      modified: pageModified(
+        [
+          "src/pages/artifact/[slug].astro",
+          ...(insight ? ["src/lib/artifactInsights.ts"] : []),
+        ],
+        [dates.get(targetSourcePath(target))]
+      ),
       imagePath: artifactOgImagePath(slug),
       link: insight && { name, description: insight.proves },
       noindex: isThinArtifact(target),

@@ -460,7 +460,12 @@ function buildEventLogEvents(parsedMaps: ParsedMapFile[]): EventLogEvent[] {
     event.maps = event.maps.toSorted((left, right) =>
       left.provider.localeCompare(right.provider)
     );
-    event.title = buildEventTitle(event.maps);
+    // The upstream 5159 map repeats 5154's description. Microsoft documents
+    // 5159 as a failed bind, which also matches the map's notes and sample.
+    event.title =
+      event.slug === "security/5159"
+        ? "Windows Filtering Platform blocked a bind to a local port"
+        : buildEventTitle(event.maps);
     event.summary = buildEventSummary(event.maps);
   }
   return events.toSorted(compareEvents);

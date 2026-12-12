@@ -35,7 +35,7 @@ import { PARSED_FOLDER, kapeModuleCommand } from "../../../lib/commandText";
 import { createSlug } from "../../../lib/slug";
 import { eventLogPages } from "../../../lib/families/eventLog";
 import { buildEventLogDescription, buildEventLogTitle } from "../../../lib/referenceSeo";
-import { buildArticleJsonLd, buildFaqJsonLd } from "../../../lib/seo";
+import { buildArticleJsonLd } from "../../../lib/seo";
 
 export const getStaticPaths = eventLogPages;
 type Props = ReturnType<typeof getStaticPaths>[number]["props"];
@@ -105,7 +105,6 @@ const socialImageAlt = `Windows event ID ${event.eventId} in the ${event.channel
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows event log entry for incident response",
-  author: authors,
   description: seoDescription,
   headline: `Event ID ${event.eventId}: ${event.title} - ${event.channelLabel}`,
   source: event.maps[0]?.fileUrl ?? EVENTLOG_MAPS_URL,
@@ -118,32 +117,6 @@ const jsonLd = buildArticleJsonLd(page, {
     event.category,
   ],
 });
-
-const faqJsonLd =
-  insight &&
-  buildFaqJsonLd([
-    { answer: insight.answer, question: `What does event ID ${event.eventId} mean?` },
-    {
-      answer: `In the ${event.channel} event log, saved as ${logPath}.${insight.enable ? ` ${insight.enable}` : ""}`,
-      question: `Where is event ID ${event.eventId} logged?`,
-    },
-    {
-      answer: insight.check.join(" "),
-      question: `What should I check in event ID ${event.eventId}?`,
-    },
-    ...(insight.attackerUse
-      ? [
-          {
-            answer: insight.attackerUse,
-            question: `How does attacker activity show up in event ID ${event.eventId}?`,
-          },
-        ]
-      : []),
-    {
-      answer: `On a live system, run Get-WinEvent -FilterHashtable @{ LogName = '${event.channel}'; Id = ${event.eventId} }. On a collected log, replace LogName with Path and the path to ${event.logFile}.`,
-      question: `How do I find event ID ${event.eventId}?`,
-    },
-  ]);
 ---
 
 <DetailPage
@@ -152,7 +125,6 @@ const faqJsonLd =
   page={page}
   imageAlt={socialImageAlt}
   article={jsonLd}
-  faq={faqJsonLd}
   search={{
     title: `Event ID ${event.eventId}: ${event.title}`,
     kind: "EventLog",

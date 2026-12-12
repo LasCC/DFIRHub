@@ -5,20 +5,25 @@ import {
   loadEventLogEvents,
   MAPS_RELATIVE_DIR,
 } from "../eventlogs";
-import { sourceDates } from "../gitDates";
+import { fileDates, pageModified } from "../gitDates";
 import { eventLogOgImagePath, eventLogPath } from "../routes";
 
 export function eventLogPages() {
-  const dates = sourceDates(
-    EVTX_REPO,
-    MAPS_RELATIVE_DIR,
-    "src/lib/eventLogInsights.ts"
-  );
+  const dates = fileDates(EVTX_REPO, MAPS_RELATIVE_DIR);
   return loadEventLogEvents().map((event) => {
     const { slug, channelSlug, eventId, title, channelLabel } = event;
     const insight = getEventLogInsight(slug);
     const page = {
-      dates: dates(Boolean(insight)),
+      modified: pageModified(
+        [
+          "src/pages/eventlogs/[channel]/[id].astro",
+          "src/lib/eventFieldGlossary.ts",
+          ...(insight ? ["src/lib/eventLogInsights.ts"] : []),
+        ],
+        event.maps.map((map) =>
+          dates.get(`${MAPS_RELATIVE_DIR}/${map.fileName}`)
+        )
+      ),
       imagePath: eventLogOgImagePath(slug),
       link: insight && {
         name: `Event ID ${eventId}: ${title} (${channelLabel})`,

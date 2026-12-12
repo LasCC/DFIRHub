@@ -32,7 +32,7 @@ export function serializePage(item: SitemapItem): SitemapItem | undefined {
   if (page?.noindex) {
     return;
   }
-  return page?.dates
-    ? { ...item, lastmod: new Date(page.dates.modified).toISOString() }
+  return page?.modified
+    ? { ...item, lastmod: new Date(page.modified).toISOString() }
     : item;
 }

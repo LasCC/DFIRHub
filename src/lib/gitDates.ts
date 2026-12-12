@@ -1,10 +1,5 @@
 import { execFileSync } from "node:child_process";
 
-export interface GitDates {
-  modified: string;
-  published: string;
-}
-
 const histories = new Map<string, string[]>();
 
 function readHistory(repo: string, args: string[]): string[] {
@@ -31,35 +26,27 @@ function readHistory(repo: string, args: string[]): string[] {
   return history;
 }
 
-function readGitDates(repo: string, path: string): GitDates | undefined {
-  const dates = readHistory(repo, ["--follow", "--format=%cI", "--", path]);
-  const modified = dates.at(0);
-  const published = dates.at(-1);
-  return modified && published ? { modified, published } : undefined;
+export function lastModified(paths: string[], repo = process.cwd()) {
+  const files = paths.map((path) => `:(literal)${path}`);
+  return readHistory(repo, ["-1", "--format=%cI", "--", ...files]).at(0);
 }
 
-export function lastModified(paths: string[]): string | undefined {
-  return readHistory(process.cwd(), ["-1", "--format=%cI", "--", ...paths]).at(
-    0
+// A source file may predate DFIRHub by years. It is not a publication date.
+// Use the latest change to the page content, its notes or its specific sources.
+export function pageModified(paths: string[], sources: (string | undefined)[]) {
+  const local = lastModified(paths);
+  if (!local) {
+    return;
+  }
+  return sources.reduce<string>(
+    (latest, date) =>
+      date && Date.parse(date) > Date.parse(latest) ? date : latest,
+    local
   );
 }
 
-/**
- * The later of the batch file date and the analyst notes date, so the
- * sitemap lastmod (and IndexNow on deploy) follows edits to the notes too.
- */
-export function sourceDates(repo: string, path: string, notesFile: string) {
-  const source = readGitDates(repo, path);
-  const notes = source && readGitDates(process.cwd(), notesFile);
-  const annotated =
-    source && notes && Date.parse(notes.modified) > Date.parse(source.modified)
-      ? { ...source, modified: notes.modified }
-      : source;
-  return (hasNotes: boolean) => (hasNotes ? annotated : source);
-}
-
-export function fileDates(repo: string, folder: string): Map<string, GitDates> {
-  const dates = new Map<string, GitDates>();
+export function fileDates(repo: string, folder: string) {
+  const dates = new Map<string, string>();
   const history = readHistory(repo, [
     "--format=@@%cI",
     "--name-only",
@@ -70,11 +57,8 @@ export function fileDates(repo: string, folder: string): Map<string, GitDates> {
   for (const line of history) {
     if (line.startsWith("@@")) {
       currentDate = line.slice(2);
-    } else if (line && currentDate) {
-      dates.set(line, {
-        modified: dates.get(line)?.modified ?? currentDate,
-        published: currentDate,
-      });
+    } else if (line && currentDate && !dates.has(line)) {
+      dates.set(line, currentDate);
     }
   }
   return dates;

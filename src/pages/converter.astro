@@ -28,6 +28,20 @@ const seoDescription =
   <ConverterLayout client:only="react">
     <div slot="fallback" class="converter-placeholder" role="status">Loading editor…</div>
   </ConverterLayout>
+  <details class="max-w-2xl text-sm leading-6 text-muted-foreground">
+    <summary class="focus-ring cursor-pointer font-medium text-foreground">How to convert a Sigma rule</summary>
+    <p class="mt-2">
+      Paste a YAML rule or choose one from SigmaHQ. Select a backend such as
+      Splunk, Elastic ES|QL or KQL (Kusto). Choose the pipeline that matches your
+      log source, then select Convert.
+    </p>
+    <p class="mt-2">
+      For example, the Windows audit pipeline maps a process creation rule to
+      <a class="text-console-accent hover:underline" href="/eventlogs/security/4688">Security event 4688</a>.
+      Check the field names against your logs before you copy the query.
+      Use Compare to see the same rule in multiple query languages.
+    </p>
+  </details>
   <script is:inline slot="scripts">
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {

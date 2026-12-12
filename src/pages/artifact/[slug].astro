@@ -3,7 +3,7 @@ import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
-import { ARTIFACTS_PATH, artifactPath, categoryPath, filteredListPath, EVENTLOG_INDEX_PATH, eventLogPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
+import { ARTIFACTS_PATH, artifactPath, categoryPath, EVENTLOG_INDEX_PATH, eventLogPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
 import { ArrowRight } from "lucide-react";
 import { CommandGenerator } from "../../components/artifact/CommandGenerator";
 import { CyberChefLinks } from "../../components/artifact/CyberChefLinks";
@@ -74,7 +74,8 @@ const facts = target.isCompound ? [] : [
   { label: "File", values: evidence.keyFiles },
   { label: "Location", values: evidence.locations },
 ].filter(({ values }) => values.length > 0);
-const categoryFilter = filteredListPath(ARTIFACTS_PATH, target.category.toLowerCase());
+const categoryHref = categoryPath(target.category);
+const sourceUrl = `${KAPEFILES_REPO_URL}/blob/master/${targetSourcePath(target)}`;
 const relatedArtifacts = findRelatedArtifacts(target);
 const insight = getArtifactInsight(target.slug);
 const parserModules = insight ? getParserModules(insight) : [];
@@ -108,7 +109,7 @@ const socialImageAlt = `${target.name} forensic artifact and KAPE target on DFIR
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows forensic artifact for incident response",
-  author: target.author,
+  source: sourceUrl,
   description: seoDescription,
   headline: `${target.name} - Windows Forensic Artifact`,
   keywords: [
@@ -141,7 +142,7 @@ const jsonLd = buildArticleJsonLd(page, {
   current={target.name}
   breadcrumbs={[
     { name: "Artifacts", path: ARTIFACTS_PATH },
-    { name: target.category, path: categoryPath(target.category) },
+    { name: target.category, path: categoryHref },
   ]}
   summary={insight?.proves ?? (showDescription ? target.description : undefined)}
   sidebarLabel="Collect and related information"
@@ -267,7 +268,7 @@ const jsonLd = buildArticleJsonLd(page, {
     <Panel headingId="related-heading">
       <Fragment slot="title">Related artifacts</Fragment>
       <a
-        href={categoryFilter}
+        href={categoryHref}
         slot="actions"
         class="focus-ring text-sm text-console-accent hover:underline"
       >
@@ -293,7 +294,7 @@ const jsonLd = buildArticleJsonLd(page, {
       </ul>
     </Panel>
   ) : (
-    <a class="w-fit text-sm text-console-accent hover:underline" href={categoryFilter} data-pagefind-ignore>
+    <a class="w-fit text-sm text-console-accent hover:underline" href={categoryHref} data-pagefind-ignore>
       All {target.category} artifacts
     </a>
   )}
@@ -350,7 +351,7 @@ const jsonLd = buildArticleJsonLd(page, {
     as="footer"
     byline={`v${target.version} by ${target.author}`}
     sources={[{
-      href: `${KAPEFILES_REPO_URL}/blob/master/${targetSourcePath(target)}`,
+      href: sourceUrl,
       label: `KapeFiles/${target.category}/${target.sourceFile}`,
     }]}
   />

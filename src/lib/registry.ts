@@ -6,6 +6,7 @@ import * as yaml from "js-yaml";
 import { parseReferenceLine, uniqueReferences } from "./referenceLinks";
 import type { SourceReference } from "./referenceLinks";
 import { normalizeHive } from "./registryHives";
+import { getRegistryInsight } from "./registryInsights";
 import { createSlug } from "./slug";
 
 export const REGISTRY_BATCH_FILE = "DFIRBatch.reb";
@@ -271,5 +272,8 @@ export function getRegistryArtifactBySlug(
 }
 
 export function isThinRegistryArtifact(artifact: RegistryArtifact): boolean {
+  if (getRegistryInsight(artifact.slug)) {
+    return false;
+  }
   return artifact.entries.length <= 1 && artifact.references.length === 0;
 }

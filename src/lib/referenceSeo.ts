@@ -174,7 +174,8 @@ export function buildArtifactDescription(
 
   const context = describeCollectionContext(target, pathCount);
   const room = MAX_DESCRIPTION_LENGTH - context.length - 2;
-  const description = `${truncateAtWord(summary, room)}. ${context}`;
+  const lead = truncateAtWord(summary, room);
+  const description = `${lead}${lead.endsWith("…") ? "" : "."} ${context}`;
   return description.length < MIN_DESCRIPTION_LENGTH
     ? `${description} ${SHORT_DESCRIPTION_EXTENSION}`
     : description;
@@ -256,13 +257,30 @@ export function buildRegistryDescription(
   return describeWithContext(leads, contexts);
 }
 
+// Some upstream descriptions are full paragraphs or repeat the channel name.
+const SHORT_EVENT_TITLES: Record<string, string> = {
+  "application/1": "Endpoint security alerts",
+  "application/103": "F-Secure malware detection",
+  "powershell/4104": "Script block logging",
+  "powershellcore/4104": "Script block logging",
+  "security/5154": "Windows Filtering Platform allowed a listener",
+  "security/5159": "Windows Filtering Platform blocked a port bind",
+  "symantec-endpoint-protection-client/100": "Management server online",
+  "symantec-endpoint-protection-client/101": "Management server unreachable",
+  "symantec-endpoint-protection-client/129": "File reputation check timed out",
+  "symantec-endpoint-protection-client/202": "Management server online",
+  "terminalservices-gateway/200": "Gateway access authorized",
+  "terminalservices-gateway/300": "Resource access authorized",
+  "windows-defender/1006": "Threat detected",
+  "windows-defender/1008": "Threat remediation failed",
+  "windows-defender/1013": "Threat history deleted",
+  "windows-defender/1116": "Threat detected",
+  "windows-defender/1117": "Threat remediation action taken",
+};
+
 export function buildEventLogTitle(event: EventLogEvent): string {
-  const candidates = [
-    `Event ID ${event.eventId}: ${event.title} (${event.channelLabel})`,
-    `Event ID ${event.eventId}: ${event.title}`,
-    `${event.channelLabel} Event ID ${event.eventId}`,
-  ];
-  return candidates.find(fitsTitleWithBrand) ?? `Event ID ${event.eventId}`;
+  const meaning = SHORT_EVENT_TITLES[event.slug] ?? event.title;
+  return `Event ID ${event.eventId}: ${meaning} (${event.channelLabel})`;
 }
 
 function describeEventLogFields(fieldCount: number): string {
@@ -281,11 +299,14 @@ export function buildEventLogDescription(
   }
   const lead = `${event.channelLabel} event ID ${event.eventId}: ${collapseWhitespace(event.title).replace(TRAILING_PUNCTUATION_PATTERN, "")}`;
   const fields = describeEventLogFields(fieldCount);
-  const contexts = [
-    `${fields} in ${event.logFile} explained, a sample event and PowerShell to find it.`,
-    `${fields} in ${event.logFile} explained, with a sample event.`,
-    `Logged in ${event.logFile}.`,
-  ];
+  const contexts = event.maps.some((map) => map.sampleXml)
+    ? [
+        `${fields} in ${event.logFile} explained, a sample event and PowerShell to find it.`,
+        `${fields} in ${event.logFile} explained, with a sample event.`,
+      ]
+    : [`${fields} in ${event.logFile} explained, with a PowerShell query.`];
+  // Long channel names also occur in the log filename. Preserve the ID and meaning.
+  contexts.push(`Logged in ${event.logFile}.`, "Includes a PowerShell query.");
   return describeWithContext([lead], contexts);
 }
 
@@ -304,7 +325,7 @@ export function buildEventLogChooserDescription(
     .map((event) => `${event.channelLabel} (${event.title})`)
     .join(", ");
   return truncateAtWord(
-    `Windows event ID ${first?.eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and sample event.`,
+    `Windows event ID ${first?.eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and queries.`,
     MAX_DESCRIPTION_LENGTH
   );
 }
