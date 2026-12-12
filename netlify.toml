@@ -185,3 +185,8 @@ status = 404
   for = "/sigma-packages/*.whl"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/sigma-packages/python-*.zip"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

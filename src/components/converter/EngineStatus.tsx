@@ -2,6 +2,8 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 
 interface EngineStatusProps {
   progress: number;
+  stage: string;
+  targetName: string;
   error?: string;
   onRetry: () => void;
 }
@@ -10,9 +12,13 @@ interface EngineStatusProps {
  * Shown in the output pane while the in-browser Python engine loads.
  * The editor stays usable, so people can paste or load a rule meanwhile.
  */
-export function EngineStatus({ progress, error, onRetry }: EngineStatusProps) {
-  const percent = Math.round(progress * 100);
-
+export const EngineStatus = ({
+  progress,
+  stage,
+  targetName,
+  error,
+  onRetry,
+}: EngineStatusProps) => {
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
@@ -39,32 +45,21 @@ export function EngineStatus({ progress, error, onRetry }: EngineStatusProps) {
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-      <div className="w-56">
-        <p className="mb-2 text-foreground text-sm">
-          Loading the converter engine…
-        </p>
-        <div
+    <div className="flex h-full flex-col">
+      <div className="converter-pane-heading">
+        <h2>{targetName}</h2>
+      </div>
+      <div className="px-5 py-5">
+        <output className="mb-3 block text-foreground text-sm">{stage}…</output>
+        <progress
           aria-label="Converter engine loading"
-          aria-valuemax={100}
-          aria-valuemin={0}
-          aria-valuenow={percent}
-          className="h-1.5 overflow-hidden rounded-full bg-overlay/[0.06]"
-          role="progressbar"
-        >
-          <div
-            className="h-full origin-left bg-primary transition-transform duration-300 ease-out"
-            style={{ transform: `scaleX(${percent / 100})` }}
-          />
-        </div>
-        <p className="mt-1 text-muted-foreground text-xs tabular-nums">
-          {percent}%
+          className="block h-1 w-full max-w-xs overflow-hidden rounded-full accent-primary"
+          value={progress}
+        />
+        <p className="mt-3 text-muted-foreground text-sm">
+          You can edit or import a rule while the converter starts.
         </p>
       </div>
-      <p className="max-w-xs text-muted-foreground text-xs">
-        pySigma runs in your browser, so your rule stays on your device. You can
-        edit the rule while it loads.
-      </p>
     </div>
   );
-}
+};

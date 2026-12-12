@@ -64,7 +64,7 @@ export const MoreActionsMenu = ({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="More actions"
-        className="flex items-center justify-center rounded-lg border border-overlay/[0.08] bg-overlay/[0.03] p-2 text-muted-foreground transition-colors hover:border-overlay/[0.12] hover:text-foreground"
+        className="converter-more"
         id={triggerId}
         onKeyDown={handleTriggerKeyDown}
         ref={triggerRef}
@@ -151,7 +151,7 @@ export const MoreActionsMenu = ({
           <button
             aria-checked={showAdvanced}
             className={`${menuItemClasses} ${
-              showAdvanced ? "!text-violet-700 dark:!text-violet-400" : ""
+              showAdvanced ? "text-console-accent!" : ""
             }`}
             onClick={() => runAndClose(onToggleAdvanced)}
             role="menuitemcheckbox"
@@ -162,7 +162,7 @@ export const MoreActionsMenu = ({
             {showAdvanced && (
               <Check
                 aria-hidden="true"
-                className="ml-auto h-3 w-3 text-violet-700 dark:text-violet-400"
+                className="ml-auto h-3 w-3 text-console-accent"
               />
             )}
           </button>

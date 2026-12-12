@@ -17,7 +17,7 @@ import {
   validate as workerValidate,
 } from "./worker/workerApi";
 
-type ProgressCallback = (progress: number) => void;
+type ProgressCallback = (progress: number, stage: string) => void;
 type ConversionOptions = Pick<
   ConvertParams,
   "filterYml" | "correlationMethod" | "backendOptions"
@@ -68,7 +68,7 @@ export class SigmaConverter {
     try {
       unsubscribe = addStatusListener((status) => {
         for (const notify of this.progressCallbacks) {
-          notify(status.progress);
+          notify(status.progress, status.stage);
         }
         if (status.ready) {
           resolve(status);

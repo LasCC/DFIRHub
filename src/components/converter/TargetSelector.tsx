@@ -215,12 +215,12 @@ export const TargetSelector = ({
       <PopoverTrigger asChild>
         <button
           aria-label={`Convert to: ${targetName}`}
-          className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-primary text-sm transition-colors hover:bg-primary/15 active:scale-[0.98]"
+          className="converter-select"
           title="Choose the SIEM or EDR to write the query for"
           type="button"
         >
-          <span className="text-primary/70 text-xs">To</span>
-          {targetName}
+          <span className="converter-label">Target</span>
+          <span className="truncate">{targetName}</span>
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>

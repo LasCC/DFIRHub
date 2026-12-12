@@ -2,6 +2,8 @@ import type { APIRoute } from "astro";
 
 import {
   PYODIDE_CDN_BASE,
+  PYODIDE_VERSION,
+  PYTHON_STDLIB_PATH,
   SIGMA_PACKAGES_PATH,
 } from "../lib/sigma/worker/pyodide-packages";
 
@@ -18,13 +20,14 @@ const script = `// dfirhub service worker
 //
 // Bump CACHE_VERSION whenever the cached-URL matchers change so old
 // clients discard their cache on next activation.
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = "v7-${PYODIDE_VERSION}";
 const CACHE_PREFIX = "dfirhub-pyodide-";
 const PYODIDE_CACHE = CACHE_PREFIX + CACHE_VERSION;
 
 const PYODIDE_CDN = ${JSON.stringify(PYODIDE_CDN_BASE)};
 const PYPI_CDN = "https://files.pythonhosted.org/";
 const SIGMA_PACKAGES_PATH = ${JSON.stringify(SIGMA_PACKAGES_PATH)};
+const PYTHON_STDLIB = ${JSON.stringify(PYTHON_STDLIB_PATH)};
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -56,7 +59,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.href.startsWith(PYODIDE_CDN) ||
     url.href.startsWith(PYPI_CDN) ||
-    isSigmaWheel
+    isSigmaWheel ||
+    (url.origin === self.location.origin && url.pathname === PYTHON_STDLIB)
   ) {
     event.respondWith(
       caches.open(PYODIDE_CACHE).then((cache) =>

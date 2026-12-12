@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { highlightOnClient } from "@/lib/shikiClient";
-
 interface Highlight {
   code: string;
   language: string;
   html: string;
 }
+
+const loadHighlighter = () => import("@/lib/shikiClient");
 
 export function useHighlightedCode(code: string, language: string) {
   const [highlight, setHighlight] = useState<Highlight | null>(null);
@@ -18,7 +18,9 @@ export function useHighlightedCode(code: string, language: string) {
     let cancelled = false;
 
     const run = async () => {
-      const html = await highlightOnClient(code, language).catch(() => "");
+      const html = await loadHighlighter()
+        .then(({ highlightOnClient }) => highlightOnClient(code, language))
+        .catch(() => "");
       if (!cancelled) {
         setHighlight({ code, language, html });
       }

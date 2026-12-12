@@ -1,6 +1,5 @@
 import type { Monaco, OnMount } from "@monaco-editor/react";
 import Editor from "@monaco-editor/react";
-import { Command, CornerDownLeft } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -9,7 +8,8 @@ import {
   useState,
 } from "react";
 
-import { detectMacPlatform, useIsMac } from "@/hooks/useIsMac";
+import { detectMacPlatform } from "@/hooks/useIsMac";
+import { useResolvedTheme } from "@/hooks/useTheme";
 import { trackSigmaRuleImported } from "@/lib/analytics";
 import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { SigmaDiagnostic } from "@/lib/sigma/validate";
@@ -17,11 +17,14 @@ import { validateSigmaRule, validateYamlSyntax } from "@/lib/sigma/validate";
 
 const EDITOR_OPTIONS = {
   automaticLayout: true,
-  fontFamily: "'Berkeley Mono', monospace",
+  ariaLabel: "Sigma rule YAML",
+  fontFamily: "'OpenMono', monospace",
   fontSize: 13,
+  lineHeight: 20,
   lineNumbers: "on" as const,
+  lineNumbersMinChars: 3,
   minimap: { enabled: false },
-  padding: { bottom: 12, top: 12 },
+  padding: { bottom: 16, top: 16 },
   renderLineHighlight: "none" as const,
   scrollBeyondLastLine: false,
   tabSize: 2,
@@ -98,7 +101,8 @@ export const SigmaEditor = ({
     editor: CodeEditor;
     monaco: Monaco;
   } | null>(null);
-  const isMac = useIsMac();
+  const theme = useResolvedTheme();
+  const [editingPlainText, setEditingPlainText] = useState(false);
   const runConvert = useEffectEvent(() => onConvert?.());
 
   useEffect(() => {
@@ -222,24 +226,38 @@ export const SigmaEditor = ({
     monaco.editor.defineTheme("vesper", {
       base: "vs-dark",
       colors: {
-        "editor.background": "#101010",
-        "editor.foreground": "#b0b0b0",
-        "editor.lineHighlightBackground": "#101010",
-        "editor.selectionBackground": "#ffffff15",
-        "editorCursor.foreground": "#b0b0b0",
-        "editorLineNumber.activeForeground": "#b0b0b0",
-        "editorLineNumber.foreground": "#505050",
+        "editor.background": "#0c0c0e",
+        "editor.foreground": "#e4e4e7",
+        "editor.selectionBackground": "#10b98138",
+        "editorCursor.foreground": "#34d399",
+        "editorLineNumber.activeForeground": "#e4e4e7",
+        "editorLineNumber.foreground": "#797981",
       },
       inherit: true,
       rules: [
-        { background: "101010", foreground: "b0b0b0", token: "" },
+        { background: "0c0c0e", foreground: "e4e4e7", token: "" },
         { foreground: "99FFE4", token: "string" },
         { foreground: "99FFE4", token: "string.yaml" },
         { foreground: "FFC799", token: "keyword" },
         { foreground: "FFC799", token: "number" },
-        { foreground: "505050", token: "comment" },
+        { foreground: "98989f", token: "comment" },
         { foreground: "FFC799", token: "type" },
         { foreground: "FFC799", token: "tag" },
+      ],
+    });
+    monaco.editor.defineTheme("trace-light", {
+      base: "vs",
+      colors: {
+        "editor.background": "#ffffff",
+        "editor.selectionBackground": "#10b98130",
+        "editorCursor.foreground": "#047857",
+      },
+      inherit: true,
+      rules: [
+        { foreground: "047857", token: "string" },
+        { foreground: "047857", token: "string.yaml" },
+        { foreground: "8a460c", token: "type" },
+        { foreground: "8a460c", token: "tag" },
       ],
     });
   }, []);
@@ -248,60 +266,47 @@ export const SigmaEditor = ({
     setInstance({ editor, monaco });
 
   return (
-    <section
-      aria-label="Sigma rule editor with file drop support"
-      className="h-full"
+    <div
+      className="relative min-h-0 flex-1"
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDrop}
     >
-      <div
-        className="relative flex h-full flex-col bg-editor"
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={handleDrop}
-      >
-        {isDragging && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary/50 bg-primary/5">
-            <span className="text-sm text-primary">Drop .yml file here</span>
-          </div>
-        )}
-        <div className="flex items-center justify-between border-overlay/[0.06] border-b px-4 py-2">
-          {/* bg-editor stays dark in both themes — use explicit dark-on-dark colors here */}
-          <span className="font-medium text-sm text-zinc-100">
-            Sigma rule
-            <span className="ml-2 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-xs text-zinc-400">
-              YAML
-            </span>
-          </span>
-          <span className="hidden md:block">
-            <kbd
-              className="kbd gap-0.5"
-              title={`Convert (${isMac ? "⌘↵" : "Ctrl+Enter"})`}
-            >
-              {isMac ? (
-                <Command aria-hidden="true" className="h-3 w-3" />
-              ) : (
-                <span aria-hidden="true">Ctrl</span>
-              )}
-              <CornerDownLeft aria-hidden="true" className="h-3 w-3" />
-              <span className="sr-only">
-                {isMac ? "Command Enter" : "Control Enter"}
-              </span>
-            </kbd>
-          </span>
+      {isDragging && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary/50 bg-primary/5">
+          <span className="text-sm text-primary">Drop .yml file here</span>
         </div>
-        <div className="flex-1">
-          <Editor
-            beforeMount={handleBeforeMount}
-            defaultLanguage="yaml"
-            height="100%"
-            onChange={(val) => onChange(val ?? "")}
-            onMount={handleEditorMount}
-            options={EDITOR_OPTIONS}
-            theme="vesper"
-            value={rule.text}
-          />
-        </div>
-      </div>
-    </section>
+      )}
+      <Editor
+        beforeMount={handleBeforeMount}
+        defaultLanguage="yaml"
+        height="100%"
+        loading={null}
+        onChange={(val) => onChange(val ?? "")}
+        onMount={handleEditorMount}
+        options={EDITOR_OPTIONS}
+        theme={theme === "light" ? "trace-light" : "vesper"}
+        value={rule.text}
+      />
+      {/* Accept input immediately. Don't replace a focused editor mid-paste. */}
+      {(!instance || editingPlainText) && (
+        <textarea
+          aria-label="Sigma rule YAML"
+          className="absolute inset-0 h-full w-full resize-none bg-white p-4 font-mono text-[13px] leading-5 text-foreground dark:bg-sunken"
+          onBlur={() => setEditingPlainText(false)}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={() => setEditingPlainText(true)}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+              event.preventDefault();
+              onConvert?.();
+            }
+          }}
+          spellCheck={false}
+          value={rule.text}
+        />
+      )}
+    </div>
   );
 };

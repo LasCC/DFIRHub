@@ -25,30 +25,24 @@ export const PipelineSelector = ({
 }: PipelineSelectorProps) => {
   const [showCustom, setShowCustom] = useState(false);
 
-  const hasSelection =
-    selectedPipeline !== "" || customPipelineYaml.trim() !== "";
+  const pipelineLabel = [
+    selectedPipeline,
+    customPipelineYaml.trim() && "Custom",
+  ]
+    .filter(Boolean)
+    .join(" + ");
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
-          aria-label={`Processing pipeline: ${selectedPipeline || "none"}`}
-          className={`focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm transition-colors active:scale-[0.98] ${
-            hasSelection
-              ? "border-overlay/[0.12] bg-overlay/[0.04] text-foreground"
-              : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
-          }`}
+          aria-label={`Processing pipeline: ${pipelineLabel || "None"}`}
+          className="converter-select"
           title="Map Sigma field names to the fields of your log source"
           type="button"
         >
-          {selectedPipeline ? (
-            <>
-              <span className="text-muted-foreground text-xs">Pipeline</span>
-              <span>{selectedPipeline}</span>
-            </>
-          ) : (
-            "Pipeline"
-          )}
+          <span className="converter-label">Pipeline</span>
+          <span className="truncate">{pipelineLabel || "None"}</span>
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
@@ -57,7 +51,7 @@ export const PipelineSelector = ({
           <span className="text-xs font-medium text-muted-foreground">
             Processing pipeline
           </span>
-          {hasSelection && (
+          {pipelineLabel && (
             <button
               className="text-xs text-muted-foreground hover:text-foreground"
               onClick={() => {

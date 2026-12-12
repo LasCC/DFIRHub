@@ -179,7 +179,7 @@ describe("sigmaConverter", () => {
       const converter = new SigmaConverter();
       converter.onProgress(progressFn);
       await converter.initialize();
-      expect(progressFn).toHaveBeenCalledWith(1);
+      expect(progressFn).toHaveBeenCalledWith(1, "Ready");
     });
   });
 

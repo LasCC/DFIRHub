@@ -19,7 +19,7 @@ interface RuleImportMenuProps {
   onExampleSelect: (yaml: string) => void;
 }
 
-export function RuleImportMenu({ onExampleSelect }: RuleImportMenuProps) {
+export const RuleImportMenu = ({ onExampleSelect }: RuleImportMenuProps) => {
   const [open, setOpen] = useState(false);
 
   const chooseExample = (yaml: string) => {
@@ -31,7 +31,7 @@ export function RuleImportMenu({ onExampleSelect }: RuleImportMenuProps) {
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
         <button
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] px-2.5 text-muted-foreground text-sm transition-colors hover:border-overlay/[0.12] hover:text-foreground active:scale-[0.98]"
+          className="converter-utility"
           title="Load an example Sigma rule"
           type="button"
         >
@@ -73,4 +73,4 @@ export function RuleImportMenu({ onExampleSelect }: RuleImportMenuProps) {
       </PopoverContent>
     </Popover>
   );
-}
+};

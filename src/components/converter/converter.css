@@ -1,0 +1,342 @@
+.converter-heading {
+  position: relative;
+  padding-block: 0.6rem 1.8rem;
+}
+
+.converter-heading h1 {
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  font-weight: 570;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+
+.converter-heading p {
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media (min-width: 761px) {
+  .converter-heading p {
+    max-width: 69%;
+  }
+}
+
+.converter-placeholder {
+  min-height: 36rem;
+  border-top: 1px solid var(--border);
+  padding-block: 1.5rem;
+  color: var(--muted-foreground);
+}
+
+.converter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 1.25rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.converter-controls,
+.converter-actions,
+.converter-settings,
+.converter-pane-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.converter-controls,
+.converter-pane-heading {
+  justify-content: space-between;
+}
+
+.converter-controls {
+  font-size: 0.9rem;
+}
+
+.converter-settings {
+  min-width: 0;
+}
+
+.converter-select,
+.converter-mode,
+.converter-submit,
+.converter-more,
+.converter-utility,
+.converter-copy {
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    color 120ms,
+    border-color 120ms;
+}
+
+.converter-select,
+.converter-submit,
+.converter-more,
+.converter-utility,
+.converter-copy {
+  display: inline-flex;
+}
+
+.converter-select,
+.converter-more {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding-inline: 0.85rem;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.converter-more {
+  width: 2.5rem;
+  padding-inline: 0;
+}
+
+.converter-select svg {
+  color: var(--muted-foreground);
+  margin-left: auto;
+  flex: none;
+}
+
+.converter-select .converter-label {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-size: 0.825rem;
+}
+
+.converter-mode,
+.converter-utility {
+  padding-inline: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+.converter-mode[aria-pressed="true"] {
+  color: var(--foreground);
+}
+
+.converter-mode[aria-pressed="true"] svg {
+  color: var(--console-accent);
+}
+
+.converter-switch {
+  width: 1.875rem;
+  height: 1.125rem;
+  border-radius: 1rem;
+  background: var(--muted-foreground);
+  padding: 3px;
+}
+
+.converter-switch::before {
+  content: "";
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--background);
+}
+
+[aria-pressed="true"] .converter-switch {
+  background: var(--primary);
+}
+
+[aria-pressed="true"] .converter-switch::before {
+  transform: translateX(100%);
+  background: var(--primary-foreground);
+}
+
+.converter-select:hover,
+.converter-select[aria-expanded="true"],
+.converter-more:hover,
+.converter-copy:hover {
+  border-color: var(--primary);
+  color: var(--console-accent);
+}
+
+.converter-mode:hover,
+.converter-utility:hover,
+.converter-utility[aria-expanded="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.converter-submit {
+  min-width: 7.5rem;
+  padding: 0 1rem;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-weight: 600;
+}
+
+.converter-submit:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.converter-submit:hover:enabled {
+  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+}
+
+.converter-workspace {
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.converter-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--sunken);
+}
+
+.converter-input {
+  display: flex;
+  flex-direction: column;
+  height: clamp(19rem, 44svh, 27rem);
+  border-bottom: 1px solid var(--border);
+}
+
+.converter-pane-heading {
+  flex: none;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 0.65rem 1rem;
+  min-height: 3.5rem;
+}
+
+.converter-pane-heading h2 {
+  font-size: 1.05rem;
+  line-height: 1.25;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+}
+
+.converter-utility,
+.converter-copy {
+  height: 2rem;
+  font-size: 0.85rem;
+}
+
+.converter-copy {
+  min-width: 4rem;
+  padding-inline: 0.65rem;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+.converter-output {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.converter-output pre {
+  font: 400 0.875rem / 1.65 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .converter-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: clamp(25rem, 100svh - 23.25rem, 44rem);
+  }
+  .converter-input {
+    height: auto;
+    min-height: 0;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 1023px) {
+  .converter-output {
+    max-height: 65svh;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 959px) {
+  .converter-label {
+    display: none;
+  }
+  .converter-settings,
+  .converter-actions {
+    gap: 0.4rem;
+  }
+  .converter-select {
+    padding-inline: 0.65rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .converter-heading {
+    padding-block: 0.25rem 1.25rem;
+  }
+
+  .converter-heading p {
+    font-size: 0.9375rem;
+  }
+
+  .converter {
+    padding-top: 1rem;
+  }
+
+  .converter-controls {
+    flex-direction: column;
+  }
+
+  .converter-actions,
+  .converter-settings {
+    width: 100%;
+  }
+
+  .converter-select,
+  .converter-submit {
+    flex: 1;
+  }
+
+  .converter-select {
+    position: relative;
+    align-items: flex-start;
+    flex-direction: column;
+    padding-inline: 0.625rem 1.625rem;
+    height: 3.5rem;
+    gap: 0;
+  }
+
+  .converter-select .converter-label {
+    font-size: 0.75rem;
+  }
+
+  .converter-select svg {
+    position: absolute;
+    right: 0.6rem;
+  }
+
+  .converter-select .truncate {
+    max-width: 100%;
+    font-size: 0.875rem;
+  }
+
+  .converter-pane-heading {
+    padding-inline: 0.75rem;
+    gap: 0.25rem;
+  }
+
+  .converter-utility {
+    font-size: 0.8125rem;
+    padding-inline: 0.375rem;
+    gap: 0.3rem;
+  }
+}

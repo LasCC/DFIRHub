@@ -1,7 +1,7 @@
-import { AlertTriangle, Check, Copy } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useCallback } from "react";
 
-import { useCopyFeedback } from "@/hooks/useCopyFeedback";
+import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useHighlightedCode } from "@/hooks/useHighlightedCode";
 import { getBackend } from "@/lib/sigma/backends";
 import type { ConversionResult } from "@/lib/sigma/types";
@@ -22,7 +22,8 @@ export const OutputPanel = ({
   const language = config?.highlightLanguage ?? "text";
   const query = result?.query ?? "";
   const error = result?.error;
-  const [copied, triggerCopied] = useCopyFeedback();
+  const [copiedQuery, triggerCopied] = useCopyFeedbackKeyed<string>();
+  const copied = query === copiedQuery;
   const highlightedHtml = useHighlightedCode(
     error || isLoading ? "" : query,
     language
@@ -33,37 +34,25 @@ export const OutputPanel = ({
       return;
     }
     await navigator.clipboard.writeText(query);
-    triggerCopied();
+    triggerCopied(query);
   }, [query, triggerCopied]);
 
   return (
-    <div className="flex h-full flex-col bg-sunken">
-      <div className="flex items-center justify-between border-overlay/[0.06] border-b px-4 py-2">
-        <span className="font-medium text-sm text-foreground">
-          {backend} query
-        </span>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="converter-pane-heading">
+        <h2>{backend} query</h2>
         {query && (
           <button
             aria-label={copied ? "Copied" : "Copy query to clipboard"}
-            className="flex items-center gap-1.5 rounded-md border border-overlay/[0.06] bg-overlay/[0.04] px-2 py-1 text-muted-foreground text-xs transition-all hover:border-overlay/[0.1] hover:text-foreground"
+            className="converter-copy"
             onClick={handleCopy}
             type="button"
           >
-            {copied ? (
-              <>
-                <Check className="h-3 w-3 text-primary" />
-                <span className="text-primary">Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3 w-3" />
-                <span>Copy</span>
-              </>
-            )}
+            {copied ? "Copied" : "Copy"}
           </button>
         )}
       </div>
-      <div className="flex-1 overflow-auto p-4">
+      <div className="scrollbar-thin flex-1 overflow-auto p-4 wrap-anywhere sm:px-5">
         {isLoading && (
           <div className="flex items-center gap-2 text-muted-foreground text-sm">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -86,13 +75,11 @@ export const OutputPanel = ({
           !isLoading &&
           (highlightedHtml ? (
             <div
-              className="[&_pre]:!bg-transparent [&_pre]:whitespace-pre-wrap [&_pre]:font-mono [&_pre]:text-sm [&_pre]:leading-relaxed [&_code]:!bg-transparent"
+              className="[&_pre]:bg-transparent! [&_code]:bg-transparent!"
               dangerouslySetInnerHTML={{ __html: highlightedHtml }}
             />
           ) : (
-            <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-foreground">
-              {query}
-            </pre>
+            <pre>{query}</pre>
           ))}
         {!(query || error || isLoading) && (
           <p className="text-muted-foreground text-sm">

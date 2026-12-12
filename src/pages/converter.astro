@@ -1,8 +1,12 @@
 ---
 import { ConverterLayout } from "../components/converter/ConverterLayout";
+import TraceSignal from "../components/reference/TraceSignal.astro";
 import ToolLayout from "../layouts/ToolLayout.astro";
 import { CONVERTER_PATH } from "../lib/routes";
+import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
+import "../components/converter/converter.css";
 
+const heading = "Sigma rule converter";
 const seoDescription =
   "Free Sigma rule converter. Convert Sigma detection rules to Splunk, Kusto, Lucene and other SIEM queries in your browser. Your rules never leave your device.";
 ---
@@ -13,11 +17,17 @@ const seoDescription =
   path={CONVERTER_PATH}
   breadcrumb="Sigma Converter"
   label="Converter"
-  heading="Sigma rule converter"
+  heading={heading}
 >
-  <Fragment slot="intro">Paste a Sigma detection rule and get the matching query for Splunk, Microsoft Sentinel, Elastic, CrowdStrike and other SIEM or EDR tools. Your rule never leaves your browser.</Fragment>
-  <!-- Converter Component (client-only to avoid SSR issues with Monaco/Pyodide) -->
-  <ConverterLayout client:only="react" />
+  <link slot="head" rel="preconnect" href={new URL(PYODIDE_CDN_BASE).origin} crossorigin="anonymous" />
+  <header slot="heading" class="converter-heading">
+    <TraceSignal identifier={CONVERTER_PATH} />
+    <h1>{heading}</h1>
+    <p>Convert Sigma rules to Splunk, KQL, Elastic and other queries. Your rule stays in your browser.</p>
+  </header>
+  <ConverterLayout client:only="react">
+    <div slot="fallback" class="converter-placeholder" role="status">Loading editor…</div>
+  </ConverterLayout>
   <script is:inline slot="scripts">
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {

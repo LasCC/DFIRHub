@@ -7,6 +7,7 @@ export const PYODIDE_CDN_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VER
 export const SIGMA_PACKAGES_DIRECTORY = "sigma-packages";
 export const SIGMA_PACKAGES_PATH = `/${SIGMA_PACKAGES_DIRECTORY}/`;
 export const SIGMA_LOCK_FILE = "pyodide-lock.json";
+export const PYTHON_STDLIB_PATH = `${SIGMA_PACKAGES_PATH}python-${PYODIDE_VERSION}.zip`;
 
 export const CORE_PACKAGES = [
   "pyyaml",

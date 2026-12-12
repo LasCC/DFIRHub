@@ -17,6 +17,7 @@ import {
   CORE_PACKAGES,
   PYODIDE_CDN_BASE,
   PYSIGMA_VERSION,
+  PYTHON_STDLIB_PATH,
   SIGMA_LOCK_FILE,
   SIGMA_PACKAGES_PATH,
   VALIDATOR_PACKAGE,
@@ -26,6 +27,22 @@ import {
 const SIGMA_LOCK_URL = `${self.location.origin}${SIGMA_PACKAGES_PATH}${SIGMA_LOCK_FILE}`;
 
 const ignoreMessage = () => null;
+
+function standardLibraryUrl() {
+  // The bytecode archive saves compilation time at the cost of ~1 MB.
+  // Use the smaller upstream library on constrained connections and in dev.
+  const { connection } = navigator as Navigator & {
+    connection?: { downlink?: number; saveData?: boolean };
+  };
+  if (
+    import.meta.env.DEV ||
+    connection?.saveData ||
+    (connection?.downlink ?? 10) < 8
+  ) {
+    return `${PYODIDE_CDN_BASE}python_stdlib.zip`;
+  }
+  return new URL(PYTHON_STDLIB_PATH, self.location.origin).href;
+}
 
 function sendStatus(stage: string, progress: number, ready = false) {
   const update: StatusUpdate = {
@@ -38,20 +55,21 @@ function sendStatus(stage: string, progress: number, ready = false) {
 }
 
 async function initPyodide() {
-  sendStatus("Loading Pyodide runtime", 0.1);
+  sendStatus("Loading Python", 0.1);
 
   const { loadPyodide }: typeof Pyodide = await import(
     /* @vite-ignore */ `${PYODIDE_CDN_BASE}pyodide.mjs`
   );
-  sendStatus("Loading pySigma", 0.4);
+  sendStatus("Starting Python", 0.4);
   const pyodide = await loadPyodide({
     indexURL: PYODIDE_CDN_BASE,
+    stdLibURL: standardLibraryUrl(),
     lockFileURL: SIGMA_LOCK_URL,
     packages: CORE_PACKAGES,
   });
 
-  sendStatus("Loading converter module", 0.8);
-  await pyodide.runPythonAsync(sigmaConverterPy);
+  sendStatus("Loading pySigma", 0.8);
+  pyodide.runPython(sigmaConverterPy);
 
   const engine = {
     pyodide,
@@ -134,9 +152,9 @@ function installBackendPackage(
   return install;
 }
 
-const initPromise = initPyodide().catch((error: Error) => {
+const initPromise = initPyodide();
+initPromise.catch((error: Error) => {
   sendStatus(`Error: ${error.message}`, 0);
-  throw error;
 });
 
 registerPromiseWorker<

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Columns, Search, Zap } from "lucide-react";
+import { ArrowRight, Check, Columns, Search } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -24,29 +24,29 @@ import type { RuleInputKind } from "@/lib/sigma/input-kind";
 import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
 
-import { Panel } from "../ui/Panel";
 import { AdvancedOptions } from "./AdvancedOptions";
 import { ConverterInspector } from "./ConverterInspector";
 import { DiffView } from "./DiffView";
 import { EngineStatus } from "./EngineStatus";
-import { ExportDialog } from "./ExportDialog";
 import { InputGuide } from "./InputGuide";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { OutputPanel } from "./OutputPanel";
 import { PipelineSelector } from "./PipelineSelector";
 import { RuleImportMenu } from "./RuleImportMenu";
-
-const SigmaEditor = lazy(() =>
-  import("./SigmaEditor").then((m) => ({ default: m.SigmaEditor }))
-);
-
+import { SigmaEditor } from "./SigmaEditor";
 import type { LineRevealRequest } from "./SigmaEditor";
-import { SigmaSearchDialog } from "./SigmaSearchDialog";
 import { TargetSelector } from "./TargetSelector";
 import { useConversion } from "./useConversion";
 import { useConverterSettings } from "./useConverterSettings";
 import { useRuleChecks } from "./useRuleChecks";
 import { useSigmaEngine } from "./useSigmaEngine";
+
+const SigmaSearchDialog = lazy(() =>
+  import("./SigmaSearchDialog").then((m) => ({ default: m.SigmaSearchDialog }))
+);
+const ExportDialog = lazy(() =>
+  import("./ExportDialog").then((m) => ({ default: m.ExportDialog }))
+);
 
 const INPUT_REJECTED_TRACK_DELAY_MS = 1500;
 
@@ -78,7 +78,8 @@ export const ConverterLayout = () => {
     correlationMethod,
     filterYml,
   } = settings;
-  const { converter, pipelines, progress, error, retry } = useSigmaEngine();
+  const { converter, pipelines, progress, stage, error, retry } =
+    useSigmaEngine();
   const isReady = Boolean(converter);
 
   const [showExport, setShowExport] = useState(false);
@@ -155,8 +156,11 @@ export const ConverterLayout = () => {
     }
   }, [convert, triggerJustConverted]);
 
-  const handleMobileConvert = useCallback(async () => {
+  const handleConvertClick = useCallback(async () => {
     await handleManualConvert();
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      return;
+    }
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
@@ -194,7 +198,7 @@ export const ConverterLayout = () => {
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
   const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
-  const convertLabel = isReady ? "Convert" : "Loading engine…";
+  const convertLabel = isReady || error ? "Convert" : "Starting…";
   let convertButtonContent = (
     <>
       {convertLabel}
@@ -230,7 +234,15 @@ export const ConverterLayout = () => {
       );
     }
     if (!isReady) {
-      return <EngineStatus error={error} onRetry={retry} progress={progress} />;
+      return (
+        <EngineStatus
+          error={error}
+          onRetry={retry}
+          progress={progress}
+          stage={stage}
+          targetName={multiMode ? targetName : `${targetName} query`}
+        />
+      );
     }
     if (multiMode) {
       return <DiffView isLoading={isConverting} results={results} />;
@@ -245,179 +257,136 @@ export const ConverterLayout = () => {
   };
 
   return (
-    <div className="relative space-y-4">
-      <Panel
-        actions={
-          <div className="hidden items-center gap-2 md:flex">
-            <button
-              className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
-              disabled={!canConvert}
-              onClick={handleManualConvert}
-              title={convertTitle}
-              type="button"
-            >
-              {convertButtonContent}
-            </button>
+    <div className="converter">
+      <div className="converter-controls">
+        <div className="converter-settings">
+          <TargetSelector
+            correlationTypes={correlations?.types ?? []}
+            targetName={targetName}
+            multiSelect={multiMode}
+            onMultiSelect={(ids) => updateSettings({ selectedMulti: ids })}
+            onSelect={(backend) => {
+              updateSettings({ selectedBackend: backend });
+              trackConverterBackendChanged(backend);
+            }}
+            selected={selectedBackend}
+            selectedMulti={selectedMulti}
+          />
+          <PipelineSelector
+            availablePipelines={pipelines}
+            customPipelineYaml={customPipelineYaml}
+            onCustomPipelineChange={(yaml) =>
+              updateSettings({ customPipelineYaml: yaml })
+            }
+            onPipelineChange={(name) =>
+              updateSettings({ selectedPipeline: name })
+            }
+            selectedPipeline={selectedPipeline}
+          />
+        </div>
+
+        <div className="converter-actions">
+          <button
+            aria-label="Compare backends"
+            aria-pressed={multiMode}
+            className="converter-mode hidden md:inline-flex"
+            onClick={toggleMultiMode}
+            title="Compare queries for several targets"
+            type="button"
+          >
+            <Columns aria-hidden="true" size={15} />
+            Compare
+          </button>
+          <button
+            aria-label="Auto-convert while typing"
+            aria-pressed={autoConvert}
+            className="converter-mode hidden md:inline-flex"
+            onClick={toggleAutoConvert}
+            title="Convert automatically after every edit"
+            type="button"
+          >
+            <span className="converter-switch" aria-hidden="true" />
+            Auto-convert
+          </button>
+          <button
+            className="converter-submit"
+            disabled={!canConvert}
+            onClick={handleConvertClick}
+            title={convertTitle}
+            type="button"
+          >
+            {convertButtonContent}
+          </button>
+          <div className="hidden md:block">
             <MoreActionsMenu {...menu} />
           </div>
-        }
-        headingId="converter-heading"
-        title={
-          <span className="flex items-center gap-1.5">
-            Sigma rule
-            <ArrowRight
-              aria-hidden="true"
-              className="h-3.5 w-3.5 text-muted-foreground"
-            />
-            {targetName} query
-          </span>
-        }
-        toolbar={
-          <>
-            <div className="flex w-full flex-wrap items-center gap-2">
-              <button
-                className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] px-2.5 text-muted-foreground text-sm transition-colors hover:border-overlay/[0.12] hover:text-foreground active:scale-[0.98]"
-                onClick={() => setShowSigmaSearch(true)}
-                title={`Search the SigmaHQ rule repository (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
-                type="button"
-              >
-                <Search aria-hidden="true" className="h-3.5 w-3.5" />
-                Search SigmaHQ rules
-              </button>
-
-              <RuleImportMenu
-                onExampleSelect={(yaml) => importRule(yaml, "example")}
-              />
-
-              <div
-                aria-hidden="true"
-                className="mx-1 h-5 w-px shrink-0 bg-border"
-              />
-
-              <TargetSelector
-                correlationTypes={correlations?.types ?? []}
-                targetName={targetName}
-                multiSelect={multiMode}
-                onMultiSelect={(ids) => updateSettings({ selectedMulti: ids })}
-                onSelect={(backend) => {
-                  updateSettings({ selectedBackend: backend });
-                  trackConverterBackendChanged(backend);
-                }}
-                selected={selectedBackend}
-                selectedMulti={selectedMulti}
-              />
-
-              <PipelineSelector
-                availablePipelines={pipelines}
-                customPipelineYaml={customPipelineYaml}
-                onCustomPipelineChange={(yaml) =>
-                  updateSettings({ customPipelineYaml: yaml })
-                }
-                onPipelineChange={(name) =>
-                  updateSettings({ selectedPipeline: name })
-                }
-                selectedPipeline={selectedPipeline}
-              />
-
-              <div className="hidden flex-1 md:block" />
-
-              <button
-                aria-label="Compare backends"
-                aria-pressed={multiMode}
-                className={`hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm transition-colors active:scale-[0.98] focus-ring md:flex ${
-                  multiMode
-                    ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
-                    : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
-                }`}
-                onClick={toggleMultiMode}
-                title="Compare outputs from several backends side by side"
-                type="button"
-              >
-                <Columns aria-hidden="true" className="h-3.5 w-3.5" />
-                Compare
-              </button>
-
-              <button
-                aria-label="Auto-convert while typing"
-                aria-pressed={autoConvert}
-                className={`hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm transition-colors active:scale-[0.98] focus-ring md:flex ${
-                  autoConvert
-                    ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
-                    : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
-                }`}
-                onClick={toggleAutoConvert}
-                title="Convert automatically after every edit"
-                type="button"
-              >
-                <Zap aria-hidden="true" className="h-3.5 w-3.5" />
-                Auto-convert
-              </button>
-            </div>
-
-            <div className="flex w-full items-center gap-2 md:hidden">
-              <button
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50"
-                disabled={!canConvert}
-                onClick={handleMobileConvert}
-                title={convertTitle}
-                type="button"
-              >
-                {convertButtonContent}
-              </button>
-              <MoreActionsMenu
-                {...menu}
-                modes={{
-                  autoConvert,
-                  multiMode,
-                  toggleAutoConvert,
-                  toggleMultiMode,
-                }}
-              />
-            </div>
-          </>
-        }
-      >
-        {showAdvanced && (
-          <div className="border-border border-b p-3">
-            <AdvancedOptions
-              backend={backendConfig}
-              backendOptions={backendOptions}
-              correlationMethod={correlationMethod}
-              filterYml={filterYml}
-              onBackendOptionsChange={(options) =>
-                updateSettings({ backendOptions: options })
-              }
-              onCorrelationMethodChange={(method) =>
-                updateSettings({ correlationMethod: method })
-              }
-              onFilterChange={(yaml) => updateSettings({ filterYml: yaml })}
+          <div className="md:hidden">
+            <MoreActionsMenu
+              {...menu}
+              modes={{
+                autoConvert,
+                multiMode,
+                toggleAutoConvert,
+                toggleMultiMode,
+              }}
             />
           </div>
-        )}
+        </div>
+      </div>
+      {showAdvanced && (
+        <AdvancedOptions
+          backend={backendConfig}
+          backendOptions={backendOptions}
+          correlationMethod={correlationMethod}
+          filterYml={filterYml}
+          onBackendOptionsChange={(options) =>
+            updateSettings({ backendOptions: options })
+          }
+          onCorrelationMethodChange={(method) =>
+            updateSettings({ correlationMethod: method })
+          }
+          onFilterChange={(yaml) => updateSettings({ filterYml: yaml })}
+        />
+      )}
 
-        <div className="grid min-h-[520px] grid-cols-1 lg:grid-cols-2">
-          <div className="border-overlay/[0.06] border-b lg:border-r lg:border-b-0">
-            <Suspense
-              fallback={
-                <div className="flex h-full min-h-[400px] items-center justify-center text-muted-foreground text-sm">
-                  Loading editor…
-                </div>
-              }
-            >
-              <SigmaEditor
-                engineDiagnostics={engineDiagnostics}
-                lineToReveal={lineToReveal}
-                onChange={setRule}
-                onConvert={handleManualConvert}
-                rule={parsed}
-              />
-            </Suspense>
-          </div>
-          <div className="scroll-mt-20" ref={outputRef}>
+      <div className="converter-workspace">
+        <div className="converter-panes">
+          <section
+            aria-labelledby="converter-heading"
+            className="converter-input"
+          >
+            <div className="converter-pane-heading">
+              <h2 id="converter-heading">Sigma rule</h2>
+              <div className="flex items-center gap-1">
+                <button
+                  aria-label="Search SigmaHQ rules"
+                  className="converter-utility"
+                  onClick={() => setShowSigmaSearch(true)}
+                  title={`Search SigmaHQ rules (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
+                  type="button"
+                >
+                  <Search aria-hidden="true" size={15} />
+                  <span>
+                    <span className="hidden sm:inline">Search </span>SigmaHQ
+                  </span>
+                </button>
+                <RuleImportMenu
+                  onExampleSelect={(yaml) => importRule(yaml, "example")}
+                />
+              </div>
+            </div>
+            <SigmaEditor
+              engineDiagnostics={engineDiagnostics}
+              lineToReveal={lineToReveal}
+              onChange={setRule}
+              onConvert={handleManualConvert}
+              rule={parsed}
+            />
+          </section>
+          <div className="converter-output scroll-mt-20" ref={outputRef}>
             {renderOutput()}
           </div>
         </div>
-
         <ConverterInspector
           checks={checks}
           isChecking={isChecking}
@@ -426,26 +395,27 @@ export const ConverterLayout = () => {
           rule={parsed}
           selectedPipeline={selectedPipeline}
         />
-      </Panel>
+      </div>
 
-      {/* Export Dialog */}
-      {showExport && (
-        <ExportDialog
-          conversions={exportConversions}
-          onClose={() => setShowExport(false)}
-          rule={parsed}
-        />
-      )}
-
-      {/* Sigma Search Dialog */}
-      <SigmaSearchDialog
-        onOpenChange={setShowSigmaSearch}
-        onSelect={(yaml) => {
-          importRule(yaml, "sigmahq");
-          setShowSigmaSearch(false);
-        }}
-        open={showSigmaSearch}
-      />
+      <Suspense fallback={null}>
+        {showExport && (
+          <ExportDialog
+            conversions={exportConversions}
+            onClose={() => setShowExport(false)}
+            rule={parsed}
+          />
+        )}
+        {showSigmaSearch && (
+          <SigmaSearchDialog
+            onOpenChange={setShowSigmaSearch}
+            onSelect={(yaml) => {
+              importRule(yaml, "sigmahq");
+              setShowSigmaSearch(false);
+            }}
+            open={showSigmaSearch}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

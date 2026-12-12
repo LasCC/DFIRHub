@@ -27,8 +27,14 @@ function subscribe(onChange: () => void) {
 }
 
 const getTheme = () => window.__dfirTheme?.get() ?? "dark";
-const defaultTheme = (): ThemePreference => "dark";
 const setTheme = (next: ThemePreference) => window.__dfirTheme?.set(next);
+const defaultTheme = (): ThemePreference => "dark";
+const resolvedTheme = () =>
+  document.documentElement.classList.contains("light") ? "light" : "dark";
+
+export function useResolvedTheme() {
+  return useSyncExternalStore(subscribe, resolvedTheme, () => "dark");
+}
 
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getTheme, defaultTheme);
