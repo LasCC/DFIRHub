@@ -1,5 +1,3 @@
-import type { Design } from "./designs";
-
 const MAX_PIXEL_RATIO = 1.5;
 const FRAME_INTERVAL_MS = 1000 / 24;
 const STILL_FRAME_SECONDS = 2;
@@ -33,7 +31,17 @@ const FRAGMENT_SOURCE = `
     return fract((q.x + q.y) * q.z);
   }
 
-  float pattern(vec2 uv, vec2 px);
+  float pattern(vec2 uv, vec2 px) {
+    vec2 cell = floor(px / 8.0);
+    vec2 p = abs(mod(px, 8.0) - 4.0);
+    float seed = hash(cell);
+    float ring = length((uv - .5) * vec2(1.7, 1.0));
+    float glow = .5 + .5 * sin(u_time * 1.7 - ring * 18.0 + seed * 12.0);
+    float scatter = smoothstep(.91, 1.0, seed) * smoothstep(.15, .34, ring);
+    float size = .75 + 2.0 * scatter;
+    float dot = 1.0 - smoothstep(size-.6, size+.3, max(p.x, p.y));
+    return dot * (.22 + scatter * (.24 + .74 * glow));
+  }
 
   void main() {
     vec2 pixel = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
@@ -41,69 +49,6 @@ const FRAGMENT_SOURCE = `
     gl_FragColor = vec4(u_color * alpha, alpha);
   }
 `;
-
-// Compile only the current field. px is in CSS pixels, uv spans the hero.
-const patterns: Record<Design, string> = {
-  trace: `
-    float pattern(vec2 uv, vec2 px) {
-      vec2 cell = floor(px / 8.0);
-      vec2 p = abs(mod(px, 8.0) - 4.0);
-      float seed = hash(cell);
-      float ring = length((uv - .5) * vec2(1.7, 1.0));
-      float glow = .5 + .5 * sin(u_time * 1.7 - ring * 18.0 + seed * 12.0);
-      float scatter = smoothstep(.91, 1.0, seed) * smoothstep(.15, .34, ring);
-      float size = .75 + 2.0 * scatter;
-      float dot = 1.0 - smoothstep(size-.6, size+.3, max(p.x, p.y));
-      return dot * (.22 + scatter * (.24 + .74 * glow));
-    }`,
-  signal: `
-    float pattern(vec2 uv, vec2 px) {
-      float t = u_time * .35;
-      float x = uv.x * 10.0;
-      float y = uv.y - .77 + .22 * cos(x * .68 - .5) + .051 * sin(1.65*x + t);
-      float depth = .07 + .24 * pow(abs(uv.x - .5)*2.0, 1.5);
-      float phase = y / depth;
-      float curve = phase + .34 * sin(phase * 2.0 + x + t);
-      float line = abs(fract(curve * 13.0) - .5);
-      float dots = abs(fract(px.x * .21 + t) - .5);
-      float particle = 1.0 - smoothstep(.05, .34, length(vec2(line, dots)));
-      float band = exp(-1.5 * phase * phase);
-      return band * (.092 + .85 * particle + .12 * (1.0 - smoothstep(.0, .22, line)));
-    }`,
-  casebook: `
-    float pattern(vec2 uv, vec2 px) {
-      vec2 p = px / 18.0;
-      float row = floor(p.y);
-      float seed = hash(vec2(row, 2.0));
-      float offset = fract(p.x * .024 + seed - u_time * .07);
-      float pulse = exp(-offset * 6.0);
-      float d = length(fract(p)-.5);
-      float trace = 1.0 - smoothstep(.0, .058, abs(fract(p.y)-.5));
-      return (.1 + pulse * .85) * ((1.0-smoothstep(.04, .1, d)) + trace * .25);
-    }`,
-  console: `
-    float pattern(vec2 uv, vec2 px) {
-      vec2 block = floor(px / vec2(7.0, 12.0));
-      vec2 p = abs(fract(px / vec2(7.0, 12.0)) - .5);
-      float lane = hash(vec2(block.x, 11.0));
-      float head = fract(uv.y - u_time * (.045 + lane * .07) + lane);
-      float fragment = step(.53, hash(block)) * (1.0 - smoothstep(.24, .38, max(p.x,p.y)));
-      return (.09 + .65 * exp((head-1.0)*7.0)) * fragment;
-    }`,
-  atlas: `
-    float pattern(vec2 uv, vec2 px) {
-      vec2 p = (uv - vec2(.76,.49)) * vec2(8.0, 3.2);
-      float t = u_time * .18;
-      p.x += .3 * sin(p.y * 1.8 + t) + .15 * cos(p.y * 3.0 - t);
-      p.y += .18 * sin(p.x * 2.3 - t);
-      float height = length(p) + .17 * sin(p.x * 3.0 + t) * sin(p.y * 3.0);
-      float level = height * 10.0;
-      float line = abs(fract(level) - .5);
-      float major = step(3.0, mod(level, 4.0));
-      float contour = (1.0 - smoothstep(.01, .1, line)) * (.35 + .45 * major);
-      return (contour + .08) * (1.0 - smoothstep(.75, 2.5, height));
-    }`,
-};
 
 function compileShader(
   gl: WebGLRenderingContext,
@@ -119,16 +64,9 @@ function compileShader(
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
-function createProgram(
-  gl: WebGLRenderingContext,
-  design: Design
-): WebGLProgram | null {
+function createProgram(gl: WebGLRenderingContext): WebGLProgram | null {
   const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SOURCE);
-  const fragment = compileShader(
-    gl,
-    gl.FRAGMENT_SHADER,
-    FRAGMENT_SOURCE + patterns[design]
-  );
+  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SOURCE);
   const program = gl.createProgram();
   if (!(vertex && fragment && program)) {
     return null;
@@ -155,14 +93,13 @@ function readAccentColor(): [number, number, number] {
 }
 
 export function startShaderBackground(container: HTMLElement) {
-  const design = container.dataset.pattern as Design;
   const canvas = container.querySelector("canvas");
   const gl = canvas?.getContext("webgl", {
     alpha: true,
     antialias: false,
     premultipliedAlpha: true,
   });
-  const program = gl ? createProgram(gl, design) : null;
+  const program = gl ? createProgram(gl) : null;
   if (!(canvas && gl && program)) {
     container.dataset.fallback = "";
     return;

@@ -1,28 +1,3 @@
-.design-switcher {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(0px, 1.5vw, 1.5rem);
-  border-bottom: 1px solid var(--border);
-  background: var(--secondary);
-  font-size: clamp(0.75rem, 3vw, 0.875rem);
-  color: var(--muted-foreground);
-}
-
-.design-switcher a {
-  padding: 0.6rem clamp(0.35rem, 1.6vw, 1.25rem);
-  text-transform: capitalize;
-  border-bottom: 2px solid transparent;
-}
-
-.design-switcher a:hover {
-  color: var(--foreground);
-}
-.design-switcher [aria-current] {
-  color: var(--console-accent);
-  border-color: currentColor;
-}
-
 .landing {
   overflow: clip;
   --title-size: clamp(3rem, 5.2vw, 4.4rem);
@@ -35,6 +10,7 @@
 
 .landing .hero-inner {
   display: grid;
+  grid-template-columns: 56% 44%;
   align-items: center;
   position: relative;
   padding-block: clamp(4rem, 7vw, 6.25rem);
@@ -108,93 +84,16 @@
   margin-top: var(--section-gap);
 }
 
-[data-design="trace"] .hero-inner {
-  grid-template-columns: 56% 44%;
-}
-[data-design="trace"] .scan {
+.landing .scan {
   position: absolute;
   right: -2%;
   width: 49%;
   pointer-events: none;
 }
 
-[data-design="signal"] .hero-inner {
-  text-align: center;
-  padding-block: 6.25rem 10rem;
-}
-
-[data-design="signal"] :is(.lede, .lookup) {
-  max-width: 41rem;
-  margin-inline: auto;
-}
-[data-design="signal"] .suggestions {
-  justify-content: center;
-}
-[data-design="signal"] .questions {
-  margin: var(--section-gap) auto 0;
-  max-width: 46rem;
-}
-
-[data-design="casebook"] .hero-inner {
-  grid-template-columns: 1fr;
-  padding-block: 4.5rem 3rem;
-}
-
-[data-design="casebook"] .introduction {
-  display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 1rem 2rem;
-  align-items: end;
-}
-
-[data-design="casebook"] h1 {
-  font-size: min(var(--title-size), 3.2rem);
-}
-[data-design="casebook"] .lede {
-  grid-column: 1;
-  margin-top: 0;
-}
-[data-design="casebook"] .lookup {
-  grid-area: 1 / 2 / 3;
-  margin-top: 0;
-}
-
-[data-design="console"] .hero-inner {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 2.5rem;
-}
-
-[data-design="console"] h1 {
-  font-size: min(4.35vw, 3.6rem);
-}
-[data-design="console"] .panel {
-  box-shadow: 0 25px 60px #0001;
-}
-[data-design="atlas"] .hero-inner {
-  padding-block: 4.5rem;
-}
-[data-design="atlas"] .lede {
-  max-width: 32rem;
-}
-[data-design="atlas"] .questions {
-  margin-top: var(--section-gap);
-}
-
 @media (max-width: 960px) {
   .landing .lede {
     font-size: 1.05rem;
-  }
-  [data-design="console"] .hero-inner {
-    grid-template-columns: 1fr;
-  }
-  [data-design="console"] h1 {
-    font-size: 3rem;
-  }
-  [data-design="casebook"] .introduction {
-    display: block;
-  }
-  [data-design="casebook"] :is(.lookup, .lede) {
-    margin-top: 1.25rem;
   }
 }
 
@@ -204,12 +103,13 @@
   }
   .landing .hero-inner {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 3.25rem;
+    padding-block: 1rem 2.75rem;
   }
   .landing .lower-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .landing .suggestions {
+    justify-content: center;
     gap: 0.4rem;
     font-size: 0.8rem;
   }
@@ -225,29 +125,17 @@
   .landing .lede {
     margin-top: 1rem;
   }
-  [data-design="trace"] .hero-inner {
-    padding-block: 1rem 2.75rem;
-  }
-  [data-design="trace"] .scan {
+  .landing .scan {
     position: relative;
     order: -1;
     right: auto;
     margin: 0 auto 0.5rem;
     width: min(76%, 18rem);
   }
-  [data-design="trace"] .introduction {
+  .landing .introduction {
     margin: 0 auto;
     max-width: 32rem;
     text-align: center;
-  }
-  [data-design="trace"] .suggestions {
-    justify-content: center;
-  }
-  [data-design="signal"] .hero-inner {
-    padding-block: 4rem 8rem;
-  }
-  [data-design="console"] h1 {
-    font-size: var(--title-size);
   }
 }
 
@@ -260,57 +148,6 @@
   }
 }
 
-@keyframes console-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.console-line {
-  opacity: 0;
-  animation: console-line-in 0.28s ease-out forwards;
-}
-
-.console-command {
-  clip-path: inset(0 100% 0 0);
-  animation-name: reveal-wipe;
-  animation-fill-mode: forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .console-line,
-  .console-command {
-    animation: none;
-    opacity: 1;
-    clip-path: none;
-  }
-}
-
-@keyframes reveal-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes reveal-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
 [data-reveal][data-armed] {
   transition:
     opacity 0.38s ease-out,
@@ -320,34 +157,4 @@
 [data-reveal][data-armed]:not([data-revealed], :focus-within) {
   opacity: 0;
   transform: translateY(8px);
-}
-
-[data-reveal][data-armed]:not([data-revealed])
-  :is(.reveal-item, .reveal-count) {
-  opacity: 0;
-}
-
-[data-reveal][data-armed]:not([data-revealed]) .reveal-bar {
-  clip-path: inset(0 100% 0 0);
-}
-
-[data-reveal][data-revealed] .reveal-item {
-  animation: reveal-in 0.4s ease-out both;
-  animation-delay: calc(
-    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
-}
-
-[data-reveal][data-revealed] .reveal-count {
-  animation: reveal-in 0.4s ease-out both;
-  animation-delay: calc(
-    0.7s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
-}
-
-[data-reveal][data-revealed] .reveal-bar {
-  animation: reveal-wipe 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(
-    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
 }

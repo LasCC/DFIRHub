@@ -1,5 +1,115 @@
 ---
-import Landing from "../components/home/Landing.astro";
+import { ArrowUpRight, Hammer, Layers } from "lucide-react";
+import Fingerprint from "../components/home/Fingerprint.astro";
+import QuestionIndex from "../components/home/QuestionIndex.astro";
+import ReferenceIndex from "../components/home/ReferenceIndex.astro";
+import ShaderBackground from "../components/layout/ShaderBackground.astro";
+import { HomeSearch } from "../components/search/HomeSearch";
+import { ConverterIcon } from "../components/ui/ConverterIcon";
+import Layout from "../layouts/Layout.astro";
+import { getHomepageData } from "../lib/homepage";
+import { BUILDER_PATH, COLLECTIONS_PATH, CONVERTER_PATH } from "../lib/routes";
+import { SITE_NAME } from "../lib/site";
+import "../components/home/home.css";
+
+const { questions, popular, backendCount, collectionName } = getHomepageData();
+const tools = [
+  { href: BUILDER_PATH, icon: Hammer, name: "KAPE Command Builder", summary: "Select targets and modules to build a collection script." },
+  { href: CONVERTER_PATH, icon: ConverterIcon, name: "Sigma Converter", summary: `Translate Sigma rules into ${backendCount} query languages in your browser.` },
+  { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: `Explore presets like ${collectionName} and the artifacts they collect.` },
+];
 ---
 
-<Landing />
+<Layout
+  title={SITE_NAME}
+  description="Search Windows forensic artifacts, registry keys, and event IDs. Find file paths, interpret the evidence, and build KAPE collection commands with DFIRHub."
+>
+  <main id="main-content" tabindex="-1" class="landing">
+    <section class="hero relative isolate">
+      <ShaderBackground />
+      <div class="hero-inner mx-auto max-w-6xl px-4">
+        <div class="introduction">
+          <h1>Windows forensic artifacts, explained.</h1>
+          <p class="lede">Look up file paths, registry keys, and event IDs. Learn what they record and how to collect the evidence with KAPE.</p>
+          <div class="lookup">
+            <HomeSearch client:load />
+          </div>
+          <div class="suggestions">
+            <span>Popular</span>
+            {popular.map((item) => <a href={item.href}>{item.name}</a>)}
+          </div>
+        </div>
+        <div class="scan"><Fingerprint /></div>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-6xl px-4 pb-20">
+      <ReferenceIndex />
+      <div class="lower-grid" data-reveal>
+        <QuestionIndex questions={questions} />
+        <section aria-labelledby="tools-heading">
+          <h2 id="tools-heading" class="section-title">Investigation tools</h2>
+          <div class="divide-y divide-border">
+            {tools.map((tool) => (
+              <a class="group flex items-start gap-4 py-4" href={tool.href}>
+                <tool.icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-console-accent" />
+                <div class="grow">
+                  <h3 class="text-base font-medium group-hover:text-console-accent">{tool.name}</h3>
+                  <p class="mt-1 text-sm text-muted-foreground">{tool.summary}</p>
+                </div>
+                <ArrowUpRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-console-accent" />
+              </a>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  const REVEAL_VISIBLE_RATIO = 0.08;
+
+  const armRevealPanels = () => {
+    const panels = document.querySelectorAll<HTMLElement>(
+      "[data-reveal]:not([data-armed])"
+    );
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (
+      panels.length === 0 ||
+      prefersReducedMotion ||
+      !("IntersectionObserver" in window)
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.target instanceof HTMLElement) {
+            entry.target.dataset.revealed = "";
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: REVEAL_VISIBLE_RATIO }
+    );
+
+    document.addEventListener("astro:before-swap", () => observer.disconnect(), {
+      once: true,
+    });
+
+    for (const panel of panels) {
+      // Keep above-the-fold content visible on first paint and restored scroll.
+      if (panel.getBoundingClientRect().top < window.innerHeight - 24) {
+        continue;
+      }
+      panel.dataset.armed = "";
+      observer.observe(panel);
+    }
+  };
+
+  document.addEventListener("astro:page-load", armRevealPanels);
+</script>

@@ -218,7 +218,6 @@ const fullTitle =
     ></div>
 
     <div class="relative isolate flex min-h-screen flex-col">
-      <slot name="preview" />
       <Header client:load currentPath={Astro.url.pathname} />
       <slot />
       <Footer />

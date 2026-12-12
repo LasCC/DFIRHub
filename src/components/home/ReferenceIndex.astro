@@ -1,93 +1,52 @@
 ---
-import { ArrowUpRight, ChevronRight } from "lucide-react";
-import type { HomepageData } from "../../lib/homepage";
-import { buildHomeSearchIndex } from "../../lib/homeSearch";
-import {
-  ARTIFACTS_PATH,
-  EVENTLOG_INDEX_PATH,
-  REGISTRY_INDEX_PATH,
-  artifactPath,
-  eventLogPath,
-  registryPath,
-} from "../../lib/routes";
-import { NAV_ICONS } from "../layout/navigationIcons";
-import type { Design } from "./designs";
+import { ArrowUpRight } from "lucide-react";
+import { ARTIFACTS_PATH, EVENTLOG_INDEX_PATH, REGISTRY_INDEX_PATH } from "../../lib/routes";
+import { getSiteCounts } from "../../lib/siteCounts";
 import TraceArt from "../ui/TraceArt.astro";
 import "../../styles/trace.css";
 
-interface Props {
-  data: Pick<HomepageData, "totalTargets" | "registry" | "eventLog">;
-  design: Design;
-}
-
-const { data, design } = Astro.props;
+const { totalTargets, registryCount, eventLogCount } = getSiteCounts();
 const sources = [
   {
     key: "artifacts",
     name: "Artifacts",
-    count: data.totalTargets,
+    count: totalTargets,
     href: ARTIFACTS_PATH,
     description: "File paths and KAPE targets for Windows and installed apps.",
-    entries: ["prefetch", "amcache", "srum", "jumplists", "anydesk"].map(artifactPath),
   },
   {
     key: "registry",
     name: "Registry",
-    count: data.registry.count,
+    count: registryCount,
     href: REGISTRY_INDEX_PATH,
     description: "Registry keys, what their values mean, and how to read them.",
-    entries: ["userassist", "recentdocs", "usbstor", "appcompatcache", "mountpoints2"].map(registryPath),
   },
   {
     key: "eventlogs",
     name: "Event logs",
-    count: data.eventLog.count,
+    count: eventLogCount,
     href: EVENTLOG_INDEX_PATH,
     description: "Windows event IDs with field definitions and PowerShell queries.",
-    entries: ["security/4624", "security/4625", "security/4688", "security/4698", "system/7045"].map(eventLogPath),
   },
-] as const;
-const atlas = design === "atlas";
-const index = atlas ? new Map(buildHomeSearchIndex().map((entry) => [entry.h, entry])) : null;
-const compact = design === "signal" || design === "console";
+];
 ---
 
-<section class:list={["reference", { compact, atlas }]} aria-labelledby="reference-heading">
-  <h2 id="reference-heading" class:list={["section-title", { "sr-only": compact || atlas }]}>Browse by source</h2>
+<section aria-labelledby="reference-heading">
+  <h2 id="reference-heading" class="section-title">Browse by source</h2>
   <div class="sources">
-    {sources.map((source) => {
-      const Icon = NAV_ICONS[source.key];
-      const entries = source.entries.flatMap((path) => index?.get(path) ?? []);
-      return (
-        <div class="source" data-reveal={design === "trace" || undefined}>
-          <a class:list={["source-link", { "trace-card": !compact }]} href={source.href}>
-            {!compact && <TraceArt source={source.key} />}
-            <div class="source-title">
-              {compact && <Icon aria-hidden="true" className="mr-1 size-5 text-console-accent" />}
-              <h3>{source.name}</h3>
-              <span class="trace-count">{source.count}</span>
-            </div>
-            {!compact && !atlas && <p>{source.description}</p>}
-            <ArrowUpRight aria-hidden="true" className="source-arrow" />
-          </a>
-          {atlas && (
-            <ul class="divide-y divide-border">
-              {entries.map((item) => (
-                <li>
-                  <a href={item.h} class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-4">
-                    <div class="min-w-0">
-                      <div class="truncate font-medium group-hover:text-console-accent">{item.n}</div>
-                      <code class="mt-1 block truncate text-xs font-normal text-muted-foreground" title={item.w}>{item.w}</code>
-                    </div>
-                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      );
-    })}
+    {sources.map((source) => (
+      <div class="source" data-reveal>
+        <a class="source-link trace-card" href={source.href}>
+          <TraceArt source={source.key} />
+          <div class="source-title">
+            <h3>{source.name}</h3>
+            <span class="trace-count">{source.count}</span>
+          </div>
+          <p>{source.description}</p>
+          <ArrowUpRight aria-hidden="true" className="source-arrow" />
+        </a>
+      </div>
+    ))}
   </div>
 </section>
 
@@ -131,35 +90,18 @@ const compact = design === "signal" || design === "console";
 
   .source-link p { color: var(--muted-foreground); margin-top: .35rem; }
 
-  .compact .sources { gap: 0; border-block: 1px solid var(--border); padding-block: 1.25rem; }
-  .compact .source:not(:first-child) { border-left: 1px solid var(--border); }
-  .compact .source-title { margin: 0; }
-  .compact h3 { font-size: 1.1rem; }
-  .compact .source-link { border: 0; background: none; padding: 1rem 2rem; }
-  .compact .source-link:hover { color: var(--console-accent); }
-  .compact .source-link :global(.source-arrow) { top: 50%; transform: translateY(-50%); right: 2rem; }
-  .atlas .sources { gap: 2.5rem; }
-  .atlas .source-link { height: auto; margin-bottom: .6rem; }
-  .atlas .source-link :global(.source-art) { width: 3.75rem; }
-
   @media (max-width: 900px) {
     .source-link { padding: 1.15rem; }
     .sources { gap: .8rem; }
-    .compact .source-link { padding: .8rem; }
-    .compact .source-link :global(.source-arrow) { right: 1rem; }
-    .compact .source-title { gap: .4rem; }
   }
 
   @media (max-width: 720px) {
     .sources { grid-template-columns: minmax(0, 1fr); }
-    .reference:not(.compact) .source-link { padding: 1rem 2.4rem 1rem 5.85rem; }
+    .source-link { padding: 1rem 2.4rem 1rem 5.85rem; }
     .source-link :global(.source-art) { position: absolute; width: 3.5rem; top: 50%; left: 1.1rem; transform: translateY(-50%); }
     .source-title { margin: 0; }
     h3 { font-size: 1.1rem; }
     .source-link p { margin-top: .16rem; font-size: .875rem; }
     .source-link :global(.source-arrow) { top: 1.1rem; right: 1rem; }
-    .compact .source:not(:first-child) { border-left: 0; border-top: 1px solid var(--border); }
-    .compact .sources { padding: 0; }
-    .atlas .source-title { min-height: 3rem; }
   }
 </style>
