@@ -5,7 +5,6 @@ import type { SearchSummary } from "../search/searchResult";
 import Layout from "../../layouts/Layout.astro";
 import { HOME_PATH } from "../../lib/routes";
 import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../../lib/seo";
-import TraceSignal from "./TraceSignal.astro";
 import "../../styles/trace.css";
 import "./detail.css";
 
@@ -82,7 +81,6 @@ const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: p
       </nav>
 
       <header class="detail-heading">
-        <TraceSignal identifier={page.path} />
         <h1 id="artifact-title" class:list={[search.title.length > 50 && "long-title"]}>
           <slot name="heading" />
         </h1>

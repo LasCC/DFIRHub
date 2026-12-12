@@ -14,7 +14,8 @@ const {
 
 const hasSubtitle = Astro.slots.has("subtitle");
 const hasActions = Astro.slots.has("actions");
-const hasFooter = Astro.slots.has("footer");
+// A conditional slot can exist even when it renders no content.
+const footer = (await Astro.slots.render("footer"))?.trim();
 ---
 
 <section class:list={["panel", className]} aria-labelledby={headingId} {...rest}>
@@ -27,8 +28,6 @@ const hasFooter = Astro.slots.has("footer");
   </header>
   <div class="panel-card">
     <slot />
-    {hasFooter && (
-      <div class="panel-footer" data-pagefind-ignore><slot name="footer" /></div>
-    )}
+    {footer && <div class="panel-footer" data-pagefind-ignore set:html={footer} />}
   </div>
 </section>

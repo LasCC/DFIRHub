@@ -4,10 +4,7 @@
 }
 
 .detail-heading {
-  position: relative;
-  padding-block: 2rem 2.25rem;
-  margin-bottom: 2.25rem;
-  border-bottom: 1px solid var(--border);
+  margin-block: 2rem var(--detail-space);
 }
 
 .detail-heading h1 {
@@ -30,6 +27,7 @@
 }
 
 .detail-summary {
+  max-width: 76ch;
   margin-top: 1rem;
   color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
   font-size: clamp(1.05rem, 1.55vw, 1.175rem);
@@ -96,12 +94,6 @@
   display: none;
 }
 
-@media (min-width: 761px) {
-  .detail-heading > :is(h1, p, dl) {
-    max-width: 68%;
-  }
-}
-
 @media (min-width: 1024px) {
   .detail-grid {
     grid-template-columns: minmax(0, 1.55fr) minmax(23.5rem, 1fr);
@@ -127,8 +119,7 @@
     order: -1;
   }
   .detail-heading {
-    padding-block: 1.5rem;
-    margin-bottom: 1.75rem;
+    margin-top: 1.5rem;
   }
 }
 
@@ -196,20 +187,24 @@
   overflow: visible;
 }
 
-.reference-detail details.panel {
-  border-block: 1px solid var(--border);
-}
-
 .reference-detail details.panel > summary {
-  padding-block: 1rem;
+  padding: 0;
   flex-wrap: nowrap;
 }
 
-.reference-detail details.panel .panel-title {
-  font-size: 1.05rem;
+.reference-detail details.panel[open] > summary {
+  padding-bottom: 0.9rem;
 }
-.reference-detail details.panel[open] {
-  padding-bottom: 1rem;
+
+.reference-detail details.panel .panel-title {
+  font-size: 1.2rem;
+}
+
+.reference-detail
+  details.panel
+  > summary:is(:hover, :focus-visible)
+  .panel-title {
+  color: var(--console-accent);
 }
 
 .detail-note {
