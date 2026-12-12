@@ -12,7 +12,8 @@ import {
 } from "../../lib/routes";
 import { NAV_ICONS } from "../layout/navigationIcons";
 import type { Design } from "./designs";
-import SourceArt from "./SourceArt.astro";
+import TraceArt from "../ui/TraceArt.astro";
+import "../../styles/trace.css";
 
 interface Props {
   data: Pick<HomepageData, "totalTargets" | "registry" | "eventLog">;
@@ -58,13 +59,13 @@ const compact = design === "signal" || design === "console";
       const Icon = NAV_ICONS[source.key];
       const entries = source.entries.flatMap((path) => index?.get(path) ?? []);
       return (
-        <div class="source">
-          <a class="source-link" href={source.href}>
-            {!compact && <SourceArt source={source.key} />}
+        <div class="source" data-reveal={design === "trace" || undefined}>
+          <a class:list={["source-link", { "trace-card": !compact }]} href={source.href}>
+            {!compact && <TraceArt source={source.key} />}
             <div class="source-title">
               {compact && <Icon aria-hidden="true" className="mr-1 size-5 text-console-accent" />}
               <h3>{source.name}</h3>
-              <span>{source.count}</span>
+              <span class="trace-count">{source.count}</span>
             </div>
             {!compact && !atlas && <p>{source.description}</p>}
             <ArrowUpRight aria-hidden="true" className="source-arrow" />
@@ -101,27 +102,7 @@ const compact = design === "signal" || design === "console";
     display: block;
     height: 100%;
     position: relative;
-    border-radius: 14px;
-    background: var(--card);
-    border: 1px solid var(--border);
     padding: 1.4rem 1.55rem 1.55rem;
-    transition: border-color .2s, background-color .2s;
-  }
-
-  .source-link::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: .16;
-    background: radial-gradient(var(--primary) .75px, transparent .9px) 0 0 / 9px 9px;
-    mask-image: radial-gradient(ellipse at 18% 0%, #000, transparent 56%);
-  }
-
-  .source-link:hover {
-    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
-    background-color: color-mix(in srgb, var(--primary) 4%, var(--card));
   }
 
   .source-link :global(.source-arrow) {
@@ -148,16 +129,6 @@ const compact = design === "signal" || design === "console";
     letter-spacing: -.025em;
   }
 
-  .source-title span {
-    font-size: .82rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
-    padding: 0 .45rem;
-    border-radius: 5px;
-    border: 1px solid var(--border);
-    background-color: var(--secondary);
-  }
-
   .source-link p { color: var(--muted-foreground); margin-top: .35rem; }
 
   .compact .sources { gap: 0; border-block: 1px solid var(--border); padding-block: 1.25rem; }
@@ -166,7 +137,6 @@ const compact = design === "signal" || design === "console";
   .compact h3 { font-size: 1.1rem; }
   .compact .source-link { border: 0; background: none; padding: 1rem 2rem; }
   .compact .source-link:hover { color: var(--console-accent); }
-  .compact .source-link::before { content: none; }
   .compact .source-link :global(.source-arrow) { top: 50%; transform: translateY(-50%); right: 2rem; }
   .atlas .sources { gap: 2.5rem; }
   .atlas .source-link { height: auto; margin-bottom: .6rem; }

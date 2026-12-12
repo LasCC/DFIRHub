@@ -123,11 +123,12 @@ export interface HomepageData {
   sigma: SigmaPreview;
 }
 
+// Most visited reference pages by unique visitors in PostHog, 30 days to 2026-12-12.
 const POPULAR_SOURCES: QuestionSource[] = [
   { artifact: "anydesk" },
+  { artifact: "eventlogs" },
   { artifact: "chrome" },
-  { artifact: "prefetch" },
-  { event: "security/4624", label: "Event 4624" },
+  { event: "security/5379", label: "Event 5379" },
 ];
 
 const CONSOLE_SLUGS = [

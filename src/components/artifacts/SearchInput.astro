@@ -12,8 +12,11 @@ interface Props {
 const { id, label, placeholder, controls, shortcut } = Astro.props;
 ---
 
-<div class:list={["relative", !controls && "mb-3"]}>
-  <Search aria-hidden="true" className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+<div class:list={["relative", !controls && !shortcut && "mb-3"]}>
+  <Search
+    aria-hidden="true"
+    className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${shortcut ? "left-4 size-5 text-console-accent" : "left-3 size-4 text-muted-foreground"}`}
+  />
   <input
     id={id}
     type="search"
@@ -24,10 +27,12 @@ const { id, label, placeholder, controls, shortcut } = Astro.props;
     aria-label={label}
     aria-controls={controls}
     class:list={[
-      "w-full rounded-lg border border-input bg-card pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 [&::-webkit-search-cancel-button]:hidden",
-      controls ? "h-9" : "h-10",
+      "peer w-full border bg-card outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 [&::-webkit-search-cancel-button]:hidden",
+      shortcut ? "h-13 rounded-xl border-overlay/20 pr-10 pl-12 text-base sm:h-14" : "rounded-lg border-input pr-9 pl-9 text-sm",
+      !shortcut && (controls ? "h-9" : "h-10"),
     ]}
   />
+  {shortcut && <kbd aria-hidden="true" class="kbd pointer-events-none absolute top-1/2 right-4 hidden! -translate-y-1/2 sm:peer-placeholder-shown:inline-flex!">/</kbd>}
   <button
     id={`${id}-clear`}
     type="button"

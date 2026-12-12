@@ -1,4 +1,5 @@
 ---
+import { ChevronDown, ListFilter } from "lucide-react";
 import Panel from "../ui/Panel.astro";
 import { CategoryFilters } from "./CategoryFilters";
 import SearchInput from "./SearchInput.astro";
@@ -20,35 +21,73 @@ const prefix = isArtifacts ? "" : `${id}-`;
 const emptyId = isArtifacts ? "filter-empty" : `${id}-empty`;
 ---
 
-<div class="contents" data-catalog={basePath} data-noun={noun}>
-  <div class="sticky top-14 z-40 mb-6 bg-background py-3 page-enter [animation-delay:100ms]">
+<div
+  class={isArtifacts ? "relative scroll-mt-14 [&_a]:scroll-mt-36" : "contents"}
+  data-catalog={basePath}
+  data-noun={noun}
+>
+  <div data-catalog-toolbar class:list={[
+    "sticky top-14 z-40 bg-background py-3",
+    isArtifacts
+      ? "mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3"
+      : "mb-6 page-enter [animation-delay:100ms]",
+  ]}>
     <SearchInput id={`${id}-search`} label={label} placeholder={placeholder} shortcut={isArtifacts} />
-    <CategoryFilters
-      basePath={basePath}
-      categories={[{ id: "all", label: "All", count: total }, ...categories]}
-    />
+    {isArtifacts ? (
+      <label class="relative flex items-center rounded-xl border border-overlay/15 bg-card text-muted-foreground hover:border-primary focus-within:ring-2 focus-within:ring-ring/30 has-[option:checked:not([value=''])]:text-console-accent">
+        <ListFilter aria-hidden="true" className="pointer-events-none absolute left-4 size-4.5" />
+        <select
+          data-category-select
+          aria-label="Filter by category"
+          class="h-full w-12 cursor-pointer appearance-none rounded-xl bg-transparent text-transparent outline-none sm:w-52 sm:pr-10 sm:pl-11 sm:text-inherit [&_option]:bg-card [&_option]:text-foreground"
+        >
+          <option value="">All categories</option>
+          {categories.map((category) => (
+            <option value={category.id} data-label={category.label}>{category.label} ({category.count})</option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 hidden size-4 sm:block" />
+      </label>
+    ) : (
+      <CategoryFilters
+        basePath={basePath}
+        categories={[{ id: "all", label: "All", count: total }, ...categories]}
+      />
+    )}
   </div>
 
-  <div id={emptyId} data-empty class="hidden py-16 text-center">
-    <p class="text-sm text-muted-foreground">
-      No {noun} match "<span id={`${emptyId}-query`} data-empty-query class="font-medium text-foreground"></span>"
+  <div id={emptyId} data-empty class="hidden py-16 text-center" role="status">
+    <p class="text-sm wrap-anywhere text-muted-foreground">
+      No {noun} match "<span id={`${emptyId}-query`} data-empty-query class="font-medium text-foreground"></span>"{isArtifacts && <span data-empty-category></span>}
     </p>
     <a href={basePath} class="mt-2 inline-block text-sm text-primary transition-colors hover:underline">
-      Clear search
+      {isArtifacts ? "Show all artifacts" : "Clear search"}
     </a>
   </div>
 
-  <div id={`${prefix}default-view`} data-default class="flex flex-col gap-8 page-enter [animation-delay:150ms]">
+  <div id={`${prefix}default-view`} data-default class:list={[!isArtifacts && "flex flex-col gap-8 page-enter [animation-delay:150ms]"]}>
     <slot />
   </div>
 
   <div id={`${prefix}filtered-view`} data-results class="hidden">
-    <Panel headingId={`${prefix}filtered-title`}>
-      <Fragment slot="title"><span id={`${prefix}filtered-label`} data-result-label>Results</span></Fragment>
-      <Fragment slot="subtitle">
-        <span id={`${prefix}filter-status`} data-status aria-live="polite"></span>
-      </Fragment>
-      <ul class="divide-y divide-border" id={`${prefix}filtered-list`}></ul>
-    </Panel>
+    {isArtifacts ? (
+      <section aria-labelledby="filtered-title">
+        <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="filtered-title" class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">
+            <span id="filtered-label" data-result-label>Results</span>
+          </h2>
+          <span id="filter-status" data-status aria-live="polite" class="text-sm text-muted-foreground"></span>
+        </div>
+        <ul class="divide-y divide-border overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2" id="filtered-list"></ul>
+      </section>
+    ) : (
+      <Panel headingId={`${prefix}filtered-title`}>
+        <Fragment slot="title"><span id={`${prefix}filtered-label`} data-result-label>Results</span></Fragment>
+        <Fragment slot="subtitle">
+          <span id={`${prefix}filter-status`} data-status aria-live="polite"></span>
+        </Fragment>
+        <ul class="divide-y divide-border" id={`${prefix}filtered-list`}></ul>
+      </Panel>
+    )}
   </div>
 </div>

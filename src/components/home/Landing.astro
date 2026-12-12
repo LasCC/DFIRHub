@@ -111,7 +111,7 @@ const tools = [
           <ToolShowcase {...showcase} />
         </>
       ) : (
-        <div class="lower-grid">
+        <div class="lower-grid" data-reveal={design === "trace" || undefined}>
           {design === "casebook" || design === "atlas" ? (
             <section>
               <h2 class="section-title">KAPE targets by category</h2>
@@ -146,29 +146,66 @@ const tools = [
         </div>
       )}
       {design === "atlas" && <QuestionIndex questions={questions} />}
-      {design === "trace" && (
-        <section class="mt-(--section-gap) grid items-center gap-8 border-t pt-(--section-gap) lg:grid-cols-[5fr_7fr]">
-          <div>
-            <h2 class="section-title">Collect evidence with KAPE</h2>
-            <p class="max-w-sm text-base text-muted-foreground">
-              Choose a target to see the paths it collects and copy its command.
-              Browse all {showcase.totalTargets} targets by category:
-            </p>
-            <ul class="mt-5 flex max-w-sm flex-wrap gap-2">
-              {categoryBars.map(({ href, name, count }) => (
-                <li>
-                  <a class="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-sm hover:border-primary" href={href}>
-                    {name}<span class="text-xs tabular-nums text-muted-foreground">{count}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div class="min-w-0">
-            <HeroConsole client:visible={{ rootMargin: "400px" }} previews={consolePreviews} />
-          </div>
-        </section>
-      )}
     </div>
   </main>
 </Layout>
+
+<script>
+  const REVEAL_VISIBLE_RATIO = 0.08;
+
+  const indexCodeLines = (panel: HTMLElement) => {
+    for (const block of panel.querySelectorAll<HTMLElement>(
+      "[data-reveal-lines]"
+    )) {
+      const lines = block.querySelectorAll<HTMLElement>(".line");
+      for (const [index, line] of [...lines].entries()) {
+        line.classList.add("reveal-item");
+        line.style.setProperty("--reveal-index", String(index));
+      }
+    }
+  };
+
+  const armRevealPanels = () => {
+    const panels = document.querySelectorAll<HTMLElement>(
+      "[data-reveal]:not([data-armed])"
+    );
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (
+      panels.length === 0 ||
+      prefersReducedMotion ||
+      !("IntersectionObserver" in window)
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.target instanceof HTMLElement) {
+            entry.target.dataset.revealed = "";
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: REVEAL_VISIBLE_RATIO }
+    );
+
+    document.addEventListener("astro:before-swap", () => observer.disconnect(), {
+      once: true,
+    });
+
+    for (const panel of panels) {
+      // Keep above-the-fold content visible on first paint and restored scroll.
+      if (panel.getBoundingClientRect().top < window.innerHeight - 24) {
+        continue;
+      }
+      indexCodeLines(panel);
+      panel.dataset.armed = "";
+      observer.observe(panel);
+    }
+  };
+
+  document.addEventListener("astro:page-load", armRevealPanels);
+</script>

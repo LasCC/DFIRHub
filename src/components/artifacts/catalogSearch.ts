@@ -1,5 +1,4 @@
 import { trackCategoryFilterUsed } from "../../lib/analytics";
-import { getCategoryStyle } from "../../lib/categoryStyles";
 import {
   ARTIFACTS_PATH,
   artifactPath,
@@ -27,9 +26,7 @@ function find<T extends Element = HTMLElement>(
 function renderTarget(template: HTMLTemplateElement, target: TargetRowData) {
   const row = document.importNode(template.content, true);
   find<HTMLAnchorElement>(row, "a").href = artifactPath(target.slug);
-  const dot = find(row, "[data-dot]");
-  dot.title = target.category;
-  dot.classList.add(getCategoryStyle(target.category).accent);
+  find(row, "[data-category]").textContent = target.category;
   find(row, "[data-name]").textContent = target.name;
   if (target.description) {
     find(row, "[data-description]").textContent = target.description;
@@ -52,6 +49,9 @@ function targetSearch(root: HTMLElement) {
     }
     const needle = query.toLowerCase();
     const matches = targets.filter((target) => {
+      if (category && target.category.toLowerCase() !== category) {
+        return false;
+      }
       if (query) {
         return [
           target.name,
@@ -60,15 +60,10 @@ function targetSearch(root: HTMLElement) {
           target.description,
         ].some((field) => field.toLowerCase().includes(needle));
       }
-      if (category) {
-        return target.category.toLowerCase() === category.toLowerCase();
-      }
-      return scenario?.slugs.includes(target.slug);
+      return !scenario || scenario.slugs.includes(target.slug);
     });
     return {
-      label: category
-        ? category.charAt(0).toUpperCase() + category.slice(1)
-        : scenario?.label,
+      label: scenario?.label,
       rows: matches.map((target) => renderTarget(template, target)),
       total: targets.length,
     };
@@ -103,7 +98,11 @@ function groupedSearch(root: HTMLElement) {
   };
 }
 
-function catalogFilter(root: HTMLElement, signal: AbortSignal) {
+function catalogFilter(
+  root: HTMLElement,
+  signal: AbortSignal,
+  select: HTMLSelectElement | null
+) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
   const search = isArtifacts ? targetSearch(root) : groupedSearch(root);
   const groups = find(root, "[data-default]");
@@ -121,11 +120,19 @@ function catalogFilter(root: HTMLElement, signal: AbortSignal) {
   }
 
   return (value: string, params: URLSearchParams) => {
-    const query = isArtifacts ? value : value.trim();
-    const category =
+    const query = value.trim();
+    let category = (
       params.get(CATEGORY_QUERY_PARAM) ||
       (isArtifacts && params.get("filter")) ||
-      "";
+      ""
+    ).toLowerCase();
+    if (select) {
+      select.value = category;
+      if (select.selectedIndex === -1) {
+        select.value = "";
+        category = "";
+      }
+    }
     for (const button of buttons) {
       if (button.dataset.filterId === (category || "all")) {
         button.dataset.active = "true";
@@ -134,20 +141,25 @@ function catalogFilter(root: HTMLElement, signal: AbortSignal) {
         delete button.dataset.active;
       }
     }
+    const categoryLabel = select?.selectedOptions[0]?.dataset.label;
+    const suffix = categoryLabel ? ` in ${categoryLabel}` : "";
     const result = search(query, category, params.get("scenario") ?? "");
     const count = result?.rows.length;
     groups.classList.toggle("hidden", Boolean(result));
     results.classList.toggle("hidden", !count);
     empty.classList.toggle("hidden", count !== 0);
     find(empty, "[data-empty-query]").textContent = query;
+    if (select) {
+      find(empty, "[data-empty-category]").textContent = suffix;
+    }
     list.replaceChildren(...(result?.rows ?? []));
     status.textContent =
       result && (count || !isArtifacts)
         ? `${count} of ${result.total} ${root.dataset.noun}`
         : "";
     find(results, "[data-result-label]").textContent = query
-      ? `Results for "${query}"`
-      : (result?.label ?? "Results");
+      ? `Results for "${query}"${suffix}`
+      : (categoryLabel ?? result?.label ?? "Results");
   };
 }
 
@@ -182,7 +194,13 @@ function bindSearch(root: HTMLElement) {
   const input = find<HTMLInputElement>(root, 'input[type="search"]');
   const clear = find(root, "[data-clear]");
   const basePath = root.dataset.catalog;
-  const apply = basePath ? catalogFilter(root, signal) : categoryFilter(root);
+  const select = root.querySelector<HTMLSelectElement>(
+    "[data-category-select]"
+  );
+  const toolbar = select && find(root, "[data-catalog-toolbar]");
+  const apply = basePath
+    ? catalogFilter(root, signal, select)
+    : categoryFilter(root);
   let timer: number | undefined;
 
   function syncClear() {
@@ -198,25 +216,31 @@ function bindSearch(root: HTMLElement) {
     apply(query, params);
   }
 
-  function submit() {
+  function submit(changeCategory = false) {
     window.clearTimeout(timer);
     const query = input.value.trim();
-    if (basePath) {
-      history.replaceState(
-        history.state,
-        "",
-        query ? searchListPath(basePath, query) : basePath
-      );
+    const url = new URL(
+      basePath ?? window.location.href,
+      window.location.origin
+    );
+    if (select?.value) {
+      url.searchParams.set(CATEGORY_QUERY_PARAM, select.value);
+    }
+    if (query) {
+      url.searchParams.set(SEARCH_QUERY_PARAM, query);
     } else {
-      const url = new URL(window.location.href);
-      if (query) {
-        url.searchParams.set(SEARCH_QUERY_PARAM, query);
-      } else {
-        url.searchParams.delete(SEARCH_QUERY_PARAM);
-      }
+      url.searchParams.delete(SEARCH_QUERY_PARAM);
+    }
+    if (changeCategory) {
+      history.pushState(history.state, "", url);
+    } else {
       history.replaceState(history.state, "", url);
     }
-    apply(query, new URLSearchParams(window.location.search));
+    // Keep the first match visible when filtering from the sticky toolbar.
+    if (toolbar && toolbar.offsetTop > 0) {
+      root.scrollIntoView({ behavior: "instant" });
+    }
+    apply(query, url.searchParams);
   }
 
   function reset() {
@@ -224,6 +248,15 @@ function bindSearch(root: HTMLElement) {
     syncClear();
     submit();
   }
+
+  select?.addEventListener(
+    "change",
+    () => {
+      trackCategoryFilterUsed(select.value || "all");
+      submit(true);
+    },
+    { signal }
+  );
 
   input.addEventListener(
     "input",
