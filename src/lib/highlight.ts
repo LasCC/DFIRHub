@@ -1,18 +1,23 @@
 import { codeToHtml } from "shiki";
 
-import { batchCommandColor, SHIKI_THEMES } from "./highlightShared";
+import {
+  codeTransformers,
+  SHIKI_THEMES,
+  shikiLanguage,
+} from "./highlightShared";
 
 /** Build-time highlighting for Astro pages. The browser uses shikiClient.ts. */
 export async function highlightCodeToHtml(
   code: string,
   language: string
 ): Promise<string> {
+  const lang = shikiLanguage(language);
   return await codeToHtml(code, {
     defaultColor: false,
-    lang: language,
+    lang,
     themes: SHIKI_THEMES,
     transformers: [
-      ...(language === "bat" ? [batchCommandColor] : []),
+      ...codeTransformers(lang),
       {
         pre(node) {
           node.properties.tabindex = undefined;

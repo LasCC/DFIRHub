@@ -1,5 +1,4 @@
 import { ArrowUpRight } from "lucide-react";
-import { useMemo } from "react";
 
 import { generateCyberChefUrl, getRecipesForTarget } from "../../lib/cyberchef";
 import type { KapeTarget } from "../../lib/kapefiles";
@@ -9,11 +8,8 @@ interface CyberChefLinksProps {
   target: KapeTarget;
 }
 
-export function CyberChefLinks({ target }: CyberChefLinksProps) {
-  const applicableRecipes = useMemo(
-    () => getRecipesForTarget(target),
-    [target]
-  );
+export const CyberChefLinks = ({ target }: CyberChefLinksProps) => {
+  const applicableRecipes = getRecipesForTarget(target);
 
   if (applicableRecipes.length === 0) {
     return null;
@@ -56,4 +52,4 @@ export function CyberChefLinks({ target }: CyberChefLinksProps) {
       </ul>
     </Panel>
   );
-}
+};

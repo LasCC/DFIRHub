@@ -1,25 +1,22 @@
 import { useCallback, useRef, useState } from "react";
 
 import { loadPagefind, runPagefindSearch } from "./pagefindClient";
-import type {
-  CategoryCounts,
-  SearchHit,
-  SearchOutcome,
-} from "./pagefindClient";
+import type { SearchOutcome } from "./pagefindClient";
 
 export type SearchStatus = "idle" | "loading" | "ready" | "unavailable";
 
-interface SearchState {
-  categoryCounts: CategoryCounts;
-  hits: SearchHit[];
+interface SearchState extends SearchOutcome {
+  query: string;
+  category: string | null;
   status: SearchStatus;
-  total: number;
 }
 
 const MAX_HITS = 10;
 const DEBOUNCE_MS = 120;
 
 const EMPTY_STATE: SearchState = {
+  query: "",
+  category: null,
   categoryCounts: {},
   hits: [],
   status: "idle",
@@ -44,20 +41,27 @@ export function usePagefindSearch() {
       const requestId = latestRequestRef.current;
       const isStale = () => requestId !== latestRequestRef.current;
 
+      const request = { query, category };
       const trimmedQuery = query.trim();
       if (!trimmedQuery) {
-        setState(EMPTY_STATE);
+        setState({ ...EMPTY_STATE, ...request });
         return null;
       }
 
-      setState((previous) => ({ ...previous, status: "loading" }));
+      setState((previous) => ({
+        ...EMPTY_STATE,
+        ...request,
+        categoryCounts:
+          previous.query.trim() === trimmedQuery ? previous.categoryCounts : {},
+        status: "loading",
+      }));
       try {
         const pagefind = await loadPagefind();
         if (isStale()) {
           return null;
         }
         if (!pagefind) {
-          setState({ ...EMPTY_STATE, status: "unavailable" });
+          setState({ ...EMPTY_STATE, ...request, status: "unavailable" });
           return null;
         }
 
@@ -71,12 +75,12 @@ export function usePagefindSearch() {
           return null;
         }
 
-        setState({ ...outcome, status: "ready" });
+        setState({ ...outcome, ...request, status: "ready" });
         return outcome;
       } catch (error) {
         console.error("Search error:", error);
         if (!isStale()) {
-          setState({ ...EMPTY_STATE, status: "ready" });
+          setState({ ...EMPTY_STATE, ...request, status: "ready" });
         }
         return null;
       }

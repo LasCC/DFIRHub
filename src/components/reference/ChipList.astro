@@ -1,0 +1,30 @@
+---
+interface Props {
+  links: {
+    href: string;
+    label: string;
+    eventId?: number;
+    channel?: string;
+  }[];
+  class?: string;
+}
+
+const { links, class: spacing = "p-3" } = Astro.props;
+---
+
+{links.length > 0 && (
+  <ul class:list={["flex flex-wrap gap-2", spacing]}>
+    {links.map((link) => (
+      <li>
+        <a
+          href={link.href}
+          class="inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+        >
+          {link.eventId !== undefined && <span class="mr-1.5 font-mono tabular-nums">{link.eventId}</span>}
+          {link.label}
+          {link.channel && <span class="ml-1.5 text-xs">({link.channel})</span>}
+        </a>
+      </li>
+    ))}
+  </ul>
+)}

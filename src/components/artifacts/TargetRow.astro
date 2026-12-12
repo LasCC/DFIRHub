@@ -1,0 +1,52 @@
+---
+import { artifactPath } from "../../lib/routes";
+import type { KapeTarget } from "../../lib/kapefiles";
+import { targetRow } from "./targetRow";
+
+interface Props {
+  target?: KapeTarget;
+  collection?: boolean;
+  searchable?: boolean;
+}
+
+const { target, collection, searchable } = Astro.props;
+const row = target && targetRow(target);
+const searchText = searchable && row
+  ? [row.name, row.slug, row.description].join(" ").toLowerCase()
+  : undefined;
+const description = collection ? "Compound target collection" : "No description available";
+const nameClass = "truncate text-sm font-medium text-foreground";
+---
+
+<li data-search={searchText}>
+  <a
+    data-artifact-link
+    href={row && artifactPath(row.slug)}
+    class:list={["group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted", collection && "focus-ring"]}
+  >
+    {row ? (
+      <span class:list={["w-48 shrink-0 sm:w-56", nameClass, collection ? "transition-colors" : "group-hover:text-primary"]}>
+        {row.name}
+      </span>
+    ) : (
+      <span class="flex w-48 shrink-0 items-center gap-2 sm:w-56">
+        <span data-dot class="h-2 w-2 shrink-0 self-center rounded-full"></span>
+        <span data-name class:list={[nameClass, "group-hover:text-primary"]}></span>
+      </span>
+    )}
+    <span data-description={!row || undefined} class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
+      {row?.description || description}
+    </span>
+    {collection && target && (
+      <span class="hidden w-52 shrink-0 truncate text-right text-xs text-muted-foreground lg:block" title={target.author}>
+        by {target.author}
+      </span>
+    )}
+    <span
+      data-count={!row || undefined}
+      class:list={["ml-auto shrink-0 text-xs tabular-nums text-muted-foreground", collection && "w-20 text-right"]}
+    >
+      {row?.count}
+    </span>
+  </a>
+</li>

@@ -1,3 +1,4 @@
+import { EVIDENCE_FOLDER } from "../commandText";
 import { stripTrailingBackslashes } from "../kapeEntries";
 import { DEFAULT_CONFIG, hasSecrets } from "./config";
 import type { KapeConfig } from "./config";
@@ -9,12 +10,12 @@ export interface ConfigIssue {
   message: string;
 }
 
-const NEEDS_QUOTES = /[\s&|<>^()]/;
-const DRIVE_PREFIX = /^([A-Za-z]):?(\\|$)/;
-const FILE_EXTENSION_OR_PATH = /[\\/.]/;
+const NEEDS_QUOTES = /[\s&|<>^()]/u;
+const DRIVE_PREFIX = /^(?<drive>[A-Za-z]):?(?:\\|$)/u;
+const FILE_EXTENSION_OR_PATH = /[\\/.]/u;
 export const ARTIFACT_COMMAND_DEFAULTS = {
-  source: "C:",
-  destination: "D:\\Evidence",
+  source: DEFAULT_CONFIG.tsource,
+  destination: EVIDENCE_FOLDER,
 } as const;
 
 export interface ArtifactCommandOptions {
@@ -35,16 +36,16 @@ function quoteArgument(value: string): string {
   return `"${stripTrailingBackslashes(value)}"`;
 }
 
-function option(flag: string, value?: string): string[] {
+function option(name: string, value?: string): string[] {
   if (value === undefined) {
-    return [`--${flag}`];
+    return [`--${name}`];
   }
-  return [`--${flag}`, quoteArgument(value)];
+  return [`--${name}`, quoteArgument(value)];
 }
 
-function optionalValue(flag: string, value: string): string[] {
+function optionalValue(name: string, value: string): string[] {
   const trimmed = value.trim();
-  return trimmed ? option(flag, trimmed) : [];
+  return trimmed ? option(name, trimmed) : [];
 }
 
 function flag(name: string, enabled: boolean): string[] {
@@ -64,11 +65,11 @@ function usesContainer(config: KapeConfig): boolean {
 }
 
 function zipsSomething(config: KapeConfig): boolean {
-  const zipsVirtualDisk =
-    usesContainer(config) && config.container !== "zip" && config.zipContainer;
-  const zipsContainer = usesContainer(config) && config.container === "zip";
-  const zipsModuleOutput = hasModules(config) && config.zipModules;
-  return zipsVirtualDisk || zipsContainer || zipsModuleOutput;
+  return (
+    (usesContainer(config) &&
+      (config.container === "zip" || config.zipContainer)) ||
+    (hasModules(config) && config.zipModules)
+  );
 }
 
 function canTransfer(config: KapeConfig): boolean {
@@ -93,9 +94,8 @@ function moduleArguments(config: KapeConfig): string[] {
   if (!hasModules(config)) {
     return [];
   }
-  const moduleSource = config.msource.trim();
   return [
-    ...(moduleSource ? option("msource", moduleSource) : []),
+    ...optionalValue("msource", config.msource),
     ...option("mdest", config.mdest.trim()),
     ...option("module", config.modules.join(",")),
     ...flag("mflush", config.mflush),
@@ -229,7 +229,7 @@ export function formatKapeBatchFile(config: KapeConfig): string {
 }
 
 function driveLetter(value: string): string | undefined {
-  return value.trim().match(DRIVE_PREFIX)?.[1]?.toUpperCase();
+  return value.trim().match(DRIVE_PREFIX)?.groups?.drive?.toUpperCase();
 }
 
 function selectionIssues(config: KapeConfig): ConfigIssue[] {

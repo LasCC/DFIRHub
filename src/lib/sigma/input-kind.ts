@@ -1,6 +1,6 @@
-import * as yaml from "js-yaml";
-
 import { hasLostIndentation, repairIndentation } from "./indentation";
+import { isMapping, parseRule } from "./parse-rule";
+import type { ParsedRule } from "./parse-rule";
 
 /**
  * Tells a Sigma rule apart from text that the converter cannot use.
@@ -17,7 +17,7 @@ export type RuleInputKind =
 
 // Top-level keys that only a Sigma rule, correlation or filter document has.
 const SIGMA_DOCUMENT_KEYS = ["detection", "correlation", "filter", "logsource"];
-const SIGMA_KEY_LINE = /^(title|logsource|detection|correlation)\s*:/mu;
+const SIGMA_KEY_LINE = /^(?:title|logsource|detection|correlation)\s*:/mu;
 
 // Detection rules in other vendors' formats. People paste them from
 // advisories next to the Sigma rule, so name the format instead of
@@ -46,21 +46,21 @@ const QUERY_SIGNATURES: { language: string; patterns: RegExp[] }[] = [
     language: "KQL (Kusto)",
     patterns: [
       /^\s*let\s+\w+\s*=/mu,
-      /\|\s*(where|project|extend|summarize|join|take|mv-expand|render|make-series)\b/iu,
+      /\|\s*(?:where|project|extend|summarize|join|take|mv-expand|render|make-series)\b/iu,
       /\bago\s*\(\s*\d+[dhms]\s*\)/iu,
     ],
   },
   {
     language: "Splunk SPL",
     patterns: [
-      /\b(index|sourcetype)\s*=\s*\S+/iu,
-      /\|\s*(stats|eval|table|rex|tstats|timechart|dedup|search|inputlookup)\b/iu,
+      /\b(?:index|sourcetype)\s*=\s*\S+/iu,
+      /\|\s*(?:stats|eval|table|rex|tstats|timechart|dedup|search|inputlookup)\b/iu,
     ],
   },
   {
     language: "Elastic EQL",
     patterns: [
-      /^\s*(process|file|network|registry|any|sequence)\s+(where|by)\b/imu,
+      /^\s*(?:process|file|network|registry|any|sequence)\s+(?:where|by)\b/imu,
     ],
   },
   {
@@ -69,34 +69,30 @@ const QUERY_SIGNATURES: { language: string; patterns: RegExp[] }[] = [
   },
   {
     language: "YARA",
-    patterns: [/^\s*(private\s+|global\s+)?rule\s+\w+[^{]*\{/mu],
+    patterns: [/^\s*(?:private\s+|global\s+)?rule\s+\w+[^{]*\{/mu],
   },
 ];
 
-function hasSigmaDocument(input: string): boolean {
-  try {
-    const documents = yaml.loadAll(input);
-    return documents.some(
-      (doc) =>
-        doc !== null &&
-        typeof doc === "object" &&
-        !Array.isArray(doc) &&
-        SIGMA_DOCUMENT_KEYS.some((key) => key in doc)
-    );
-  } catch {
+function hasSigmaDocument({ documents, text }: ParsedRule): boolean {
+  if (!documents) {
     // Broken YAML that still reads like a rule: let the editor show the YAML error.
-    return SIGMA_KEY_LINE.test(input);
+    return SIGMA_KEY_LINE.test(text);
   }
+  return documents.some(
+    (doc) => isMapping(doc) && SIGMA_DOCUMENT_KEYS.some((key) => key in doc)
+  );
 }
 
-export function detectRuleInput(input: string): RuleInputKind {
+export function detectRuleInput(source: string | ParsedRule): RuleInputKind {
+  const rule = parseRule(source);
+  const input = rule.text;
   if (!input.trim()) {
     return { kind: "empty" };
   }
-  if (hasLostIndentation(input)) {
+  if (hasLostIndentation(rule)) {
     return { kind: "indentation", repaired: repairIndentation(input) };
   }
-  if (hasSigmaDocument(input)) {
+  if (hasSigmaDocument(rule)) {
     return { kind: "sigma" };
   }
   for (const { format, patterns } of RULE_FORMAT_SIGNATURES) {

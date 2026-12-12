@@ -8,10 +8,16 @@ import { collectLeafTargets, collectUniqueEntries } from "./kapeEntries";
 
 export type { KapeTargetEntry } from "./kapeEntries";
 
-export const KAPEFILES_DIRECTORY = "src/content/kapefiles";
-export const KAPE_DISABLED_FOLDER = "!Disabled";
+import {
+  KAPEFILES_DIRECTORY,
+  KAPE_DISABLED_FOLDER,
+  readKapeYaml,
+  warnUnparsableKapeFile,
+} from "./kapeSource";
 
-const VERSION_LINE_PATTERN = /^Version:[ \t]*["']?(?<value>[^"'\r\n]+?)["']?[ \t]*$/mu;
+export const TARGETS_FOLDER = "Targets";
+const VERSION_LINE_PATTERN =
+  /^Version:[ \t]*["']?(?<value>[^"'\r\n]+?)["']?[ \t]*$/mu;
 const DEFAULT_TARGET_VERSION = "1.0";
 const TARGET_FILE_EXTENSION = ".tkape";
 const TARGET_FILE_EXTENSION_PATTERN = /\.tkape$/u;
@@ -58,20 +64,13 @@ let targetCache: KapeTarget[] | null = null;
 let targetIndexesCache: TargetIndexes | null = null;
 let collectionLookupCache: Map<string, KapeTarget[]> | null = null;
 
-export function readKapeYaml(content: string): string {
-  return content.split(/^#/mu)[0];
-}
-
-export function warnUnparsableKapeFile(filePath: string, error: unknown): void {
-  console.warn(`Failed to parse ${filePath}:`, error);
-}
-
 function isTargetReference(entryPath: string): boolean {
   return entryPath.endsWith(TARGET_FILE_EXTENSION);
 }
 
-function referenceName(fileName: string): string {
-  return fileName
+export function referenceName(reference: string): string {
+  return path
+    .basename(reference.replaceAll("\\", "/"))
     .replace(TARGET_FILE_EXTENSION_PATTERN, "")
     .replace(COMPOUND_PREFIX_PATTERN, "");
 }
@@ -81,6 +80,10 @@ function createSlug(fileName: string): string {
     .replaceAll(/[^a-zA-Z0-9_-]+/gu, "-")
     .replaceAll(/^-|-$/gu, "")
     .toLowerCase();
+}
+
+export function targetSourcePath(target: KapeTarget): string {
+  return `${TARGETS_FOLDER}/${target.category}/${target.sourceFile}`;
 }
 
 function canonicalOrderKey(target: KapeTarget): string {
@@ -101,18 +104,17 @@ function stableHash(input: string): string {
 
 function assignUniqueSlugs(targets: KapeTarget[]): void {
   const groupedBySlug = Map.groupBy(targets, (target) => target.slug);
-  const usedSlugs = new Set<string>();
+  const usedSlugs = new Set(groupedBySlug.keys());
 
   for (const [slug, grouped] of groupedBySlug) {
-    const [canonical, ...duplicates] = grouped.toSorted(byCanonicalOrder);
-    canonical.slug = slug;
-    usedSlugs.add(slug);
+    const [, ...duplicates] = grouped.toSorted(byCanonicalOrder);
 
     for (const duplicate of duplicates) {
       const categorySuffix = createSlug(duplicate.category) || "category";
       const sourceSuffix =
-        createSlug(duplicate.sourceFile.replace(TARGET_FILE_EXTENSION_PATTERN, "")) ||
-        "target";
+        createSlug(
+          duplicate.sourceFile.replace(TARGET_FILE_EXTENSION_PATTERN, "")
+        ) || "target";
       const discriminator = stableHash(canonicalOrderKey(duplicate));
       const candidates = [
         `${slug}-${categorySuffix}`,
@@ -122,32 +124,13 @@ function assignUniqueSlugs(targets: KapeTarget[]): void {
       const uniqueSlug =
         candidates.find((candidate) => !usedSlugs.has(candidate)) ??
         `${slug}-${categorySuffix}-${sourceSuffix}-${discriminator}`;
+      if (usedSlugs.has(uniqueSlug)) {
+        throw new Error(`Duplicate artifact slug detected: ${uniqueSlug}`);
+      }
       duplicate.slug = uniqueSlug;
       usedSlugs.add(uniqueSlug);
     }
   }
-
-  const duplicateSlugs = targets
-    .map((target) => target.slug)
-    .filter((slug, index, all) => all.indexOf(slug) !== index);
-  if (duplicateSlugs.length > 0) {
-    const values = [...new Set(duplicateSlugs)].join(", ");
-    throw new Error(`Duplicate artifact slugs detected: ${values}`);
-  }
-}
-
-function getTargetIndexes(): TargetIndexes {
-  if (targetIndexesCache) {
-    return targetIndexesCache;
-  }
-  const allTargets = loadAllTargets();
-  targetIndexesCache = {
-    bySlug: new Map(allTargets.map((target) => [target.slug, target])),
-    byReferenceName: Map.groupBy(allTargets, (target) =>
-      referenceName(target.sourceFile).toLowerCase()
-    ),
-  };
-  return targetIndexesCache;
 }
 
 function readDocumentation(content: string): string[] {
@@ -223,7 +206,11 @@ export function loadAllTargets(): KapeTarget[] {
     return targetCache;
   }
 
-  const targetsDir = path.join(process.cwd(), KAPEFILES_DIRECTORY, "Targets");
+  const targetsDir = path.join(
+    process.cwd(),
+    KAPEFILES_DIRECTORY,
+    TARGETS_FOLDER
+  );
   if (!fs.existsSync(targetsDir)) {
     throw new Error(
       `KapeFiles Targets directory not found: ${targetsDir}. Run git submodule update --init.`
@@ -261,6 +248,20 @@ export function loadAllTargets(): KapeTarget[] {
   return targets;
 }
 
+function getTargetIndexes(): TargetIndexes {
+  if (targetIndexesCache) {
+    return targetIndexesCache;
+  }
+  const allTargets = loadAllTargets();
+  targetIndexesCache = {
+    bySlug: new Map(allTargets.map((target) => [target.slug, target])),
+    byReferenceName: Map.groupBy(allTargets, (target) =>
+      referenceName(target.sourceFile).toLowerCase()
+    ),
+  };
+  return targetIndexesCache;
+}
+
 export function getTargetBySlug(slug: string): KapeTarget | undefined {
   return getTargetIndexes().bySlug.get(slug);
 }
@@ -279,16 +280,18 @@ export function getIndividualTargets(): KapeTarget[] {
   return loadAllTargets().filter((target) => !target.isCompound);
 }
 
-export function findTargetByReference(reference: string): KapeTarget | undefined {
+export function findTargetByReference(
+  reference: string
+): KapeTarget | undefined {
   const { bySlug, byReferenceName } = getTargetIndexes();
-  const name = referenceName(path.basename(reference.replaceAll("\\", "/")));
+  const name = referenceName(reference);
   return (
-    bySlug.get(createSlug(name)) ??
-    byReferenceName.get(name.toLowerCase())?.toSorted(byCanonicalOrder)[0]
+    byReferenceName.get(name.toLowerCase())?.toSorted(byCanonicalOrder)[0] ??
+    bySlug.get(createSlug(name))
   );
 }
 
-export function getReferencedTargets(target: KapeTarget): KapeTarget[] {
+function getReferencedTargets(target: KapeTarget): KapeTarget[] {
   const found = target.referencedTargets
     .map(findTargetByReference)
     .filter((candidate): candidate is KapeTarget => candidate !== undefined);
@@ -299,21 +302,44 @@ export function getDirectReferenceSlugs(target: KapeTarget): string[] {
   return getReferencedTargets(target).map((referenced) => referenced.slug);
 }
 
-export function resolveCompoundReferences(target: KapeTarget): KapeTarget[] {
-  if (!target.isCompound) {
-    return [target];
+const collections = new WeakMap<
+  KapeTarget,
+  {
+    members: KapeTarget[];
+    references: KapeTarget[];
+    entries: KapeTargetEntry[];
   }
-  return collectLeafTargets(getReferencedTargets(target), getReferencedTargets);
+>();
+
+function resolveCollection(target: KapeTarget) {
+  const cached = collections.get(target);
+  if (cached) {
+    return cached;
+  }
+  const members = collectLeafTargets([target], getReferencedTargets);
+  // A compound can have paths of its own in addition to its children.
+  const references = target.isCompound
+    ? members.filter((member) => member !== target)
+    : [target];
+  const result = {
+    members,
+    references,
+    entries: collectUniqueEntries(members),
+  };
+  collections.set(target, result);
+  return result;
 }
 
-export function getResolvedEntries(target: KapeTarget): KapeTargetEntry[] {
-  return collectUniqueEntries(
-    collectLeafTargets([target], getReferencedTargets)
-  );
+export function resolveCompoundReferences(target: KapeTarget): KapeTarget[] {
+  return resolveCollection(target).references;
 }
 
 export function getCollectionMembers(target: KapeTarget): KapeTarget[] {
-  return collectLeafTargets([target], getReferencedTargets);
+  return resolveCollection(target).members;
+}
+
+export function getResolvedEntries(target: KapeTarget): KapeTargetEntry[] {
+  return resolveCollection(target).entries;
 }
 
 export function findCollectionsContaining(targetSlug: string): KapeTarget[] {
@@ -332,25 +358,15 @@ export function findCollectionsContaining(targetSlug: string): KapeTarget[] {
 }
 
 export function getCategories(): string[] {
-  return [...new Set(loadAllTargets().map((target) => target.category))].toSorted();
+  return [
+    ...new Set(loadAllTargets().map((target) => target.category)),
+  ].toSorted();
 }
 
-export function getStats(): {
-  total: number;
-  compounds: number;
-  individuals: number;
-  byCategory: Record<string, number>;
-} {
-  const targets = loadAllTargets();
-  const byCategory: Record<string, number> = {};
-  for (const target of targets) {
-    byCategory[target.category] = (byCategory[target.category] || 0) + 1;
+export function getCategoryCounts(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { category } of loadAllTargets()) {
+    counts[category] = (counts[category] ?? 0) + 1;
   }
-  const compounds = targets.filter((target) => target.isCompound).length;
-  return {
-    total: targets.length,
-    compounds,
-    individuals: targets.length - compounds,
-    byCategory,
-  };
+  return counts;
 }

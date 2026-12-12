@@ -1,88 +1,23 @@
+import type { ReferenceQuery } from "./commandText";
+import { EVIDENCE_FOLDER, quotePowerShell } from "./commandText";
 import type { RegistryArtifact, RegistryEntry } from "./registry";
+import { getHiveInfo } from "./registryHives";
 
-export interface RegistryHiveInfo {
-  hive: string;
-  /** Where the hive file is on disk. */
-  file: string;
-  fileName: string;
-  /** reg.exe root on a live system. Absent when Windows does not mount it. */
-  liveRoot?: string;
-  /** Root as Regedit shows it in the address bar. */
-  regeditRoot?: string;
-  note?: string;
-}
+export { getHiveInfo } from "./registryHives";
 
-export interface RegistryQuery {
-  label: string;
-  note?: string;
-  code: string;
-  language: "batch" | "powershell";
-}
+type RegistryQuery = ReferenceQuery & {
+  id: "live" | "powershell" | "collected";
+};
 
-const EVIDENCE_FOLDER = String.raw`D:\Evidence`;
 const MAX_PATHS = 6;
-const SYSTEM_ONLY_NOTE =
-  "Only the SYSTEM account can read this hive on a live system. Read a copy offline.";
-
-const HIVES: Record<string, Omit<RegistryHiveInfo, "hive">> = {
-  DEFAULT: {
-    file: String.raw`C:\Windows\System32\config\DEFAULT`,
-    liveRoot: String.raw`HKU\.DEFAULT`,
-    regeditRoot: String.raw`HKEY_USERS\.DEFAULT`,
-  },
-  NTUSER: {
-    file: String.raw`C:\Users\<user>\NTUSER.DAT`,
-    liveRoot: "HKCU",
-    regeditRoot: "HKEY_CURRENT_USER",
-  },
-  SAM: {
-    file: String.raw`C:\Windows\System32\config\SAM`,
-    note: SYSTEM_ONLY_NOTE,
-  },
-  SECURITY: {
-    file: String.raw`C:\Windows\System32\config\SECURITY`,
-    note: SYSTEM_ONLY_NOTE,
-  },
-  SOFTWARE: {
-    file: String.raw`C:\Windows\System32\config\SOFTWARE`,
-    liveRoot: String.raw`HKLM\SOFTWARE`,
-    regeditRoot: String.raw`HKEY_LOCAL_MACHINE\SOFTWARE`,
-  },
-  SYSTEM: {
-    file: String.raw`C:\Windows\System32\config\SYSTEM`,
-    liveRoot: String.raw`HKLM\SYSTEM`,
-    regeditRoot: String.raw`HKEY_LOCAL_MACHINE\SYSTEM`,
-  },
-  User: {
-    file: String.raw`C:\Users\<user>\AppData\Local\Packages\<app>\SystemAppData\Helium\User.dat`,
-    note: "Each Microsoft Store app has its own User.dat. Windows loads it only while the app runs, so read a copy offline.",
-  },
-  UsrClass: {
-    file: String.raw`C:\Users\<user>\AppData\Local\Microsoft\Windows\UsrClass.dat`,
-    liveRoot: String.raw`HKCU\Software\Classes`,
-    regeditRoot: String.raw`HKEY_CURRENT_USER\Software\Classes`,
-  },
-};
-
-const OFFLINE_FILE_NAMES: Record<string, string> = {
-  NTUSER: "NTUSER.DAT",
-  User: "User.dat",
-  UsrClass: "UsrClass.dat",
-};
-
 const CONTROL_SET_PATTERN = /^ControlSet(?:\*|00\*|\d{3})(?=\\|$)/iu;
 const WILDCARD_SEGMENT = /\*/u;
-
-export function getHiveInfo(hive: string): RegistryHiveInfo {
-  const info = HIVES[hive] ?? { file: hive };
-  return { fileName: info.file.split("\\").at(-1) ?? hive, hive, ...info };
-}
 
 /**
  * The key path as it appears on a running system. On a live system the
  * SYSTEM hive shows the active control set as CurrentControlSet.
  */
-export function toLiveKeyPath(entry: RegistryEntry): string {
+function toLiveKeyPath(entry: RegistryEntry): string {
   return entry.hive === "SYSTEM"
     ? entry.keyPath.replace(CONTROL_SET_PATTERN, "CurrentControlSet")
     : entry.keyPath;
@@ -114,16 +49,13 @@ function withoutWildcards(keyPath: string): string {
     : segments.slice(0, firstWildcard).join("\\");
 }
 
-export function toRegeditPath(entry: RegistryEntry): string | undefined {
+function toRegeditPath(entry: RegistryEntry): string | undefined {
   const { regeditRoot } = getHiveInfo(entry.hive);
   if (!regeditRoot) {
     return undefined;
   }
   return `${regeditRoot}\\${withoutWildcards(toLiveKeyPath(entry))}`;
 }
-
-const quotePowerShell = (value: string): string =>
-  `'${value.replaceAll("'", "''")}'`;
 
 interface QueryTarget {
   path: string;
@@ -212,7 +144,7 @@ function offlineBlock(entries: RegistryEntry[]): string {
   const lines: string[] = [];
   for (const hive of hives) {
     const mount = offlineMountName(hive);
-    const fileName = OFFLINE_FILE_NAMES[hive] ?? hive;
+    const fileName = getHiveInfo(hive).fileName;
     const targets = collectTargets(
       entries.filter((entry) => entry.hive === hive),
       (entry) => `${mount}\\${toOfflineKeyPath(entry)}`
@@ -235,12 +167,14 @@ export function buildRegistryQueries(
       ? [
           {
             code: liveTargets.map(regQueryLine).join("\n"),
+            id: "live",
             label: "reg query on a live system",
             language: "batch",
             note: "Built into Windows. Binary values print as hex.",
           },
           {
             code: liveTargets.map(powerShellLine).join("\n"),
+            id: "powershell",
             label: "PowerShell on a live system",
             language: "powershell",
           },
@@ -251,6 +185,7 @@ export function buildRegistryQueries(
     ...liveQueries,
     {
       code: offlineBlock(artifact.entries),
+      id: "collected",
       label: "Collected hive file",
       language: "batch",
       note: "Run as administrator on a copy of the hive. reg load can write the transaction logs into the file.",

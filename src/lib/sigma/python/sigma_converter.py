@@ -11,7 +11,6 @@ import re
 from dataclasses import fields as dataclass_fields
 from importlib import import_module
 from inspect import isclass
-from typing import Any, Dict, List, Optional, Union
 
 import yaml
 
@@ -49,7 +48,6 @@ from sigma.exceptions import SigmaConditionError, SigmaError
 from sigma.plugins import InstalledSigmaPlugins
 from sigma.processing.pipeline import ProcessingPipeline
 from sigma.processing.resolver import ProcessingPipelineResolver
-from sigma.rule import SigmaRule
 from sigma.validators.base import SigmaValidationIssue
 
 plugins = InstalledSigmaPlugins.autodiscover()
@@ -366,3 +364,41 @@ def validate_rule(rule_yaml):
     if parse_checks:
         return parse_checks
     return [_issue_to_check(issue) for issue in _run_validators(collection.rules)]
+
+
+def convert_json(params_json):
+    params = json.loads(params_json)
+    try:
+        output = convert_rule(
+            rule_yaml=params["ruleYaml"],
+            target=params["target"],
+            pipeline_names=params.get("pipelineNames"),
+            pipeline_ymls=params.get("pipelineYmls"),
+            filter_yml=params.get("filterYml"),
+            output_format=params.get("outputFormat", "default"),
+            correlation_method=params.get("correlationMethod"),
+            backend_options=params.get("backendOptions"),
+        )
+        if isinstance(output, bytes):
+            output = output.decode("utf-8")
+        elif isinstance(output, (list, dict)):
+            output = json.dumps(output, indent=2)
+        return json.dumps({"success": True, "query": str(output)})
+    except Exception as error:
+        return json.dumps({"success": False, "error": str(error)})
+
+
+def validate_json(rule_yaml):
+    try:
+        return json.dumps({"success": True, "checks": validate_rule(rule_yaml)})
+    except Exception as error:
+        return json.dumps({"success": False, "error": str(error)})
+
+
+def pipelines_json(backend):
+    return json.dumps(get_available_pipelines(backend))
+
+
+def load_validator_data_json(data_json):
+    load_sigmahq_validator_data(json.loads(data_json))
+    refresh_plugins()

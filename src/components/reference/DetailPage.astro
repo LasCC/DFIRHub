@@ -1,0 +1,105 @@
+---
+import type { ReferencePage } from "../../lib/families/page";
+import type { SearchSummary } from "../search/searchResult";
+
+import Layout from "../../layouts/Layout.astro";
+import { HOME_PATH } from "../../lib/routes";
+import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../../lib/seo";
+
+interface Props {
+  title: string;
+  description: string;
+  imageAlt: string;
+  page: ReferencePage;
+  article: object;
+  faq?: object;
+  search: {
+    title: string;
+    kind: SearchSummary["kind"];
+    category: string;
+    paths: number;
+    kapeName?: string;
+  };
+  current: string;
+  breadcrumbs: { name: string; path: string }[];
+  slug: string;
+  sidebarLabel: string;
+  stickySidebar?: boolean;
+}
+
+const {
+  article,
+  faq,
+  search,
+  current,
+  page,
+  breadcrumbs,
+  slug,
+  sidebarLabel,
+  stickySidebar,
+  ...layout
+} = Astro.props;
+const links = [{ name: "Home", path: HOME_PATH }, ...breadcrumbs];
+const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: page.path }]), faq];
+---
+
+<Layout {...layout} type="article" image={page.imagePath} noindex={page.noindex}>
+  <Fragment slot="head">
+    {data.map((item) => item && (
+      <script is:inline type="application/ld+json" set:html={serializeJsonForScript(item)} />
+    ))}
+  </Fragment>
+
+  <main id="main-content" class="relative flex-1" tabindex="-1" data-pagefind-body>
+    <span hidden data-pagefind-meta={`title:${search.title}`}></span>
+    <span hidden data-pagefind-meta={`kind:${search.kind}`}></span>
+    <span hidden data-pagefind-meta={`category:${search.category}`}></span>
+    <span hidden data-pagefind-filter={`category:${search.category}`}></span>
+    <span hidden data-pagefind-meta={`paths:${search.paths}`}></span>
+    {search.kapeName !== undefined && <span hidden data-pagefind-meta={`kapeName:${search.kapeName}`}></span>}
+
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+      <nav class="mb-8 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb" data-pagefind-ignore>
+        <ol class="flex flex-wrap items-center gap-1" role="list">
+          {links.map((link, index) => (
+            <li class="flex items-center gap-1">
+              {index > 0 && <span aria-hidden="true">/</span>}
+              <a href={link.path} class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground">
+                {link.name}
+              </a>
+            </li>
+          ))}
+          <li class="flex items-center gap-1">
+            <span aria-hidden="true">/</span>
+            <span class="px-1 text-foreground" aria-current="page">{slug}</span>
+          </li>
+        </ol>
+      </nav>
+
+      <header class="mb-12 page-enter [animation-delay:50ms]">
+        <slot name="heading" />
+        <ul data-pagefind-ignore class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
+          <slot name="metadata" />
+        </ul>
+      </header>
+
+      <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
+        <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
+          <slot />
+        </div>
+        <aside
+          data-pagefind-ignore
+          aria-label={sidebarLabel}
+          class:list={[
+            "flex min-w-0 flex-col gap-8 lg:col-span-5",
+            stickySidebar && "lg:sticky lg:top-20 lg:-mx-2 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden lg:px-2",
+          ]}
+        >
+          <slot name="sidebar" />
+        </aside>
+      </div>
+
+      <slot name="attribution" />
+    </div>
+  </main>
+</Layout>

@@ -1,5 +1,6 @@
 ---
 import { NAV_ITEMS } from "../../lib/navigation";
+import { HOME_PATH } from "../../lib/routes";
 import { GITHUB_URL, KAPEFILES_REPO_URL } from "../../lib/site";
 
 const currentYear = new Date().getFullYear();
@@ -10,7 +11,7 @@ const currentYear = new Date().getFullYear();
     <div class="mb-8 grid grid-cols-1 gap-8 sm:grid-cols-3">
       <!-- Brand Column -->
       <div>
-        <a class="mb-3 inline-block font-semibold text-base" href="/">
+        <a class="mb-3 inline-block font-semibold text-base" href={HOME_PATH}>
           DFIRHub
         </a>
         <p class="max-w-md text-muted-foreground text-sm">

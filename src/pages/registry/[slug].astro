@@ -1,62 +1,47 @@
 ---
-import { parseReferenceLink } from "../../lib/referenceLinks";
-import { ArrowUpRight, ChevronDown, Database, KeyRound, Tag } from "lucide-react";
-import Footer from "../../components/layout/Footer.astro";
-import { Header } from "../../components/layout/Header";
+import Attribution from "../../components/reference/Attribution.astro";
+import ChipList from "../../components/reference/ChipList.astro";
+import DetailPage from "../../components/reference/DetailPage.astro";
+import QueryPanel from "../../components/reference/QueryPanel.astro";
+import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
+import SourcePanel from "../../components/reference/SourcePanel.astro";
+import { filteredListPath, artifactPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
+import { Database, KeyRound, Tag } from "lucide-react";
 import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyRow from "../../components/copy/CopyRow.astro";
 import PathText from "../../components/copy/PathText.astro";
-import CodeBlock from "../../components/ui/CodeBlock.astro";
 import InsightPanel from "../../components/ui/InsightPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
-import { isThinRegistryArtifact } from "../../lib/registry";
-import Layout from "../../layouts/Layout.astro";
 import {
   getRegistryInsight,
-  getRegistryModifiedDate,
 } from "../../lib/registryInsights";
 import {
   buildRegistryQueries,
-  getHiveInfo,
   getRegeditPaths,
   toLivePath,
 } from "../../lib/registryQueries";
-import { loadAllTargets } from "../../lib/kapefiles";
+import { getHiveInfo } from "../../lib/registryHives";
+import { targetsForHives } from "../../lib/collectionLinks";
 import {
-  getKapeTargetSlugForHive,
+  getRegistryArtifactBySlug,
   getRegistryBatchInfo,
-  getRegistryCategoryId,
-  getRegistrySourceDates,
   loadRegistryArtifacts,
+  BATCH_PATH,
   REGISTRY_BATCH_FILE,
   REGISTRY_CREDITS_URL,
   REGISTRY_LICENSE_URL,
   REGISTRY_SOURCE_URL,
 } from "../../lib/registry";
-import type { RegistryArtifact } from "../../lib/registry";
-import {
-  buildBreadcrumbJsonLd,
-  buildRegistryDescription,
-  buildRegistryTitle,
-  LOGO_URL,
-  serializeJsonForScript,
-  SITE_NAME,
-  SITE_URL,
-} from "../../lib/seo";
+import { EVIDENCE_FOLDER, PARSED_FOLDER, kapeModuleCommand } from "../../lib/commandText";
+import { createSlug } from "../../lib/slug";
+import { registryPages } from "../../lib/families/registry";
+import { buildRegistryDescription, buildRegistryTitle } from "../../lib/referenceSeo";
+import { buildArticleJsonLd } from "../../lib/seo";
 
-export function getStaticPaths() {
-  return loadRegistryArtifacts().map((artifact) => ({
-    params: { slug: artifact.slug },
-    props: { artifact },
-  }));
-}
+export const getStaticPaths = registryPages;
+type Props = ReturnType<typeof getStaticPaths>[number]["props"];
 
-interface Props {
-  artifact: RegistryArtifact;
-}
-
-const { artifact } = Astro.props;
-const shouldNoindex = isThinRegistryArtifact(artifact);
+const { artifact, page } = Astro.props;
 const batchInfo = getRegistryBatchInfo();
 
 const MAX_RELATED_ARTIFACTS = 12;
@@ -65,25 +50,16 @@ const { summary } = artifact;
 const keyCount = artifact.entries.length;
 const keyLabel = `${keyCount} ${keyCount === 1 ? "key" : "keys"}`;
 
-const categoryHref = `/registry?category=${getRegistryCategoryId(artifact.category)}`;
+const categoryHref = filteredListPath(REGISTRY_INDEX_PATH, createSlug(artifact.category));
 
-const kapeTargets = new Map(loadAllTargets().map((target) => [target.slug, target]));
-const collectTargets = [
-  ...new Set(
-    artifact.hives.flatMap((hive) => getKapeTargetSlugForHive(hive) ?? [])
-  ),
-]
-  .map((slug) => kapeTargets.get(slug))
-  .filter((target) => target !== undefined);
-
+const collectTargets = targetsForHives(artifact.hives);
 const allArtifacts = loadRegistryArtifacts();
-const artifactsBySlug = new Map(allArtifacts.map((candidate) => [candidate.slug, candidate]));
 const insight = getRegistryInsight(artifact.slug);
 // The batch file describes what RECmd shows ("Displays ..."). Lead with what
 // the artifact tells an investigator when we have it.
 const lede = insight?.answer ?? summary;
 const insightArtifacts = (insight?.related ?? [])
-  .map((slug) => artifactsBySlug.get(slug))
+  .map(getRegistryArtifactBySlug)
   .filter((candidate) => candidate !== undefined);
 const insightSlugs = new Set(insightArtifacts.map((candidate) => candidate.slug));
 
@@ -112,34 +88,19 @@ const relatedArtifacts = allArtifacts
   )
   .slice(0, MAX_RELATED_ARTIFACTS);
 
-const referenceLinks = artifact.references.map((reference) =>
-  parseReferenceLink(reference.url, reference.label)
-);
-
-const recmdCommand = `RECmd.exe -d "D:\\Evidence" --bn BatchExamples\\${REGISTRY_BATCH_FILE} --csv "D:\\Parsed"`;
-const kapeCommand = String.raw`kape.exe --msource D:\Evidence --mdest D:\Parsed --module RECmd_DFIRBatch`;
+const recmdCommand = `RECmd.exe -d "${EVIDENCE_FOLDER}" --bn BatchExamples\\${REGISTRY_BATCH_FILE} --csv "${PARSED_FOLDER}"`;
+const kapeCommand = kapeModuleCommand("RECmd_DFIRBatch");
 
 const seoTitle = buildRegistryTitle(artifact);
-const seoDescription = buildRegistryDescription(artifact);
-const pageUrl = `${SITE_URL}/registry/${artifact.slug}`;
-const socialImagePath = `/og/registry/${artifact.slug}.png`;
+const seoDescription = buildRegistryDescription(artifact, lede);
 const socialImageAlt = `${artifact.name} Windows registry forensic artifact on DFIRHub`;
-const sourceDates = getRegistrySourceDates();
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "TechArticle",
-  about: {
-    "@type": "Thing",
-    description: "Windows registry forensic artifact for incident response",
-    name: "Digital Forensics",
-  },
-  author: { "@type": "Person", name: batchInfo.author },
+const jsonLd = buildArticleJsonLd(page, {
+  about: "Windows registry forensic artifact for incident response",
+  author: batchInfo.author,
   description: seoDescription,
-  headline: `${artifact.name} - Windows Registry Forensic Artifact`.slice(0, 110),
-  image: `${SITE_URL}${socialImagePath}`,
-  inLanguage: "en",
-  isBasedOn: REGISTRY_SOURCE_URL,
+  headline: `${artifact.name} - Windows Registry Forensic Artifact`,
+  source: REGISTRY_SOURCE_URL,
   keywords: [
     `${artifact.name} registry`,
     "registry forensic artifact",
@@ -147,380 +108,212 @@ const jsonLd = {
     "DFIR",
     "RECmd",
     artifact.category,
-  ].join(", "),
-  mainEntityOfPage: { "@id": pageUrl, "@type": "WebPage" },
-  publisher: {
-    "@type": "Organization",
-    logo: { "@type": "ImageObject", url: LOGO_URL },
-    name: SITE_NAME,
-    url: SITE_URL,
-  },
-  ...(sourceDates && {
-    dateModified: getRegistryModifiedDate(artifact.slug, sourceDates.modified),
-    datePublished: sourceDates.published,
-  }),
-};
+  ],
+});
 
-const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-  { name: "Home", path: "/" },
-  { name: "Registry", path: "/registry" },
-  { name: artifact.category, path: categoryHref },
-  { name: artifact.name, path: `/registry/${artifact.slug}` },
-]);
 
-const chipLinkClass =
-  "inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground";
-const externalLinkClass =
-  "focus-ring rounded-sm text-primary transition-colors hover:underline";
 ---
 
-<Layout
+<DetailPage
   title={seoTitle}
   description={seoDescription}
-  type="article"
-  image={socialImagePath}
+  page={page}
   imageAlt={socialImageAlt}
-  noindex={shouldNoindex}
+  article={jsonLd}
+  search={{ title: artifact.name, kind: "Registry", category: "Registry", paths: keyCount }}
+  current={artifact.name}
+  breadcrumbs={[
+    { name: "Registry", path: REGISTRY_INDEX_PATH },
+    { name: artifact.category, path: categoryHref },
+  ]}
+  slug={artifact.slug}
+  sidebarLabel="Queries and related artifacts"
 >
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(jsonLd)}
-    slot="head"
-  />
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(breadcrumbJsonLd)}
-    slot="head"
-  />
-
-  <Header client:load currentPath={Astro.url.pathname} />
-
-  <main id="main-content" class="relative flex-1" tabindex="-1" data-pagefind-body>
-    <span hidden data-pagefind-meta={`title:${artifact.name}`}></span>
-    <span hidden data-pagefind-meta="kind:Registry"></span>
-    <span hidden data-pagefind-meta="category:Registry"></span>
-    <span hidden data-pagefind-filter="category:Registry"></span>
-    <span hidden data-pagefind-meta={`paths:${keyCount}`}></span>
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <nav class="mb-8 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb" data-pagefind-ignore>
-        <ol class="flex flex-wrap items-center gap-1">
-          <li>
-            <a
-              href="/"
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >Home</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <a
-              href="/registry"
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >Registry</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <a
-              href={categoryHref}
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >{artifact.category}</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <span class="px-1 text-foreground" aria-current="page">{artifact.slug}</span>
-          </li>
-        </ol>
-      </nav>
-
-      <header class="mb-12 page-enter [animation-delay:50ms]">
-        <h1 class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
-          <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-            Windows registry artifact
-          </span>
-          {artifact.name}
-        </h1>
-        {lede && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{lede}</p>}
-        <ul data-pagefind-ignore class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
-          <li class="inline-flex items-center gap-1.5">
-            <Tag aria-hidden="true" className="h-4 w-4" />
-            {artifact.category}
-          </li>
-          <li class="inline-flex items-center gap-1.5">
-            <KeyRound aria-hidden="true" className="h-4 w-4" />
-            {keyLabel}
-          </li>
-          <li class="inline-flex flex-wrap items-center gap-1.5">
-            <Database aria-hidden="true" className="h-4 w-4" />
-            {hiveFiles.map((hiveInfo) => (
-              <code
-                class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
-                title={hiveInfo.file}
-              >
-                {hiveInfo.fileName}
-              </code>
-            ))}
-          </li>
-        </ul>
-      </header>
-
-      <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
-        <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
-          {insight && (
-            <InsightPanel
-              attackerUse={insight.attackerUse}
-              check={insight.check}
-              headingId="insight-heading"
-              notes={insight.caveats ? [{ label: "Limits", text: insight.caveats }] : []}
-              title="What it tells you"
-            />
-          )}
-
-          <Panel headingId="keys-heading">
-            <Fragment slot="title">Keys and values</Fragment>
-            <Fragment slot="subtitle">Where the evidence is in the registry</Fragment>
-            <Fragment slot="actions">
-              <CopyButton label="All key paths" text={allKeyPaths} variant="action">Copy all</CopyButton>
-            </Fragment>
-            <ul class="divide-y divide-border">
-              {keyRows.map(({ entry, hiveFile, path }) => (
-                <li>
-                  <CopyRow label="Key path" text={path}>
-                    {entry.comment && (
-                      <span class="mb-1 block text-sm font-medium text-foreground">{entry.comment}</span>
-                    )}
-                    <PathText path={path} />
-                    <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {entry.valueName && (
-                        <span>
-                          Value <span class="font-mono text-primary">{entry.valueName}</span>
-                        </span>
-                      )}
-                      <span>{`${hiveFile} hive`}</span>
-                      {entry.recursive && <span>Includes subkeys</span>}
-                    </span>
-                  </CopyRow>
-                </li>
-              ))}
-            </ul>
-            {keyNotes.length > 0 && (
-              <Fragment slot="footer">
-                {keyNotes.map((note) => <p>{note}</p>)}
-              </Fragment>
-            )}
-          </Panel>
-
-          {referenceLinks.length > 0 && (
-            <Panel headingId="references-heading">
-              <Fragment slot="title">References</Fragment>
-              <Fragment slot="subtitle">
-                {`${referenceLinks.length} ${referenceLinks.length === 1 ? "link" : "links"}`}
-              </Fragment>
-              <ul class="divide-y divide-border">
-                {referenceLinks.map((reference) => (
-                  <li>
-                    <a
-                      href={reference.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="group focus-ring flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
-                    >
-                      <span
-                        class="min-w-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-64 sm:shrink-0"
-                        title={reference.host}
-                      >
-                        {reference.host}
-                      </span>
-                      <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
-                        {reference.detail}
-                      </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
-                      />
-                      <span class="sr-only" data-pagefind-ignore>(opens in new tab)</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-
-          <details class="group panel" data-pagefind-ignore>
-            <summary class="panel-header cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-              <div class="min-w-0">
-                <h2 class="panel-title">RECmd batch file</h2>
-                <p class="panel-subtitle">
-                  For RECmd and KAPE users: how {REGISTRY_BATCH_FILE} reads this artifact
-                </p>
-              </div>
-              <ChevronDown
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-              />
-            </summary>
-            <div class="panel-card">
-              <ul class="divide-y divide-border">
-                {artifact.entries.map((entry) => (
-                  <li class="flex flex-col gap-1 px-4 py-2.5">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                        {entry.hive}
-                      </code>
-                      {entry.valueName && (
-                        <span class="font-mono text-xs text-primary">{entry.valueName}</span>
-                      )}
-                      {entry.recursive && <span class="text-xs text-muted-foreground">recursive</span>}
-                    </div>
-                    <code class="font-mono text-sm break-all text-foreground">{entry.keyPath}</code>
-                  </li>
-                ))}
-              </ul>
-              {[
-                { code: recmdCommand, label: "RECmd" },
-                { code: kapeCommand, label: "KAPE module" },
-              ].map((command) => (
-                <div class="border-t border-border">
-                  <div class="flex items-center justify-between gap-3 py-1.5 pr-2 pl-4">
-                    <p class="text-xs font-medium text-muted-foreground">{command.label}</p>
-                    <CopyButton label="Command" text={command.code} />
-                  </div>
-                  <CodeBlock code={command.code} language="powershell" flush />
-                </div>
-              ))}
-            </div>
-          </details>
-        </div>
-
-        <aside
-          data-pagefind-ignore
-          aria-label="Queries and related artifacts"
-          class="flex min-w-0 flex-col gap-8 lg:col-span-5"
+  <Fragment slot="heading">
+    <h1 class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+      <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
+        Windows registry artifact
+      </span>
+      {artifact.name}
+    </h1>
+    {lede && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{lede}</p>}
+  </Fragment>
+  <Fragment slot="metadata">
+    <li class="inline-flex items-center gap-1.5">
+      <Tag aria-hidden="true" className="h-4 w-4" />
+      {artifact.category}
+    </li>
+    <li class="inline-flex items-center gap-1.5">
+      <KeyRound aria-hidden="true" className="h-4 w-4" />
+      {keyLabel}
+    </li>
+    <li class="inline-flex flex-wrap items-center gap-1.5">
+      <Database aria-hidden="true" className="h-4 w-4" />
+      {hiveFiles.map((hiveInfo) => (
+        <code
+          class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+          title={hiveInfo.file}
         >
-          <Panel headingId="query-heading">
-            <Fragment slot="title">Look at it</Fragment>
-            <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
-            {queries.map((query, queryIndex) => (
-              <div class:list={[queryIndex > 0 && "border-t border-border"]}>
-                <div class="flex items-start justify-between gap-3 pt-2 pr-2 pb-2 pl-4">
-                  <div class="min-w-0 pt-1">
-                    <p class="text-xs font-medium text-foreground">{query.label}</p>
-                    {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
-                  </div>
-                  <CopyButton label="Command" text={query.code} />
-                </div>
-                <CodeBlock code={query.code} language={query.language} flush />
-              </div>
+          {hiveInfo.fileName}
+        </code>
+      ))}
+    </li>
+  </Fragment>
+
+  {insight && (
+    <InsightPanel
+      attackerUse={insight.attackerUse}
+      check={insight.check}
+      headingId="insight-heading"
+      notes={insight.caveats ? [{ label: "Limits", text: insight.caveats }] : []}
+      title="What it tells you"
+    />
+  )}
+
+  <Panel headingId="keys-heading">
+    <Fragment slot="title">Keys and values</Fragment>
+    <Fragment slot="subtitle">Where the evidence is in the registry</Fragment>
+    <Fragment slot="actions">
+      <CopyButton label="All key paths" text={allKeyPaths} variant="action">Copy all</CopyButton>
+    </Fragment>
+    <ul class="divide-y divide-border">
+      {keyRows.map(({ entry, hiveFile, path }) => (
+        <li>
+          <CopyRow label="Key path" text={path}>
+            {entry.comment && (
+              <span class="mb-1 block text-sm font-medium text-foreground">{entry.comment}</span>
+            )}
+            <PathText path={path} />
+            <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {entry.valueName && (
+                <span>
+                  Value <span class="font-mono text-primary">{entry.valueName}</span>
+                </span>
+              )}
+              <span>{`${hiveFile} hive`}</span>
+              {entry.recursive && <span>Includes subkeys</span>}
+            </span>
+          </CopyRow>
+        </li>
+      ))}
+    </ul>
+    {keyNotes.length > 0 && (
+      <Fragment slot="footer">
+        {keyNotes.map((note) => <p>{note}</p>)}
+      </Fragment>
+    )}
+  </Panel>
+
+  <ReferencesPanel references={artifact.references} />
+
+  <SourcePanel
+    title="RECmd batch file"
+    subtitle={`For RECmd and KAPE users: how ${REGISTRY_BATCH_FILE} reads this artifact`}
+    commands={[
+      { code: recmdCommand, label: "RECmd" },
+      { code: kapeCommand, label: "KAPE module" },
+    ]}
+  >
+    <ul class="divide-y divide-border">
+      {artifact.entries.map((entry) => (
+        <li class="flex flex-col gap-1 px-4 py-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              {entry.hive}
+            </code>
+            {entry.valueName && (
+              <span class="font-mono text-xs text-primary">{entry.valueName}</span>
+            )}
+            {entry.recursive && <span class="text-xs text-muted-foreground">recursive</span>}
+          </div>
+          <code class="font-mono text-sm break-all text-foreground">{entry.keyPath}</code>
+        </li>
+      ))}
+    </ul>
+  </SourcePanel>
+
+  <Fragment slot="sidebar">
+    <QueryPanel title="Look at it" queries={queries}>
+      {regeditPaths.length > 0 && (
+        <div class="border-t border-border">
+          <div class="px-4 pt-3 pb-1">
+            <p class="text-xs font-medium text-foreground">Regedit</p>
+            <p class="mt-1 text-xs text-muted-foreground">Paste the path in the address bar.</p>
+          </div>
+          <ul>
+            {regeditPaths.map((path) => (
+              <li>
+                <CopyRow label="Regedit path" text={path}>
+                  <PathText path={path} class="text-xs leading-5" />
+                </CopyRow>
+              </li>
             ))}
-            {regeditPaths.length > 0 && (
-              <div class="border-t border-border">
-                <div class="px-4 pt-3 pb-1">
-                  <p class="text-xs font-medium text-foreground">Regedit</p>
-                  <p class="mt-1 text-xs text-muted-foreground">Paste the path in the address bar.</p>
-                </div>
-                <ul>
-                  {regeditPaths.map((path) => (
-                    <li>
-                      <CopyRow label="Regedit path" text={path}>
-                        <PathText path={path} class="text-xs leading-5" />
-                      </CopyRow>
-                    </li>
-                  ))}
-                </ul>
-                <p class="px-4 pb-3 text-xs text-muted-foreground">
-                  To see when a key last changed, select it and use File &gt; Export with Save as type
-                  Text Files. The text file shows the Last Write Time of each key.
-                </p>
-              </div>
-            )}
-          </Panel>
+          </ul>
+          <p class="px-4 pb-3 text-xs text-muted-foreground">
+            To see when a key last changed, select it and use File &gt; Export with Save as type
+            Text Files. The text file shows the Last Write Time of each key.
+          </p>
+        </div>
+      )}
+    </QueryPanel>
 
-          <Panel headingId="collect-heading">
-            <Fragment slot="title">Collect the hives</Fragment>
-            <Fragment slot="subtitle">
-              {hiveFiles.length === 1 ? "The hive file on disk" : "The hive files on disk"}
-            </Fragment>
-            <ul class="divide-y divide-border">
-              {hiveFiles.map((hiveInfo) => (
-                <li>
-                  <CopyRow label="Hive path" text={hiveInfo.file}>
-                    <PathText path={hiveInfo.file} class="text-xs leading-5" />
-                    {hiveInfo.note && <span class="mt-1 block text-xs text-muted-foreground">{hiveInfo.note}</span>}
-                  </CopyRow>
-                </li>
-              ))}
-            </ul>
-            <p class="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-              Copy the .LOG1 and .LOG2 files next to each hive too. They hold changes not yet written to it.
-            </p>
-            {collectTargets.length > 0 && (
-              <ul class="flex flex-wrap gap-2 px-3 pb-3">
-                {collectTargets.map((target) => (
-                  <li>
-                    <a href={`/artifact/${target.slug}`} class={chipLinkClass}>
-                      {target.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          {insightArtifacts.length > 0 && (
-            <Panel headingId="investigate-with-heading">
-              <Fragment slot="title">Investigate with</Fragment>
-              <Fragment slot="subtitle">Artifacts to correlate with {artifact.name}</Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
-                {insightArtifacts.map((related) => (
-                  <li>
-                    <a href={`/registry/${related.slug}`} class={chipLinkClass}>
-                      {related.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-
-          {relatedArtifacts.length > 0 && (
-            <Panel headingId="related-heading">
-              <Fragment slot="title">More in {artifact.category}</Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
-                {relatedArtifacts.map((related) => (
-                  <li>
-                    <a href={`/registry/${related.slug}`} class={chipLinkClass}>
-                      {related.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-        </aside>
-      </div>
-
-      <p data-pagefind-ignore class="mt-16 border-t border-border pt-4 text-xs text-muted-foreground">
-        <span>Source: </span>
-        <a href={REGISTRY_SOURCE_URL} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-          RECmd/BatchExamples/{REGISTRY_BATCH_FILE}
-          <span class="sr-only">(opens in new tab)</span>
-        </a>
-        {` v${batchInfo.version} by ${batchInfo.author} and `}
-        <a href={REGISTRY_CREDITS_URL} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-          contributors
-          <span class="sr-only">(opens in new tab)</span>
-        </a>
-        {", "}
-        <a href={REGISTRY_LICENSE_URL} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-          MIT License
-          <span class="sr-only">(opens in new tab)</span>
-        </a>
+    <Panel headingId="collect-heading">
+      <Fragment slot="title">Collect the hives</Fragment>
+      <Fragment slot="subtitle">
+        {hiveFiles.length === 1 ? "The hive file on disk" : "The hive files on disk"}
+      </Fragment>
+      <ul class="divide-y divide-border">
+        {hiveFiles.map((hiveInfo) => (
+          <li>
+            <CopyRow label="Hive path" text={hiveInfo.file}>
+              <PathText path={hiveInfo.file} class="text-xs leading-5" />
+              {hiveInfo.note && <span class="mt-1 block text-xs text-muted-foreground">{hiveInfo.note}</span>}
+            </CopyRow>
+          </li>
+        ))}
+      </ul>
+      <p class="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+        Copy the .LOG1 and .LOG2 files next to each hive too. They hold changes not yet written to it.
       </p>
-    </div>
-  </main>
+      <ChipList
+        class="px-3 pb-3"
+        links={collectTargets.map((target) => ({
+          href: artifactPath(target.slug),
+          label: target.name,
+        }))}
+      />
+    </Panel>
 
-  <Footer />
-</Layout>
+    {insightArtifacts.length > 0 && (
+      <Panel headingId="investigate-with-heading">
+        <Fragment slot="title">Investigate with</Fragment>
+        <Fragment slot="subtitle">Artifacts to correlate with {artifact.name}</Fragment>
+        <ChipList links={insightArtifacts.map((related) => ({
+          href: registryPath(related.slug),
+          label: related.name,
+        }))} />
+      </Panel>
+    )}
+
+    {relatedArtifacts.length > 0 && (
+      <Panel headingId="related-heading">
+        <Fragment slot="title">More in {artifact.category}</Fragment>
+        <ChipList links={relatedArtifacts.map((related) => ({
+          href: registryPath(related.slug),
+          label: related.name,
+        }))} />
+      </Panel>
+    )}
+  </Fragment>
+
+  <Attribution
+    slot="attribution"
+    sources={[{ href: REGISTRY_SOURCE_URL, label: `RECmd/${BATCH_PATH}` }]}
+    credits={{
+      version: batchInfo.version,
+      author: batchInfo.author,
+      contributorsUrl: REGISTRY_CREDITS_URL,
+      licenseUrl: REGISTRY_LICENSE_URL,
+    }}
+  />
+</DetailPage>

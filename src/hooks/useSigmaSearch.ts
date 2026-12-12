@@ -1,83 +1,54 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import {
-  getNewestSigmaRules,
-  getSigmaRuleCount,
-  loadSigmaIndex,
-  searchSigmaRules,
-} from "../lib/sigma/sigma-search";
-import type { SigmaRuleEntry } from "../lib/sigma/types";
+import type { SigmaIndex } from "../lib/sigma/sigma-search";
+import { loadSigmaIndex } from "../lib/sigma/sigma-search";
 
-export function useSigmaSearch(enabled = false) {
+export function useSigmaSearch(enabled: boolean) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SigmaRuleEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [indexReady, setIndexReady] = useState(false);
-  // eslint-disable-next-line unicorn/no-useless-undefined -- React 19 requires explicit initial value
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [term, setTerm] = useState("");
+  const [loaded, setLoaded] = useState<SigmaIndex | "failed" | null>(null);
+  const index = loaded === "failed" ? null : loaded;
+  const searchTerm = query.trim();
 
   useEffect(() => {
-    if (!enabled || indexReady) {
+    if (!enabled || loaded !== null) {
       return;
     }
-
     let cancelled = false;
-
-    setLoading(true);
-    loadSigmaIndex()
-      .then(() => {
-        if (!cancelled) {
-          setIndexReady(true);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
+    async function load() {
+      const result = await loadSigmaIndex().catch(() => "failed" as const);
+      if (!cancelled) {
+        setLoaded(result);
+      }
+    }
+    load();
     return () => {
       cancelled = true;
-      setLoading(false);
     };
-  }, [enabled, indexReady]);
+  }, [enabled, loaded]);
 
-  const handleSearch = useCallback(
-    (value: string) => {
-      setQuery(value);
+  useEffect(() => {
+    if (!enabled || !index || !searchTerm) {
+      return;
+    }
+    const timer = setTimeout(() => setTerm(searchTerm), 150);
+    return () => clearTimeout(timer);
+  }, [enabled, searchTerm, index]);
 
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-
-      if (!value.trim()) {
-        setResults([]);
-        return;
-      }
-
-      if (!indexReady) {
-        return;
-      }
-
-      debounceRef.current = setTimeout(() => {
-        const found = searchSigmaRules(value);
-        setResults(found);
-      }, 150);
-    },
-    [indexReady]
+  const pending = Boolean(index && searchTerm && searchTerm !== term);
+  const results = useMemo(
+    () => (index && searchTerm && !pending ? index.search(searchTerm) : []),
+    [index, searchTerm, pending]
   );
-
-  const ruleCount = getSigmaRuleCount();
-  const newestRules = indexReady ? getNewestSigmaRules() : [];
 
   return {
     query,
-    setQuery: handleSearch,
+    setQuery,
     results,
-    loading,
-    indexReady,
-    ruleCount,
-    newestRules,
+    index,
+    pending,
+    hasQuery: Boolean(searchTerm),
+    failed: loaded === "failed",
+    retry: () => setLoaded(null),
   };
 }

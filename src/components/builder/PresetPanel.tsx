@@ -1,20 +1,19 @@
-import type { ScenarioPreset } from "../../lib/builder/presets";
+import type { ResolvedPreset } from "../../lib/builder/collection";
 import { Panel } from "../ui/Panel";
 
 interface PresetPanelProps {
-  presets: ScenarioPreset[];
-  activePresetId: string | undefined;
+  presets: ResolvedPreset[];
+  activePreset: ResolvedPreset | undefined;
   hasSelection: boolean;
-  onApply: (preset: ScenarioPreset) => void;
+  onApply: (preset: ResolvedPreset) => void;
 }
 
-export function PresetPanel({
+export const PresetPanel = ({
   presets,
-  activePresetId,
+  activePreset,
   hasSelection,
   onApply,
-}: PresetPanelProps) {
-  const activePreset = presets.find((preset) => preset.id === activePresetId);
+}: PresetPanelProps) => {
   const helperText = activePreset
     ? activePreset.summary
     : hasSelection
@@ -29,7 +28,7 @@ export function PresetPanel({
           className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
         >
           {presets.map((preset) => {
-            const isActive = preset.id === activePresetId;
+            const isActive = preset === activePreset;
             return (
               <button
                 aria-pressed={isActive}
@@ -57,4 +56,4 @@ export function PresetPanel({
       </div>
     </Panel>
   );
-}
+};

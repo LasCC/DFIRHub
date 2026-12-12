@@ -18,11 +18,12 @@ interface MoreActionsMenuProps {
   onShare: () => void;
   onExport: () => void;
   onToggleAdvanced: () => void;
-  autoConvert?: boolean;
-  multiMode?: boolean;
-  onToggleAutoConvert?: () => void;
-  onToggleMultiMode?: () => void;
-  showModeToggles?: boolean;
+  modes?: {
+    autoConvert: boolean;
+    multiMode: boolean;
+    toggleAutoConvert: () => void;
+    toggleMultiMode: () => void;
+  };
 }
 
 const menuItemClasses =
@@ -36,7 +37,7 @@ const focusgroupAttributes = { focusgroup: "menu nomemory" } as Record<
   string
 >;
 
-export function MoreActionsMenu({
+export const MoreActionsMenu = ({
   canShare,
   canExport,
   shareCopied,
@@ -44,12 +45,8 @@ export function MoreActionsMenu({
   onShare,
   onExport,
   onToggleAdvanced,
-  autoConvert = false,
-  multiMode = false,
-  onToggleAutoConvert,
-  onToggleMultiMode,
-  showModeToggles = false,
-}: MoreActionsMenuProps) {
+  modes,
+}: MoreActionsMenuProps) => {
   const {
     groupRef,
     handleTriggerKeyDown,
@@ -113,19 +110,19 @@ export function MoreActionsMenu({
               Export ZIP
             </button>
           )}
-          {showModeToggles && (
+          {modes && (
             <>
               <hr className="mx-2 my-1 border-overlay/[0.06]" />
               <button
-                aria-checked={multiMode}
+                aria-checked={modes.multiMode}
                 className={menuItemClasses}
-                onClick={() => runAndClose(() => onToggleMultiMode?.())}
+                onClick={() => runAndClose(modes.toggleMultiMode)}
                 role="menuitemcheckbox"
                 type="button"
               >
                 <Columns aria-hidden="true" className="h-3.5 w-3.5" />
                 Compare backends
-                {multiMode && (
+                {modes.multiMode && (
                   <Check
                     aria-hidden="true"
                     className="ml-auto h-3 w-3 text-primary"
@@ -133,15 +130,15 @@ export function MoreActionsMenu({
                 )}
               </button>
               <button
-                aria-checked={autoConvert}
+                aria-checked={modes.autoConvert}
                 className={menuItemClasses}
-                onClick={() => runAndClose(() => onToggleAutoConvert?.())}
+                onClick={() => runAndClose(modes.toggleAutoConvert)}
                 role="menuitemcheckbox"
                 type="button"
               >
                 <Zap aria-hidden="true" className="h-3.5 w-3.5" />
                 Auto-convert
-                {autoConvert && (
+                {modes.autoConvert && (
                   <Check
                     aria-hidden="true"
                     className="ml-auto h-3 w-3 text-primary"
@@ -173,4 +170,4 @@ export function MoreActionsMenu({
       </div>
     </div>
   );
-}
+};

@@ -1,20 +1,16 @@
+import type { ReferenceQuery } from "./commandText";
+import { EVIDENCE_FOLDER, quotePowerShell } from "./commandText";
 import { getKeyFields } from "./eventFields";
 import type { EventField } from "./eventFields";
 import type { EventLogEvent } from "./eventlogs";
 
-export interface EventQuery {
-  label: string;
-  note?: string;
-  code: string;
-}
+type EventQuery = ReferenceQuery & {
+  id: "live" | "collected" | "wevtutil" | "viewer";
+};
 
 const MAX_COLUMNS = 6;
 const MAX_EVENTS = 100;
-const EVIDENCE_FOLDER = String.raw`D:\Evidence`;
 const SIMPLE_IDENTIFIER = /^[A-Za-z_]\w*$/u;
-
-const quotePowerShell = (value: string): string =>
-  `'${value.replaceAll("'", "''")}'`;
 
 function powerShellColumns(fields: EventField[]): string[] {
   const columns = getKeyFields(fields);
@@ -68,6 +64,8 @@ export function buildEventQueries(
   return [
     {
       code: `Get-WinEvent -FilterHashtable @{ LogName = ${quotePowerShell(event.channel)}; Id = ${event.eventId} } -MaxEvents ${MAX_EVENTS} |\n${body}`,
+      id: "live",
+      language: "powershell",
       label: "PowerShell on a live system",
       note: isSecurityLog
         ? "Run as administrator to read the Security log."
@@ -75,6 +73,8 @@ export function buildEventQueries(
     },
     {
       code: `Get-WinEvent -FilterHashtable @{ Path = ${quotePowerShell(exportedPath)}; Id = ${event.eventId} }`,
+      id: "collected",
+      language: "powershell",
       label: "PowerShell on a collected .evtx file",
       note:
         fields.length > 0
@@ -83,6 +83,8 @@ export function buildEventQueries(
     },
     {
       code: `wevtutil qe "${event.channel}" /q:"${xpath}" /c:${MAX_EVENTS} /rd:true /f:text`,
+      id: "wevtutil",
+      language: "powershell",
       label: "wevtutil",
       note: "Built into Windows. /rd:true lists the newest events first.",
     },
@@ -94,6 +96,8 @@ export function buildEventQueries(
         "  </Query>",
         "</QueryList>",
       ].join("\n"),
+      id: "viewer",
+      language: "xml",
       label: "Event Viewer custom view",
       note: "Create Custom View > XML > Edit query manually. Windows Event Forwarding subscriptions take the same query.",
     },

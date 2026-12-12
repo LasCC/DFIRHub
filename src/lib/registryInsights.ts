@@ -1,5 +1,3 @@
-import { readGitDates } from "./gitDates";
-
 export interface RegistryInsight {
   answer: string;
   check: string[];
@@ -2810,32 +2808,4 @@ const INSIGHTS: Record<string, RegistryInsight> = {
 
 export function getRegistryInsight(slug: string): RegistryInsight | undefined {
   return INSIGHTS[slug];
-}
-
-const INSIGHTS_SOURCE_FILE = "src/lib/registryInsights.ts";
-let insightsModifiedCache: string | null | undefined;
-
-function getInsightsModifiedDate(): string | null {
-  if (insightsModifiedCache === undefined) {
-    insightsModifiedCache =
-      readGitDates(process.cwd(), INSIGHTS_SOURCE_FILE)?.modified ?? null;
-  }
-  return insightsModifiedCache;
-}
-
-/**
- * The later of the batch file date and the analyst notes date, so the
- * sitemap lastmod (and IndexNow on deploy) follows edits to the notes too.
- */
-export function getRegistryModifiedDate(
-  slug: string,
-  sourceModified: string
-): string {
-  const insightsModified = getInsightsModifiedDate();
-  if (!(insightsModified && getRegistryInsight(slug))) {
-    return sourceModified;
-  }
-  return Date.parse(insightsModified) > Date.parse(sourceModified)
-    ? insightsModified
-    : sourceModified;
 }

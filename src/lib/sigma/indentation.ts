@@ -1,4 +1,5 @@
-import * as yaml from "js-yaml";
+import { isMapping, parseRule } from "./parse-rule";
+import type { ParsedRule, RuleDocument } from "./parse-rule";
 
 /**
  * Finds and repairs Sigma rules that lost their indentation on the way
@@ -62,20 +63,6 @@ const LEADING_TABS = /^\t+/gmu;
 const HAS_LEADING_TAB = /^\t/mu;
 const DOCUMENT_SEPARATOR = /^---[ \t]*$/mu;
 
-type RuleDocument = Record<string, unknown>;
-
-function isMapping(value: unknown): value is RuleDocument {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function loadDocuments(input: string): unknown[] | null {
-  try {
-    return yaml.loadAll(input);
-  } catch {
-    return null;
-  }
-}
-
 function lostIndentation(doc: RuleDocument): boolean {
   const emptySection = ["logsource", "detection", "correlation"].some(
     (key) => key in doc && !isMapping(doc[key])
@@ -87,11 +74,11 @@ function lostIndentation(doc: RuleDocument): boolean {
 }
 
 /** True when the input is a Sigma rule whose nesting was lost. */
-export function hasLostIndentation(input: string): boolean {
-  if (HAS_LEADING_TAB.test(input)) {
-    return loadDocuments(input) === null;
+export function hasLostIndentation(input: string | ParsedRule): boolean {
+  const { text, documents } = parseRule(input);
+  if (HAS_LEADING_TAB.test(text)) {
+    return documents === null;
   }
-  const documents = loadDocuments(input);
   return (
     documents?.some((doc) => isMapping(doc) && lostIndentation(doc)) ?? false
   );
@@ -268,7 +255,7 @@ function repairDocument(text: string): string {
 }
 
 function isUsableRule(input: string): boolean {
-  const documents = loadDocuments(input);
+  const { documents } = parseRule(input);
   return (
     documents !== null &&
     documents.some(

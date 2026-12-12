@@ -1,6 +1,7 @@
 import { getBackend } from "./backends";
 import { explainConversionError } from "./conversion-errors";
-import { findCorrelationProblem } from "./correlation";
+import type { CorrelationSummary } from "./correlation";
+import { findCorrelationProblem, readCorrelations } from "./correlation";
 import type {
   ConversionResult,
   ConvertParams,
@@ -17,12 +18,24 @@ import {
 } from "./worker/workerApi";
 
 type ProgressCallback = (progress: number) => void;
+type ConversionOptions = Pick<
+  ConvertParams,
+  "filterYml" | "correlationMethod" | "backendOptions"
+>;
+
+export interface ConversionRequest {
+  targets: string[];
+  correlations: CorrelationSummary | null;
+  params: Omit<ConvertParams, "target" | "packageName">;
+}
+
+const INIT_TIMEOUT_MS = 60_000;
 
 export class SigmaConverter {
   private ready = false;
   private progressCallbacks: ProgressCallback[] = [];
-  private unsubscribeStatus: (() => void) | null = null;
-  private initTimeout: number | undefined;
+  private initializing: Promise<void> | null = null;
+  private cancelInitialization?: () => void;
 
   onProgress(callback: ProgressCallback): void {
     this.progressCallbacks.push(callback);
@@ -36,54 +49,46 @@ export class SigmaConverter {
     if (this.ready) {
       return;
     }
+    this.initializing ??= this.startWorker();
+    await this.initializing;
+  }
 
-    const INIT_TIMEOUT_MS = 60_000;
+  private async startWorker() {
+    const { promise, resolve, reject } = Promise.withResolvers<WorkerStatus>();
+    this.cancelInitialization = () => reject(new Error("Converter destroyed"));
+    const timeout = setTimeout(() => {
+      reject(
+        new Error(
+          "Initialization timed out after 60 seconds. Check your network connection and try again."
+        )
+      );
+    }, INIT_TIMEOUT_MS);
 
-    const initPromise = new Promise<void>((resolve, reject) => {
-      this.unsubscribeStatus = addStatusListener((status: WorkerStatus) => {
-        for (const cb of this.progressCallbacks) {
-          cb(status.progress);
+    let unsubscribe: VoidFunction | undefined;
+    try {
+      unsubscribe = addStatusListener((status) => {
+        for (const notify of this.progressCallbacks) {
+          notify(status.progress);
         }
-
         if (status.ready) {
-          this.ready = true;
-          resolve();
-        }
-
-        if (status.stage.startsWith("Error:")) {
+          resolve(status);
+        } else if (status.stage.startsWith("Error:")) {
           reject(new Error(status.stage));
         }
       });
-    });
-
-    const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      this.initTimeout = globalThis.setTimeout(() => {
-        reject(
-          new Error(
-            "Initialization timed out after 60 seconds. Check your network connection and try again."
-          )
-        );
-      }, INIT_TIMEOUT_MS) as unknown as number;
-    });
-
-    try {
-      await Promise.race([initPromise, timeoutPromise]);
+      await promise;
+      this.ready = true;
     } finally {
-      clearTimeout(this.initTimeout);
-      this.initTimeout = undefined;
+      clearTimeout(timeout);
+      unsubscribe?.();
+      this.cancelInitialization = undefined;
+      this.initializing = null;
     }
   }
 
-  async convert(
-    rule: string,
-    backend: string,
-    pipelineNames?: string[],
-    pipelineYmls?: string[],
-    options?: {
-      filterYml?: string;
-      correlationMethod?: string;
-      backendOptions?: Record<string, unknown>;
-    }
+  private async convertTarget(
+    { params, correlations }: ConversionRequest,
+    backend: string
   ): Promise<ConversionResult> {
     if (!this.ready) {
       return { success: false, error: "Converter not initialized", backend };
@@ -91,38 +96,28 @@ export class SigmaConverter {
 
     const config = getBackend(backend);
     if (!config) {
-      return {
-        success: false,
-        error: `Unknown backend: ${backend}`,
-        backend,
-      };
+      return { success: false, error: `Unknown backend: ${backend}`, backend };
     }
 
-    const correlationProblem = findCorrelationProblem(rule, config);
+    const correlationProblem = findCorrelationProblem(correlations, config);
     if (correlationProblem) {
       return { success: false, error: correlationProblem, backend };
     }
 
     // A method picked for another target would make pySigma fail.
     const correlationMethod = config.correlationMethods?.includes(
-      options?.correlationMethod ?? ""
+      params.correlationMethod ?? ""
     )
-      ? options?.correlationMethod
+      ? params.correlationMethod
       : undefined;
 
     try {
-      const params: ConvertParams = {
-        ruleYaml: rule,
+      const result = await workerConvert({
+        ...params,
         target: config.id,
         packageName: config.package,
-        pipelineNames,
-        pipelineYmls,
-        filterYml: options?.filterYml,
         correlationMethod,
-        backendOptions: options?.backendOptions,
-      };
-
-      const result = await workerConvert(params);
+      });
 
       return {
         success: result.success,
@@ -141,25 +136,46 @@ export class SigmaConverter {
     }
   }
 
-  async convertMulti(
+  async convertTargets(request: ConversionRequest, signal?: AbortSignal) {
+    const results = new Map<string, ConversionResult>();
+    await request.targets.reduce(async (previous, target) => {
+      await previous;
+      if (!signal?.aborted) {
+        results.set(target, await this.convertTarget(request, target));
+      }
+    }, Promise.resolve());
+    return results;
+  }
+
+  convert(
+    rule: string,
+    backend: string,
+    pipelineNames?: string[],
+    pipelineYmls?: string[],
+    options?: ConversionOptions
+  ): Promise<ConversionResult> {
+    return this.convertTarget(
+      {
+        targets: [backend],
+        correlations: readCorrelations(rule),
+        params: { ruleYaml: rule, pipelineNames, pipelineYmls, ...options },
+      },
+      backend
+    );
+  }
+
+  convertMulti(
     rule: string,
     backendIds: string[],
     pipelineNames?: string[],
     pipelineYmls?: string[],
-    options?: {
-      filterYml?: string;
-      correlationMethod?: string;
-      backendOptions?: Record<string, unknown>;
-    }
+    options?: ConversionOptions
   ): Promise<Map<string, ConversionResult>> {
-    const results = new Map<string, ConversionResult>();
-    for (const id of backendIds) {
-      results.set(
-        id,
-        await this.convert(rule, id, pipelineNames, pipelineYmls, options)
-      );
-    }
-    return results;
+    return this.convertTargets({
+      targets: backendIds,
+      correlations: readCorrelations(rule),
+      params: { ruleYaml: rule, pipelineNames, pipelineYmls, ...options },
+    });
   }
 
   async validate(rule: string): Promise<RuleCheck[] | null> {
@@ -175,18 +191,13 @@ export class SigmaConverter {
   }
 
   async getAvailablePipelines(backend?: string): Promise<PipelineInfo[]> {
-    return workerGetPipelines(backend);
+    return this.ready ? workerGetPipelines(backend) : [];
   }
 
   destroy(): void {
     this.ready = false;
     this.progressCallbacks = [];
-    clearTimeout(this.initTimeout);
-    this.initTimeout = undefined;
-    if (this.unsubscribeStatus) {
-      this.unsubscribeStatus();
-      this.unsubscribeStatus = null;
-    }
+    this.cancelInitialization?.();
     destroyWorker();
   }
 }

@@ -1,4 +1,4 @@
-import type { KapeTargetEntry } from "../kapeEntries";
+import type { ScriptEntry } from "../kapeEntries";
 
 export interface BuilderTarget {
   slug: string;
@@ -7,34 +7,57 @@ export interface BuilderTarget {
   description: string;
   category: string;
   isCompound: boolean;
-  entries: KapeTargetEntry[];
+  entries: ScriptEntry[];
   childSlugs: string[];
 }
 
-export interface BuilderModule {
-  name: string;
-  description: string;
-  folder: string;
-  exportFormats: string[];
-  isCompound: boolean;
-  referencedModules: string[];
-}
+export type { KapeModule as BuilderModule } from "../kapeModules";
 
 export const CONTAINER_TYPES = ["none", "vhdx", "vhd", "zip"] as const;
 export const TRANSFER_TYPES = ["none", "sftp", "s3", "s3url", "azure"] as const;
-export const OUTPUT_FORMATS = [
-  "kape",
-  "cli",
-  "powershell",
-  "batch",
-  "wsl",
-] as const;
-export const SCRIPT_FORMATS = ["powershell", "batch", "wsl"] as const;
+const SCRIPT_FORMATS = ["powershell", "batch", "wsl"] as const;
+export const OUTPUT_FORMATS = ["kape", "cli", ...SCRIPT_FORMATS] as const;
 
 export type ContainerType = (typeof CONTAINER_TYPES)[number];
 export type TransferType = (typeof TRANSFER_TYPES)[number];
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 export type ScriptFormat = (typeof SCRIPT_FORMATS)[number];
+
+export const OUTPUT_DETAILS = {
+  kape: {
+    label: "KAPE",
+    language: "powershell",
+    fileName: "kape-command.txt",
+    description: "KAPE command line",
+  },
+  cli: {
+    label: "_kape.cli",
+    language: "text",
+    fileName: "_kape.cli",
+    description: "KAPE batch file",
+  },
+  powershell: {
+    label: "PowerShell",
+    language: "powershell",
+    fileName: "collect.ps1",
+    description: "PowerShell script",
+  },
+  batch: {
+    label: "Batch",
+    language: "batch",
+    fileName: "collect.bat",
+    description: "Windows batch script",
+  },
+  wsl: {
+    label: "WSL",
+    language: "bash",
+    fileName: "collect.sh",
+    description: "WSL/Linux bash script",
+  },
+} as const satisfies Record<
+  OutputFormat,
+  { label: string; language: string; fileName: string; description: string }
+>;
 
 export function isScriptFormat(format: OutputFormat): format is ScriptFormat {
   return (SCRIPT_FORMATS as readonly OutputFormat[]).includes(format);
@@ -128,6 +151,14 @@ export const DEFAULT_CONFIG: KapeConfig = {
   zipPassword: "",
 };
 
+export type TextFieldKey = {
+  [Key in keyof KapeConfig]: string extends KapeConfig[Key] ? Key : never;
+}[keyof KapeConfig];
+
+export type BooleanFieldKey = {
+  [Key in keyof KapeConfig]: KapeConfig[Key] extends boolean ? Key : never;
+}[keyof KapeConfig];
+
 export const SECRET_FIELDS = [
   "zipPassword",
   "sftpPassword",
@@ -136,7 +167,7 @@ export const SECRET_FIELDS = [
   "s3SessionToken",
   "s3Url",
   "azureSasUri",
-] as const satisfies readonly (keyof KapeConfig)[];
+] as const satisfies readonly TextFieldKey[];
 
 export type SecretField = (typeof SECRET_FIELDS)[number];
 

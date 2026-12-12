@@ -2,50 +2,30 @@ import { Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
-import { announce } from "../../lib/announce";
 import { trackCopyCommand } from "../../lib/analytics";
+import { announce } from "../../lib/announce";
+import { OUTPUT_DETAILS, OUTPUT_FORMATS } from "../../lib/builder/config";
 import {
   ARTIFACT_COMMAND_DEFAULTS,
   formatArtifactCommand,
 } from "../../lib/builder/kapeCommand";
-import {
-  generateBatch,
-  generatePowerShell,
-  generateWsl,
-} from "../../lib/generators";
+import { SCRIPT_GENERATORS } from "../../lib/builder/output";
 import type { ScriptTarget } from "../../lib/generators";
 import { CodeBlock } from "../ui/CodeBlock";
 import { Panel } from "../ui/Panel";
 
-type CommandFormat = "kape" | "powershell" | "batch" | "wsl";
-
-const COMMAND_TABS: {
-  description: string;
-  id: CommandFormat;
-  label: string;
-}[] = [
-  { description: "KAPE command line", id: "kape", label: "KAPE" },
-  { description: "PowerShell script", id: "powershell", label: "PowerShell" },
-  { description: "Windows batch script", id: "batch", label: "Batch" },
-  { description: "WSL/Linux bash script", id: "wsl", label: "WSL" },
-];
+const COMMAND_FORMATS = OUTPUT_FORMATS.filter((id) => id !== "cli");
+type CommandFormat = (typeof COMMAND_FORMATS)[number];
 
 interface CommandGeneratorProps {
   target: ScriptTarget & { kapeName: string };
   referencedTargetCount: number;
 }
 
-const CODE_LANGUAGES = {
-  batch: "batch",
-  kape: "powershell",
-  powershell: "powershell",
-  wsl: "bash",
-} as const;
-
 const inputClassName =
   "h-8 rounded-lg border border-border bg-background px-2.5 font-mono text-xs outline-none focus:border-primary/50";
 
-function FormatHint({ format }: { format: CommandFormat }) {
+const FormatHint = ({ format }: { format: CommandFormat }) => {
   switch (format) {
     case "kape": {
       return (
@@ -80,7 +60,7 @@ function FormatHint({ format }: { format: CommandFormat }) {
         </span>
       );
     }
-    default: {
+    case "wsl": {
       return (
         <span>
           Save as .sh and run with{" "}
@@ -89,14 +69,16 @@ function FormatHint({ format }: { format: CommandFormat }) {
       );
     }
   }
-}
+};
 
-export function CommandGenerator({
+export const CommandGenerator = ({
   target,
   referencedTargetCount,
-}: CommandGeneratorProps) {
+}: CommandGeneratorProps) => {
   const [format, setFormat] = useState<CommandFormat>("kape");
-  const [source, setSource] = useState<string>(ARTIFACT_COMMAND_DEFAULTS.source);
+  const [source, setSource] = useState<string>(
+    ARTIFACT_COMMAND_DEFAULTS.source
+  );
   const [destination, setDestination] = useState<string>(
     ARTIFACT_COMMAND_DEFAULTS.destination
   );
@@ -105,23 +87,16 @@ export function CommandGenerator({
   const [copiedId, triggerCopied] = useCopyFeedbackKeyed<string>();
 
   const currentCommand = useMemo(() => {
-    const scriptOptions = { destination, source };
-    switch (format) {
-      case "kape":
-        return formatArtifactCommand({
-          destination,
-          kapeName: target.kapeName,
-          source,
-          vhdx: useVhdx,
-          vss: useVss,
-        });
-      case "powershell":
-        return generatePowerShell(target, scriptOptions);
-      case "batch":
-        return generateBatch(target, scriptOptions);
-      case "wsl":
-        return generateWsl(target, scriptOptions);
+    if (format === "kape") {
+      return formatArtifactCommand({
+        destination,
+        kapeName: target.kapeName,
+        source,
+        vhdx: useVhdx,
+        vss: useVss,
+      });
     }
+    return SCRIPT_GENERATORS[format](target, { destination, source });
   }, [format, target, destination, source, useVss, useVhdx]);
 
   const handleCopy = async (command: string, id: string) => {
@@ -135,7 +110,7 @@ export function CommandGenerator({
     }
   };
 
-  const activeTab = COMMAND_TABS.find((tab) => tab.id === format);
+  const activeTab = OUTPUT_DETAILS[format];
   const isCopied = copiedId === format;
 
   return (
@@ -157,7 +132,7 @@ export function CommandGenerator({
       }
       footer={<FormatHint format={format} />}
       headingId="commands-heading"
-      subtitle={`${activeTab?.description ?? ""} for ${target.name}`}
+      subtitle={`${activeTab.description} for ${target.name}`}
       title="Collect it"
     >
       <div
@@ -165,21 +140,21 @@ export function CommandGenerator({
         className="fade-x flex overflow-x-auto border-border border-b px-2"
         role="tablist"
       >
-        {COMMAND_TABS.map((tab) => (
+        {COMMAND_FORMATS.map((id) => (
           <button
-            aria-controls={`${tab.id}-panel`}
-            aria-selected={format === tab.id}
+            aria-controls={`${id}-panel`}
+            aria-selected={format === id}
             className={`focus-ring whitespace-nowrap px-3 py-2.5 text-sm transition-colors ${
-              format === tab.id
+              format === id
                 ? "border-primary border-b-2 font-medium text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
-            key={tab.id}
-            onClick={() => setFormat(tab.id)}
+            key={id}
+            onClick={() => setFormat(id)}
             role="tab"
             type="button"
           >
-            {tab.label}
+            {OUTPUT_DETAILS[id].label}
           </button>
         ))}
       </div>
@@ -238,11 +213,7 @@ export function CommandGenerator({
       </div>
 
       <div className="[&_pre]:max-h-72!" id={`${format}-panel`} role="tabpanel">
-        <CodeBlock
-          code={currentCommand}
-          flush
-          language={CODE_LANGUAGES[format]}
-        />
+        <CodeBlock code={currentCommand} language={activeTab.language} />
       </div>
 
       {referencedTargetCount > 0 && (
@@ -252,15 +223,15 @@ export function CommandGenerator({
               Note:
             </span>{" "}
             <span className="text-muted-foreground">
-              This is a compound target that references{" "}
-              {referencedTargetCount} other target
-              {referencedTargetCount === 1 ? "" : "s"}. The KAPE
-              command resolves them natively; the PowerShell/Batch/WSL scripts
-              flatten every referenced path into explicit copy commands.
+              This is a compound target that references {referencedTargetCount}{" "}
+              other target
+              {referencedTargetCount === 1 ? "" : "s"}. The KAPE command
+              resolves them natively; the PowerShell/Batch/WSL scripts flatten
+              every referenced path into explicit copy commands.
             </span>
           </div>
         </div>
       )}
     </Panel>
   );
-}
+};

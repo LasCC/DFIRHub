@@ -1,0 +1,49 @@
+---
+import { ArrowUpRight } from "lucide-react";
+
+import { parseReferenceLink, uniqueReferences } from "../../lib/referenceLinks";
+import type { SourceReference } from "../../lib/referenceLinks";
+import Panel from "../ui/Panel.astro";
+
+interface Props {
+  references: SourceReference[];
+}
+
+const links = uniqueReferences(Astro.props.references).map(({ url, label }) => parseReferenceLink(url, label));
+---
+
+{links.length > 0 && (
+  <Panel headingId="references-heading">
+    <Fragment slot="title">References</Fragment>
+    <Fragment slot="subtitle">
+      {`${links.length} ${links.length === 1 ? "link" : "links"}`}
+    </Fragment>
+    <ul class="divide-y divide-border">
+      {links.map((reference) => (
+        <li>
+          <a
+            href={reference.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group focus-ring flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
+          >
+            <span
+              class="min-w-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-64 sm:shrink-0"
+              title={reference.host}
+            >
+              {reference.host}
+            </span>
+            <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
+              {reference.detail}
+            </span>
+            <ArrowUpRight
+              aria-hidden="true"
+              className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
+            />
+            <span class="sr-only" data-pagefind-ignore>(opens in new tab)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </Panel>
+)}

@@ -1,17 +1,18 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 
-import * as yaml from "js-yaml";
 import JSZip from "jszip";
 
-import type { SigmaRuleEntry } from "../src/lib/sigma/types";
+import { parseRule, isMapping } from "../src/lib/sigma/parse-rule";
 import {
+  SIGMAHQ_VALIDATOR_DATA_MODULES,
   SIGMA_RULES_DATA_FILE,
   SIGMA_RULES_DIRECTORY,
   SIGMA_RULES_INDEX_FILE,
   SIGMA_RULES_META_FILE,
   SIGMA_RULES_VALIDATORS_DIRECTORY,
 } from "../src/lib/sigma/paths";
+import type { SigmaRuleEntry } from "../src/lib/sigma/types";
 
 interface SigmaMeta {
   releaseTag: string;
@@ -19,21 +20,20 @@ interface SigmaMeta {
   ruleCount: number;
 }
 
-const OUTPUT_DIR = join(
-  new URL(".", import.meta.url).pathname,
+const OUTPUT_DIR = path.join(
+  import.meta.dirname,
   "..",
   "public",
   SIGMA_RULES_DIRECTORY
 );
 const GITHUB_API = "https://api.github.com/repos/SigmaHQ/sigma/releases";
-const VALIDATOR_DATA_DIR = join(OUTPUT_DIR, SIGMA_RULES_VALIDATORS_DIRECTORY);
+const VALIDATOR_DATA_DIR = path.join(
+  OUTPUT_DIR,
+  SIGMA_RULES_VALIDATORS_DIRECTORY
+);
 const VALIDATOR_DATA_BASE_URL =
   "https://raw.githubusercontent.com/SigmaHQ/pySigma-validators-sigmaHQ/refs/heads/main/tools";
-const VALIDATOR_DATA_FILES = [
-  "sigmahq_taxonomy.json",
-  "sigmahq_windows_eventid.json",
-  "sigmahq_windows_provider.json",
-];
+const VALIDATOR_DATA_FILES = Object.values(SIGMAHQ_VALIDATOR_DATA_MODULES);
 
 async function getLatestRelease(): Promise<{
   tag: string;
@@ -63,81 +63,65 @@ async function getLatestRelease(): Promise<{
       continue;
     }
 
-    const zipAsset = release.assets.find(
-      (a) => a.name.includes("sigma_all_rules") && a.name.endsWith(".zip")
+    const archives = release.assets.filter((asset) =>
+      asset.name.endsWith(".zip")
     );
-    if (zipAsset) {
-      return { tag: release.tag_name, zipUrl: zipAsset.browser_download_url };
-    }
-
-    // Fallback: any zip asset with "core+" or "core" in the name
-    const coreAsset = release.assets.find(
-      (a) => a.name.includes("core") && a.name.endsWith(".zip")
-    );
-    if (coreAsset) {
-      return { tag: release.tag_name, zipUrl: coreAsset.browser_download_url };
-    }
-
-    // Last fallback: first zip asset
-    const anyZip = release.assets.find((a) => a.name.endsWith(".zip"));
-    if (anyZip) {
-      return { tag: release.tag_name, zipUrl: anyZip.browser_download_url };
+    const archive =
+      archives.find((asset) => asset.name.includes("sigma_all_rules")) ??
+      // Fallback: any zip asset with "core+" or "core" in the name
+      archives.find((asset) => asset.name.includes("core")) ??
+      // Last fallback: first zip asset
+      archives[0];
+    if (archive) {
+      return { tag: release.tag_name, zipUrl: archive.browser_download_url };
     }
   }
 
   throw new Error("No suitable SigmaHQ release found");
 }
 
-function parseRule(
-  content: string,
-  filename: string
-): { entry: SigmaRuleEntry; yaml: string } | null {
-  try {
-    const docs = yaml.loadAll(content) as Record<string, unknown>[];
-    const doc = docs[0];
-    if (!doc || typeof doc !== "object") {
-      return null;
-    }
-
-    const id = String(doc.id ?? "");
-    const title = String(doc.title ?? "");
-    if (!(id && title)) {
-      return null;
-    }
-
-    const logsource = (doc.logsource ?? {}) as Record<string, string>;
-    const rawTags = Array.isArray(doc.tags) ? doc.tags : [];
-
-    return {
-      entry: {
-        author: String(doc.author ?? ""),
-        date: String(doc.date ?? ""),
-        description: String(doc.description ?? ""),
-        filename,
-        id,
-        level: String(doc.level ?? "medium"),
-        logsource: {
-          category: logsource.category,
-          product: logsource.product,
-          service: logsource.service,
-        },
-        status: String(doc.status ?? ""),
-        tags: rawTags.map(String),
-        title,
-      },
-      yaml: content,
-    };
-  } catch {
+function indexEntry(content: string, filename: string): SigmaRuleEntry | null {
+  const { documents } = parseRule(content);
+  if (!documents) {
     console.warn(`Skipping malformed rule: ${filename}`);
     return null;
   }
+  const [doc] = documents;
+  if (!isMapping(doc)) {
+    return null;
+  }
+  const id = String(doc.id ?? "");
+  const title = String(doc.title ?? "");
+  if (!(id && title)) {
+    return null;
+  }
+
+  const logsource = (doc.logsource ?? {}) as Record<string, string>;
+  const rawTags = Array.isArray(doc.tags) ? doc.tags : [];
+
+  return {
+    author: String(doc.author ?? ""),
+    date: String(doc.date ?? ""),
+    description: String(doc.description ?? ""),
+    filename,
+    id,
+    level: String(doc.level ?? "medium"),
+    logsource: {
+      category: logsource.category,
+      product: logsource.product,
+      service: logsource.service,
+    },
+    status: String(doc.status ?? ""),
+    tags: rawTags.map(String),
+    title,
+  };
 }
 
 async function checkExistingMeta(): Promise<SigmaMeta | null> {
   try {
     const content = await readFile(
-      join(OUTPUT_DIR, SIGMA_RULES_META_FILE),
-      "utf8"
+      path.join(OUTPUT_DIR, SIGMA_RULES_META_FILE),
+      "utf-8"
     );
     return JSON.parse(content) as SigmaMeta;
   } catch {
@@ -156,10 +140,19 @@ async function downloadValidatorData(): Promise<void> {
         );
       }
       const data = (await res.json()) as unknown;
-      await writeFile(join(VALIDATOR_DATA_DIR, filename), JSON.stringify(data));
+      await writeFile(
+        path.join(VALIDATOR_DATA_DIR, filename),
+        JSON.stringify(data)
+      );
     })
   );
   console.log(`Validator data written to ${VALIDATOR_DATA_DIR}`);
+}
+
+async function* readRules(files: [string, JSZip.JSZipObject][]) {
+  for (const [name, file] of files) {
+    yield file.async("text").then((content) => [name, content] as const);
+  }
 }
 
 async function main() {
@@ -196,22 +189,17 @@ async function main() {
   );
   console.log(`Processing ${files.length} YAML files...`);
 
-  let processed = 0;
-  let skipped = 0;
-
-  for (const [name, file] of files) {
-    const content = await file.async("text");
-    const result = parseRule(content, name);
-    if (result) {
-      index.push(result.entry);
-      rules[result.entry.id] = result.yaml;
-      processed++;
-    } else {
-      skipped++;
+  for await (const [name, content] of readRules(files)) {
+    const entry = indexEntry(content, name);
+    if (entry) {
+      index.push(entry);
+      rules[entry.id] = content;
     }
   }
 
-  console.log(`Processed: ${processed}, Skipped: ${skipped}`);
+  console.log(
+    `Processed: ${index.length}, Skipped: ${files.length - index.length}`
+  );
 
   // Sort by title for consistent output
   index.sort((a, b) => a.title.localeCompare(b.title));
@@ -225,9 +213,18 @@ async function main() {
   await mkdir(OUTPUT_DIR, { recursive: true });
 
   await Promise.all([
-    writeFile(join(OUTPUT_DIR, SIGMA_RULES_INDEX_FILE), JSON.stringify(index)),
-    writeFile(join(OUTPUT_DIR, SIGMA_RULES_DATA_FILE), JSON.stringify(rules)),
-    writeFile(join(OUTPUT_DIR, SIGMA_RULES_META_FILE), JSON.stringify(meta, null, 2)),
+    writeFile(
+      path.join(OUTPUT_DIR, SIGMA_RULES_INDEX_FILE),
+      JSON.stringify(index)
+    ),
+    writeFile(
+      path.join(OUTPUT_DIR, SIGMA_RULES_DATA_FILE),
+      JSON.stringify(rules)
+    ),
+    writeFile(
+      path.join(OUTPUT_DIR, SIGMA_RULES_META_FILE),
+      JSON.stringify(meta, null, 2)
+    ),
   ]);
 
   console.log(`Written to ${OUTPUT_DIR}:`);

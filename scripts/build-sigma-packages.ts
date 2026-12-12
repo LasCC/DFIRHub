@@ -1,44 +1,29 @@
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import {
-  backends,
-  backendsWaitingForPysigmaRelease,
-} from "../src/lib/sigma/backends";
+import { loadPyodide } from "pyodide";
+import type { Lockfile, LockfilePackage } from "pyodide";
+
+import { backends } from "../src/lib/sigma/backends";
 import {
   CORE_PACKAGES,
   PYODIDE_CDN_BASE,
   PYODIDE_VERSION,
+  PYSIGMA_VERSION,
+  SIGMA_PACKAGES_DIRECTORY,
   SIGMA_LOCK_FILE,
   VALIDATOR_PACKAGE,
   toLockPackageName,
 } from "../src/lib/sigma/worker/pyodide-packages";
-
-interface LockPackage {
-  name: string;
-  version: string;
-  file_name: string;
-  install_dir: string;
-  sha256: string;
-  imports: string[];
-  depends: string[];
-  package_type?: string;
-}
-
-interface Lockfile {
-  info: Record<string, unknown>;
-  packages: Record<string, LockPackage>;
-}
 
 interface Micropip {
   install: (requirements: string | string[]) => Promise<void>;
   freeze: () => string;
 }
 
-const ROOT = path.join(new URL(".", import.meta.url).pathname, "..");
-const OUTPUT_DIR = path.join(ROOT, "public", "sigma-packages");
+const ROOT = path.join(import.meta.dirname, "..");
+const OUTPUT_DIR = path.join(ROOT, "public", SIGMA_PACKAGES_DIRECTORY);
 const PYODIDE_DIR = path.join(
   ROOT,
   "node_modules",
@@ -49,7 +34,7 @@ const PACKAGE_CACHE_DIR = path.join(PYODIDE_DIR, "packages");
 
 const PINNED_REQUIREMENTS = [
   "pyyaml>=6.0.3",
-  "pySigma==1.3.3",
+  `pySigma==${PYSIGMA_VERSION}`,
   "pyparsing>=3.2.5,<3.3",
   // Newer releases of these need pySigma 2.x. Many backends (CrowdStrike,
   // Kusto, SentinelOne, Cortex XDR, ...) still need 1.x, so hold them on the
@@ -67,33 +52,10 @@ const REMOTE_FILE = /^https?:\/\//u;
 
 const ignoreOutput = () => null;
 
-async function ensurePyodideRuntime(): Promise<void> {
-  if (existsSync(path.join(PYODIDE_DIR, "pyodide.mjs"))) {
-    return;
-  }
-  await mkdir(PYODIDE_DIR, { recursive: true });
-  const tarballUrl = `https://registry.npmjs.org/pyodide/-/pyodide-${PYODIDE_VERSION}.tgz`;
-  const response = await fetch(tarballUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to download ${tarballUrl}: ${response.status}`);
-  }
-  const tarballPath = path.join(PYODIDE_DIR, "pyodide.tgz");
-  await writeFile(tarballPath, new Uint8Array(await response.arrayBuffer()));
-  const extract = spawnSync(
-    "tar",
-    ["xzf", tarballPath, "-C", PYODIDE_DIR, "--strip-components=1"],
-    { stdio: "inherit" }
-  );
-  if (extract.status !== 0) {
-    throw new Error("Failed to extract the Pyodide runtime");
-  }
-}
-
 async function installPackages(): Promise<{
   lockfile: Lockfile;
   unavailable: string[];
 }> {
-  const { loadPyodide } = await import(path.join(PYODIDE_DIR, "pyodide.mjs"));
   const pyodide = await loadPyodide({
     packageCacheDir: PACKAGE_CACHE_DIR,
     stdout: ignoreOutput,
@@ -104,19 +66,24 @@ async function installPackages(): Promise<{
   await micropip.install(PINNED_REQUIREMENTS);
 
   const unavailable: string[] = [];
-  const candidates = [...backends, ...backendsWaitingForPysigmaRelease];
-  for (const packageName of new Set(
-    candidates.map((backend) => backend.package)
-  )) {
+  const packages = new Set(backends.map((backend) => backend.package));
+  // micropip installs must not overlap
+  await [...packages].reduce(async (previous, packageName) => {
+    await previous;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- micropip installs must not overlap
       await micropip.install(packageName);
     } catch {
       unavailable.push(packageName);
     }
-  }
+  }, Promise.resolve());
 
   return { lockfile: JSON.parse(micropip.freeze()) as Lockfile, unavailable };
+}
+
+function runtimeDependencies(entry: LockfilePackage) {
+  return entry.depends.filter(
+    (dependency) => !TYPING_ONLY_PACKAGE.test(dependency)
+  );
 }
 
 function collectRequiredPackages(
@@ -132,11 +99,7 @@ function collectRequiredPackages(
       continue;
     }
     required.add(name);
-    pending.push(
-      ...entry.depends.filter(
-        (dependency) => !TYPING_ONLY_PACKAGE.test(dependency)
-      )
-    );
+    pending.push(...runtimeDependencies(entry));
   }
   return required;
 }
@@ -153,11 +116,9 @@ async function downloadWheel(url: string, fileName: string): Promise<void> {
   await writeFile(target, new Uint8Array(await response.arrayBuffer()));
 }
 
-async function toServedEntry(entry: LockPackage): Promise<LockPackage> {
+async function toServedEntry(entry: LockfilePackage): Promise<LockfilePackage> {
   const fileName = path.basename(entry.file_name);
-  const depends = entry.depends.filter(
-    (dependency) => !TYPING_ONLY_PACKAGE.test(dependency)
-  );
+  const depends = runtimeDependencies(entry);
   if (REMOTE_FILE.test(entry.file_name)) {
     await downloadWheel(entry.file_name, fileName);
     return { ...entry, depends, file_name: fileName };
@@ -176,7 +137,7 @@ async function removeUnusedWheels(keptFiles: Set<string>): Promise<void> {
 
 async function main(): Promise<void> {
   await mkdir(OUTPUT_DIR, { recursive: true });
-  await ensurePyodideRuntime();
+  await mkdir(PACKAGE_CACHE_DIR, { recursive: true });
   const { lockfile, unavailable } = await installPackages();
 
   const unavailableNames = new Set(unavailable.map(toLockPackageName));
@@ -191,9 +152,7 @@ async function main(): Promise<void> {
 
   const sortedNames = [...required].toSorted();
   const servedEntries = await Promise.all(
-    sortedNames.map((name) =>
-      toServedEntry(lockfile.packages[name] as LockPackage)
-    )
+    sortedNames.map((name) => toServedEntry(lockfile.packages[name]))
   );
   const packages = Object.fromEntries(
     sortedNames.map((name, index) => [name, servedEntries[index]])
@@ -214,14 +173,8 @@ async function main(): Promise<void> {
     `Locked ${required.size} packages, ${servedFiles.size} wheels served from ${OUTPUT_DIR}`
   );
   if (unavailable.length > 0) {
-    console.log(`Not compatible with pySigma 1.3.3: ${unavailable.join(", ")}`);
-  }
-  const nowCompatible = backendsWaitingForPysigmaRelease.filter(
-    (backend) => !unavailableNames.has(toLockPackageName(backend.package))
-  );
-  if (nowCompatible.length > 0) {
     console.log(
-      `Now compatible, remove waitingForPysigmaRelease in backends.ts: ${nowCompatible.map((backend) => backend.id).join(", ")}`
+      `Not compatible with pySigma ${PYSIGMA_VERSION}: ${unavailable.join(", ")}`
     );
   }
 }

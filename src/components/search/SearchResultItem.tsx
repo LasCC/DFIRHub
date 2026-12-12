@@ -1,4 +1,5 @@
 import { CornerDownLeft } from "lucide-react";
+import { createElement } from "react";
 
 import { CommandItem } from "@/components/ui/command";
 import { getCategoryIcon } from "@/lib/categoryIcons";
@@ -7,29 +8,22 @@ import { cn } from "@/lib/utils";
 
 import { HighlightedText } from "./HighlightedText";
 import type { SearchHit } from "./pagefindClient";
+import { RESULT_KINDS } from "./searchResult";
+import type { SearchSummary } from "./searchResult";
 
 interface SearchResultItemProps {
-  hit: Pick<SearchHit, "category" | "kind" | "title" | "url"> &
-    Partial<Pick<SearchHit, "excerpt" | "pathCount">>;
+  hit: SearchSummary & Partial<Pick<SearchHit, "excerpt" | "pathCount">>;
   onSelect: () => void;
   query?: string;
 }
 
-const COUNT_UNITS: Record<SearchHit["kind"], string> = {
-  Artifact: "path",
-  Collection: "path",
-  EventLog: "field",
-  Registry: "key",
-};
-
-export function SearchResultItem({
+export const SearchResultItem = ({
   hit,
   onSelect,
   query = "",
-}: SearchResultItemProps) {
+}: SearchResultItemProps) => {
   const categoryStyle = getCategoryStyle(hit.category);
-  const CategoryIcon = getCategoryIcon(hit.category);
-  const countUnit = COUNT_UNITS[hit.kind];
+  const countUnit = RESULT_KINDS[hit.kind].unit;
   const countLabel = hit.pathCount === 1 ? countUnit : `${countUnit}s`;
 
   return (
@@ -44,7 +38,9 @@ export function SearchResultItem({
           categoryStyle.bg
         )}
       >
-        <CategoryIcon className={categoryStyle.text} />
+        {createElement(getCategoryIcon(hit.category), {
+          className: categoryStyle.text,
+        })}
       </span>
 
       <span className="min-w-0 flex-1">
@@ -85,4 +81,4 @@ export function SearchResultItem({
       />
     </CommandItem>
   );
-}
+};

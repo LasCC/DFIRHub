@@ -1,16 +1,12 @@
-import * as yaml from "js-yaml";
-
 import { backends } from "./backends";
+import { isMapping, parseRule } from "./parse-rule";
+import type { ParsedRule } from "./parse-rule";
 import type { BackendConfig, CorrelationType } from "./types";
 
 export interface CorrelationSummary {
   types: string[];
   // Rule names or ids that a correlation lists but the input does not hold.
   missingRules: string[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function toList(value: unknown): string[] {
@@ -23,11 +19,11 @@ function toList(value: unknown): string[] {
 }
 
 /** Reads the correlation documents of a rule collection, or null if it has none. */
-export function readCorrelations(input: string): CorrelationSummary | null {
-  let documents: unknown[];
-  try {
-    documents = yaml.loadAll(input);
-  } catch {
+export function readCorrelations(
+  input: string | ParsedRule
+): CorrelationSummary | null {
+  const { documents } = parseRule(input);
+  if (!documents) {
     return null;
   }
 
@@ -35,7 +31,7 @@ export function readCorrelations(input: string): CorrelationSummary | null {
   const types = new Set<string>();
   const references: string[] = [];
   for (const doc of documents) {
-    if (!isRecord(doc)) {
+    if (!isMapping(doc)) {
       continue;
     }
     for (const key of ["name", "id"] as const) {
@@ -43,7 +39,7 @@ export function readCorrelations(input: string): CorrelationSummary | null {
         known.add(doc[key]);
       }
     }
-    if (isRecord(doc.correlation)) {
+    if (isMapping(doc.correlation)) {
       if (typeof doc.correlation.type === "string") {
         types.add(doc.correlation.type);
       }
@@ -91,10 +87,10 @@ function joinNames(names: string[]): string {
  * pySigma fails with an error that names neither the cause nor a way out.
  */
 export function findCorrelationProblem(
-  input: string,
+  input: string | CorrelationSummary | null,
   backend: BackendConfig
 ): string | null {
-  const summary = readCorrelations(input);
+  const summary = typeof input === "string" ? readCorrelations(input) : input;
   if (!summary) {
     return null;
   }

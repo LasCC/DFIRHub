@@ -5,35 +5,71 @@ export interface GitDates {
   published: string;
 }
 
-const SHALLOW_REPOSITORY_ARGS = ["rev-parse", "--is-shallow-repository"];
+const histories = new Map<string, string[]>();
 
-function runGit(repoDir: string, args: string[]): string {
-  return execFileSync("git", ["-C", repoDir, ...args], {
-    encoding: "utf-8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }).trim();
-}
-
-export function isShallowRepository(repoDir: string): boolean {
-  return runGit(repoDir, SHALLOW_REPOSITORY_ARGS) !== "false";
-}
-
-export function readGitDates(repoDir: string, pathSpec: string): GitDates | null {
-  try {
-    if (isShallowRepository(repoDir)) {
-      return null;
-    }
-    const dates = runGit(repoDir, [
-      "log",
-      "--follow",
-      "--format=%cI",
-      "--",
-      pathSpec,
-    ]).split("\n");
-    const modified = dates.at(0);
-    const published = dates.at(-1);
-    return modified && published ? { modified, published } : null;
-  } catch {
-    return null;
+function readHistory(repo: string, args: string[]): string[] {
+  const key = JSON.stringify([repo, ...args]);
+  const cached = histories.get(key);
+  if (cached) {
+    return cached;
   }
+  const git = (...command: string[]) =>
+    execFileSync("git", ["-C", repo, ...command], {
+      encoding: "utf-8",
+      maxBuffer: 256 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  let history: string[] = [];
+  try {
+    if (git("rev-parse", "--is-shallow-repository") === "false") {
+      history = git("log", ...args).split("\n");
+    }
+  } catch {
+    // Source archives and build environments without Git have no dates.
+  }
+  histories.set(key, history);
+  return history;
+}
+
+function readGitDates(repo: string, path: string): GitDates | undefined {
+  const dates = readHistory(repo, ["--follow", "--format=%cI", "--", path]);
+  const modified = dates.at(0);
+  const published = dates.at(-1);
+  return modified && published ? { modified, published } : undefined;
+}
+
+/**
+ * The later of the batch file date and the analyst notes date, so the
+ * sitemap lastmod (and IndexNow on deploy) follows edits to the notes too.
+ */
+export function sourceDates(repo: string, path: string, notesFile: string) {
+  const source = readGitDates(repo, path);
+  const notes = source && readGitDates(process.cwd(), notesFile);
+  const annotated =
+    source && notes && Date.parse(notes.modified) > Date.parse(source.modified)
+      ? { ...source, modified: notes.modified }
+      : source;
+  return (hasNotes: boolean) => (hasNotes ? annotated : source);
+}
+
+export function fileDates(repo: string, folder: string): Map<string, GitDates> {
+  const dates = new Map<string, GitDates>();
+  const history = readHistory(repo, [
+    "--format=@@%cI",
+    "--name-only",
+    "--",
+    folder,
+  ]);
+  let currentDate = "";
+  for (const line of history) {
+    if (line.startsWith("@@")) {
+      currentDate = line.slice(2);
+    } else if (line && currentDate) {
+      dates.set(line, {
+        modified: dates.get(line)?.modified ?? currentDate,
+        published: currentDate,
+      });
+    }
+  }
+  return dates;
 }

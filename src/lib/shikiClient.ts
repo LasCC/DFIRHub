@@ -1,18 +1,18 @@
-import type {
-  HighlighterCore,
-  LanguageInput,
-  ShikiTransformer,
-} from "shiki/core";
+import type { HighlighterCore, LanguageInput } from "shiki/core";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-import { SHIKI_THEMES } from "./highlightShared";
+import {
+  codeTransformers,
+  SHIKI_THEMES,
+  shikiLanguage,
+} from "./highlightShared";
 import { luceneGrammar } from "./sigma/luceneGrammar";
 
 // The full "shiki" bundle loads a 600 KB WebAssembly regex engine and a chunk
 // for every language. In the browser, use the JavaScript engine (same output
 // for these grammars) and load only the languages the tools emit.
-const LANGUAGES: Record<string, () => LanguageInput> = {
+const LANGUAGES: Partial<Record<string, () => LanguageInput>> = {
   bash: () => import("@shikijs/langs/bash"),
   bat: () => import("@shikijs/langs/bat"),
   javascript: () => import("@shikijs/langs/javascript"),
@@ -43,19 +43,19 @@ function getHighlighter(): Promise<HighlighterCore> {
 /** Highlights code in the browser. Unknown languages render as plain text. */
 export async function highlightOnClient(
   code: string,
-  language: string,
-  transformers: ShikiTransformer[] = []
+  language: string
 ): Promise<string> {
   const highlighter = await getHighlighter();
-  const loadLanguage = LANGUAGES[language];
-  const lang = loadLanguage ? language : "text";
-  if (loadLanguage && !highlighter.getLoadedLanguages().includes(language)) {
+  const grammar = shikiLanguage(language);
+  const loadLanguage = LANGUAGES[grammar];
+  const lang = loadLanguage ? grammar : "text";
+  if (loadLanguage && !highlighter.getLoadedLanguages().includes(lang)) {
     await highlighter.loadLanguage(loadLanguage());
   }
   return highlighter.codeToHtml(code, {
     defaultColor: false,
     lang,
     themes: SHIKI_THEMES,
-    transformers,
+    transformers: codeTransformers(lang),
   });
 }

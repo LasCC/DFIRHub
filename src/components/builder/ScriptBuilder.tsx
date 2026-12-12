@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import {
@@ -8,50 +8,33 @@ import {
   trackBuilderShare,
 } from "@/lib/analytics";
 
-import {
-  kapeNamesFor,
-  resolveCollection,
-  resolveLeafModules,
-  scriptTargetFor,
-  translateKapeVariables,
+import { createCatalog, matchesPreset } from "../../lib/builder/collection";
+import type {
+  BuilderState,
+  ResolvedPreset,
 } from "../../lib/builder/collection";
-import type { ResolvedCollection } from "../../lib/builder/collection";
-import { DEFAULT_CONFIG } from "../../lib/builder/config";
+import { OUTPUT_DETAILS } from "../../lib/builder/config";
 import type {
   BuilderModule,
   BuilderTarget,
   KapeConfig,
-  OutputFormat,
 } from "../../lib/builder/config";
+import { validateKapeConfig } from "../../lib/builder/kapeCommand";
+import { buildOutput } from "../../lib/builder/output";
 import {
-  formatKapeBatchFile,
-  formatKapeCommand,
-  validateKapeConfig,
-} from "../../lib/builder/kapeCommand";
-import { SCENARIO_PRESETS } from "../../lib/builder/presets";
-import type { ScenarioPreset } from "../../lib/builder/presets";
-import {
+  builderHref,
   configFromSearchParams,
-  configToSearchParams,
 } from "../../lib/builder/urlState";
-import {
-  generateBatch,
-  generatePowerShell,
-  generateWsl,
-} from "../../lib/generators";
 import { ChecklistPicker } from "./ChecklistPicker";
 import type { ChecklistItem } from "./ChecklistPicker";
 import { CollectionPreview } from "./CollectionPreview";
 import { OptionsPanel } from "./OptionsPanel";
 import { OutputPanel } from "./OutputPanel";
-import type { OutputTab } from "./OutputPanel";
 import { PresetPanel } from "./PresetPanel";
 
 interface ScriptBuilderProps {
   targets: BuilderTarget[];
   modules: BuilderModule[];
-  targetCategories: string[];
-  moduleFolders: string[];
 }
 
 function toTargetItem(target: BuilderTarget): ChecklistItem {
@@ -80,160 +63,89 @@ function toModuleItem(module: BuilderModule): ChecklistItem {
   };
 }
 
-function findTargetSlugByKapeName(
-  targets: BuilderTarget[],
-  kapeName: string
-): string | undefined {
-  const normalized = kapeName.toLowerCase();
-  return targets.find((target) => target.kapeName.toLowerCase() === normalized)
-    ?.slug;
-}
+const unsubscribe = () => null;
+const subscribeToNothing = () => unsubscribe;
+const readSearch = () => window.location.search;
 
-function sameMembers(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  const rightSet = new Set(right.map((value) => value.toLowerCase()));
-  return left.every((value) => rightSet.has(value.toLowerCase()));
-}
+function useBuilderState(catalog: ReturnType<typeof createCatalog>) {
+  const search = useSyncExternalStore(
+    subscribeToNothing,
+    readSearch,
+    () => null
+  );
+  const [draft, setDraft] = useState<BuilderState>();
+  const selection = useMemo(
+    () =>
+      draft ??
+      catalog.restore(
+        configFromSearchParams(new URLSearchParams(search ?? ""))
+      ),
+    [catalog, draft, search]
+  );
+  const { leafModules, exportFormats } = useMemo(
+    () => catalog.processing(selection.modules),
+    [catalog, selection.modules]
+  );
+  const state = useMemo(
+    () =>
+      selection.exportFormat && !exportFormats.includes(selection.exportFormat)
+        ? { ...selection, exportFormat: "" }
+        : selection,
+    [selection, exportFormats]
+  );
+  const pathname = search === null ? undefined : window.location.pathname;
+  const href = useMemo(() => {
+    const { targetSlugs, ...options } = state;
+    return builderHref({ ...options, targets: targetSlugs }, pathname);
+  }, [state, pathname]);
 
-function buildOutput(
-  config: KapeConfig,
-  kapeConfig: KapeConfig,
-  selectedTargets: BuilderTarget[],
-  collection: ResolvedCollection
-): string {
-  const hasSelection = config.targets.length > 0 || config.modules.length > 0;
-  if (config.format === "kape") {
-    return hasSelection ? formatKapeCommand(kapeConfig) : "";
-  }
-  if (config.format === "cli") {
-    return hasSelection ? formatKapeBatchFile(kapeConfig) : "";
-  }
-  if (collection.entries.length === 0) {
-    return "";
-  }
-  const scriptTarget = scriptTargetFor(selectedTargets, collection.entries);
-  const options = {
-    caseId: config.caseId,
-    chainOfCustody: true,
-    destination: translateKapeVariables(config.tdest, config.format),
-    examiner: config.examiner,
-    source: config.tsource,
+  useEffect(() => {
+    if (pathname) {
+      window.history.replaceState(window.history.state, "", href);
+    }
+  }, [href, pathname]);
+
+  const updateConfig = (patch: Partial<BuilderState>) => {
+    setDraft({ ...state, ...patch });
   };
-  if (config.format === "powershell") {
-    return generatePowerShell(scriptTarget, options);
-  }
-  if (config.format === "batch") {
-    return generateBatch(scriptTarget, options);
-  }
-  return generateWsl(scriptTarget, options);
+  return { state, href, updateConfig, leafModules, exportFormats };
 }
 
-export function ScriptBuilder({
-  targets,
-  modules,
-  targetCategories,
-  moduleFolders,
-}: ScriptBuilderProps) {
-  const [config, setConfig] = useState<KapeConfig>(DEFAULT_CONFIG);
-  const [isUrlLoaded, setIsUrlLoaded] = useState(false);
+export const ScriptBuilder = ({ targets, modules }: ScriptBuilderProps) => {
+  const catalog = useMemo(
+    () => createCatalog(targets, modules),
+    [targets, modules]
+  );
+  const { state, href, updateConfig, leafModules, exportFormats } =
+    useBuilderState(catalog);
   const [copied, triggerCopied] = useCopyFeedback();
   const [linkCopied, triggerLinkCopied] = useCopyFeedback();
 
-  const targetIndex = useMemo(
-    () => new Map(targets.map((target) => [target.slug, target])),
-    [targets]
-  );
-  const moduleIndex = useMemo(
-    () => new Map(modules.map((module) => [module.name.toLowerCase(), module])),
-    [modules]
-  );
   const targetItems = useMemo(() => targets.map(toTargetItem), [targets]);
   const moduleItems = useMemo(() => modules.map(toModuleItem), [modules]);
 
-  useEffect(() => {
-    const fromUrl = configFromSearchParams(
-      new URLSearchParams(window.location.search)
-    );
-    setConfig({
-      ...fromUrl,
-      modules: fromUrl.modules
-        .map((name) => moduleIndex.get(name.toLowerCase())?.name)
-        .filter((name): name is string => name !== undefined),
-      targets: fromUrl.targets.filter((slug) => targetIndex.has(slug)),
-    });
-    setIsUrlLoaded(true);
-  }, [moduleIndex, targetIndex]);
-
-  useEffect(() => {
-    if (!isUrlLoaded) {
-      return;
-    }
-    const query = configToSearchParams(config).toString();
-    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}`;
-    window.history.replaceState(window.history.state, "", nextUrl);
-  }, [config, isUrlLoaded]);
-
-  const selectedTargets = useMemo(
-    () =>
-      config.targets
-        .map((slug) => targetIndex.get(slug))
-        .filter((target): target is BuilderTarget => target !== undefined),
-    [config.targets, targetIndex]
-  );
   const collection = useMemo(
-    () => resolveCollection(config.targets, targetIndex),
-    [config.targets, targetIndex]
+    () => catalog.collection(state.targetSlugs),
+    [state.targetSlugs, catalog]
   );
-  const leafModules = useMemo(
-    () => resolveLeafModules(config.modules, moduleIndex),
-    [config.modules, moduleIndex]
-  );
-  const exportFormats = useMemo(
-    () =>
-      [
-        ...new Set(leafModules.flatMap((module) => module.exportFormats)),
-      ].toSorted(),
-    [leafModules]
-  );
-  const kapeConfig = useMemo(
-    () => ({ ...config, targets: kapeNamesFor(selectedTargets) }),
-    [config, selectedTargets]
-  );
-  const issues = useMemo(() => validateKapeConfig(kapeConfig), [kapeConfig]);
+  const config = useMemo<KapeConfig>(() => {
+    const { targetSlugs: _slugs, ...options } = state;
+    return { ...options, targets: collection.kapeNames };
+  }, [state, collection]);
+  const issues = useMemo(() => validateKapeConfig(config), [config]);
   const output = useMemo(
-    () => buildOutput(config, kapeConfig, selectedTargets, collection),
-    [config, kapeConfig, selectedTargets, collection]
+    () => buildOutput(config, collection.scriptTarget),
+    [config, collection]
+  );
+  const activePreset = catalog.presets.find((preset) =>
+    matchesPreset(preset, state)
   );
 
-  const activePresetId = useMemo(
-    () =>
-      SCENARIO_PRESETS.find(
-        (preset) =>
-          sameMembers(
-            preset.targets
-              .map((name) => findTargetSlugByKapeName(targets, name))
-              .filter((slug): slug is string => slug !== undefined),
-            config.targets
-          ) && sameMembers(preset.modules, config.modules)
-      )?.id,
-    [config.targets, config.modules, targets]
-  );
-
-  const updateConfig = (patch: Partial<KapeConfig>) => {
-    setConfig((previous) => ({ ...previous, ...patch }));
-  };
-
-  const applyPreset = (preset: ScenarioPreset) => {
+  const applyPreset = (preset: ResolvedPreset) => {
     updateConfig({
-      modules: preset.modules.filter((name) =>
-        moduleIndex.has(name.toLowerCase())
-      ),
+      modules: preset.modules,
       msource: preset.moduleSource ?? "",
-      targets: preset.targets
-        .map((name) => findTargetSlugByKapeName(targets, name))
-        .filter((slug): slug is string => slug !== undefined),
+      targetSlugs: preset.targetSlugs,
     });
     trackBuilderPreset(preset.id);
   };
@@ -241,7 +153,7 @@ export function ScriptBuilder({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(output);
-      trackBuilderCopy(config.format, config.targets.length);
+      trackBuilderCopy(config.format, state.targetSlugs.length);
       triggerCopied();
     } catch (error) {
       console.error("Failed to copy:", error);
@@ -249,52 +161,49 @@ export function ScriptBuilder({
   };
 
   const handleShare = async () => {
-    const query = configToSearchParams(config).toString();
-    const url = `${window.location.origin}${window.location.pathname}${query ? `?${query}` : ""}`;
+    const url = window.location.origin + href;
     try {
       await navigator.clipboard.writeText(url);
-      trackBuilderShare(config.targets.length, config.modules.length);
+      trackBuilderShare(state.targetSlugs.length, config.modules.length);
       triggerLinkCopied();
     } catch (error) {
       console.error("Failed to copy link:", error);
     }
   };
 
-  const handleDownload = (tab: OutputTab) => {
-    const blob = new Blob([output], { type: tab.mimeType });
+  const handleDownload = () => {
+    const blob = new Blob([output], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = tab.fileName;
+    anchor.download = OUTPUT_DETAILS[config.format].fileName;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-    trackBuilderDownload(config.format, config.targets.length);
+    trackBuilderDownload(config.format, state.targetSlugs.length);
   };
 
   return (
     <div className="space-y-5">
       <PresetPanel
-        activePresetId={activePresetId}
-        hasSelection={config.targets.length > 0 || config.modules.length > 0}
+        activePreset={activePreset}
+        hasSelection={state.targetSlugs.length > 0 || config.modules.length > 0}
         onApply={applyPreset}
-        presets={SCENARIO_PRESETS}
+        presets={catalog.presets}
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <ChecklistPicker
-          groups={targetCategories}
           headingId="targets-heading"
           items={targetItems}
-          onChange={(selected) => updateConfig({ targets: selected })}
+          onChange={(selected) => updateConfig({ targetSlugs: selected })}
           searchLabel="Search targets"
-          selected={config.targets}
+          selected={state.targetSlugs}
           subtitle="Files KAPE copies"
           title="Targets"
         />
         <ChecklistPicker
-          groups={moduleFolders}
           headingId="modules-heading"
           items={moduleItems}
           onChange={(selected) => updateConfig({ modules: selected })}
@@ -308,9 +217,8 @@ export function ScriptBuilder({
       <CollectionPreview
         leafModules={leafModules}
         selectedModuleCount={config.modules.length}
-        selectedTargets={selectedTargets}
+        rows={collection.rows}
         summary={collection.summary}
-        targetIndex={targetIndex}
       />
 
       <OptionsPanel
@@ -328,10 +236,10 @@ export function ScriptBuilder({
         moduleCount={config.modules.length}
         onCopy={handleCopy}
         onDownload={handleDownload}
-        onFormatChange={(format: OutputFormat) => updateConfig({ format })}
+        onFormatChange={(format) => updateConfig({ format })}
         onShare={handleShare}
         output={output}
       />
     </div>
   );
-}
+};

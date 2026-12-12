@@ -1,0 +1,81 @@
+---
+import { HOME_PATH } from "../lib/routes";
+import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../lib/seo";
+import { SITE_NAME, SITE_URL } from "../lib/site";
+import Layout from "./Layout.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  label: string;
+  breadcrumb: string;
+  heading: string;
+}
+
+const { title, description, path, label, breadcrumb, heading } = Astro.props;
+const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+  { name: "Home", path: HOME_PATH },
+  { name: breadcrumb, path },
+]);
+const applicationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  applicationCategory: "SecurityApplication",
+  description,
+  isAccessibleForFree: true,
+  name: title,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  operatingSystem: "Web",
+  provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+  url: `${SITE_URL}${path}`,
+};
+---
+
+<Layout title={title} description={description}>
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(breadcrumbJsonLd)}
+    slot="head"
+  />
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(applicationJsonLd)}
+    slot="head"
+  />
+
+  <main id="main-content" class="flex-1 relative" tabindex="-1">
+    <div class="mx-auto max-w-6xl px-4 py-6">
+      <!-- Breadcrumb -->
+      <nav class="mb-4 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb">
+        <ol class="flex items-center gap-1">
+          <li>
+            <a
+              href={HOME_PATH}
+              class="hover:text-foreground transition-colors focus-ring rounded-sm px-1"
+              >Home</a
+            >
+          </li>
+          <li class="flex items-center gap-1">
+            <span aria-hidden="true">/</span>
+            <span class="text-foreground px-1" aria-current="page">{label}</span>
+          </li>
+        </ol>
+      </nav>
+
+      <!-- Header -->
+      <header class="mb-6 max-w-2xl page-enter [animation-delay:50ms]">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight mb-1.5">{heading}</h1>
+        <p class="text-sm text-muted-foreground">
+          <slot name="intro" />
+        </p>
+      </header>
+
+      <slot />
+    </div>
+  </main>
+
+  <slot name="scripts" />
+</Layout>

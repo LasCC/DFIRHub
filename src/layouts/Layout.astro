@@ -1,10 +1,22 @@
 ---
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
+import Footer from "../components/layout/Footer.astro";
+import { Header } from "../components/layout/Header";
 import { KeyboardShortcuts } from "../components/layout/KeyboardShortcuts";
 import ShaderBackground from "../components/layout/ShaderBackground.astro";
 import PostHog from "../components/PostHog.astro";
-import { GITHUB_URL, LOGO_URL, serializeJsonForScript, SITE_NAME, SITE_URL } from "../lib/seo";
+import { LIVE_ANNOUNCER_ID } from "../lib/announce";
+import { HOME_PATH, stripHtmlExtension } from "../lib/routes";
+import { serializeJsonForScript } from "../lib/seo";
+import {
+  GITHUB_URL,
+  LOGO_URL,
+  SITE_NAME,
+  SITE_URL,
+  THEME_CHANGE_EVENT,
+  THEME_STORAGE_KEY,
+} from "../lib/site";
 
 interface Props {
   title: string;
@@ -13,7 +25,6 @@ interface Props {
   imageAlt?: string;
   type?: "website" | "article";
   noindex?: boolean;
-  shader?: "full" | "off";
 }
 
 const {
@@ -23,42 +34,40 @@ const {
   imageAlt = "DFIRHub - Windows forensic artifacts search and KAPE reference",
   type = "website",
   noindex = false,
-  shader,
 } = Astro.props;
 
-const siteUrl = SITE_URL;
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@id": `${siteUrl}/#website`,
+      "@id": `${SITE_URL}/#website`,
       "@type": "WebSite",
       description:
         "Windows forensic artifacts reference for digital forensics and incident response (DFIR)",
       name: SITE_NAME,
-      publisher: { "@id": `${siteUrl}/#organization` },
-      url: siteUrl,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      url: SITE_URL,
     },
     {
-      "@id": `${siteUrl}/#organization`,
+      "@id": `${SITE_URL}/#organization`,
       "@type": "Organization",
       logo: { "@type": "ImageObject", url: LOGO_URL },
       name: SITE_NAME,
       sameAs: [GITHUB_URL],
-      url: siteUrl,
+      url: SITE_URL,
     },
   ],
 };
 // Netlify serves flat `.html` build files at clean URLs. Keep the canonical
 // URL aligned with the clean URLs used by links and the sitemap.
 const canonicalPath =
-  Astro.url.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "") ||
-  "/";
-const canonicalUrl = new URL(canonicalPath, siteUrl).toString();
+  stripHtmlExtension(Astro.url.pathname.replace(/\/index\.html$/, HOME_PATH)) ||
+  HOME_PATH;
+const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
 const fullTitle =
-  title === "DFIRHub"
+  title === SITE_NAME
     ? "DFIRHub - Windows Forensic Artifacts Search & Reference"
-    : `${title} | DFIRHub`;
+    : `${title} | ${SITE_NAME}`;
 ---
 
 <!doctype html>
@@ -68,13 +77,15 @@ const fullTitle =
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="generator" content={Astro.generator}>
 
+    <!-- Theme (theme-color is kept in sync by the bootstrap script below) -->
+    <meta name="theme-color" content="#09090b">
+    <meta name="color-scheme" content="light dark">
+
     <!-- Theme bootstrap: resolve light/dark/auto and apply before first paint
          so there is no flash. "auto" follows the browser's color-scheme
          preference (matchMedia), which the user can set independently of the OS. -->
-    <script is:inline>
+    <script is:inline define:vars={{ KEY: THEME_STORAGE_KEY, THEME_EVENT: THEME_CHANGE_EVENT }}>
       (() => {
-        const KEY = "dfirhub-theme";
-        const THEME_EVENT = "dfir-theme-change";
         const read = () => {
           try {
             const v = localStorage.getItem(KEY);
@@ -89,22 +100,21 @@ const fullTitle =
           window.matchMedia("(prefers-color-scheme: dark)").matches;
         const resolve = (t) =>
           t === "dark" || (t === "auto" && prefersDark()) ? "dark" : "light";
-        const apply = () => {
+        const applyTo = (doc) => {
           const mode = resolve(read());
-          const root = document.documentElement;
+          const root = doc.documentElement;
           root.classList.toggle("dark", mode === "dark");
           root.classList.toggle("light", mode === "light");
           root.style.colorScheme = mode;
-          const meta = document.querySelector('meta[name="theme-color"]');
+          const meta = doc.querySelector('meta[name="theme-color"]');
           if (meta) {
             meta.setAttribute("content", mode === "dark" ? "#09090b" : "#ffffff");
           }
         };
+        const apply = () => applyTo(document);
         apply();
-        window.__dfirThemeEvent = THEME_EVENT;
         window.__dfirTheme = {
           get: read,
-          apply,
           set(t) {
             try {
               localStorage.setItem(KEY, t);
@@ -137,13 +147,7 @@ const fullTitle =
           // Stamp the resolved theme onto the incoming document BEFORE it is
           // painted, otherwise view-transition navigations flash the :root
           // (dark) palette for a frame when the user is in light mode.
-          document.addEventListener("astro:before-swap", (e) => {
-            const mode = resolve(read());
-            const root = e.newDocument.documentElement;
-            root.classList.toggle("dark", mode === "dark");
-            root.classList.toggle("light", mode === "light");
-            root.style.colorScheme = mode;
-          });
+          document.addEventListener("astro:before-swap", (e) => applyTo(e.newDocument));
         }
       })();
     </script>
@@ -152,27 +156,23 @@ const fullTitle =
     <title>{fullTitle}</title>
     <meta name="title" content={fullTitle}>
     <meta name="description" content={description}>
-    <meta name="author" content="DFIRHub">
+    <meta name="author" content={SITE_NAME}>
     {noindex && <meta name="robots" content="noindex, follow" />}
 
     <!-- Canonical URL -->
     <link rel="canonical" href={canonicalUrl}>
-
-    <!-- Theme (theme-color is kept in sync by the bootstrap script above) -->
-    <meta name="theme-color" content="#09090b">
-    <meta name="color-scheme" content="light dark">
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content={type}>
     <meta property="og:url" content={canonicalUrl}>
     <meta property="og:title" content={fullTitle}>
     <meta property="og:description" content={description}>
-    <meta property="og:image" content={`${siteUrl}${image}`}>
+    <meta property="og:image" content={`${SITE_URL}${image}`}>
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content={imageAlt}>
-    <meta property="og:site_name" content="DFIRHub">
+    <meta property="og:site_name" content={SITE_NAME}>
     <meta property="og:locale" content="en_US">
 
     <!-- Twitter -->
@@ -180,7 +180,7 @@ const fullTitle =
     <meta name="twitter:url" content={canonicalUrl}>
     <meta name="twitter:title" content={fullTitle}>
     <meta name="twitter:description" content={description}>
-    <meta name="twitter:image" content={`${siteUrl}${image}`}>
+    <meta name="twitter:image" content={`${SITE_URL}${image}`}>
     <meta name="twitter:image:alt" content={imageAlt}>
 
     <!-- Favicon -->
@@ -206,22 +206,24 @@ const fullTitle =
   </head>
   <body
     class="min-h-screen bg-background text-foreground antialiased scrollbar-thin overflow-x-hidden"
-    data-shader={shader ?? (canonicalPath === "/" ? "full" : "off")}
+    data-shader={canonicalPath === HOME_PATH ? "full" : "off"}
   >
     <!-- Skip Link for Accessibility -->
     <a href="#main-content" class="skip-link"> Skip to main content </a>
 
     <!-- Live Region for Screen Reader Announcements -->
     <div
-      id="live-announcer"
-      class="live-region"
+      id={LIVE_ANNOUNCER_ID}
+      class="sr-only"
       aria-live="polite"
       aria-atomic="true"
     ></div>
 
     <div class="relative isolate flex min-h-screen flex-col">
       <ShaderBackground />
+      <Header client:load currentPath={Astro.url.pathname} />
       <slot />
+      <Footer />
     </div>
 
     <!-- Keyboard Shortcuts Help Modal -->
@@ -229,135 +231,9 @@ const fullTitle =
 
     <!-- Global Keyboard Shortcuts Handler -->
     <script>
-      import { announce } from "../lib/announce";
-      import { NAV_ITEMS } from "../lib/navigation";
-      import { HOME_PATH } from "../lib/routes";
+      import { installKeyboardNavigation } from "../components/layout/keyboardNavigation";
 
-      // Keyboard navigation state
-      let isKeyboardUser = false;
-
-      // Detect keyboard vs mouse navigation
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Tab") {
-          isKeyboardUser = true;
-          document.body.classList.add("keyboard-navigation");
-        }
-      });
-
-      document.addEventListener("mousedown", () => {
-        isKeyboardUser = false;
-        document.body.classList.remove("keyboard-navigation");
-      });
-
-      // Global keyboard shortcuts
-      document.addEventListener("keydown", (e) => {
-        const target = e.target as HTMLElement;
-        const isInputField =
-          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-          target.isContentEditable;
-
-        // Don't trigger shortcuts when typing in inputs
-        if (isInputField && e.key !== "Escape") {
-          return;
-        }
-
-        // "/" - Focus search
-        if (e.key === "/" && !e.metaKey && !e.ctrlKey) {
-          e.preventDefault();
-          const searchInput = document.querySelector<HTMLInputElement>(
-            "[data-search-input]"
-          );
-          const searchTrigger = document.querySelector<HTMLButtonElement>(
-            "[data-search-trigger]"
-          );
-
-          if (searchInput) {
-            searchInput.focus();
-          } else if (searchTrigger) {
-            searchTrigger.click();
-          }
-          announce("Search focused");
-        }
-
-        // "g" then a route key - vim-style navigation
-        if (e.key === "g" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          const destinationByKey = new Map<string, string>([
-            ["h", HOME_PATH],
-            ...NAV_ITEMS.map(
-              (item) => [item.shortcut, item.href] as [string, string]
-            ),
-          ]);
-
-          const handleSecondKey = (secondEvent: KeyboardEvent) => {
-            document.removeEventListener("keydown", handleSecondKey);
-            clearTimeout(timeout);
-
-            const destination = destinationByKey.get(secondEvent.key);
-            if (destination) {
-              secondEvent.preventDefault();
-              window.location.href = destination;
-            }
-          };
-
-          const timeout = setTimeout(() => {
-            document.removeEventListener("keydown", handleSecondKey);
-          }, 1000);
-
-          document.addEventListener("keydown", handleSecondKey);
-        }
-
-        // Escape - Close modals, blur inputs
-        if (e.key === "Escape") {
-          const activeElement = document.activeElement as HTMLElement;
-          const nativeOverlayHandlesEscape = activeElement?.closest(
-            "[popover], dialog[open]"
-          );
-          if (!nativeOverlayHandlesEscape && activeElement?.blur) {
-            activeElement.blur();
-          }
-        }
-
-        // j/k navigation for lists (search results and artifact links)
-        if (
-          (e.key === "j" || e.key === "k") &&
-          !e.metaKey &&
-          !e.ctrlKey &&
-          !e.altKey
-        ) {
-          const focusableItems = [
-            ...document.querySelectorAll<HTMLElement>(
-              '[role="option"], [data-artifact-link]'
-            ),
-          ].filter((element) => element.offsetParent !== null);
-
-          if (focusableItems.length > 0) {
-            const currentIndex = focusableItems.indexOf(
-              document.activeElement as HTMLElement
-            );
-
-            let nextIndex: number;
-            if (e.key === "j") {
-              nextIndex =
-                currentIndex < focusableItems.length - 1 ? currentIndex + 1 : 0;
-            } else {
-              nextIndex =
-                currentIndex > 0 ? currentIndex - 1 : focusableItems.length - 1;
-            }
-
-            focusableItems[nextIndex]?.focus();
-            e.preventDefault();
-          }
-        }
-      });
-
-      // Focus management for SPA-like navigation
-      document.addEventListener("astro:page-load", () => {
-        // Focus main content after navigation
-        const mainContent = document.querySelector<HTMLElement>("#main-content");
-        if (mainContent && isKeyboardUser) {
-          mainContent.focus();
-        }
-      });
+      installKeyboardNavigation();
     </script>
 
     <!-- Keyboard navigation styles -->

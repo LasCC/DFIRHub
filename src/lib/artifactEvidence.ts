@@ -1,10 +1,6 @@
-import type { KapeTarget, KapeTargetEntry } from "./kapefiles";
-import {
-  findCollectionsContaining,
-  getIndividualTargets,
-  getResolvedEntries,
-  resolveCompoundReferences,
-} from "./kapefiles";
+import type { KapeTarget } from "./kapefiles";
+import { getResolvedEntries } from "./kapefiles";
+import { hivesForTarget, SYSTEM_HIVE_TARGET } from "./registryHives";
 
 const LEGACY_PATH_PATTERN = /windows\.old|documents and settings/iu;
 const TRANSACTION_LOG_PATTERN = /\.log\d?\*?$/iu;
@@ -15,13 +11,7 @@ const TRAILING_SEPARATOR_PATTERN = /[\\/]+$/u;
 const TRAILING_WILDCARD_SEGMENT_PATTERN = /(?:\\\*)+$/u;
 const MAX_LOCATION_LENGTH = 60;
 const LOG_ENTRY_NAME_PATTERN = /\blogs?\b/iu;
-const REGISTRY_HIVE_FILES = new Set([
-  "SAM",
-  "SECURITY",
-  "SOFTWARE",
-  "SYSTEM",
-  "DEFAULT",
-]);
+const REGISTRY_HIVE_FILES = new Set(hivesForTarget(SYSTEM_HIVE_TARGET));
 
 const PATH_SHORTCUTS: [RegExp, string][] = [
   [/^C:\\Users\\%user%\\AppData\\Roaming/iu, "%AppData%"],
@@ -31,12 +21,6 @@ const PATH_SHORTCUTS: [RegExp, string][] = [
   [/^C:\\Program Files\*/iu, "C:\\Program Files"],
   [/^C:\\Windows/iu, "%SystemRoot%"],
 ];
-
-function isCollectableEntry(entry: KapeTargetEntry): boolean {
-  return !(
-    entry.path.endsWith(".tkape") || LEGACY_PATH_PATTERN.test(entry.path)
-  );
-}
 
 function toReadableFileName(mask: string | undefined): string | null {
   if (
@@ -69,7 +53,7 @@ function limitPathDepth(path: string): string {
   return segments.join("\\");
 }
 
-export function shortenWindowsPath(path: string): string {
+function shortenWindowsPath(path: string): string {
   const trimmed = path
     .replace(TRAILING_SEPARATOR_PATTERN, "")
     .replace(TRAILING_WILDCARD_SEGMENT_PATTERN, "");
@@ -106,7 +90,9 @@ export interface ArtifactEvidence {
 }
 
 export function getArtifactEvidence(target: KapeTarget): ArtifactEvidence {
-  const entries = getResolvedEntries(target).filter(isCollectableEntry);
+  const entries = getResolvedEntries(target).filter(
+    (entry) => !LEGACY_PATH_PATTERN.test(entry.path)
+  );
   const fileNames = entries.flatMap((entry) => {
     const fileName = toReadableFileName(entry.fileMask);
     return fileName ? [fileName] : [];
@@ -120,60 +106,4 @@ export function getArtifactEvidence(target: KapeTarget): ArtifactEvidence {
       LOG_ENTRY_NAME_PATTERN.test(entry.name)
     ),
   };
-}
-
-const RELATED_ARTIFACT_LIMIT = 8;
-const SAME_CATEGORY_BONUS = 0.05;
-const MAX_FOCUSED_COLLECTION_SIZE = 100;
-
-function scoreSharedCollections(
-  ownCollectionSizes: Map<string, number>,
-  candidate: KapeTarget
-): number {
-  let score = 0;
-  for (const collection of findCollectionsContaining(candidate.slug)) {
-    const size = ownCollectionSizes.get(collection.slug);
-    if (size) {
-      score += 1 / size;
-    }
-  }
-  return score;
-}
-
-export function findRelatedArtifacts(target: KapeTarget): KapeTarget[] {
-  if (target.isCompound) {
-    return [];
-  }
-  const ownCollectionSizes = new Map(
-    findCollectionsContaining(target.slug)
-      .map((collection) => ({
-        size: resolveCompoundReferences(collection).length,
-        slug: collection.slug,
-      }))
-      .filter(({ size }) => size > 1 && size <= MAX_FOCUSED_COLLECTION_SIZE)
-      .map(({ slug, size }) => [slug, size])
-  );
-  if (ownCollectionSizes.size === 0) {
-    return [];
-  }
-
-  return getIndividualTargets()
-    .filter((candidate) => candidate.slug !== target.slug)
-    .map((candidate) => ({
-      candidate,
-      sharedScore: scoreSharedCollections(ownCollectionSizes, candidate),
-      sameCategory: candidate.category === target.category,
-    }))
-    .filter(({ sharedScore }) => sharedScore > 0)
-    .map(({ candidate, sharedScore, sameCategory }) => ({
-      candidate,
-      score: sharedScore + (sameCategory ? SAME_CATEGORY_BONUS : 0),
-    }))
-    .toSorted(
-      (left, right) =>
-        right.score - left.score ||
-        left.candidate.name.localeCompare(right.candidate.name)
-    )
-    .slice(0, RELATED_ARTIFACT_LIMIT)
-    .map(({ candidate }) => candidate);
 }

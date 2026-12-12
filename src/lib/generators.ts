@@ -1,5 +1,6 @@
-import type { EntryGroup, KapeTargetEntry } from "./kapeEntries";
-import { isPerUserEntry, stripTrailingBackslashes } from "./kapeEntries";
+import { quotePowerShell } from "./commandText";
+import type { EntryGroup } from "./kapeEntries";
+import { stripTrailingBackslashes, USER_PROFILE_VARIABLE } from "./kapeEntries";
 import { isLockedOnLiveSystem } from "./lockedFiles";
 
 export interface ScriptTarget extends EntryGroup {
@@ -20,16 +21,13 @@ interface NormalizedEntry {
   path: string;
   fileMask?: string;
   recursive: boolean;
-  hasUserVar: boolean;
-  relativeFromUserRoot?: string;
 }
 
-const NON_ALPHANUMERIC_RUN = /[^a-zA-Z0-9]+/g;
-const LEADING_UNDERSCORE = /^_+|_+$/g;
-const DRIVE_LETTER = /^([A-Za-z]):(.*)/;
-const USERS_PREFIX_CI = /^[A-Za-z]:\\users\\%user%\\?/i;
-const REGEX_MASK_PREFIX = /^regex:\*?/i;
-const BATCH_UNSAFE_CHARACTERS = /[&|<>^%!"()]/g;
+const NON_ALPHANUMERIC_RUN = /[^a-zA-Z0-9]+/gu;
+const LEADING_UNDERSCORE = /^_+|_+$/gu;
+const DRIVE_LETTER = /^(?<drive>[A-Za-z]):(?<rest>.*)/u;
+const REGEX_MASK_PREFIX = /^regex:\*?/iu;
+const BATCH_UNSAFE_CHARACTERS = /[&|<>^%!"()]/gu;
 const MAX_LISTED_LOCKED_ENTRIES = 12;
 const REGEX_MASK_MARKER = "regex:";
 
@@ -42,8 +40,8 @@ const RESERVED_PROFILE_FOLDERS = [
 
 function sanitizeFolderName(name: string): string {
   return name
-    .replace(NON_ALPHANUMERIC_RUN, "_")
-    .replace(LEADING_UNDERSCORE, "");
+    .replaceAll(NON_ALPHANUMERIC_RUN, "_")
+    .replaceAll(LEADING_UNDERSCORE, "");
 }
 
 function applySourceDrive(pathStr: string, source: string): string {
@@ -68,38 +66,31 @@ function regexPattern(fileMask: string): string {
   return fileMask.slice(REGEX_MASK_MARKER.length);
 }
 
-function normalizeEntry(
-  entry: KapeTargetEntry,
-  source: string
-): NormalizedEntry {
-  const hasUserVar = isPerUserEntry(entry);
-  const safeName = sanitizeFolderName(entry.name);
-
-  let relativeFromUserRoot: string | undefined;
-  if (hasUserVar) {
-    const match = entry.path.match(USERS_PREFIX_CI);
-    if (match) {
-      relativeFromUserRoot = entry.path.slice(match[0].length);
+function prepareEntries(target: ScriptTarget, source: string) {
+  const profiles = new Map<string, NormalizedEntry[]>();
+  const nonUserEntries: NormalizedEntry[] = [];
+  for (const raw of target.entries) {
+    const [base, relative] = raw.path.split(USER_PROFILE_VARIABLE);
+    const entry = {
+      fileMask: normalizeFileMask(raw.fileMask),
+      name: raw.name,
+      path:
+        relative === undefined
+          ? applySourceDrive(base, source)
+          : stripTrailingBackslashes(relative),
+      recursive: raw.recursive === true,
+      safeName: sanitizeFolderName(raw.name),
+    };
+    if (relative === undefined) {
+      nonUserEntries.push(entry);
     } else {
-      const afterUser = entry.path.split(/%user%\\?/i)[1] ?? "";
-      relativeFromUserRoot = afterUser;
+      const root = stripTrailingBackslashes(applySourceDrive(base, ""));
+      const entries = profiles.get(root) ?? [];
+      entries.push(entry);
+      profiles.set(root, entries);
     }
-    relativeFromUserRoot = stripTrailingBackslashes(relativeFromUserRoot);
   }
-
-  return {
-    fileMask: normalizeFileMask(entry.fileMask),
-    hasUserVar,
-    name: entry.name,
-    path: applySourceDrive(entry.path, source),
-    recursive: entry.recursive === true,
-    relativeFromUserRoot,
-    safeName,
-  };
-}
-
-function quotePowerShellSingle(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
+  return { profiles, nonUserEntries };
 }
 
 function quoteBashSingle(value: string): string {
@@ -107,7 +98,7 @@ function quoteBashSingle(value: string): string {
 }
 
 function stripBatchSpecialCharacters(value: string): string {
-  return value.replace(BATCH_UNSAFE_CHARACTERS, "");
+  return value.replaceAll(BATCH_UNSAFE_CHARACTERS, "");
 }
 
 function lockedEntryWarning(
@@ -141,7 +132,7 @@ function powerShellCollectCall(
 ): string {
   const parts = [
     `Collect-Artifact -SourceDir ${sourceExpression}`,
-    entry.fileMask ? `-FileMask ${quotePowerShellSingle(entry.fileMask)}` : "",
+    entry.fileMask ? `-FileMask ${quotePowerShell(entry.fileMask)}` : "",
     `-FolderName ${folderExpression}`,
     entry.recursive ? "-Recurse" : "",
   ];
@@ -167,8 +158,8 @@ function powerShellCustodyEnd(opts: ScriptOptions): string[] {
   return [
     "",
     "@(",
-    `    ${quotePowerShellSingle(`Case: ${opts.caseId ?? ""}`)}`,
-    `    ${quotePowerShellSingle(`Examiner: ${opts.examiner ?? ""}`)}`,
+    `    ${quotePowerShell(`Case: ${opts.caseId ?? ""}`)}`,
+    `    ${quotePowerShell(`Examiner: ${opts.examiner ?? ""}`)}`,
     '    "Host: $env:COMPUTERNAME"',
     '    "Collected by: $env:USERDOMAIN\\$env:USERNAME"',
     '    "Source: $SourceRoot"',
@@ -190,7 +181,7 @@ export function generatePowerShell(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
-  const entries = target.entries.map((e) => normalizeEntry(e, opts.source));
+  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
   const lines: string[] = [
     "# PowerShell Artifact Collection Script",
     `# Target: ${target.name}`,
@@ -241,8 +232,6 @@ export function generatePowerShell(
   ];
 
   const reservedList = RESERVED_PROFILE_FOLDERS.map((n) => `'${n}'`).join(", ");
-  const userEntries = entries.filter((e) => e.hasUserVar);
-  const nonUserEntries = entries.filter((e) => !e.hasUserVar);
 
   for (const [idx, entry] of nonUserEntries.entries()) {
     lines.push(`# ${idx + 1}. ${entry.name}`);
@@ -250,33 +239,29 @@ export function generatePowerShell(
     lines.push(
       powerShellCollectCall(
         entry,
-        quotePowerShellSingle(src),
-        quotePowerShellSingle(entry.safeName)
+        quotePowerShell(src),
+        quotePowerShell(entry.safeName)
       ),
       ""
     );
   }
 
-  if (userEntries.length > 0) {
+  for (const [root, userEntries] of profiles) {
     lines.push(
       "# Iterate every user profile under the source drive",
-      `Get-ChildItem "$SourceRoot\\Users" -Directory -Force -ErrorAction SilentlyContinue |`
-    );
-    lines.push(
+      `Get-ChildItem "$SourceRoot${root}" -Directory -Force -ErrorAction SilentlyContinue |`,
       `    Where-Object { $_.Name -notin @(${reservedList}) } |`,
-      "    ForEach-Object {"
+      "    ForEach-Object {",
+      "        $UserName = $_.Name"
     );
-    lines.push("        $UserName = $_.Name");
     for (const entry of userEntries) {
-      const rel = entry.relativeFromUserRoot ?? "";
+      const rel = entry.path;
       const folder = `"${entry.safeName}_$UserName"`;
       lines.push(
         `        # ${entry.name}`,
         rel
-          ? `        $UserPath = Join-Path $_.FullName ${quotePowerShellSingle(rel)}`
-          : "        $UserPath = $_.FullName"
-      );
-      lines.push(
+          ? `        $UserPath = Join-Path $_.FullName ${quotePowerShell(rel)}`
+          : "        $UserPath = $_.FullName",
         `        ${powerShellCollectCall(entry, "$UserPath", folder)}`
       );
     }
@@ -302,9 +287,9 @@ function batchRegexCopy(
   sourceExpression: string,
   destinationExpression: string
 ): string {
-  const pattern = regexPattern(entry.fileMask ?? "").replaceAll("'", "''");
+  const pattern = quotePowerShell(regexPattern(entry.fileMask ?? ""));
   const recurse = entry.recursive ? " -Recurse" : "";
-  return `powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path '${destinationExpression}' | Out-Null; Get-ChildItem -Path '${sourceExpression}' -File -Force${recurse} -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '${pattern}' } | Copy-Item -Destination '${destinationExpression}' -Force"`;
+  return `powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path '${destinationExpression}' | Out-Null; Get-ChildItem -Path '${sourceExpression}' -File -Force${recurse} -ErrorAction SilentlyContinue | Where-Object { $_.Name -match ${pattern} } | Copy-Item -Destination '${destinationExpression}' -Force"`;
 }
 
 function batchCopy(
@@ -351,9 +336,7 @@ export function generateBatch(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
-  const entries = target.entries.map((e) => normalizeEntry(e, opts.source));
-  const userEntries = entries.filter((e) => e.hasUserVar);
-  const nonUserEntries = entries.filter((e) => !e.hasUserVar);
+  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
 
   const lines: string[] = [
     "@echo off",
@@ -381,61 +364,62 @@ export function generateBatch(
       // robocopy and `if exist` don't expand wildcards in mid-path segments
       // (e.g. "Program Files*"). Shell out to PowerShell to enumerate the
       // matching directories first, then robocopy each result.
-      const psLiteral = src.replaceAll("'", "''");
+      const psLiteral = quotePowerShell(src);
       lines.push(
-        `for /F "usebackq delims=" %%D in (\`powershell -NoProfile -Command "Get-Item -Path '${psLiteral}' -Force -ErrorAction SilentlyContinue | Where-Object PSIsContainer | ForEach-Object FullName"\`) do (`,
-        `    ${batchCopy(entry, "%%D", destination)}`
+        `for /F "usebackq delims=" %%D in (\`powershell -NoProfile -Command "Get-Item -Path ${psLiteral} -Force -ErrorAction SilentlyContinue | Where-Object PSIsContainer | ForEach-Object FullName"\`) do (`,
+        `    ${batchCopy(entry, "%%D", destination)}`,
+        ")"
       );
-      lines.push(")");
     } else {
       lines.push(
         `if exist "${src}\\" (`,
-        `    ${batchCopy(entry, src, destination)}`
+        `    ${batchCopy(entry, src, destination)}`,
+        ")"
       );
-      lines.push(")");
     }
     lines.push("");
   }
 
-  if (userEntries.length > 0) {
+  for (const [root, userEntries] of profiles) {
     lines.push(
       "REM Iterate every user profile under the source drive",
-      `for /D %%U in ("%SRC%\\Users\\*") do (`
+      `for /D %%U in ("%SRC%${root}\\*") do (`,
+      `    set "SKIP=0"`
     );
-    lines.push(`    set "SKIP=0"`);
     for (const reserved of RESERVED_PROFILE_FOLDERS) {
       lines.push(`    if /I "%%~nxU"=="${reserved}" set "SKIP=1"`);
     }
     lines.push(`    if "!SKIP!"=="0" (`);
     for (const entry of userEntries) {
-      const rel = entry.relativeFromUserRoot ?? "";
+      const rel = entry.path;
       const relSuffix = rel ? `\\${rel}` : "";
       const srcExpr = `%%U${relSuffix}`;
       const destination = `%DEST%\\${entry.safeName}_%%~nxU`;
       lines.push(
         `        REM ${entry.name}`,
-        `        if exist "${srcExpr}\\" (`
-      );
-      lines.push(
+        `        if exist "${srcExpr}\\" (`,
         `            ${batchCopy(entry, srcExpr, destination)}`,
         `        )`
       );
     }
-    lines.push(`    )`, `)`);
-    lines.push("");
+    lines.push(`    )`, `)`, "");
   }
 
-  lines.push(...batchCustodyEnd(opts), "echo Collection complete!");
-  lines.push("endlocal", "pause");
+  lines.push(
+    ...batchCustodyEnd(opts),
+    "echo Collection complete!",
+    "endlocal",
+    "pause"
+  );
 
   return lines.join("\r\n");
 }
 
 function toWslPath(windowsPath: string): string {
-  const match = windowsPath.match(DRIVE_LETTER);
+  const match = windowsPath.match(DRIVE_LETTER)?.groups;
   if (match) {
-    const drive = match[1].toLowerCase();
-    const rest = match[2].replaceAll("\\", "/");
+    const drive = match.drive.toLowerCase();
+    const rest = match.rest.replaceAll("\\", "/");
     return `/mnt/${drive}${rest}`;
   }
   return windowsPath.replaceAll("\\", "/");
@@ -481,13 +465,8 @@ function wslCustodyEnd(opts: ScriptOptions): string[] {
   ];
 }
 
-export function generateWsl(
-  target: ScriptTarget,
-  opts: ScriptOptions
-): string {
-  const entries = target.entries.map((e) => normalizeEntry(e, opts.source));
-  const userEntries = entries.filter((e) => e.hasUserVar);
-  const nonUserEntries = entries.filter((e) => !e.hasUserVar);
+export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
+  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
 
   const wslSourceRoot = toWslPath(opts.source);
   const wslDest = toWslPath(opts.destination);
@@ -511,20 +490,20 @@ export function generateWsl(
     "copy_artifact() {",
     "    local src_pattern=$1",
     "    local dest_name=$2",
-    "    local mask=${3:-}",
-    "    local recurse=${4:-0}",
+    `    local mask=\${3:-}`,
+    `    local recurse=\${4:-0}`,
     "    local depth=()",
     '    [ "$recurse" = "1" ] || depth=(-maxdepth 1)',
     "    # Expand wildcards (e.g. 'Program Files*'). compgen -G handles",
     "    # patterns containing spaces without word-splitting issues.",
     "    local matches",
     '    mapfile -t matches < <(compgen -G "$src_pattern" 2>/dev/null)',
-    '    if [ "${#matches[@]}" -eq 0 ]; then',
+    `    if [ "\${#matches[@]}" -eq 0 ]; then`,
     "        MISSED=$((MISSED + 1))",
     "        return",
     "    fi",
     '    mkdir -p "$DEST/$dest_name"',
-    '    for src in "${matches[@]}"; do',
+    `    for src in "\${matches[@]}"; do`,
     '        [ -d "$src" ] || continue',
     `        if [[ "$mask" == ${REGEX_MASK_MARKER}* ]]; then`,
     `            (cd "$src" && find . \${depth[@]+"\${depth[@]}"} -type f -regextype posix-extended -regex ".*/\${mask#${REGEX_MASK_MARKER}}" -exec cp -p --parents {} "$DEST/$dest_name/" \\;) 2>/dev/null`,
@@ -545,19 +524,18 @@ export function generateWsl(
     );
   }
 
-  if (userEntries.length > 0) {
-    lines.push("", "# Iterate every user profile under the source drive");
+  for (const [root, userEntries] of profiles) {
     lines.push(
-      'for user_dir in "$SRC"/Users/*/; do',
-      '    user_name=$(basename "$user_dir")'
-    );
-    lines.push(
+      "",
+      "# Iterate every user profile under the source drive",
+      `for user_dir in "$SRC"${root.replaceAll("\\", "/").replaceAll(/[^\w./-]/gu, "\\$&")}/*/; do`,
+      '    user_name=$(basename "$user_dir")',
       '    case "$user_name" in',
-      `        ${RESERVED_PROFILE_FOLDERS.map((n) => `"${n}"`).join("|")}) continue ;;`
+      `        ${RESERVED_PROFILE_FOLDERS.map((n) => `"${n}"`).join("|")}) continue ;;`,
+      "    esac"
     );
-    lines.push("    esac");
     for (const entry of userEntries) {
-      const rel = (entry.relativeFromUserRoot ?? "").replaceAll("\\", "/");
+      const rel = entry.path.replaceAll("\\", "/");
       const srcExpr = rel
         ? `"\${user_dir}"${quoteBashSingle(rel)}`
         : `"$user_dir"`;
@@ -570,8 +548,9 @@ export function generateWsl(
     lines.push("done");
   }
 
-  lines.push(...wslCustodyEnd(opts), "");
   lines.push(
+    ...wslCustodyEnd(opts),
+    "",
     'echo -e "\\033[32mCollection complete. Copied: $COPIED  Missed: $MISSED\\033[0m"'
   );
 

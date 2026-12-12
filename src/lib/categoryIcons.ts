@@ -33,7 +33,7 @@ import type { ComponentType } from "react";
 
 export type CategoryIcon = ComponentType<{ className?: string }>;
 
-export const categoryIcons: Record<string, CategoryIcon> = {
+const categoryIcons: Record<string, CategoryIcon> = {
   all: LayoutGrid,
   antivirus: ShieldCheck,
   apps: Box,
@@ -43,9 +43,6 @@ export const categoryIcons: Record<string, CategoryIcon> = {
   logs: FileText,
   p2p: ArrowLeftRight,
   windows: Monitor,
-};
-
-export const registryCategoryIcons: Record<string, CategoryIcon> = {
   autoruns: Repeat,
   "cloud-storage": Cloud,
   devices: Usb,
@@ -64,9 +61,6 @@ export const registryCategoryIcons: Record<string, CategoryIcon> = {
   "user-activity": MousePointerClick,
   "volume-shadow-copies": Copy,
   "web-browsers": Globe,
-};
-
-export const eventLogCategoryIcons: Record<string, CategoryIcon> = {
   application: AppWindow,
   "defender-and-policy": ShieldCheck,
   powershell: SquareTerminal,
@@ -81,12 +75,4 @@ export const eventLogCategoryIcons: Record<string, CategoryIcon> = {
 export const getCategoryIcon = (
   category: string,
   fallback: CategoryIcon = LayoutGrid
-): CategoryIcon => {
-  const id = category.toLowerCase();
-  return (
-    categoryIcons[id] ??
-    registryCategoryIcons[id] ??
-    eventLogCategoryIcons[id] ??
-    fallback
-  );
-};
+): CategoryIcon => categoryIcons[category.toLowerCase()] ?? fallback;

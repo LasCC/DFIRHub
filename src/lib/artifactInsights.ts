@@ -3,7 +3,7 @@ import type { KapeTarget } from "./kapefiles";
 import { loadAllModules } from "./kapeModules";
 import type { KapeModule } from "./kapeModules";
 
-export interface ArtifactInsight {
+interface ArtifactInsight {
   proves: string;
   tip?: string;
   parserModules: string[];
@@ -258,6 +258,7 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
   },
 };
 
+let modulesByName: Map<string, KapeModule> | undefined;
 let validatedInsights: Map<string, ArtifactInsight> | null = null;
 
 function validateInsightReferences(
@@ -296,11 +297,12 @@ export function getArtifactInsight(slug: string): ArtifactInsight | undefined {
 }
 
 export function getParserModules(insight: ArtifactInsight): KapeModule[] {
-  const modulesByName = new Map(
+  modulesByName ??= new Map(
     loadAllModules().map((module) => [module.name, module])
   );
+  const modules = modulesByName;
   return insight.parserModules.flatMap((name) => {
-    const found = modulesByName.get(name);
+    const found = modules.get(name);
     return found ? [found] : [];
   });
 }

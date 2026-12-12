@@ -1,33 +1,20 @@
 ---
-import {
-  ChevronRight,
-  FileSearch,
-  Hammer,
-  KeyRound,
-  Layers,
-  ScrollText,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { highlightCodeToHtml } from "../../lib/highlight";
-import { ConverterIcon } from "../ui/ConverterIcon";
+import type { HomepageData } from "../../lib/homepage";
+import {
+  ARTIFACTS_PATH,
+  BUILDER_PATH,
+  COLLECTIONS_PATH,
+  CONVERTER_PATH,
+  EVENTLOG_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
+} from "../../lib/routes";
+import { NAV_ICONS } from "../layout/navigationIcons";
 import Panel from "../ui/Panel.astro";
 
-import type {
-  CategoryBar,
-  CollectionPreview,
-  ReferencePreview,
-  SigmaPreview,
-} from "../../lib/homepage";
-
-interface Props {
-  totalTargets: number;
-  categoryBars: CategoryBar[];
-  collection: CollectionPreview;
-  builderLines: string[];
-  sigma: SigmaPreview;
-  registry: ReferencePreview;
-  eventLog: ReferencePreview;
-}
+type Props = Omit<HomepageData, "popular" | "consolePreviews" | "questions">;
 
 const {
   totalTargets,
@@ -60,10 +47,30 @@ const builderScriptHtml = await highlightCodeToHtml(
   "powershell"
 );
 const sigmaExcerptHtml = await highlightCodeToHtml(sigma.excerpt, "yaml");
-const referenceCommandHtml = await Promise.all([
-  highlightCodeToHtml(registry.command, "bat"),
-  highlightCodeToHtml(eventLog.command, "powershell"),
-]);
+const referenceSections = await Promise.all(
+  [
+    {
+      icon: NAV_ICONS.registry,
+      href: REGISTRY_INDEX_PATH,
+      label: "Registry",
+      preview: registry,
+      text: `${registry.count} registry artifacts with the key, what each value means, and reg query and PowerShell to read it.`,
+    },
+    {
+      icon: NAV_ICONS.eventlogs,
+      href: EVENTLOG_INDEX_PATH,
+      label: "Event logs",
+      preview: eventLog,
+      text: `${numberFormat.format(eventLog.count)} Windows event IDs with what each field means and the PowerShell to find them.`,
+    },
+  ].map(async (section) => {
+    const { command } = section.preview;
+    const commandHtml = command
+      ? await highlightCodeToHtml(command.code, command.language)
+      : "";
+    return { ...section, commandHtml };
+  })
+);
 
 const iconBoxClass =
   "mb-4 flex h-9 w-9 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground";
@@ -87,9 +94,9 @@ const linkClass =
   <ul class="mt-10 flex flex-col gap-16">
     <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
       <div class="md:col-span-5">
-        <span class={iconBoxClass}><FileSearch aria-hidden="true" className="h-4 w-4" /></span>
+        <span class={iconBoxClass}><NAV_ICONS.artifacts aria-hidden="true" className="h-4 w-4" /></span>
         <h3>
-          <a class={linkClass} href="/artifacts">
+          <a class={linkClass} href={ARTIFACTS_PATH}>
             Artifacts
             <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           </a>
@@ -110,7 +117,7 @@ const linkClass =
               <li style={`--reveal-index: ${index}; --reveal-step: 80ms`}>
                 <a
                   class="group relative z-10 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3"
-                  href={`/category/${bar.slug}`}
+                  href={bar.href}
                 >
                   <span class="reveal-item text-muted-foreground transition-colors group-hover:text-foreground">
                     {bar.name}
@@ -132,12 +139,7 @@ const linkClass =
       </div>
     </li>
 
-    {[
-      { icon: KeyRound, href: "/registry", label: "Registry", preview: registry,
-        text: `${registry.count} registry artifacts with the key, what each value means, and reg query and PowerShell to read it.` },
-      { icon: ScrollText, href: "/eventlogs", label: "Event logs", preview: eventLog,
-        text: `${numberFormat.format(eventLog.count)} Windows event IDs with what each field means and the PowerShell to find them.` },
-    ].map((section, index) => (
+    {referenceSections.map((section) => (
       <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
         <div class="md:col-span-5">
           <span class={iconBoxClass}><section.icon aria-hidden="true" className="h-4 w-4" /></span>
@@ -158,7 +160,7 @@ const linkClass =
             </p>
             <div
               class={`${codeStripClass} [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]`}
-              set:html={referenceCommandHtml[index]}
+              set:html={section.commandHtml}
             />
           </Panel>
         </div>
@@ -167,9 +169,9 @@ const linkClass =
 
     <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
       <div class="md:col-span-5">
-        <span class={iconBoxClass}><Layers aria-hidden="true" className="h-4 w-4" /></span>
+        <span class={iconBoxClass}><NAV_ICONS.collections aria-hidden="true" className="h-4 w-4" /></span>
         <h3>
-          <a class={linkClass} href="/collections">
+          <a class={linkClass} href={COLLECTIONS_PATH}>
             Collections
             <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           </a>
@@ -194,9 +196,9 @@ const linkClass =
 
     <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
       <div class="md:col-span-5">
-        <span class={iconBoxClass}><Hammer aria-hidden="true" className="h-4 w-4" /></span>
+        <span class={iconBoxClass}><NAV_ICONS.builder aria-hidden="true" className="h-4 w-4" /></span>
         <h3>
-          <a class={linkClass} href="/builder">
+          <a class={linkClass} href={BUILDER_PATH}>
             KAPE Command Builder
             <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           </a>
@@ -217,9 +219,9 @@ const linkClass =
 
     <li class="relative grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-10">
       <div class="md:col-span-5">
-        <span class={iconBoxClass}><ConverterIcon className="h-3.5 w-3.5" /></span>
+        <span class={iconBoxClass}><NAV_ICONS.converter className="h-3.5 w-3.5" /></span>
         <h3>
-          <a class={linkClass} href="/converter">
+          <a class={linkClass} href={CONVERTER_PATH}>
             Sigma Converter
             <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
           </a>

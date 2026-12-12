@@ -13,21 +13,16 @@ import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import {
   trackConverterBackendChanged,
-  trackConverterConvert,
   trackConverterInputRejected,
   trackConverterShareLink,
   trackSigmaRuleImported,
 } from "@/lib/analytics";
-import { getBackend, toAvailableBackendId } from "@/lib/sigma/backends";
+import { getBackend } from "@/lib/sigma/backends";
 import { readCorrelations } from "@/lib/sigma/correlation";
 import { detectRuleInput } from "@/lib/sigma/input-kind";
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
-import { locateRuleChecks, toEditorDiagnostics } from "@/lib/sigma/rule-checks";
-import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
-import { SigmaConverter } from "@/lib/sigma/sigma-converter";
+import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
-import type { ConversionResult, RuleCheck } from "@/lib/sigma/types";
-import type { PipelineInfo } from "@/lib/sigma/worker/workerApi";
 
 import { Panel } from "../ui/Panel";
 import { AdvancedOptions } from "./AdvancedOptions";
@@ -48,62 +43,12 @@ const SigmaEditor = lazy(() =>
 import type { LineRevealRequest } from "./SigmaEditor";
 import { SigmaSearchDialog } from "./SigmaSearchDialog";
 import { TargetSelector } from "./TargetSelector";
+import { useConversion } from "./useConversion";
+import { useConverterSettings } from "./useConverterSettings";
+import { useRuleChecks } from "./useRuleChecks";
+import { useSigmaEngine } from "./useSigmaEngine";
 
-const STORAGE_KEY = "dfirhub-converter-settings";
-const RULE_CHECK_DEBOUNCE_MS = 600;
 const INPUT_REJECTED_TRACK_DELAY_MS = 1500;
-
-interface ConverterSettings {
-  selectedBackend: string;
-  selectedPipeline: string;
-  customPipelineYaml: string;
-  multiMode: boolean;
-  selectedMulti: string[];
-  autoConvert: boolean;
-  filterYml: string;
-  correlationMethod: string;
-  backendOptions: Record<string, string>;
-}
-
-const DEFAULT_SETTINGS: ConverterSettings = {
-  autoConvert: true,
-  backendOptions: {},
-  correlationMethod: "",
-  customPipelineYaml: "",
-  filterYml: "",
-  multiMode: false,
-  selectedBackend: "splunk",
-  selectedMulti: ["splunk", "kusto"],
-  selectedPipeline: "windows-audit",
-};
-
-function loadSettings(): ConverterSettings {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      const settings: ConverterSettings = {
-        ...DEFAULT_SETTINGS,
-        ...JSON.parse(stored),
-      };
-      return {
-        ...settings,
-        selectedBackend: toAvailableBackendId(settings.selectedBackend),
-        selectedMulti: settings.selectedMulti.filter((id) => getBackend(id)),
-      };
-    }
-  } catch {
-    // Ignore parse errors
-  }
-  return DEFAULT_SETTINGS;
-}
-
-function saveSettings(settings: ConverterSettings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // Ignore storage errors
-  }
-}
 
 // Names what the user pasted instead of a Sigma rule, for analytics.
 function rejectedInputName(input: RuleInputKind): string | null {
@@ -119,169 +64,63 @@ function rejectedInputName(input: RuleInputKind): string | null {
   return input.kind === "unknown" ? "unknown" : null;
 }
 
-export function ConverterLayout() {
-  const converterRef = useRef<SigmaConverter | null>(null);
-  const mountedRef = useRef(true);
-  const [initial] = useState(() => loadSettings());
+export const ConverterLayout = () => {
+  const { rule, setRule, settings, updateSettings, shareUrl } =
+    useConverterSettings();
+  const {
+    selectedBackend,
+    selectedPipeline,
+    customPipelineYaml,
+    selectedMulti,
+    multiMode,
+    autoConvert,
+    backendOptions,
+    correlationMethod,
+    filterYml,
+  } = settings;
+  const { converter, pipelines, progress, error, retry } = useSigmaEngine();
+  const isReady = Boolean(converter);
 
-  const [rule, setRule] = useState(sigmaExamples[0].yaml);
-  const [selectedBackend, setSelectedBackend] = useState(
-    initial.selectedBackend
-  );
-  const [result, setResult] = useState<ConversionResult | null>(null);
-  const [multiResults, setMultiResults] = useState<
-    Map<string, ConversionResult>
-  >(new Map());
-  const [isConverting, setIsConverting] = useState(false);
-  const [isReady, setIsReady] = useState(false);
-  const [multiMode, setMultiMode] = useState(initial.multiMode);
-  const [selectedMulti, setSelectedMulti] = useState<string[]>(
-    initial.selectedMulti
-  );
   const [showExport, setShowExport] = useState(false);
   const [showSigmaSearch, setShowSigmaSearch] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-  const [initError, setInitError] = useState<string | null>(null);
-  const [autoConvert, setAutoConvert] = useState(initial.autoConvert);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [shareCopied, triggerShareCopied] = useCopyFeedback();
   const isMac = useIsMac();
   // A manual convert often gives the same query (auto-convert already ran),
   // so confirm it ran; else the button looks dead and users click it again.
   const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [filterYml, setFilterYml] = useState(initial.filterYml);
-  const [correlationMethod, setCorrelationMethod] = useState(
-    initial.correlationMethod
-  );
-  const [backendOptions, setBackendOptions] = useState<Record<string, string>>(
-    initial.backendOptions
-  );
-
-  const [ruleChecks, setRuleChecks] = useState<RuleCheck[] | null>(null);
-  const [checkedRule, setCheckedRule] = useState("");
-  const [isCheckingRule, setIsCheckingRule] = useState(false);
   const [lineToReveal, setLineToReveal] = useState<LineRevealRequest | null>(
     null
   );
-
-  const ruleInput = useMemo(() => detectRuleInput(rule), [rule]);
-  const isSigmaInput = ruleInput.kind === "sigma";
-  const correlationTypes = useMemo(
-    () => (isSigmaInput ? (readCorrelations(rule)?.types ?? []) : []),
-    [isSigmaInput, rule]
-  );
   const outputRef = useRef<HTMLDivElement>(null);
 
-  // Pipeline state
-  const [selectedPipeline, setSelectedPipeline] = useState(
-    initial.selectedPipeline
+  const parsed = useMemo(() => parseRule(rule), [rule]);
+  const ruleInput = useMemo(() => detectRuleInput(parsed), [parsed]);
+  const isSigmaInput = ruleInput.kind === "sigma";
+  const correlations = useMemo(
+    () => (isSigmaInput ? readCorrelations(parsed) : null),
+    [isSigmaInput, parsed]
   );
-  const [customPipelineYaml, setCustomPipelineYaml] = useState(
-    initial.customPipelineYaml
+  const { convert, isConverting, results, exportConversions, hasTargets } =
+    useConversion(
+      isSigmaInput ? converter : null,
+      rule,
+      correlations,
+      settings
+    );
+  const { checks, engineDiagnostics, isChecking } = useRuleChecks(
+    converter,
+    isSigmaInput ? parsed : null
   );
-  const [availablePipelines, setAvailablePipelines] = useState<PipelineInfo[]>(
-    []
-  );
-
-  // Persist settings to localStorage
-  useEffect(() => {
-    saveSettings({
-      autoConvert,
-      backendOptions,
-      correlationMethod,
-      customPipelineYaml,
-      filterYml,
-      multiMode,
-      selectedBackend,
-      selectedMulti,
-      selectedPipeline,
-    });
-  }, [
-    selectedBackend,
-    selectedPipeline,
-    customPipelineYaml,
-    multiMode,
-    selectedMulti,
-    autoConvert,
-    filterYml,
-    correlationMethod,
-    backendOptions,
-  ]);
-
-  // Restore state from shared URL hash
-  useEffect(() => {
-    const hash = window.location.hash.slice(1);
-    const params = new URLSearchParams(hash);
-    const encoded = params.get("s");
-    if (encoded) {
-      const state = decodeShareState(encoded);
-      if (state) {
-        setRule(state.rule);
-        setSelectedBackend(toAvailableBackendId(state.backend));
-        if (state.pipeline) {
-          setSelectedPipeline(state.pipeline);
-        }
-        if (state.customPipeline) {
-          setCustomPipelineYaml(state.customPipeline);
-        }
-        // Clean up the URL hash after restoring
-        window.history.replaceState(null, "", window.location.pathname);
-      }
-    }
-  }, []);
-
-  const initializeConverter = useCallback(() => {
-    const converter = new SigmaConverter();
-    converterRef.current = converter;
-    setInitError(null);
-    setLoadingProgress(0);
-    setIsReady(false);
-    converter.onProgress(setLoadingProgress);
-    converter
-      .initialize()
-      .then(async () => {
-        if (!mountedRef.current) {
-          return;
-        }
-        setIsReady(true);
-        const pipelines = await converter.getAvailablePipelines();
-        if (!mountedRef.current) {
-          return;
-        }
-        setAvailablePipelines(pipelines);
-      })
-      .catch((error: unknown) => {
-        if (!mountedRef.current) {
-          return;
-        }
-        setInitError(
-          error instanceof Error ? error.message : "Failed to initialize"
-        );
-      });
-    return converter;
-  }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const converter = initializeConverter();
-    return () => {
-      mountedRef.current = false;
-      converter.destroy();
-    };
-  }, [initializeConverter]);
-
-  const handleRetry = useCallback(() => {
-    const prev = converterRef.current;
-    if (prev) {
-      prev.destroy();
-    }
-    initializeConverter();
-  }, [initializeConverter]);
 
   // Keyboard shortcut: Cmd+Shift+K to open Sigma search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "k") {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "k"
+      ) {
         e.preventDefault();
         setShowSigmaSearch(true);
       }
@@ -289,118 +128,6 @@ export function ConverterLayout() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  const handleConvert = useCallback(async (): Promise<boolean> => {
-    const converter = converterRef.current;
-    if (!(converter?.isReady() && isSigmaInput)) {
-      return false;
-    }
-
-    setIsConverting(true);
-    trackConverterConvert(selectedBackend, multiMode);
-
-    const pipelineNames = selectedPipeline ? [selectedPipeline] : undefined;
-    const pipelineYmls = customPipelineYaml.trim()
-      ? [customPipelineYaml]
-      : undefined;
-
-    const advancedOpts = {
-      backendOptions: Object.keys(backendOptions).length
-        ? backendOptions
-        : undefined,
-      correlationMethod: correlationMethod || undefined,
-      filterYml: filterYml.trim() || undefined,
-    };
-
-    if (multiMode) {
-      const results = await converter.convertMulti(
-        rule,
-        selectedMulti,
-        pipelineNames,
-        pipelineYmls,
-        advancedOpts
-      );
-      if (!mountedRef.current) {
-        return false;
-      }
-      setMultiResults(results);
-    } else {
-      const res = await converter.convert(
-        rule,
-        selectedBackend,
-        pipelineNames,
-        pipelineYmls,
-        advancedOpts
-      );
-      if (!mountedRef.current) {
-        return false;
-      }
-      setResult(res);
-    }
-
-    setIsConverting(false);
-    return true;
-  }, [
-    rule,
-    isSigmaInput,
-    selectedBackend,
-    multiMode,
-    selectedMulti,
-    selectedPipeline,
-    customPipelineYaml,
-    filterYml,
-    correlationMethod,
-    backendOptions,
-  ]);
-
-  // Auto-convert on first load (one-shot: run immediately when Pyodide is ready)
-  const hasAutoConverted = useRef(false);
-  useEffect(() => {
-    if (isReady && !hasAutoConverted.current && isSigmaInput) {
-      hasAutoConverted.current = true;
-      handleConvert();
-    }
-  }, [isReady, isSigmaInput, handleConvert]);
-
-  // Auto-convert with debounce (when toggle is on)
-  useEffect(() => {
-    if (!(autoConvert && isReady)) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      handleConvert();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [autoConvert, isReady, handleConvert]);
-
-  useEffect(() => {
-    const converter = converterRef.current;
-    if (!(isReady && converter)) {
-      return;
-    }
-    if (!isSigmaInput) {
-      setRuleChecks(null);
-      setIsCheckingRule(false);
-      return;
-    }
-    let isStale = false;
-    setIsCheckingRule(true);
-    const timer = setTimeout(async () => {
-      const checks = await converter.validate(rule);
-      if (isStale || !mountedRef.current) {
-        return;
-      }
-      setRuleChecks(checks);
-      setCheckedRule(rule);
-      setIsCheckingRule(false);
-    }, RULE_CHECK_DEBOUNCE_MS);
-    return () => {
-      isStale = true;
-      clearTimeout(timer);
-    };
-  }, [isReady, isSigmaInput, rule]);
 
   // Record pasted queries (KQL, SPL...) so we can see what people expect.
   const rejectedLanguage = rejectedInputName(ruleInput);
@@ -415,16 +142,6 @@ export function ConverterLayout() {
     return () => clearTimeout(timer);
   }, [rejectedLanguage]);
 
-  const locatedRuleChecks = useMemo(
-    () => (ruleChecks ? locateRuleChecks(checkedRule, ruleChecks) : null),
-    [ruleChecks, checkedRule]
-  );
-
-  const engineDiagnostics = useMemo(
-    () => (locatedRuleChecks ? toEditorDiagnostics(locatedRuleChecks) : null),
-    [locatedRuleChecks]
-  );
-
   const handleRevealLine = useCallback((line: number) => {
     setLineToReveal((previous) => ({
       line,
@@ -433,11 +150,10 @@ export function ConverterLayout() {
   }, []);
 
   const handleManualConvert = useCallback(async () => {
-    const converted = await handleConvert();
-    if (converted && mountedRef.current) {
+    if (await convert()) {
       triggerJustConverted();
     }
-  }, [handleConvert, triggerJustConverted]);
+  }, [convert, triggerJustConverted]);
 
   const handleMobileConvert = useCallback(async () => {
     await handleManualConvert();
@@ -450,62 +166,34 @@ export function ConverterLayout() {
     });
   }, [handleManualConvert]);
 
-  const handleLoadFirstExample = useCallback(() => {
-    setRule(sigmaExamples[0].yaml);
-    setResult(null);
-    setMultiResults(new Map());
-    trackSigmaRuleImported("example");
-  }, []);
+  function importRule(yaml: string, source: "example" | "sigmahq") {
+    setRule(yaml);
+    trackSigmaRuleImported(source);
+  }
 
-  const handleReplaceRule = useCallback((repaired: string) => {
-    setRule(repaired);
-    setResult(null);
-    setMultiResults(new Map());
-  }, []);
-
-  const handleShare = useCallback(async () => {
-    const encoded = encodeShareState({
-      backend: selectedBackend,
-      customPipeline: customPipelineYaml || undefined,
-      pipeline: selectedPipeline || undefined,
-      rule,
-    });
-    const url = `${window.location.origin}${window.location.pathname}#s=${encoded}`;
-    await navigator.clipboard.writeText(url);
+  async function handleShare() {
+    await navigator.clipboard.writeText(shareUrl());
     trackConverterShareLink();
     triggerShareCopied();
-  }, [
-    rule,
-    selectedBackend,
-    selectedPipeline,
-    customPipelineYaml,
-    triggerShareCopied,
-  ]);
+  }
 
-  const handleExampleSelect = useCallback((yaml: string) => {
-    setRule(yaml);
-    setResult(null);
-    setMultiResults(new Map());
-    trackSigmaRuleImported("example");
-  }, []);
-
-  const handleExportClose = useCallback(() => {
-    setShowExport(false);
-  }, []);
-
-  const handleSigmaSelect = useCallback((yaml: string) => {
-    setRule(yaml);
-    setShowSigmaSearch(false);
-    setResult(null);
-    setMultiResults(new Map());
-    trackSigmaRuleImported("sigmahq");
-  }, []);
+  const toggleMultiMode = () => updateSettings({ multiMode: !multiMode });
+  const toggleAutoConvert = () => updateSettings({ autoConvert: !autoConvert });
+  const menu = {
+    canExport: exportConversions.size > 0,
+    canShare: rule.trim().length > 0,
+    onExport: () => setShowExport(true),
+    onShare: handleShare,
+    onToggleAdvanced: () => setShowAdvanced((prev) => !prev),
+    shareCopied,
+    showAdvanced,
+  };
 
   const backendConfig = getBackend(selectedBackend);
   const targetName = multiMode
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
-  const canConvert = isReady && !isConverting && isSigmaInput;
+  const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
   const convertLabel = isReady ? "Convert" : "Loading engine…";
   let convertButtonContent = (
     <>
@@ -515,7 +203,7 @@ export function ConverterLayout() {
   );
   if (isConverting) {
     convertButtonContent = <>Converting…</>;
-  } else if (justConverted) {
+  } else if (justConverted && hasTargets && results.size > 0) {
     convertButtonContent = (
       <>
         Converted
@@ -524,55 +212,34 @@ export function ConverterLayout() {
     );
   }
   const convertTitle = isSigmaInput
-    ? `Convert the Sigma rule to ${targetName} (${isMac ? "⌘↵" : "Ctrl+Enter"})`
+    ? hasTargets
+      ? `Convert the Sigma rule to ${targetName} (${isMac ? "⌘↵" : "Ctrl+Enter"})`
+      : "Select at least one target to compare outputs"
     : "Paste a Sigma rule (YAML) to convert it";
-
-  // Gather all successful conversions for export
-  const exportConversions = useMemo(() => {
-    const conversions = new Map<string, string>();
-    if (multiMode) {
-      for (const [key, val] of multiResults) {
-        if (val.success && val.query) {
-          conversions.set(key, val.query);
-        }
-      }
-    } else if (result?.success && result.query) {
-      conversions.set(selectedBackend, result.query);
-    }
-    return conversions;
-  }, [multiMode, multiResults, result, selectedBackend]);
 
   const renderOutput = () => {
     if (ruleInput.kind !== "sigma") {
       return (
         <InputGuide
           input={ruleInput}
-          onLoadExample={handleLoadFirstExample}
-          onReplaceRule={handleReplaceRule}
+          onLoadExample={() => importRule(sigmaExamples[0].yaml, "example")}
+          onReplaceRule={setRule}
           onSearchSigma={() => setShowSigmaSearch(true)}
           targetName={targetName}
         />
       );
     }
     if (!isReady) {
-      return (
-        <EngineStatus
-          error={initError ?? undefined}
-          onRetry={handleRetry}
-          progress={loadingProgress}
-        />
-      );
+      return <EngineStatus error={error} onRetry={retry} progress={progress} />;
     }
     if (multiMode) {
-      return <DiffView isLoading={isConverting} results={multiResults} />;
+      return <DiffView isLoading={isConverting} results={results} />;
     }
     return (
       <OutputPanel
-        backend={backendConfig?.name ?? selectedBackend}
-        error={result?.error}
+        backendId={selectedBackend}
+        result={results.get(selectedBackend)}
         isLoading={isConverting}
-        language={backendConfig?.language ?? "text"}
-        query={result?.query ?? ""}
       />
     );
   };
@@ -591,15 +258,7 @@ export function ConverterLayout() {
             >
               {convertButtonContent}
             </button>
-            <MoreActionsMenu
-              canExport={exportConversions.size > 0}
-              canShare={rule.trim().length > 0}
-              onExport={() => setShowExport(true)}
-              onShare={handleShare}
-              onToggleAdvanced={() => setShowAdvanced((prev) => !prev)}
-              shareCopied={shareCopied}
-              showAdvanced={showAdvanced}
-            />
+            <MoreActionsMenu {...menu} />
           </div>
         }
         headingId="converter-heading"
@@ -626,7 +285,9 @@ export function ConverterLayout() {
                 Search SigmaHQ rules
               </button>
 
-              <RuleImportMenu onExampleSelect={handleExampleSelect} />
+              <RuleImportMenu
+                onExampleSelect={(yaml) => importRule(yaml, "example")}
+              />
 
               <div
                 aria-hidden="true"
@@ -634,11 +295,12 @@ export function ConverterLayout() {
               />
 
               <TargetSelector
-                correlationTypes={correlationTypes}
+                correlationTypes={correlations?.types ?? []}
+                targetName={targetName}
                 multiSelect={multiMode}
-                onMultiSelect={setSelectedMulti}
+                onMultiSelect={(ids) => updateSettings({ selectedMulti: ids })}
                 onSelect={(backend) => {
-                  setSelectedBackend(backend);
+                  updateSettings({ selectedBackend: backend });
                   trackConverterBackendChanged(backend);
                 }}
                 selected={selectedBackend}
@@ -646,10 +308,14 @@ export function ConverterLayout() {
               />
 
               <PipelineSelector
-                availablePipelines={availablePipelines}
+                availablePipelines={pipelines}
                 customPipelineYaml={customPipelineYaml}
-                onCustomPipelineChange={setCustomPipelineYaml}
-                onPipelineChange={setSelectedPipeline}
+                onCustomPipelineChange={(yaml) =>
+                  updateSettings({ customPipelineYaml: yaml })
+                }
+                onPipelineChange={(name) =>
+                  updateSettings({ selectedPipeline: name })
+                }
                 selectedPipeline={selectedPipeline}
               />
 
@@ -663,7 +329,7 @@ export function ConverterLayout() {
                     ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                     : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
                 }`}
-                onClick={() => setMultiMode((prev) => !prev)}
+                onClick={toggleMultiMode}
                 title="Compare outputs from several backends side by side"
                 type="button"
               >
@@ -679,7 +345,7 @@ export function ConverterLayout() {
                     ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
                     : "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.12] hover:text-foreground"
                 }`}
-                onClick={() => setAutoConvert((prev) => !prev)}
+                onClick={toggleAutoConvert}
                 title="Convert automatically after every edit"
                 type="button"
               >
@@ -699,18 +365,13 @@ export function ConverterLayout() {
                 {convertButtonContent}
               </button>
               <MoreActionsMenu
-                autoConvert={autoConvert}
-                canExport={exportConversions.size > 0}
-                canShare={rule.trim().length > 0}
-                multiMode={multiMode}
-                onExport={() => setShowExport(true)}
-                onShare={handleShare}
-                onToggleAdvanced={() => setShowAdvanced((prev) => !prev)}
-                onToggleAutoConvert={() => setAutoConvert((prev) => !prev)}
-                onToggleMultiMode={() => setMultiMode((prev) => !prev)}
-                shareCopied={shareCopied}
-                showAdvanced={showAdvanced}
-                showModeToggles
+                {...menu}
+                modes={{
+                  autoConvert,
+                  multiMode,
+                  toggleAutoConvert,
+                  toggleMultiMode,
+                }}
               />
             </div>
           </>
@@ -723,9 +384,13 @@ export function ConverterLayout() {
               backendOptions={backendOptions}
               correlationMethod={correlationMethod}
               filterYml={filterYml}
-              onBackendOptionsChange={setBackendOptions}
-              onCorrelationMethodChange={setCorrelationMethod}
-              onFilterChange={setFilterYml}
+              onBackendOptionsChange={(options) =>
+                updateSettings({ backendOptions: options })
+              }
+              onCorrelationMethodChange={(method) =>
+                updateSettings({ correlationMethod: method })
+              }
+              onFilterChange={(yaml) => updateSettings({ filterYml: yaml })}
             />
           </div>
         )}
@@ -744,7 +409,7 @@ export function ConverterLayout() {
                 lineToReveal={lineToReveal}
                 onChange={setRule}
                 onConvert={handleManualConvert}
-                value={rule}
+                rule={parsed}
               />
             </Suspense>
           </div>
@@ -754,11 +419,11 @@ export function ConverterLayout() {
         </div>
 
         <ConverterInspector
-          checks={isSigmaInput ? locatedRuleChecks : null}
-          isChecking={isSigmaInput && isCheckingRule}
+          checks={checks}
+          isChecking={isChecking}
           isEngineReady={isReady}
           onRevealLine={handleRevealLine}
-          rule={rule}
+          rule={parsed}
           selectedPipeline={selectedPipeline}
         />
       </Panel>
@@ -767,17 +432,20 @@ export function ConverterLayout() {
       {showExport && (
         <ExportDialog
           conversions={exportConversions}
-          onClose={handleExportClose}
-          rule={rule}
+          onClose={() => setShowExport(false)}
+          rule={parsed}
         />
       )}
 
       {/* Sigma Search Dialog */}
       <SigmaSearchDialog
         onOpenChange={setShowSigmaSearch}
-        onSelect={handleSigmaSelect}
+        onSelect={(yaml) => {
+          importRule(yaml, "sigmahq");
+          setShowSigmaSearch(false);
+        }}
         open={showSigmaSearch}
       />
     </div>
   );
-}
+};

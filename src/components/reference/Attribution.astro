@@ -1,0 +1,44 @@
+---
+interface Props {
+  sources: { href: string; label: string }[];
+  credits?: {
+    author: string;
+    version?: string;
+    contributorsUrl: string;
+    licenseUrl: string;
+  };
+  as?: "footer" | "p";
+}
+
+const { sources, credits, as: Tag = "p" } = Astro.props;
+const externalLinkClass =
+  "focus-ring rounded-sm text-primary transition-colors hover:underline";
+---
+
+<Tag data-pagefind-ignore class="mt-16 border-t border-border pt-4 text-xs text-muted-foreground">
+  <span>Source: </span>
+  {sources.map((source, index) => (
+    <>
+      {index > 0 && ", "}
+      <a href={source.href} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+        {source.label}
+        <span class="sr-only">(opens in new tab)</span>
+      </a>
+    </>
+  ))}
+  {credits && (
+    <>
+      {credits.version !== undefined && ` v${credits.version}`}
+      {` by ${credits.author} and `}
+      <a href={credits.contributorsUrl} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+        contributors
+        <span class="sr-only">(opens in new tab)</span>
+      </a>
+      {", "}
+      <a href={credits.licenseUrl} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+        MIT License
+        <span class="sr-only">(opens in new tab)</span>
+      </a>
+    </>
+  )}
+</Tag>

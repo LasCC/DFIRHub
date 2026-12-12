@@ -1,0 +1,310 @@
+import type { ArtifactEvidence } from "./artifactEvidence";
+import type { EventLogInsight } from "./eventLogInsights";
+import type { EventLogEvent } from "./eventlogs";
+import type { KapeTarget } from "./kapefiles";
+import type { RegistryArtifact } from "./registry";
+import {
+  collapseWhitespace,
+  TRAILING_PUNCTUATION_PATTERN,
+  truncateAtWord,
+} from "./seo";
+import { SITE_NAME } from "./site";
+
+const MAX_DESCRIPTION_LENGTH = 158;
+const MIN_DESCRIPTION_LENGTH = 100;
+const SHORT_DESCRIPTION_EXTENSION = "Free DFIR reference.";
+const MAX_TITLE_LENGTH = 60;
+const TITLE_BRAND_SUFFIX = ` | ${SITE_NAME}`;
+const MIN_CLAUSE_RATIO = 0.6;
+const SENTENCE_BREAK_PATTERN = /(?<=[.!?])\s+/u;
+
+function countCollectablePaths(target: KapeTarget): string {
+  if (target.isCompound) {
+    return `${target.referencedTargets.length} targets`;
+  }
+  const count = target.entries.length;
+  return `${count} ${count === 1 ? "path" : "paths"}`;
+}
+
+function fitsTitleWithBrand(title: string): boolean {
+  return title.length + TITLE_BRAND_SUFFIX.length <= MAX_TITLE_LENGTH;
+}
+
+export function buildArtifactTitle(
+  target: KapeTarget,
+  { mentionsLogs }: ArtifactEvidence
+): string {
+  if (target.isCompound) {
+    const title = `${target.name} KAPE Collection`;
+    return fitsTitleWithBrand(title) ? title : target.name;
+  }
+  const candidates = [
+    ...(mentionsLogs ? [`${target.name} Forensics: Log & File Locations`] : []),
+    `${target.name} Forensics: File Locations`,
+    `${target.name} Forensic Artifacts`,
+    `${target.name} Forensics`,
+  ];
+  return candidates.find(fitsTitleWithBrand) ?? target.name;
+}
+
+function describeCollectionContext(target: KapeTarget, pathCount: string) {
+  return target.isCompound
+    ? `KAPE collection of ${pathCount} for forensic triage.`
+    : `Windows forensic artifact: ${pathCount} and the KAPE command to collect it.`;
+}
+
+const GENERIC_DESCRIPTION_PATTERN = /^(?:a )?target (?:to|that) collects?\b/iu;
+const NON_ALPHANUMERIC_PATTERN = /[^a-z0-9]/gu;
+
+function isNameOnlySummary(summary: string, name: string): boolean {
+  const normalize = (text: string) =>
+    text.toLowerCase().replaceAll(NON_ALPHANUMERIC_PATTERN, "");
+  return normalize(summary) === normalize(name);
+}
+
+function buildMeaningfulSummary(target: KapeTarget): string {
+  const summary = collapseWhitespace(target.description).replace(
+    TRAILING_PUNCTUATION_PATTERN,
+    ""
+  );
+  const isUninformative =
+    !summary ||
+    isNameOnlySummary(summary, target.name) ||
+    GENERIC_DESCRIPTION_PATTERN.test(summary);
+  return isUninformative ? "" : summary;
+}
+
+const MAX_DESCRIBED_FILES = 4;
+const MAX_DESCRIBED_LOCATIONS = 2;
+const KAPE_CLOSING = "With the KAPE command to collect it.";
+
+function buildInsightDescriptionCandidates(
+  target: KapeTarget,
+  keyFiles: string[],
+  locations: string[],
+  proves?: string
+): string[] {
+  if (!proves) {
+    return [];
+  }
+  const provesStartsWithName = proves
+    .toLowerCase()
+    .startsWith(target.name.toLowerCase());
+  const leads = provesStartsWithName
+    ? [proves]
+    : [`${target.name}: ${proves}`, proves];
+  const fileCounts = [3, 2, 1].filter((count) => count <= keyFiles.length);
+  const details = [
+    ...fileCounts.map(
+      (count) => ` Key files: ${keyFiles.slice(0, count).join(", ")}.`
+    ),
+    ...locations.slice(0, 1).map((location) => ` Stored in ${location}.`),
+    "",
+  ];
+  return leads.flatMap((lead) => details.map((detail) => `${lead}${detail}`));
+}
+
+function buildEvidenceDescriptionCandidates(
+  target: KapeTarget,
+  { keyFiles, locations }: ArtifactEvidence,
+  proves?: string
+): string[] {
+  const summary = buildMeaningfulSummary(target);
+  const lead = summary ? `${summary}.` : `${target.name} forensics.`;
+  const candidates: string[] = buildInsightDescriptionCandidates(
+    target,
+    keyFiles,
+    locations,
+    proves
+  );
+
+  for (
+    let fileCount = Math.min(keyFiles.length, MAX_DESCRIBED_FILES);
+    fileCount >= 0;
+    fileCount--
+  ) {
+    for (
+      let locationCount = Math.min(locations.length, MAX_DESCRIBED_LOCATIONS);
+      locationCount >= 1;
+      locationCount--
+    ) {
+      const filePart =
+        fileCount > 0
+          ? ` Key files: ${keyFiles.slice(0, fileCount).join(", ")}.`
+          : "";
+      const locationPart = ` Stored in ${locations.slice(0, locationCount).join(" and ")}.`;
+      candidates.push(
+        `${lead}${filePart}${locationPart} ${KAPE_CLOSING}`,
+        `${lead}${filePart}${locationPart}`
+      );
+    }
+  }
+  return candidates;
+}
+
+export function buildArtifactDescription(
+  target: KapeTarget,
+  evidence: ArtifactEvidence,
+  proves?: string
+): string {
+  const pathCount = countCollectablePaths(target);
+
+  if (!target.isCompound) {
+    const fitting = buildEvidenceDescriptionCandidates(
+      target,
+      evidence,
+      proves
+    ).find((candidate) => candidate.length <= MAX_DESCRIPTION_LENGTH);
+    if (fitting && fitting.length >= MIN_DESCRIPTION_LENGTH) {
+      return fitting;
+    }
+    if (fitting) {
+      return `${fitting} ${SHORT_DESCRIPTION_EXTENSION}`;
+    }
+  }
+
+  const summary = collapseWhitespace(target.description).replace(
+    TRAILING_PUNCTUATION_PATTERN,
+    ""
+  );
+
+  if (!summary) {
+    return `${target.name} Windows forensic artifact: where it lives on disk (${pathCount}) and the KAPE command to collect it for DFIR investigations.`;
+  }
+
+  const context = describeCollectionContext(target, pathCount);
+  const room = MAX_DESCRIPTION_LENGTH - context.length - 2;
+  const description = `${truncateAtWord(summary, room)}. ${context}`;
+  return description.length < MIN_DESCRIPTION_LENGTH
+    ? `${description} ${SHORT_DESCRIPTION_EXTENSION}`
+    : description;
+}
+
+function shortenAtClause(text: string, maxLength: number): string {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  const clauseEnd = text.slice(0, maxLength + 1).lastIndexOf(", ");
+  return clauseEnd > maxLength * MIN_CLAUSE_RATIO
+    ? text.slice(0, clauseEnd)
+    : truncateAtWord(text, maxLength);
+}
+
+export function buildRegistryTitle(artifact: RegistryArtifact): string {
+  const candidates = [
+    `${artifact.name} Registry Forensic Artifact`,
+    `${artifact.name} Registry Artifact`,
+  ];
+  return candidates.find(fitsTitleWithBrand) ?? artifact.name;
+}
+
+function describeWithContext(leads: string[], contexts: string[]): string {
+  const fitsWith = (lead: string, context: string) =>
+    lead.length + context.length + 2 <= MAX_DESCRIPTION_LENGTH;
+  const fittingLead = leads.find((lead) =>
+    contexts.some((context) => fitsWith(lead, context))
+  );
+  const lead = fittingLead ?? leads.at(-1) ?? "";
+  const context =
+    contexts.find((candidate) => fitsWith(lead, candidate)) ??
+    contexts.at(-1) ??
+    "";
+  const shortenedLead = shortenAtClause(
+    lead,
+    MAX_DESCRIPTION_LENGTH - context.length - 2
+  );
+  const separator = shortenedLead.endsWith("…") ? " " : ". ";
+  const description = `${shortenedLead}${separator}${context}`;
+  return description.length < MIN_DESCRIPTION_LENGTH
+    ? `${description} ${SHORT_DESCRIPTION_EXTENSION}`
+    : description;
+}
+
+export function buildRegistryDescription(
+  artifact: RegistryArtifact,
+  lede: string
+): string {
+  const keyCount = artifact.entries.length;
+  const keyLabel = `${keyCount} ${keyCount === 1 ? "key" : "keys"}`;
+  const hiveLabel = `${artifact.hives.join(", ")} ${artifact.hives.length === 1 ? "hive" : "hives"}`;
+  const contexts = [
+    `Windows registry artifact: ${keyLabel} in the ${hiveLabel}, what to check and how to read them with reg query.`,
+    `${keyLabel} in the ${hiveLabel}, with reg query and PowerShell to read them.`,
+    `${keyLabel} in the ${hiveLabel}.`,
+  ];
+  // Prefer the analyst summary over the batch file text ("Displays ...").
+  const summary = collapseWhitespace(lede).replace(
+    TRAILING_PUNCTUATION_PATTERN,
+    ""
+  );
+
+  if (!summary) {
+    return truncateAtWord(
+      `${artifact.name} ${contexts[0]} Free DFIR reference.`,
+      MAX_DESCRIPTION_LENGTH
+    );
+  }
+
+  const [firstSentence] = summary.split(SENTENCE_BREAK_PATTERN);
+  const leads = [summary, firstSentence].map((text) => {
+    const sentence = text.replace(TRAILING_PUNCTUATION_PATTERN, "");
+    // "UserAssist: UserAssist shows ..." reads badly; keep one name.
+    return sentence.startsWith(artifact.name)
+      ? sentence
+      : `${artifact.name}: ${sentence}`;
+  });
+  return describeWithContext(leads, contexts);
+}
+
+export function buildEventLogTitle(event: EventLogEvent): string {
+  const candidates = [
+    `Event ID ${event.eventId}: ${event.title} (${event.channelLabel})`,
+    `Event ID ${event.eventId}: ${event.title}`,
+    `${event.channelLabel} Event ID ${event.eventId}`,
+  ];
+  return candidates.find(fitsTitleWithBrand) ?? `Event ID ${event.eventId}`;
+}
+
+function describeEventLogFields(fieldCount: number): string {
+  return fieldCount === 0
+    ? "The event"
+    : `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
+}
+
+export function buildEventLogDescription(
+  event: EventLogEvent,
+  fieldCount: number,
+  insight?: EventLogInsight
+): string {
+  if (insight) {
+    return truncateAtWord(insight.answer, MAX_DESCRIPTION_LENGTH);
+  }
+  const lead = `${event.channelLabel} event ID ${event.eventId}: ${collapseWhitespace(event.title).replace(TRAILING_PUNCTUATION_PATTERN, "")}`;
+  const fields = describeEventLogFields(fieldCount);
+  const contexts = [
+    `${fields} in ${event.logFile} explained, a sample event and PowerShell to find it.`,
+    `${fields} in ${event.logFile} explained, with a sample event.`,
+    `Logged in ${event.logFile}.`,
+  ];
+  return describeWithContext([lead], contexts);
+}
+
+export function buildEventLogChooserTitle(
+  eventId: number,
+  channelCount: number
+): string {
+  return `Event ID ${eventId} in ${channelCount} Windows Event Logs`;
+}
+
+export function buildEventLogChooserDescription(
+  events: EventLogEvent[]
+): string {
+  const [first] = events;
+  const channels = events
+    .map((event) => `${event.channelLabel} (${event.title})`)
+    .join(", ");
+  return truncateAtWord(
+    `Windows event ID ${first?.eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and sample event.`,
+    MAX_DESCRIPTION_LENGTH
+  );
+}

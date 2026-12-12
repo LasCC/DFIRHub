@@ -1,20 +1,28 @@
-export interface KapeTargetEntry {
+export interface ScriptEntry {
   name: string;
-  category: string;
   path: string;
   fileMask?: string;
   recursive?: boolean;
+}
+
+export interface KapeTargetEntry extends ScriptEntry {
+  category: string;
   comment?: string;
 }
 
-export interface EntryGroup {
-  entries: readonly KapeTargetEntry[];
+export function toScriptEntry(entry: KapeTargetEntry): ScriptEntry {
+  const { name, path, fileMask, recursive } = entry;
+  return { name, path, fileMask, recursive };
 }
 
-export const USER_PROFILE_VARIABLE = /%user%/iu;
+export interface EntryGroup<Entry extends ScriptEntry = ScriptEntry> {
+  entries: readonly Entry[];
+}
+
+export const USER_PROFILE_VARIABLE = /%user%\\?/iu;
 const TRAILING_BACKSLASHES = /\\+$/u;
 
-export function isPerUserEntry(entry: KapeTargetEntry): boolean {
+export function isPerUserEntry(entry: ScriptEntry): boolean {
   return USER_PROFILE_VARIABLE.test(entry.path);
 }
 
@@ -22,18 +30,21 @@ export function stripTrailingBackslashes(value: string): string {
   return value.replace(TRAILING_BACKSLASHES, "");
 }
 
-export function joinPathAndMask(path: string, fileMask?: string): string {
-  if (!fileMask) {
-    return path;
-  }
-  if (path.endsWith("\\") || path.endsWith("/")) {
-    return `${path}${fileMask}`;
-  }
+export function pathParts(path: string, fileMask?: string) {
+  const hasSeparator = path.endsWith("\\") || path.endsWith("/");
   const separator = path.includes("/") && !path.includes("\\") ? "/" : "\\";
-  return `${path}${separator}${fileMask}`;
+  return {
+    directory: fileMask && !hasSeparator ? path + separator : path,
+    mask: fileMask || null,
+  };
 }
 
-function entryIdentity(entry: KapeTargetEntry): string {
+export function joinPathAndMask(path: string, fileMask?: string): string {
+  const { directory, mask } = pathParts(path, fileMask);
+  return directory + (mask ?? "");
+}
+
+function entryIdentity(entry: ScriptEntry): string {
   return [
     entry.path.toLowerCase(),
     (entry.fileMask ?? "").toLowerCase(),
@@ -41,19 +52,20 @@ function entryIdentity(entry: KapeTargetEntry): string {
   ].join("|");
 }
 
-export function collectLeafTargets<Node extends EntryGroup>(
+export function collectMatchingNodes<Node>(
   roots: readonly Node[],
-  childrenOf: (node: Node) => readonly Node[]
+  childrenOf: (node: Node) => readonly Node[],
+  include: (node: Node) => boolean
 ): Node[] {
-  const leaves: Node[] = [];
+  const matches: Node[] = [];
   const visited = new Set<Node>();
   const visit = (node: Node) => {
     if (visited.has(node)) {
       return;
     }
     visited.add(node);
-    if (node.entries.length > 0) {
-      leaves.push(node);
+    if (include(node)) {
+      matches.push(node);
     }
     for (const child of childrenOf(node)) {
       visit(child);
@@ -62,14 +74,25 @@ export function collectLeafTargets<Node extends EntryGroup>(
   for (const root of roots) {
     visit(root);
   }
-  return leaves;
+  return matches;
 }
 
-export function collectUniqueEntries(
-  groups: readonly EntryGroup[]
-): KapeTargetEntry[] {
+export function collectLeafTargets<Node extends EntryGroup>(
+  roots: readonly Node[],
+  childrenOf: (node: Node) => readonly Node[]
+): Node[] {
+  return collectMatchingNodes(
+    roots,
+    childrenOf,
+    (node) => node.entries.length > 0
+  );
+}
+
+export function collectUniqueEntries<Entry extends ScriptEntry>(
+  groups: readonly EntryGroup<Entry>[]
+): Entry[] {
   const seen = new Set<string>();
-  const unique: KapeTargetEntry[] = [];
+  const unique: Entry[] = [];
   for (const group of groups) {
     for (const entry of group.entries) {
       const identity = entryIdentity(entry);

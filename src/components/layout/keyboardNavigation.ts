@@ -1,0 +1,136 @@
+import { announce } from "@/lib/announce";
+import { NAV_PREFIX, NAV_SHORTCUTS } from "@/lib/navigation";
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+      target.isContentEditable)
+  );
+}
+
+export function plainShortcutKey(event: KeyboardEvent): string {
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    (event.shiftKey && event.key !== "?" && event.key !== "/") ||
+    isTypingTarget(event.target)
+  ) {
+    return "";
+  }
+  return event.key.toLowerCase();
+}
+
+export function installKeyboardNavigation() {
+  const destinationByKey = new Map(
+    NAV_SHORTCUTS.map(({ href, keys }) => [keys[1], href])
+  );
+  // Keyboard navigation state
+  let isKeyboardUser = false;
+
+  // Detect keyboard vs mouse navigation
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      isKeyboardUser = true;
+      document.body.classList.add("keyboard-navigation");
+    }
+  });
+
+  document.addEventListener("mousedown", () => {
+    isKeyboardUser = false;
+    document.body.classList.remove("keyboard-navigation");
+  });
+
+  // Global keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    // Don't trigger shortcuts when typing in inputs
+    const key = plainShortcutKey(e);
+    if (!key && e.key !== "Escape") {
+      return;
+    }
+
+    // "/" - Focus search
+    if (key === "/") {
+      e.preventDefault();
+      const searchInput = document.querySelector<HTMLInputElement>(
+        "[data-search-input]"
+      );
+      const searchTrigger = document.querySelector<HTMLButtonElement>(
+        "[data-search-trigger]"
+      );
+
+      if (searchInput) {
+        searchInput.focus();
+      } else if (searchTrigger) {
+        searchTrigger.click();
+      }
+      announce("Search focused");
+    }
+
+    // "g" then a route key - vim-style navigation
+    if (key === NAV_PREFIX && !e.repeat) {
+      const handleSecondKey = (secondEvent: KeyboardEvent) => {
+        const destination = destinationByKey.get(plainShortcutKey(secondEvent));
+        if (destination) {
+          secondEvent.preventDefault();
+          window.location.href = destination;
+        }
+      };
+
+      document.addEventListener("keydown", handleSecondKey, {
+        once: true,
+        signal: AbortSignal.timeout(1000),
+      });
+    }
+
+    // Escape - Close modals, blur inputs
+    if (e.key === "Escape") {
+      const activeElement = document.activeElement as HTMLElement;
+      const nativeOverlayHandlesEscape = activeElement?.closest(
+        "[popover], dialog[open]"
+      );
+      if (!nativeOverlayHandlesEscape && activeElement?.blur) {
+        activeElement.blur();
+      }
+    }
+
+    // j/k navigation for lists (search results and artifact links)
+    if (key === "j" || key === "k") {
+      const focusableItems = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[role="option"], [data-artifact-link]'
+        ),
+      ].filter((element) => element.offsetParent !== null);
+
+      if (focusableItems.length > 0) {
+        const currentIndex = focusableItems.indexOf(
+          document.activeElement as HTMLElement
+        );
+
+        let nextIndex: number;
+        if (key === "j") {
+          nextIndex =
+            currentIndex < focusableItems.length - 1 ? currentIndex + 1 : 0;
+        } else {
+          nextIndex =
+            currentIndex > 0 ? currentIndex - 1 : focusableItems.length - 1;
+        }
+
+        focusableItems[nextIndex]?.focus();
+        e.preventDefault();
+      }
+    }
+  });
+
+  // Focus management for SPA-like navigation
+  document.addEventListener("astro:page-load", () => {
+    // Focus main content after navigation
+    const mainContent = document.querySelector<HTMLElement>("#main-content");
+    if (mainContent && isKeyboardUser) {
+      mainContent.focus();
+    }
+  });
+}

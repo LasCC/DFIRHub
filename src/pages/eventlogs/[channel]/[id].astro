@@ -1,11 +1,16 @@
 ---
-import { parseReferenceLink } from "../../../lib/referenceLinks";
-import { ArrowUpRight, ChevronDown, FileText, ListTree, ScrollText, Tag } from "lucide-react";
+import Attribution from "../../../components/reference/Attribution.astro";
+import ChipList from "../../../components/reference/ChipList.astro";
+import DetailPage from "../../../components/reference/DetailPage.astro";
+import EventFieldRow from "../../../components/reference/EventFieldRow.astro";
+import QueryPanel from "../../../components/reference/QueryPanel.astro";
+import ReferencesPanel from "../../../components/reference/ReferencesPanel.astro";
+import SourcePanel from "../../../components/reference/SourcePanel.astro";
+import { filteredListPath, artifactPath, EVENTLOG_INDEX_PATH, eventLogPath } from "../../../lib/routes";
+import { FileText, ListTree, ScrollText, Tag } from "lucide-react";
 import { getEventFields, getKeyFields } from "../../../lib/eventFields";
 import { describeEventField } from "../../../lib/eventFieldGlossary";
 import { buildEventQueries } from "../../../lib/eventQueries";
-import Footer from "../../../components/layout/Footer.astro";
-import { Header } from "../../../components/layout/Header";
 import CopyButton from "../../../components/copy/CopyButton.astro";
 import CopyRow from "../../../components/copy/CopyRow.astro";
 import PathText from "../../../components/copy/PathText.astro";
@@ -14,52 +19,33 @@ import InsightPanel from "../../../components/ui/InsightPanel.astro";
 import Panel from "../../../components/ui/Panel.astro";
 import {
   getEventLogInsight,
-  getEventModifiedDate,
   getRelatedInsightEvents,
-  isThinEventLogEvent,
 } from "../../../lib/eventLogInsights";
-import Layout from "../../../layouts/Layout.astro";
 import {
   EVENTLOG_CONTRIBUTORS_URL,
   EVENTLOG_FOLDER,
   EVENTLOG_LICENSE_URL,
   EVENTLOG_MAPS_URL,
-  getEventLogCategoryId,
+  MAPS_RELATIVE_DIR,
   getEventLogEventsById,
-  getEventLogSourceDates,
   loadEventLogEvents,
 } from "../../../lib/eventlogs";
-import type { EventLogEvent, EventLogReference } from "../../../lib/eventlogs";
-import { loadAllTargets } from "../../../lib/kapefiles";
-import {
-  buildBreadcrumbJsonLd,
-  buildEventLogDescription,
-  buildEventLogTitle,
-  buildFaqJsonLd,
-  LOGO_URL,
-  serializeJsonForScript,
-  SITE_NAME,
-  SITE_URL,
-} from "../../../lib/seo";
+import { getTargetBySlug } from "../../../lib/kapefiles";
+import { EVENT_LOG_TARGET } from "../../../lib/collectionLinks";
+import { PARSED_FOLDER, kapeModuleCommand } from "../../../lib/commandText";
+import { createSlug } from "../../../lib/slug";
+import { eventLogPages } from "../../../lib/families/eventLog";
+import { buildEventLogDescription, buildEventLogTitle } from "../../../lib/referenceSeo";
+import { buildArticleJsonLd, buildFaqJsonLd } from "../../../lib/seo";
 
-export function getStaticPaths() {
-  return loadEventLogEvents().map((event) => ({
-    params: { channel: event.channelSlug, id: String(event.eventId) },
-    props: { event },
-  }));
-}
+export const getStaticPaths = eventLogPages;
+type Props = ReturnType<typeof getStaticPaths>[number]["props"];
 
-interface Props {
-  event: EventLogEvent;
-}
-
-const { event } = Astro.props;
+const { event, page } = Astro.props;
 const insight = getEventLogInsight(event.slug);
 const insightEvents = insight ? getRelatedInsightEvents(insight) : [];
-const shouldNoindex = isThinEventLogEvent(event);
 
 const MAX_RELATED_EVENTS = 12;
-const EVENTLOGS_KAPE_TARGET = "eventlogs";
 
 const hasSeveralProviders = event.maps.length > 1;
 const lookupsByField = new Map(
@@ -89,15 +75,13 @@ const fieldCount = eventFields.length;
 const fieldLabel = `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
 const mapFieldCount = event.maps.reduce((total, map) => total + map.fields.length, 0);
 const queries = buildEventQueries(event, rawEventFields);
-const MAX_INLINE_VALUES = 4;
 // Long event titles wrap to three lines at the large heading size.
 const LONG_TITLE_LENGTH = 48;
 const providers = [...new Set(event.maps.map((map) => map.provider))];
 const authors = [...new Set(event.maps.map((map) => map.author).filter(Boolean))];
 const notes = [...new Set(event.maps.flatMap((map) => map.notes))];
 
-const categoryHref = `/eventlogs?category=${getEventLogCategoryId(event.category)}`;
-const pagePath = `/eventlogs/${event.slug}`;
+const categoryHref = filteredListPath(EVENTLOG_INDEX_PATH, createSlug(event.category));
 
 const otherChannels = (getEventLogEventsById().get(event.eventId) ?? []).filter(
   (candidate) => candidate.slug !== event.slug
@@ -112,42 +96,21 @@ const relatedEvents = loadEventLogEvents()
   .slice(0, MAX_RELATED_EVENTS)
   .toSorted((left, right) => left.eventId - right.eventId);
 
-const eventLogsTarget = loadAllTargets().find((target) => target.slug === EVENTLOGS_KAPE_TARGET);
-
-const toReferenceLink = (reference: EventLogReference) =>
-  parseReferenceLink(reference.url, reference.label);
-
-const referenceLinks = [
-  ...new Map(
-    event.maps.flatMap((map) => map.references).map((reference) => [reference.url, reference])
-  ).values(),
-].map(toReferenceLink);
-
+const eventLogsTarget = getTargetBySlug(EVENT_LOG_TARGET);
 const logPath = `${EVENTLOG_FOLDER}\\${event.logFile}`;
-const evtxCommand = `EvtxECmd.exe -f "${logPath}" --inc ${event.eventId} --csv "D:\\Parsed"`;
-const kapeCommand = String.raw`kape.exe --msource D:\Evidence --mdest D:\Parsed --module EvtxECmd`;
+const evtxCommand = `EvtxECmd.exe -f "${logPath}" --inc ${event.eventId} --csv "${PARSED_FOLDER}"`;
+const kapeCommand = kapeModuleCommand("EvtxECmd");
 
 const seoTitle = buildEventLogTitle(event);
-const seoDescription = buildEventLogDescription(event, insight);
-const pageUrl = `${SITE_URL}${pagePath}`;
-const socialImagePath = `/og/eventlogs/${event.slug}.png`;
+const seoDescription = buildEventLogDescription(event, fieldCount, insight);
 const socialImageAlt = `Windows event ID ${event.eventId} in the ${event.channelLabel} log on DFIRHub`;
-const sourceDates = getEventLogSourceDates();
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "TechArticle",
-  about: {
-    "@type": "Thing",
-    description: "Windows event log entry for incident response",
-    name: "Digital Forensics",
-  },
-  author: authors.map((name) => ({ "@type": "Person", name })),
+const jsonLd = buildArticleJsonLd(page, {
+  about: "Windows event log entry for incident response",
+  author: authors,
   description: seoDescription,
-  headline: `Event ID ${event.eventId}: ${event.title} - ${event.channelLabel}`.slice(0, 110),
-  image: `${SITE_URL}${socialImagePath}`,
-  inLanguage: "en",
-  isBasedOn: event.maps[0]?.fileUrl ?? EVENTLOG_MAPS_URL,
+  headline: `Event ID ${event.eventId}: ${event.title} - ${event.channelLabel}`,
+  source: event.maps[0]?.fileUrl ?? EVENTLOG_MAPS_URL,
   keywords: [
     `event id ${event.eventId}`,
     `${event.channelLabel} event ${event.eventId}`,
@@ -155,19 +118,8 @@ const jsonLd = {
     "Get-WinEvent",
     "DFIR",
     event.category,
-  ].join(", "),
-  mainEntityOfPage: { "@id": pageUrl, "@type": "WebPage" },
-  publisher: {
-    "@type": "Organization",
-    logo: { "@type": "ImageObject", url: LOGO_URL },
-    name: SITE_NAME,
-    url: SITE_URL,
-  },
-  ...(sourceDates && {
-    dateModified: getEventModifiedDate(event, sourceDates.modified),
-    datePublished: sourceDates.published,
-  }),
-};
+  ],
+});
 
 const faqJsonLd =
   insight &&
@@ -195,442 +147,224 @@ const faqJsonLd =
     },
   ]);
 
-const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-  { name: "Home", path: "/" },
-  { name: "Event logs", path: "/eventlogs" },
-  { name: event.category, path: categoryHref },
-  { name: `${event.channelLabel} ${event.eventId}`, path: pagePath },
-]);
 
-const chipLinkClass =
-  "inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground";
-const externalLinkClass =
-  "focus-ring rounded-sm text-primary transition-colors hover:underline";
 const codeChipClass =
   "rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground";
 ---
 
-<Layout
+<DetailPage
   title={seoTitle}
   description={seoDescription}
-  type="article"
-  image={socialImagePath}
+  page={page}
   imageAlt={socialImageAlt}
-  noindex={shouldNoindex}
+  article={jsonLd}
+  faq={faqJsonLd}
+  search={{
+    title: `Event ID ${event.eventId}: ${event.title}`,
+    kind: "EventLog",
+    category: "Event log",
+    paths: fieldCount,
+  }}
+  current={`${event.channelLabel} ${event.eventId}`}
+  breadcrumbs={[
+    { name: "Event logs", path: EVENTLOG_INDEX_PATH },
+    { name: event.category, path: categoryHref },
+  ]}
+  slug={event.slug}
+  sidebarLabel="Queries and related events"
 >
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(jsonLd)}
-    slot="head"
-  />
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(breadcrumbJsonLd)}
-    slot="head"
-  />
-  {faqJsonLd && (
-    <script
-      is:inline
-      type="application/ld+json"
-      set:html={serializeJsonForScript(faqJsonLd)}
-      slot="head"
+  <Fragment slot="heading">
+    <h1
+      class:list={[
+        "max-w-4xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance",
+        event.title.length > LONG_TITLE_LENGTH ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
+      ]}
+    >
+      <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
+        Windows event log · {event.channel}
+      </span>
+      <span class="font-mono tabular-nums">{event.eventId}</span>
+      {" "}
+      {event.title}
+    </h1>
+    {event.summary && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{event.summary}</p>}
+  </Fragment>
+  <Fragment slot="metadata">
+    <li class="inline-flex items-center gap-1.5">
+      <Tag aria-hidden="true" className="h-4 w-4" />
+      {event.category}
+    </li>
+    {fieldCount > 0 && (
+      <li class="inline-flex items-center gap-1.5">
+        <ListTree aria-hidden="true" className="h-4 w-4" />
+        {fieldLabel}
+      </li>
+    )}
+    <li class="inline-flex flex-wrap items-center gap-1.5">
+      <FileText aria-hidden="true" className="h-4 w-4" />
+      <code class={codeChipClass}>{event.logFile}</code>
+    </li>
+    <li class="inline-flex flex-wrap items-center gap-1.5">
+      <ScrollText aria-hidden="true" className="h-4 w-4" />
+      {providers.map((provider) => <code class={codeChipClass}>{provider}</code>)}
+    </li>
+  </Fragment>
+
+  {insight && (
+    <InsightPanel
+      answer={insight.answer}
+      attackerUse={insight.attackerUse}
+      check={insight.check}
+      headingId="insight-heading"
+      notes={insight.enable ? [{ label: "How to turn it on", text: insight.enable }] : []}
+      title={`What event ${event.eventId} means`}
     />
   )}
 
-  <Header client:load currentPath={Astro.url.pathname} />
+  {notes.length > 1 && (
+    <Panel headingId="notes-heading">
+      <Fragment slot="title">Notes</Fragment>
+      <ul class="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
+        {notes.map((note) => <li>{note}</li>)}
+      </ul>
+    </Panel>
+  )}
 
-  <main id="main-content" class="relative flex-1" tabindex="-1" data-pagefind-body>
-    <span hidden data-pagefind-meta={`title:Event ID ${event.eventId}: ${event.title}`}></span>
-    <span hidden data-pagefind-meta="kind:EventLog"></span>
-    <span hidden data-pagefind-meta="category:Event log"></span>
-    <span hidden data-pagefind-filter="category:Event log"></span>
-    <span hidden data-pagefind-meta={`paths:${fieldCount}`}></span>
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <nav class="mb-8 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb" data-pagefind-ignore>
-        <ol class="flex flex-wrap items-center gap-1">
-          <li>
-            <a
-              href="/"
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >Home</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <a
-              href="/eventlogs"
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >Event logs</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <a
-              href={categoryHref}
-              class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground"
-              >{event.category}</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <span class="px-1 text-foreground" aria-current="page">{event.slug}</span>
-          </li>
-        </ol>
-      </nav>
+  {fieldCount > 0 && (
+    <Panel headingId="fields-heading">
+      <Fragment slot="title">Fields in event {event.eventId}</Fragment>
+      <Fragment slot="subtitle">
+        {otherFields.length > 0
+          ? `The ${primaryFields.length} fields to read first, from the event XML`
+          : `${primaryFields.length} ${primaryFields.length === 1 ? "field" : "fields"} from the event XML`}
+      </Fragment>
+      <ul class="divide-y divide-border">
+        {primaryFields.map((field) => <EventFieldRow field={field} primary />)}
+      </ul>
+      {otherFields.length > 0 && (
+        <details class="border-t border-border">
+          <summary class="cursor-pointer px-4 py-2.5 text-sm text-primary select-none hover:underline">
+            Show {otherFields.length} more {otherFields.length === 1 ? "field" : "fields"}
+          </summary>
+          <ul class="divide-y divide-border border-t border-border">
+            {otherFields.map((field) => <EventFieldRow field={field} />)}
+          </ul>
+        </details>
+      )}
+    </Panel>
+  )}
 
-      <header class="mb-12 page-enter [animation-delay:50ms]">
-        <h1
-          class:list={[
-            "max-w-4xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance",
-            event.title.length > LONG_TITLE_LENGTH ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
-          ]}
-        >
-          <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-            Windows event log · {event.channel}
-          </span>
-          <span class="font-mono tabular-nums">{event.eventId}</span>
-          {" "}
-          {event.title}
-        </h1>
-        {event.summary && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{event.summary}</p>}
-        <ul data-pagefind-ignore class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
-          <li class="inline-flex items-center gap-1.5">
-            <Tag aria-hidden="true" className="h-4 w-4" />
-            {event.category}
-          </li>
-          {fieldCount > 0 && (
-            <li class="inline-flex items-center gap-1.5">
-              <ListTree aria-hidden="true" className="h-4 w-4" />
-              {fieldLabel}
-            </li>
-          )}
-          <li class="inline-flex flex-wrap items-center gap-1.5">
-            <FileText aria-hidden="true" className="h-4 w-4" />
-            <code class={codeChipClass}>{event.logFile}</code>
-          </li>
-          <li class="inline-flex flex-wrap items-center gap-1.5">
-            <ScrollText aria-hidden="true" className="h-4 w-4" />
-            {providers.map((provider) => <code class={codeChipClass}>{provider}</code>)}
-          </li>
-        </ul>
-      </header>
-
-      <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
-        <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
-          {insight && (
-            <InsightPanel
-              answer={insight.answer}
-              attackerUse={insight.attackerUse}
-              check={insight.check}
-              headingId="insight-heading"
-              notes={insight.enable ? [{ label: "How to turn it on", text: insight.enable }] : []}
-              title={`What event ${event.eventId} means`}
-            />
-          )}
-
-          {notes.length > 1 && (
-            <Panel headingId="notes-heading">
-              <Fragment slot="title">Notes</Fragment>
-              <ul class="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
-                {notes.map((note) => <li>{note}</li>)}
-              </ul>
-            </Panel>
-          )}
-
-          {fieldCount > 0 && (
-            <Panel headingId="fields-heading">
-              <Fragment slot="title">Fields in event {event.eventId}</Fragment>
-              <Fragment slot="subtitle">
-                {otherFields.length > 0
-                  ? `The ${primaryFields.length} fields to read first, from the event XML`
-                  : `${primaryFields.length} ${primaryFields.length === 1 ? "field" : "fields"} from the event XML`}
-              </Fragment>
-              <ul class="divide-y divide-border">
-                {primaryFields.map((field) => (
-                  <li class="flex flex-col gap-1 px-4 py-3">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
-                      {field.sample && (
-                        <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
-                          Example
-                          <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
-                            {field.sample}
-                          </code>
-                        </span>
-                      )}
-                    </div>
-                    {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
-                    {field.values.length > 0 && (
-                      <details class="group mt-1 text-sm" open={field.values.length <= MAX_INLINE_VALUES}>
-                        <summary class="cursor-pointer text-xs text-primary select-none hover:underline">
-                          {field.values.length} known values
-                        </summary>
-                        <dl class="mt-2 grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1">
-                          {field.values.map(([code, label]) => (
-                            <>
-                              <dt class="font-mono text-xs leading-5 text-foreground tabular-nums">{code}</dt>
-                              <dd class="text-muted-foreground">{label}</dd>
-                            </>
-                          ))}
-                        </dl>
-                      </details>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {otherFields.length > 0 && (
-                <details class="border-t border-border">
-                  <summary class="cursor-pointer px-4 py-2.5 text-sm text-primary select-none hover:underline">
-                    Show {otherFields.length} more {otherFields.length === 1 ? "field" : "fields"}
-                  </summary>
-                  <ul class="divide-y divide-border border-t border-border">
-                    {otherFields.map((field) => (
-                      <li class="flex flex-col gap-1 px-4 py-2.5">
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
-                          {field.sample && (
-                            <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
-                              Example
-                              <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
-                                {field.sample}
-                              </code>
-                            </span>
-                          )}
-                        </div>
-                        {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </Panel>
-          )}
-
-          {event.maps.filter((map) => map.sampleXml).map((map, mapIndex) => (
-            <Panel headingId={`sample-heading-${mapIndex}`}>
-              <Fragment slot="title">Sample event</Fragment>
-              <Fragment slot="subtitle">
-                {hasSeveralProviders ? `${map.provider} event XML` : "Event XML from the map file"}
-              </Fragment>
-              <Fragment slot="actions">
-                <CopyButton label="Event XML" text={map.sampleXml} variant="action">Copy XML</CopyButton>
-              </Fragment>
-              <div data-pagefind-ignore>
-                <CodeBlock code={map.sampleXml} language="xml" flush />
-              </div>
-            </Panel>
-          ))}
-
-          {referenceLinks.length > 0 && (
-            <Panel headingId="references-heading">
-              <Fragment slot="title">References</Fragment>
-              <Fragment slot="subtitle">
-                {`${referenceLinks.length} ${referenceLinks.length === 1 ? "link" : "links"}`}
-              </Fragment>
-              <ul class="divide-y divide-border">
-                {referenceLinks.map((reference) => (
-                  <li>
-                    <a
-                      href={reference.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="group focus-ring flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
-                    >
-                      <span
-                        class="min-w-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-64 sm:shrink-0"
-                        title={reference.host}
-                      >
-                        {reference.host}
-                      </span>
-                      <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
-                        {reference.detail}
-                      </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
-                      />
-                      <span class="sr-only" data-pagefind-ignore>(opens in new tab)</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-
-          {mapFieldCount > 0 && (
-            <details class="group panel" data-pagefind-ignore>
-              <summary class="panel-header cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-                <div class="min-w-0">
-                  <h2 class="panel-title">EvtxECmd map</h2>
-                  <p class="panel-subtitle">
-                    For EvtxECmd users: how the map fills the CSV columns
-                  </p>
-                </div>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <div class="panel-card">
-                {event.maps.map((map) => (
-                  <>
-                    {hasSeveralProviders && (
-                      <p class="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
-                        {map.description} · {map.provider}
-                      </p>
-                    )}
-                    <ul class="divide-y divide-border">
-                      {map.fields.map((field) => (
-                        <li class="flex flex-wrap items-baseline gap-2 px-4 py-2.5">
-                          <span class="font-mono text-xs font-medium text-primary">{field.property}</span>
-                          <code class="font-mono text-sm wrap-break-word text-foreground">{field.template}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ))}
-                {[
-                  { code: evtxCommand, label: "EvtxECmd" },
-                  { code: kapeCommand, label: "KAPE module" },
-                ].map((command) => (
-                  <div class="border-t border-border">
-                    <div class="flex items-center justify-between gap-3 py-1.5 pr-2 pl-4">
-                      <p class="text-xs font-medium text-muted-foreground">{command.label}</p>
-                      <CopyButton label="Command" text={command.code} />
-                    </div>
-                    <CodeBlock code={command.code} language="powershell" flush />
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
-        </div>
-
-        <aside
-          data-pagefind-ignore
-          aria-label="Queries and related events"
-          class="flex min-w-0 flex-col gap-8 lg:col-span-5"
-        >
-          <Panel headingId="query-heading">
-            <Fragment slot="title">Find it</Fragment>
-            <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
-            {queries.map((query, queryIndex) => (
-              <div class:list={[queryIndex > 0 && "border-t border-border"]}>
-                <div class="flex items-start justify-between gap-3 pt-2 pr-2 pb-2 pl-4">
-                  <div class="min-w-0 pt-1">
-                    <p class="text-xs font-medium text-foreground">{query.label}</p>
-                    {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
-                  </div>
-                  <CopyButton label="Command" text={query.code} />
-                </div>
-                <CodeBlock
-                  code={query.code}
-                  language={query.label.startsWith("Event Viewer") ? "xml" : "powershell"}
-                  flush
-                />
-              </div>
-            ))}
-          </Panel>
-
-          {eventLogsTarget && (
-            <Panel headingId="collect-heading">
-              <Fragment slot="title">Collect the log</Fragment>
-              <Fragment slot="subtitle">The log file on disk</Fragment>
-              <CopyRow label="Log path" text={logPath}>
-                <PathText path={logPath} class="text-xs leading-5" />
-              </CopyRow>
-              <ul class="flex flex-wrap gap-2 border-t border-border p-3">
-                <li>
-                  <a href={`/artifact/${eventLogsTarget.slug}`} class={chipLinkClass}>
-                    {eventLogsTarget.name}
-                  </a>
-                </li>
-              </ul>
-            </Panel>
-          )}
-
-          {insightEvents.length > 0 && (
-            <Panel headingId="investigate-with-heading">
-              <Fragment slot="title">Investigate with</Fragment>
-              <Fragment slot="subtitle">Events to correlate with {event.eventId}</Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
-                {insightEvents.map((related) => (
-                  <li>
-                    <a href={`/eventlogs/${related.slug}`} class={chipLinkClass}>
-                      <span class="mr-1.5 font-mono tabular-nums">{related.eventId}</span>
-                      {related.title}
-                      {related.channel !== event.channel && (
-                        <span class="ml-1.5 text-xs">({related.channelLabel})</span>
-                      )}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-
-          {otherChannels.length > 0 && (
-            <Panel headingId="other-channels-heading">
-              <Fragment slot="title">Event ID {event.eventId} in other logs</Fragment>
-              <a href={`/eventlogs/${event.eventId}`} slot="actions" class="panel-action focus-ring">
-                Compare
-              </a>
-              <ul class="flex flex-wrap gap-2 p-3">
-                {otherChannels.map((other) => (
-                  <li>
-                    <a href={`/eventlogs/${other.slug}`} class={chipLinkClass}>
-                      {other.channelLabel}: {other.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-
-          {relatedEvents.length > 0 && (
-            <Panel headingId="related-heading">
-              <Fragment slot="title">More in {event.channelLabel}</Fragment>
-              <ul class="flex flex-wrap gap-2 p-3">
-                {relatedEvents.map((related) => (
-                  <li>
-                    <a href={`/eventlogs/${related.slug}`} class={chipLinkClass}>
-                      <span class="mr-1.5 font-mono tabular-nums">{related.eventId}</span>
-                      {related.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-        </aside>
+  {event.maps.filter((map) => map.sampleXml).map((map, mapIndex) => (
+    <Panel headingId={`sample-heading-${mapIndex}`}>
+      <Fragment slot="title">Sample event</Fragment>
+      <Fragment slot="subtitle">
+        {hasSeveralProviders ? `${map.provider} event XML` : "Event XML from the map file"}
+      </Fragment>
+      <Fragment slot="actions">
+        <CopyButton label="Event XML" text={map.sampleXml} variant="action">Copy XML</CopyButton>
+      </Fragment>
+      <div data-pagefind-ignore>
+        <CodeBlock code={map.sampleXml} language="xml" />
       </div>
+    </Panel>
+  ))}
 
-      <p data-pagefind-ignore class="mt-16 border-t border-border pt-4 text-xs text-muted-foreground">
-        <span>Source: </span>
-        {event.maps.map((map, mapIndex) => (
-          <>
-            {mapIndex > 0 && ", "}
-            <a href={map.fileUrl} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-              evtx/Maps/{map.fileName}
-              <span class="sr-only">(opens in new tab)</span>
-            </a>
-          </>
-        ))}
-        {` by ${authors.join(", ") || "EvtxECmd"} and `}
-        <a href={EVENTLOG_CONTRIBUTORS_URL} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-          contributors
-          <span class="sr-only">(opens in new tab)</span>
-        </a>
-        {", "}
-        <a href={EVENTLOG_LICENSE_URL} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
-          MIT License
-          <span class="sr-only">(opens in new tab)</span>
-        </a>
-      </p>
-    </div>
-  </main>
+  <ReferencesPanel references={event.maps.flatMap((map) => map.references)} />
 
-  <Footer />
-</Layout>
+  {mapFieldCount > 0 && (
+    <SourcePanel
+      title="EvtxECmd map"
+      subtitle="For EvtxECmd users: how the map fills the CSV columns"
+      commands={[
+        { code: evtxCommand, label: "EvtxECmd" },
+        { code: kapeCommand, label: "KAPE module" },
+      ]}
+    >
+      {event.maps.map((map) => (
+        <>
+          {hasSeveralProviders && (
+            <p class="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
+              {map.description} · {map.provider}
+            </p>
+          )}
+          <ul class="divide-y divide-border">
+            {map.fields.map((field) => (
+              <li class="flex flex-wrap items-baseline gap-2 px-4 py-2.5">
+                <span class="font-mono text-xs font-medium text-primary">{field.property}</span>
+                <code class="font-mono text-sm wrap-break-word text-foreground">{field.template}</code>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+    </SourcePanel>
+  )}
+
+  <Fragment slot="sidebar">
+    <QueryPanel title="Find it" queries={queries} />
+
+    {eventLogsTarget && (
+      <Panel headingId="collect-heading">
+        <Fragment slot="title">Collect the log</Fragment>
+        <Fragment slot="subtitle">The log file on disk</Fragment>
+        <CopyRow label="Log path" text={logPath}>
+          <PathText path={logPath} class="text-xs leading-5" />
+        </CopyRow>
+        <ChipList
+          class="border-t border-border p-3"
+          links={[{ href: artifactPath(eventLogsTarget.slug), label: eventLogsTarget.name }]}
+        />
+      </Panel>
+    )}
+
+    {insightEvents.length > 0 && (
+      <Panel headingId="investigate-with-heading">
+        <Fragment slot="title">Investigate with</Fragment>
+        <Fragment slot="subtitle">Events to correlate with {event.eventId}</Fragment>
+        <ChipList links={insightEvents.map((related) => ({
+          href: eventLogPath(related.slug),
+          eventId: related.eventId,
+          label: related.title,
+          channel: related.channel !== event.channel ? related.channelLabel : undefined,
+        }))} />
+      </Panel>
+    )}
+
+    {otherChannels.length > 0 && (
+      <Panel headingId="other-channels-heading">
+        <Fragment slot="title">Event ID {event.eventId} in other logs</Fragment>
+        <a href={eventLogPath(String(event.eventId))} slot="actions" class="panel-action focus-ring">
+          Compare
+        </a>
+        <ChipList links={otherChannels.map((other) => ({
+          href: eventLogPath(other.slug),
+          label: `${other.channelLabel}: ${other.title}`,
+        }))} />
+      </Panel>
+    )}
+
+    {relatedEvents.length > 0 && (
+      <Panel headingId="related-heading">
+        <Fragment slot="title">More in {event.channelLabel}</Fragment>
+        <ChipList links={relatedEvents.map((related) => ({
+          href: eventLogPath(related.slug),
+          eventId: related.eventId,
+          label: related.title,
+        }))} />
+      </Panel>
+    )}
+  </Fragment>
+
+  <Attribution
+    slot="attribution"
+    sources={event.maps.map((map) => ({
+      href: map.fileUrl,
+      label: `${MAPS_RELATIVE_DIR}/${map.fileName}`,
+    }))}
+    credits={{
+      author: authors.join(", ") || "EvtxECmd",
+      contributorsUrl: EVENTLOG_CONTRIBUTORS_URL,
+      licenseUrl: EVENTLOG_LICENSE_URL,
+    }}
+  />
+</DetailPage>

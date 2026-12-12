@@ -9,7 +9,6 @@ import {
 import { trackConverterBackendRequest } from "@/lib/analytics";
 import {
   backends as allBackends,
-  getBackend,
   getBackendsByCategory,
 } from "@/lib/sigma/backends";
 import {
@@ -32,19 +31,18 @@ const BACKEND_REQUEST_URL = `${GITHUB_URL}/issues/new?${new URLSearchParams({
   ].join("\n"),
 })}`;
 
-const NO_CORRELATIONS: string[] = [];
-
 interface TargetSelectorProps {
+  targetName: string;
   selected: string;
   onSelect: (backendId: string) => void;
-  multiSelect?: boolean;
-  selectedMulti?: string[];
-  onMultiSelect?: (backendIds: string[]) => void;
+  multiSelect: boolean;
+  selectedMulti: string[];
+  onMultiSelect: (backendIds: string[]) => void;
   // Correlation types in the rule; targets that cannot convert them are marked.
-  correlationTypes?: string[];
+  correlationTypes: string[];
 }
 
-function BackendButton({
+const BackendButton = ({
   backend,
   isSelected,
   onClick,
@@ -57,8 +55,9 @@ function BackendButton({
   isCheckbox?: boolean;
   // Why the target cannot convert the rule; set only when it cannot.
   unsupportedReason?: string;
-}) {
+}) => {
   const tooltipId = useId();
+  const disabled = Boolean(unsupportedReason) && !(isCheckbox && isSelected);
   let stateClass =
     "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.1] hover:text-foreground";
   if (isSelected) {
@@ -71,10 +70,10 @@ function BackendButton({
     <span className="group/target relative inline-flex">
       <button
         aria-describedby={unsupportedReason ? tooltipId : undefined}
-        aria-disabled={unsupportedReason ? true : undefined}
+        aria-disabled={disabled || undefined}
         aria-pressed={isSelected}
         className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${stateClass}`}
-        onClick={unsupportedReason ? undefined : onClick}
+        onClick={disabled ? undefined : onClick}
         type="button"
       >
         {isCheckbox && (
@@ -106,9 +105,9 @@ function BackendButton({
       )}
     </span>
   );
-}
+};
 
-function BackendGroup({
+const BackendGroup = ({
   label,
   backends,
   isSelected,
@@ -122,7 +121,7 @@ function BackendGroup({
   onSelect: (id: string) => void;
   multiSelect: boolean;
   correlationTypes: string[];
-}) {
+}) => {
   if (backends.length === 0) {
     return null;
   }
@@ -154,7 +153,7 @@ function BackendGroup({
       </div>
     </div>
   );
-}
+};
 
 // A correlation rule puts the targets that can convert it first, so the
 // picker does not need a label on each target that cannot.
@@ -183,19 +182,20 @@ function groupBackends(
   ];
 }
 
-export function TargetSelector({
+export const TargetSelector = ({
   selected,
   onSelect,
-  multiSelect = false,
-  selectedMulti = [],
+  targetName,
+  multiSelect,
+  selectedMulti,
   onMultiSelect,
-  correlationTypes = NO_CORRELATIONS,
-}: TargetSelectorProps) {
+  correlationTypes,
+}: TargetSelectorProps) => {
   const groups = groupBackends(correlationTypes);
   const [open, setOpen] = useState(false);
 
   const handleClick = (backendId: string) => {
-    if (multiSelect && onMultiSelect) {
+    if (multiSelect) {
       const newSelection = selectedMulti.includes(backendId)
         ? selectedMulti.filter((id) => id !== backendId)
         : [...selectedMulti, backendId];
@@ -210,21 +210,17 @@ export function TargetSelector({
   const isSelected = (id: string) =>
     multiSelect ? selectedMulti.includes(id) : selected === id;
 
-  const triggerLabel = multiSelect
-    ? `${selectedMulti.length} target${selectedMulti.length === 1 ? "" : "s"}`
-    : (getBackend(selected)?.name ?? selected);
-
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
         <button
-          aria-label={`Convert to: ${triggerLabel}`}
+          aria-label={`Convert to: ${targetName}`}
           className="focus-ring flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-primary text-sm transition-colors hover:bg-primary/15 active:scale-[0.98]"
           title="Choose the SIEM or EDR to write the query for"
           type="button"
         >
           <span className="text-primary/70 text-xs">To</span>
-          {triggerLabel}
+          {targetName}
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
@@ -258,4 +254,4 @@ export function TargetSelector({
       </PopoverContent>
     </Popover>
   );
-}
+};

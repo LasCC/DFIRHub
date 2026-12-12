@@ -1,0 +1,44 @@
+---
+import type { EventField } from "../../lib/eventFields";
+
+interface Props {
+  field: Pick<EventField, "name" | "sample"> & {
+    meaning?: string;
+    values: [string, string][];
+  };
+  primary?: boolean;
+}
+
+const { field, primary = false } = Astro.props;
+const MAX_INLINE_VALUES = 4;
+---
+
+<li class:list={["flex flex-col gap-1 px-4", primary ? "py-3" : "py-2.5"]}>
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
+    {field.sample && (
+      <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
+        Example
+        <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
+          {field.sample}
+        </code>
+      </span>
+    )}
+  </div>
+  {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
+  {primary && field.values.length > 0 && (
+    <details class="group mt-1 text-sm" open={field.values.length <= MAX_INLINE_VALUES}>
+      <summary class="cursor-pointer text-xs text-primary select-none hover:underline">
+        {field.values.length} known values
+      </summary>
+      <dl class="mt-2 grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1">
+        {field.values.map(([code, label]) => (
+          <>
+            <dt class="font-mono text-xs leading-5 text-foreground tabular-nums">{code}</dt>
+            <dd class="text-muted-foreground">{label}</dd>
+          </>
+        ))}
+      </dl>
+    </details>
+  )}
+</li>

@@ -1,67 +1,45 @@
 import { Download, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { trackConverterExport } from "@/lib/analytics";
-import { getFileExtension } from "@/lib/sigma/backends";
+import { queryFileName } from "@/lib/sigma/backends";
+import { DetectionPackageExporter } from "@/lib/sigma/export";
+import type { ParsedRule } from "@/lib/sigma/parse-rule";
 
 interface ExportDialogProps {
-  rule: string;
+  rule: ParsedRule;
   conversions: Map<string, string>;
   onClose: () => void;
 }
 
-export function ExportDialog({
+export const ExportDialog = ({
   rule,
   conversions,
   onClose,
-}: ExportDialogProps) {
+}: ExportDialogProps) => {
   const [exporting, setExporting] = useState(false);
 
   const dialogRef = useModalDialog(onClose);
 
-  const handleExport = useCallback(async () => {
+  const handleExport = async () => {
     setExporting(true);
     try {
-      const [yaml, { DetectionPackageExporter }] = await Promise.all([
-        import("js-yaml"),
-        import("@/lib/sigma/export"),
-      ]);
-
-      let parsed: any = {};
-      try {
-        parsed = yaml.load(rule) ?? {};
-      } catch {
-        // If parsing fails, use defaults
-      }
-
-      const exporter = new DetectionPackageExporter();
-      const zip = await exporter.generate({
-        conversions,
-        metadata: {
-          author: parsed.author,
-          description: parsed.description,
-          level: parsed.level ?? "unknown",
-          mitre:
-            parsed.tags?.filter((t: string) => t.startsWith("attack.t")) ?? [],
-          title: parsed.title ?? "Sigma Rule",
-        },
-        rule,
-      });
-
-      const blob = await zip.generateAsync({ type: "blob" });
+      const { blob, filename } =
+        await new DetectionPackageExporter().buildDownload(rule, conversions);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${(parsed.title ?? "sigma-rule").toLowerCase().replaceAll(/\s+/g, "-")}.zip`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
       trackConverterExport("zip", conversions.size);
       onClose();
-    } finally {
+    } catch (error) {
       setExporting(false);
+      throw error;
     }
-  }, [rule, conversions, onClose]);
+  };
 
   return (
     <dialog
@@ -96,7 +74,7 @@ export function ExportDialog({
           <li className="text-foreground/80">rule.yml</li>
           {[...conversions.keys()].map((backend) => (
             <li className="text-foreground/80" key={backend}>
-              query-{backend}.{getFileExtension(backend)}
+              {queryFileName(backend)}
             </li>
           ))}
           <li className="text-foreground/80">README.md</li>
@@ -124,4 +102,4 @@ export function ExportDialog({
       </button>
     </dialog>
   );
-}
+};

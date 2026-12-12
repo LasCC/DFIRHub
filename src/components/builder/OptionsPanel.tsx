@@ -1,38 +1,42 @@
 import { useState } from "react";
 
 import type {
+  BooleanFieldKey,
   ContainerType,
   KapeConfig,
+  TextFieldKey,
   TransferType,
+} from "../../lib/builder/config";
+import {
+  CONTAINER_TYPES,
+  DEFAULT_CONFIG,
+  isSecretField,
+  TRANSFER_TYPES,
 } from "../../lib/builder/config";
 import { Panel } from "../ui/Panel";
 
-type ConfigPatch = Partial<KapeConfig>;
-type OptionsTab =
-  | "collection"
-  | "processing"
-  | "package"
-  | "transfer"
-  | "advanced";
-
-interface OptionsPanelProps {
+interface OptionForm {
   config: KapeConfig;
-  exportFormats: string[];
-  onChange: (patch: ConfigPatch) => void;
+  onChange: (patch: Partial<Omit<KapeConfig, "targets" | "modules">>) => void;
 }
 
-const TABS: { id: OptionsTab; label: string }[] = [
+interface OptionsPanelProps extends OptionForm {
+  exportFormats: string[];
+}
+
+const TABS = [
   { id: "collection", label: "Collection" },
   { id: "processing", label: "Processing" },
   { id: "package", label: "Package" },
   { id: "transfer", label: "Transfer" },
   { id: "advanced", label: "Advanced" },
-];
+] as const;
+type OptionsTab = (typeof TABS)[number]["id"];
 
 const inputClassName =
   "h-8 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-xs outline-none focus:border-primary/50 disabled:opacity-50";
 
-function FieldLabel({
+const FieldLabel = ({
   id,
   label,
   flag,
@@ -40,65 +44,64 @@ function FieldLabel({
   id: string;
   label: string;
   flag?: string;
-}) {
-  return (
-    <label
-      className="mb-1 flex items-baseline justify-between gap-2 text-xs"
-      htmlFor={id}
-    >
-      <span className="text-muted-foreground">{label}</span>
-      {flag && (
-        <code className="font-mono text-[11px] text-muted-foreground">
-          {flag}
-        </code>
-      )}
-    </label>
-  );
-}
+}) => (
+  <label
+    className="mb-1 flex items-baseline justify-between gap-2 text-xs"
+    htmlFor={id}
+  >
+    <span className="text-muted-foreground">{label}</span>
+    {flag && (
+      <code className="font-mono text-[11px] text-muted-foreground">
+        {flag}
+      </code>
+    )}
+  </label>
+);
 
-interface TextFieldProps {
-  id: string;
+interface TextOption {
+  field: TextFieldKey;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
   placeholder?: string;
   hint?: string;
-  flag?: string;
-  secret?: boolean;
   disabled?: boolean;
 }
 
-function TextField({
+type TextFieldProps = OptionForm &
+  TextOption &
+  ({ flag: string; id?: never } | { flag?: never; id: string });
+
+const TextField = ({
   id,
   label,
-  value,
+  field,
+  config,
   onChange,
   placeholder,
   hint,
   flag,
-  secret = false,
   disabled = false,
-}: TextFieldProps) {
+}: TextFieldProps) => {
+  const inputId = id ?? `opt-${flag}`;
   return (
     <div className="min-w-0">
-      <FieldLabel flag={flag} id={id} label={label} />
+      <FieldLabel flag={flag && `--${flag}`} id={inputId} label={label} />
       <input
         autoComplete="off"
         className={inputClassName}
         disabled={disabled}
-        id={id}
-        onChange={(event) => onChange(event.target.value)}
+        id={inputId}
+        onChange={(event) => onChange({ [field]: event.target.value })}
         placeholder={placeholder}
         spellCheck={false}
-        type={secret ? "password" : "text"}
-        value={value}
+        type={isSecretField(field) ? "password" : "text"}
+        value={config[field]}
       />
       {hint && (
         <p className="mt-1 text-[11px] text-muted-foreground/80">{hint}</p>
       )}
     </div>
   );
-}
+};
 
 interface SelectFieldProps<T extends string> {
   id: string;
@@ -110,7 +113,7 @@ interface SelectFieldProps<T extends string> {
   disabled?: boolean;
 }
 
-function SelectField<T extends string>({
+const SelectField = <T extends string>({
   id,
   label,
   value,
@@ -118,242 +121,188 @@ function SelectField<T extends string>({
   onChange,
   flag,
   disabled = false,
-}: SelectFieldProps<T>) {
-  return (
-    <div className="min-w-0">
-      <FieldLabel flag={flag} id={id} label={label} />
-      <select
-        className={inputClassName}
-        disabled={disabled}
-        id={id}
-        onChange={(event) =>
-          onChange(
-            options.find((option) => option.value === event.target.value)
-              ?.value ?? value
-          )
-        }
-        value={value}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
+}: SelectFieldProps<T>) => (
+  <div className="min-w-0">
+    <FieldLabel flag={flag} id={id} label={label} />
+    <select
+      className={inputClassName}
+      disabled={disabled}
+      id={id}
+      onChange={(event) =>
+        onChange(
+          options.find((option) => option.value === event.target.value)
+            ?.value ?? value
+        )
+      }
+      value={value}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  </div>
+);
 
-interface CheckboxFieldProps {
+interface CheckboxFieldProps extends OptionForm {
   flag: string;
   label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  field: BooleanFieldKey;
   disabled?: boolean;
 }
 
-function CheckboxField({
+const CheckboxField = ({
   flag,
   label,
-  checked,
+  field,
+  config,
   onChange,
   disabled = false,
-}: CheckboxFieldProps) {
-  return (
-    <label
-      className={`flex items-start gap-2 text-xs ${disabled ? "opacity-50" : "cursor-pointer"}`}
-    >
-      <input
-        checked={checked}
-        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary"
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        type="checkbox"
-      />
-      <span className="flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-foreground">{label}</span>
-        <code className="font-mono text-[11px] text-muted-foreground">
-          {flag}
-        </code>
-      </span>
-    </label>
+}: CheckboxFieldProps) => (
+  <label
+    className={`flex items-start gap-2 text-xs ${disabled ? "opacity-50" : "cursor-pointer"}`}
+  >
+    <input
+      checked={config[field]}
+      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary"
+      disabled={disabled}
+      onChange={(event) => onChange({ [field]: event.target.checked })}
+      type="checkbox"
+    />
+    <span className="flex flex-wrap items-baseline gap-x-1.5">
+      <span className="text-foreground">{label}</span>
+      <code className="font-mono text-[11px] text-muted-foreground">
+        {flag}
+      </code>
+    </span>
+  </label>
+);
+
+const TabNote = ({ children }: { children: string }) => (
+  <p className="mb-3 text-muted-foreground text-xs">{children}</p>
+);
+
+const CONTAINER_LABELS: Record<ContainerType, string> = {
+  none: "No container",
+  vhdx: "VHDX",
+  vhd: "VHD",
+  zip: "ZIP",
+};
+const TRANSFER_LABELS: Record<TransferType, string> = {
+  none: "None",
+  sftp: "SFTP server",
+  s3: "S3 bucket (keys)",
+  s3url: "S3 pre-signed URL",
+  azure: "Azure Blob (SAS URI)",
+};
+const CONTAINER_OPTIONS = CONTAINER_TYPES.map((value) => ({
+  value,
+  label: CONTAINER_LABELS[value],
+}));
+const TRANSFER_OPTIONS = TRANSFER_TYPES.map((value) => ({
+  value,
+  label: TRANSFER_LABELS[value],
+}));
+
+type TransferOption = TextOption & { flag: string; fullWidth?: boolean };
+const TRANSFER_FIELDS: Record<
+  Exclude<TransferType, "none">,
+  TransferOption[]
+> = {
+  sftp: [
+    {
+      field: "sftpServer",
+      flag: "scs",
+      label: "Server",
+      placeholder: "sftp.example.com",
+    },
+    {
+      field: "sftpPort",
+      flag: "scp",
+      label: "Port",
+      placeholder: DEFAULT_CONFIG.sftpPort,
+    },
+    { field: "sftpUser", flag: "scu", label: "User" },
+    { field: "sftpPassword", flag: "scpw", label: "Password" },
+    {
+      field: "sftpDirectory",
+      flag: "scd",
+      label: "Directory",
+      hint: "No leading slash.",
+      placeholder: "cases/2026-001",
+      fullWidth: true,
+    },
+  ],
+  s3: [
+    { field: "s3Provider", flag: "s3p", label: "Provider" },
+    {
+      field: "s3Region",
+      flag: "s3r",
+      label: "Region",
+      placeholder: "eu-west-1",
+    },
+    { field: "s3Bucket", flag: "s3b", label: "Bucket" },
+    {
+      field: "s3KeyPrefix",
+      flag: "s3kp",
+      label: "Key prefix",
+      placeholder: "CASE-001/%m",
+    },
+    { field: "s3AccessKey", flag: "s3k", label: "Access key" },
+    { field: "s3Secret", flag: "s3s", label: "Secret" },
+    {
+      field: "s3SessionToken",
+      flag: "s3st",
+      label: "Session token",
+      hint: "Temporary credentials only.",
+      fullWidth: true,
+    },
+  ],
+  s3url: [
+    {
+      field: "s3Url",
+      flag: "s3url",
+      label: "Pre-signed URL",
+      hint: "A PUT URL. No other S3 switches are used.",
+    },
+  ],
+  azure: [
+    {
+      field: "azureSasUri",
+      flag: "asu",
+      label: "SAS URI",
+      hint: "Container SAS with write access.",
+    },
+  ],
+};
+
+const TransferFields = ({
+  form,
+  options,
+}: {
+  form: OptionForm;
+  options: TransferOption[];
+}) => {
+  const fields = options.map(({ fullWidth, ...option }) => {
+    const field = <TextField key={option.field} {...form} {...option} />;
+    return fullWidth ? (
+      <div key={option.field} className="sm:col-span-2">
+        {field}
+      </div>
+    ) : (
+      field
+    );
+  });
+  return fields.length === 1 ? (
+    fields[0]
+  ) : (
+    <div className="grid gap-3 sm:grid-cols-2">{fields}</div>
   );
-}
+};
 
-function TabNote({ children }: { children: string }) {
-  return <p className="mb-3 text-muted-foreground text-xs">{children}</p>;
-}
-
-const CONTAINER_OPTIONS: { value: ContainerType; label: string }[] = [
-  { label: "No container", value: "none" },
-  { label: "VHDX", value: "vhdx" },
-  { label: "VHD", value: "vhd" },
-  { label: "ZIP", value: "zip" },
-];
-
-const TRANSFER_OPTIONS: { value: TransferType; label: string }[] = [
-  { label: "None", value: "none" },
-  { label: "SFTP server", value: "sftp" },
-  { label: "S3 bucket (keys)", value: "s3" },
-  { label: "S3 pre-signed URL", value: "s3url" },
-  { label: "Azure Blob (SAS URI)", value: "azure" },
-];
-
-function TransferFields({
-  config,
-  onChange,
-}: Omit<OptionsPanelProps, "exportFormats">) {
-  switch (config.transfer) {
-    case "sftp": {
-      return (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            flag="--scs"
-            id="opt-scs"
-            label="Server"
-            onChange={(sftpServer) => onChange({ sftpServer })}
-            placeholder="sftp.example.com"
-            value={config.sftpServer}
-          />
-          <TextField
-            flag="--scp"
-            id="opt-scp"
-            label="Port"
-            onChange={(sftpPort) => onChange({ sftpPort })}
-            placeholder="22"
-            value={config.sftpPort}
-          />
-          <TextField
-            flag="--scu"
-            id="opt-scu"
-            label="User"
-            onChange={(sftpUser) => onChange({ sftpUser })}
-            value={config.sftpUser}
-          />
-          <TextField
-            flag="--scpw"
-            id="opt-scpw"
-            label="Password"
-            onChange={(sftpPassword) => onChange({ sftpPassword })}
-            secret
-            value={config.sftpPassword}
-          />
-          <div className="sm:col-span-2">
-            <TextField
-              flag="--scd"
-              hint="No leading slash."
-              id="opt-scd"
-              label="Directory"
-              onChange={(sftpDirectory) => onChange({ sftpDirectory })}
-              placeholder="cases/2026-001"
-              value={config.sftpDirectory}
-            />
-          </div>
-        </div>
-      );
-    }
-    case "s3": {
-      return (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            flag="--s3p"
-            id="opt-s3p"
-            label="Provider"
-            onChange={(s3Provider) => onChange({ s3Provider })}
-            value={config.s3Provider}
-          />
-          <TextField
-            flag="--s3r"
-            id="opt-s3r"
-            label="Region"
-            onChange={(s3Region) => onChange({ s3Region })}
-            placeholder="eu-west-1"
-            value={config.s3Region}
-          />
-          <TextField
-            flag="--s3b"
-            id="opt-s3b"
-            label="Bucket"
-            onChange={(s3Bucket) => onChange({ s3Bucket })}
-            value={config.s3Bucket}
-          />
-          <TextField
-            flag="--s3kp"
-            id="opt-s3kp"
-            label="Key prefix"
-            onChange={(s3KeyPrefix) => onChange({ s3KeyPrefix })}
-            placeholder="CASE-001/%m"
-            value={config.s3KeyPrefix}
-          />
-          <TextField
-            flag="--s3k"
-            id="opt-s3k"
-            label="Access key"
-            onChange={(s3AccessKey) => onChange({ s3AccessKey })}
-            secret
-            value={config.s3AccessKey}
-          />
-          <TextField
-            flag="--s3s"
-            id="opt-s3s"
-            label="Secret"
-            onChange={(s3Secret) => onChange({ s3Secret })}
-            secret
-            value={config.s3Secret}
-          />
-          <div className="sm:col-span-2">
-            <TextField
-              flag="--s3st"
-              hint="Temporary credentials only."
-              id="opt-s3st"
-              label="Session token"
-              onChange={(s3SessionToken) => onChange({ s3SessionToken })}
-              secret
-              value={config.s3SessionToken}
-            />
-          </div>
-        </div>
-      );
-    }
-    case "s3url": {
-      return (
-        <TextField
-          flag="--s3url"
-          hint="A PUT URL. No other S3 switches are used."
-          id="opt-s3url"
-          label="Pre-signed URL"
-          onChange={(s3Url) => onChange({ s3Url })}
-          secret
-          value={config.s3Url}
-        />
-      );
-    }
-    case "azure": {
-      return (
-        <TextField
-          flag="--asu"
-          hint="Container SAS with write access."
-          id="opt-asu"
-          label="SAS URI"
-          onChange={(azureSasUri) => onChange({ azureSasUri })}
-          secret
-          value={config.azureSasUri}
-        />
-      );
-    }
-    default: {
-      return null;
-    }
-  }
-}
-
-function CollectionTab({
-  config,
-  hasTargets,
-  onChange,
-}: Pick<OptionsPanelProps, "config" | "onChange"> & {
-  hasTargets: boolean;
-}) {
+const CollectionTab = (form: OptionForm) => {
+  const hasTargets = form.config.targets.length > 0;
   return (
     <div>
       {!hasTargets && (
@@ -361,60 +310,53 @@ function CollectionTab({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
+          {...form}
+          field="tsource"
           disabled={!hasTargets}
-          flag="--tsource"
-          id="opt-tsource"
+          flag="tsource"
           label="Source"
-          onChange={(tsource) => onChange({ tsource })}
-          placeholder="C:"
-          value={config.tsource}
+          placeholder={DEFAULT_CONFIG.tsource}
         />
         <TextField
+          {...form}
+          field="tdest"
           disabled={!hasTargets}
-          flag="--tdest"
+          flag="tdest"
           hint="%m = host · %d = date"
-          id="opt-tdest"
           label="Destination"
-          onChange={(tdest) => onChange({ tdest })}
-          placeholder={"D:\\KAPE\\%m\\Targets"}
-          value={config.tdest}
+          placeholder={DEFAULT_CONFIG.tdest}
         />
       </div>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
         <CheckboxField
-          checked={config.vss}
+          {...form}
+          field="vss"
           disabled={!hasTargets}
           flag="--vss"
           label="Search Volume Shadow Copies"
-          onChange={(vss) => onChange({ vss })}
         />
         <CheckboxField
-          checked={config.deduplicate}
+          {...form}
+          field="deduplicate"
           disabled={!hasTargets}
           flag="--tdd"
           label="Skip duplicate files (SHA-1)"
-          onChange={(deduplicate) => onChange({ deduplicate })}
         />
         <CheckboxField
-          checked={config.tflush}
+          {...form}
+          field="tflush"
           disabled={!hasTargets}
           flag="--tflush"
           label="Clear destination first"
-          onChange={(tflush) => onChange({ tflush })}
         />
       </div>
     </div>
   );
-}
+};
 
-function ProcessingTab({
-  config,
-  hasModules,
-  exportFormats,
-  onChange,
-}: Pick<OptionsPanelProps, "config" | "onChange" | "exportFormats"> & {
-  hasModules: boolean;
-}) {
+const ProcessingTab = ({ exportFormats, ...form }: OptionsPanelProps) => {
+  const { config, onChange } = form;
+  const hasModules = config.modules.length > 0;
   return (
     <div>
       {!hasModules && (
@@ -422,22 +364,20 @@ function ProcessingTab({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
+          {...form}
+          field="msource"
           disabled={!hasModules}
-          flag="--msource"
-          id="opt-msource"
+          flag="msource"
           label="Module source"
-          onChange={(msource) => onChange({ msource })}
           placeholder="Uses --tdest"
-          value={config.msource}
         />
         <TextField
+          {...form}
+          field="mdest"
           disabled={!hasModules}
-          flag="--mdest"
-          id="opt-mdest"
+          flag="mdest"
           label="Module destination"
-          onChange={(mdest) => onChange({ mdest })}
-          placeholder={"D:\\KAPE\\%m\\Modules"}
-          value={config.mdest}
+          placeholder={DEFAULT_CONFIG.mdest}
         />
         <SelectField
           disabled={!hasModules}
@@ -452,40 +392,32 @@ function ProcessingTab({
               value: format,
             })),
           ]}
-          value={
-            exportFormats.includes(config.exportFormat)
-              ? config.exportFormat
-              : ""
-          }
+          value={config.exportFormat}
         />
       </div>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
         <CheckboxField
-          checked={config.zipModules}
+          {...form}
+          field="zipModules"
           disabled={!hasModules}
           flag="--zm"
           label="Zip module output"
-          onChange={(zipModules) => onChange({ zipModules })}
         />
         <CheckboxField
-          checked={config.mflush}
+          {...form}
+          field="mflush"
           disabled={!hasModules}
           flag="--mflush"
           label="Clear module destination first"
-          onChange={(mflush) => onChange({ mflush })}
         />
       </div>
     </div>
   );
-}
+};
 
-function PackageTab({
-  config,
-  hasTargets,
-  onChange,
-}: Pick<OptionsPanelProps, "config" | "onChange"> & {
-  hasTargets: boolean;
-}) {
+const PackageTab = (form: OptionForm) => {
+  const { config, onChange } = form;
+  const hasTargets = config.targets.length > 0;
   const isVirtualDisk =
     config.container === "vhdx" || config.container === "vhd";
   return (
@@ -503,42 +435,38 @@ function PackageTab({
           value={config.container}
         />
         <TextField
+          {...form}
+          field="containerName"
           disabled={!hasTargets || config.container === "none"}
           id="opt-container-name"
           label="Base name"
-          onChange={(containerName) => onChange({ containerName })}
-          placeholder="evidence"
-          value={config.containerName}
+          placeholder={DEFAULT_CONFIG.containerName}
         />
       </div>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
         <CheckboxField
-          checked={config.zipContainer}
+          {...form}
+          field="zipContainer"
           disabled={!(hasTargets && isVirtualDisk)}
           flag="--zv"
           label="Zip the VHD(X)"
-          onChange={(zipContainer) => onChange({ zipContainer })}
         />
       </div>
       <div className="mt-3 sm:max-w-xs">
         <TextField
-          flag="--zpw"
+          {...form}
+          field="zipPassword"
+          flag="zpw"
           hint="Used for every zip output."
-          id="opt-zpw"
           label="Zip password"
-          onChange={(zipPassword) => onChange({ zipPassword })}
-          secret
-          value={config.zipPassword}
         />
       </div>
     </div>
   );
-}
+};
 
-function TransferTab({
-  config,
-  onChange,
-}: Pick<OptionsPanelProps, "config" | "onChange">) {
+const TransferTab = (form: OptionForm) => {
+  const { config, onChange } = form;
   return (
     <div>
       <div className="sm:max-w-sm">
@@ -557,22 +485,25 @@ function TransferTab({
         </p>
       ) : (
         <div className="mt-4 space-y-4">
-          <TransferFields config={config} onChange={onChange} />
+          <TransferFields
+            form={form}
+            options={TRANSFER_FIELDS[config.transfer]}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField
+              {...form}
+              field="transferComment"
               hint="Defaults to the host name."
               id="opt-comment"
               label="Comment"
-              onChange={(transferComment) => onChange({ transferComment })}
               placeholder={config.caseId || "CASE-001"}
-              value={config.transferComment}
             />
             <div className="flex items-end pb-1.5">
               <CheckboxField
-                checked={config.keepLocalCopy}
+                {...form}
+                field="keepLocalCopy"
                 flag="--rlc"
                 label="Keep the local copy after upload"
-                onChange={(keepLocalCopy) => onChange({ keepLocalCopy })}
               />
             </div>
           </div>
@@ -580,88 +511,72 @@ function TransferTab({
       )}
     </div>
   );
-}
+};
 
-function AdvancedTab({
-  config,
-  onChange,
-}: Pick<OptionsPanelProps, "config" | "onChange">) {
-  return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <div>
-        <h3 className="mb-2 font-medium text-xs text-muted-foreground">
-          Case
-        </h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            id="opt-case"
-            label="Case ID"
-            onChange={(caseId) => onChange({ caseId })}
-            placeholder="CASE-001"
-            value={config.caseId}
-          />
-          <TextField
-            id="opt-examiner"
-            label="Examiner"
-            onChange={(examiner) => onChange({ examiner })}
-            value={config.examiner}
-          />
-        </div>
-        <p className="mt-1 text-[11px] text-muted-foreground/80">
-          Written to collection-info.txt.
-        </p>
+const AdvancedTab = (form: OptionForm) => (
+  <div className="grid gap-5 lg:grid-cols-2">
+    <div>
+      <h3 className="mb-2 font-medium text-xs text-muted-foreground">Case</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          {...form}
+          field="caseId"
+          id="opt-case"
+          label="Case ID"
+          placeholder="CASE-001"
+        />
+        <TextField
+          {...form}
+          field="examiner"
+          id="opt-examiner"
+          label="Examiner"
+        />
       </div>
+      <p className="mt-1 text-[11px] text-muted-foreground/80">
+        Written to collection-info.txt.
+      </p>
+    </div>
 
-      <div>
-        <h3 className="mb-2 font-medium text-xs text-muted-foreground">
-          Run
-        </h3>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <CheckboxField
-            checked={config.debug}
-            flag="--debug"
-            label="Debug log"
-            onChange={(debug) => onChange({ debug })}
-          />
-          <CheckboxField
-            checked={config.trace}
-            flag="--trace"
-            label="Trace log (slow)"
-            onChange={(trace) => onChange({ trace })}
-          />
-          <CheckboxField
-            checked={config.gui}
-            flag="--gui"
-            label="Keep window open"
-            onChange={(gui) => onChange({ gui })}
-          />
-          <CheckboxField
-            checked={config.linear}
-            flag="--ul"
-            label="Batch: one at a time"
-            onChange={(linear) => onChange({ linear })}
-          />
-          <CheckboxField
-            checked={config.cleanup}
-            flag="--cu"
-            label="Batch: clean up after"
-            onChange={(cleanup) => onChange({ cleanup })}
-          />
-        </div>
+    <div>
+      <h3 className="mb-2 font-medium text-xs text-muted-foreground">Run</h3>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <CheckboxField
+          {...form}
+          field="debug"
+          flag="--debug"
+          label="Debug log"
+        />
+        <CheckboxField
+          {...form}
+          field="trace"
+          flag="--trace"
+          label="Trace log (slow)"
+        />
+        <CheckboxField
+          {...form}
+          field="gui"
+          flag="--gui"
+          label="Keep window open"
+        />
+        <CheckboxField
+          {...form}
+          field="linear"
+          flag="--ul"
+          label="Batch: one at a time"
+        />
+        <CheckboxField
+          {...form}
+          field="cleanup"
+          flag="--cu"
+          label="Batch: clean up after"
+        />
       </div>
     </div>
-  );
-}
+  </div>
+);
 
-export function OptionsPanel({
-  config,
-  exportFormats,
-  onChange,
-}: OptionsPanelProps) {
+export const OptionsPanel = ({ exportFormats, ...form }: OptionsPanelProps) => {
   const [activeTab, setActiveTab] = useState<OptionsTab>("collection");
-  const hasTargets = config.targets.length > 0;
-  const hasModules = config.modules.length > 0;
-
   return (
     <Panel
       headingId="options-heading"
@@ -691,35 +606,14 @@ export function OptionsPanel({
       }
     >
       <div className="p-3 sm:p-4" id="options-panel">
-        {activeTab === "collection" && (
-          <CollectionTab
-            config={config}
-            hasTargets={hasTargets}
-            onChange={onChange}
-          />
-        )}
+        {activeTab === "collection" && <CollectionTab {...form} />}
         {activeTab === "processing" && (
-          <ProcessingTab
-            config={config}
-            exportFormats={exportFormats}
-            hasModules={hasModules}
-            onChange={onChange}
-          />
+          <ProcessingTab {...form} exportFormats={exportFormats} />
         )}
-        {activeTab === "package" && (
-          <PackageTab
-            config={config}
-            hasTargets={hasTargets}
-            onChange={onChange}
-          />
-        )}
-        {activeTab === "transfer" && (
-          <TransferTab config={config} onChange={onChange} />
-        )}
-        {activeTab === "advanced" && (
-          <AdvancedTab config={config} onChange={onChange} />
-        )}
+        {activeTab === "package" && <PackageTab {...form} />}
+        {activeTab === "transfer" && <TransferTab {...form} />}
+        {activeTab === "advanced" && <AdvancedTab {...form} />}
       </div>
     </Panel>
   );
-}
+};

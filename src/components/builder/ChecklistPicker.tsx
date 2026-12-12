@@ -16,7 +16,6 @@ interface ChecklistPickerProps {
   title: string;
   subtitle: string;
   items: ChecklistItem[];
-  groups: string[];
   selected: string[];
   onChange: (selected: string[]) => void;
   searchLabel: string;
@@ -31,18 +30,21 @@ function matchesQuery(item: ChecklistItem, query: string): boolean {
   );
 }
 
-export function ChecklistPicker({
+export const ChecklistPicker = ({
   headingId,
   title,
   subtitle,
   items,
-  groups,
   selected,
   onChange,
   searchLabel,
-}: ChecklistPickerProps) {
+}: ChecklistPickerProps) => {
   const [activeGroup, setActiveGroup] = useState(ALL_GROUPS);
   const [query, setQuery] = useState("");
+  const groups = useMemo(
+    () => [...new Set(items.map((item) => item.group))].toSorted(),
+    [items]
+  );
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const itemsById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
@@ -196,4 +198,4 @@ export function ChecklistPicker({
       </div>
     </Panel>
   );
-}
+};

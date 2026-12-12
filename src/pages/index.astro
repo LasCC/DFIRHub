@@ -2,46 +2,21 @@
 import { HeroConsole } from "../components/home/HeroConsole";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ToolShowcase from "../components/home/ToolShowcase.astro";
-import Footer from "../components/layout/Footer.astro";
-import { Header } from "../components/layout/Header";
 import { HomeSearch } from "../components/search/HomeSearch";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
-import { getTargetBySlug } from "../lib/kapefiles";
+import { SITE_NAME } from "../lib/site";
+import "../components/home/home.css";
 
-const {
-  totalTargets,
-  consolePreviews,
-  questions,
-  categoryBars,
-  collection,
-  builderLines,
-  sigma,
-  registry,
-  eventLog,
-} = getHomepageData();
-
-const popularSlugs = [
-  "anydesk",
-  "screenconnect",
-  "teamviewerlogs",
-  "prefetch",
-  "amcache",
-  "chrome",
-  "srum",
-  "eventlogs",
-  "jumplists",
-];
-
-const popular = popularSlugs.flatMap((slug) => {
-  const target = getTargetBySlug(slug);
-  return target ? [{ name: target.name, slug: target.slug }] : [];
-});
+const { consolePreviews, popular, questions, ...showcase } = getHomepageData();
+const { totalTargets, registry, eventLog } = showcase;
 ---
 
-<Layout title="DFIRHub">
-  <Header client:load currentPath={Astro.url.pathname} />
-
+<Layout title={SITE_NAME}>
+  <script>
+    import { startShaderBackground } from "../components/home/shader";
+    startShaderBackground();
+  </script>
   <main id="main-content" tabindex="-1">
     <div class="mx-auto max-w-6xl px-4">
       <section class="pt-12 pb-10 sm:pt-16 sm:pb-14">
@@ -66,7 +41,7 @@ const popular = popularSlugs.flatMap((slug) => {
               <span class="text-sm text-muted-foreground">Popular</span>
               {popular.map((item) => (
                 <a
-                  href={`/artifact/${item.slug}`}
+                  href={item.href}
                   class="rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                 >
                   {item.name}
@@ -83,17 +58,7 @@ const popular = popularSlugs.flatMap((slug) => {
 
       <QuestionIndex questions={questions} />
 
-      <ToolShowcase
-        totalTargets={totalTargets}
-        categoryBars={categoryBars}
-        collection={collection}
-        builderLines={builderLines}
-        sigma={sigma}
-        registry={registry}
-        eventLog={eventLog}
-      />
+      <ToolShowcase {...showcase} />
     </div>
   </main>
-
-  <Footer />
 </Layout>

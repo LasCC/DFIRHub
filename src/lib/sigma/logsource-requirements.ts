@@ -1,5 +1,4 @@
-import * as yaml from "js-yaml";
-
+import type { ParsedRule } from "./parse-rule";
 import type { KapeTargetRef, Logsource } from "./sigma-mapping";
 import { getRelatedKapeTargets, readLogsource } from "./sigma-mapping";
 import type { AuditSubcategory } from "./windows-audit-policy";
@@ -256,8 +255,7 @@ function uniqueSubcategories(eventIds: number[]): AuditSubcategory[] {
 
 function securityAuditSource(
   eventIds: number[],
-  pipelines: string[],
-  extraSteps: SetupStep[] = []
+  pipelines: string[]
 ): TelemetrySource {
   const sharedEventIds = eventIdsInSeveralSubcategories(eventIds);
   const subcategorySteps = uniqueSubcategories(eventIds).map((subcategory) =>
@@ -282,12 +280,7 @@ function securityAuditSource(
     id: "security",
     name: "Windows Security auditing",
     pipelines,
-    steps: [
-      ...subcategorySteps,
-      ...commandLineSteps,
-      ...fallbackSteps,
-      ...extraSteps,
-    ],
+    steps: [...subcategorySteps, ...commandLineSteps, ...fallbackSteps],
   };
 }
 
@@ -566,11 +559,10 @@ function collectEventIds(node: unknown, found: Set<number>): void {
   }
 }
 
-export function parseRuleLogging(
-  ruleYaml: string
-): { logsource: Logsource; eventIds: number[] } | null {
+function parseRuleLogging({
+  document: parsed,
+}: ParsedRule): { logsource: Logsource; eventIds: number[] } | null {
   try {
-    const parsed = yaml.load(ruleYaml) as Record<string, unknown> | null;
     const logsource = readLogsource(parsed?.logsource);
     if (!logsource) {
       return null;
@@ -605,8 +597,8 @@ function telemetrySourcesFor(
   return [];
 }
 
-export function describeRuleTelemetry(ruleYaml: string): RuleTelemetry | null {
-  const parsed = parseRuleLogging(ruleYaml);
+export function describeRuleTelemetry(rule: ParsedRule): RuleTelemetry | null {
+  const parsed = parseRuleLogging(rule);
   if (!parsed) {
     return null;
   }

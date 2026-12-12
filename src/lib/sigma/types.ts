@@ -1,7 +1,6 @@
-export interface ConversionResult {
-  success: boolean;
-  query?: string;
-  error?: string;
+import type { Logsource } from "./sigma-mapping";
+
+export interface ConversionResult extends ConvertResult {
   backend: string;
 }
 
@@ -27,13 +26,18 @@ export interface BackendConfig {
   name: string;
   category: "siem" | "edr";
   package: string;
-  backendClass: string;
-  language: string;
+  extension: string;
+  highlightLanguage:
+    | "lucene"
+    | "kusto"
+    | "sql"
+    | "python"
+    | "javascript"
+    | "json";
   // Correlation rule types the backend converts, checked against pySigma 1.3.3.
   correlationTypes?: CorrelationType[];
   // Values for the backend's correlation_method argument; the first is the default.
   correlationMethods?: string[];
-  waitingForPysigmaRelease?: boolean;
 }
 
 export type CorrelationType =
@@ -60,7 +64,7 @@ export interface SigmaRuleEntry {
   description: string;
   level: string;
   status: string;
-  logsource: { category?: string; product?: string; service?: string };
+  logsource: Logsource;
   tags: string[];
   author: string;
   date: string;
@@ -76,7 +80,7 @@ export interface WorkerStatus {
 export interface ConvertParams {
   ruleYaml: string;
   target: string;
-  packageName?: string;
+  packageName: string;
   pipelineNames?: string[];
   pipelineYmls?: string[];
   filterYml?: string;
@@ -102,16 +106,11 @@ export interface PipelineInfo {
   description: string;
 }
 
-export type MessageType = "convert" | "validate" | "install" | "get_pipelines";
+export type WorkerMessage =
+  | { type: "convert"; payload: ConvertParams }
+  | { type: "validate"; payload: { ruleYaml: string } }
+  | { type: "get_pipelines"; payload: { backend?: string } };
 
-export interface WorkerMessage {
-  type: MessageType;
-  payload?: Record<string, unknown>;
-}
-
-export interface StatusUpdate {
+export interface StatusUpdate extends WorkerStatus {
   type: "status_update";
-  stage: string;
-  progress: number;
-  ready?: boolean;
 }

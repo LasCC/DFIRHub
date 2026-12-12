@@ -1,42 +1,32 @@
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { highlightOnClient } from "@/lib/shikiClient";
+import { useHighlightedCode } from "@/hooks/useHighlightedCode";
+import { getBackend } from "@/lib/sigma/backends";
+import type { ConversionResult } from "@/lib/sigma/types";
 
 interface OutputPanelProps {
-  query: string;
-  error?: string;
-  backend: string;
-  language: string;
+  backendId: string;
+  result?: ConversionResult;
   isLoading?: boolean;
 }
 
-const shikiLangMap: Record<string, string> = {
-  carbonblack: "lucene",
-  crowdstrike: "kusto",
-  eql: "python",
-  esql: "sql",
-  json: "json",
-  kql: "kusto",
-  lucene: "lucene",
-  ppl: "sql",
-  python: "python",
-  sentinelone: "sql",
-  splunk: "kusto",
-  xql: "sql",
-  "yara-l": "javascript",
-};
-
-export function OutputPanel({
-  query,
-  error,
-  backend,
-  language,
+export const OutputPanel = ({
+  backendId,
+  result,
   isLoading,
-}: OutputPanelProps) {
+}: OutputPanelProps) => {
+  const config = getBackend(backendId);
+  const backend = config?.name ?? backendId;
+  const language = config?.highlightLanguage ?? "text";
+  const query = result?.query ?? "";
+  const error = result?.error;
   const [copied, triggerCopied] = useCopyFeedback();
-  const [highlightedHtml, setHighlightedHtml] = useState<string>("");
+  const highlightedHtml = useHighlightedCode(
+    error || isLoading ? "" : query,
+    language
+  );
 
   const handleCopy = useCallback(async () => {
     if (!query) {
@@ -45,35 +35,6 @@ export function OutputPanel({
     await navigator.clipboard.writeText(query);
     triggerCopied();
   }, [query, triggerCopied]);
-
-  useEffect(() => {
-    if (!query || error || isLoading) {
-      setHighlightedHtml("");
-      return;
-    }
-
-    let cancelled = false;
-
-    async function highlight() {
-      try {
-        const lang = shikiLangMap[language] ?? "text";
-        const html = await highlightOnClient(query, lang);
-        if (!cancelled) {
-          setHighlightedHtml(html);
-        }
-      } catch {
-        if (!cancelled) {
-          setHighlightedHtml("");
-        }
-      }
-    }
-
-    highlight();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [query, language, error, isLoading]);
 
   return (
     <div className="flex h-full flex-col bg-sunken">
@@ -141,4 +102,4 @@ export function OutputPanel({
       </div>
     </div>
   );
-}
+};

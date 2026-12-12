@@ -1,4 +1,8 @@
+import { stripHtmlExtension } from "@/lib/routes";
+
 import { escapeRegExp } from "./escapeRegExp";
+import { isSearchHitKind } from "./searchResult";
+import type { SearchSummary } from "./searchResult";
 
 export type CategoryCounts = Record<string, number>;
 
@@ -8,16 +12,10 @@ export interface SearchOutcome {
   total: number;
 }
 
-export type SearchHitKind = "Artifact" | "Collection" | "EventLog" | "Registry";
-
-export interface SearchHit {
-  category: string;
+export interface SearchHit extends SearchSummary {
   excerpt: string;
   id: string;
-  kind: SearchHitKind;
   pathCount: number;
-  title: string;
-  url: string;
 }
 
 interface PagefindFragment {
@@ -50,7 +48,6 @@ interface PagefindApi {
 }
 
 const PAGEFIND_MODULE_URL = "/pagefind/pagefind.js";
-const HTML_EXTENSION_PATTERN = /\.html(?=$|[?#])/u;
 const ARTIFACT_SLUG_PATTERN = /\/artifact\/(?<slug>[^/?#]+)/u;
 
 const MARK_TAGS = "(?:</?mark>)*";
@@ -83,7 +80,7 @@ export const loadPagefind = (): Promise<PagefindApi | null> => {
   return pagefindPromise;
 };
 
-export const getArtifactSlug = (url: string): string =>
+const getArtifactSlug = (url: string): string =>
   ARTIFACT_SLUG_PATTERN.exec(url)?.groups?.slug ?? url;
 
 const stripLeadingTitle = (excerpt: string, title: string): string => {
@@ -99,24 +96,16 @@ const stripLeadingTitle = (excerpt: string, title: string): string => {
   return stripped;
 };
 
-const SEARCH_HIT_KINDS = new Set<string>([
-  "Collection",
-  "EventLog",
-  "Registry",
-]);
-
-const toSearchHitKind = (kind: string | undefined): SearchHitKind =>
-  kind && SEARCH_HIT_KINDS.has(kind) ? (kind as SearchHitKind) : "Artifact";
-
 const toHit = async (result: PagefindResult): Promise<SearchHit> => {
   const { excerpt, meta, url } = await result.data();
-  const cleanUrl = url.replace(HTML_EXTENSION_PATTERN, "");
+  const cleanUrl = stripHtmlExtension(url);
   const title = meta.title ?? getArtifactSlug(cleanUrl);
   return {
     category: meta.category ?? "",
     excerpt: stripLeadingTitle(excerpt, title),
     id: result.id,
-    kind: toSearchHitKind(meta.kind),
+    kapeName: meta.kapeName,
+    kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",
     pathCount: Number(meta.paths) || 0,
     title,
     url: cleanUrl,

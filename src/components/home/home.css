@@ -1,0 +1,91 @@
+@keyframes console-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.console-line {
+  opacity: 0;
+  animation: console-line-in 0.28s ease-out forwards;
+}
+
+.console-command {
+  clip-path: inset(0 100% 0 0);
+  animation-name: reveal-wipe;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-line,
+  .console-command {
+    animation: none;
+    opacity: 1;
+    clip-path: none;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reveal-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+[data-reveal][data-armed] {
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-reveal][data-armed]:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+[data-reveal][data-armed]:not([data-revealed])
+  :is(.reveal-item, .reveal-count) {
+  opacity: 0;
+}
+
+[data-reveal][data-armed]:not([data-revealed]) .reveal-bar {
+  clip-path: inset(0 100% 0 0);
+}
+
+[data-reveal][data-revealed] .reveal-item {
+  animation: reveal-in 0.4s ease-out both;
+  animation-delay: calc(
+    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
+  );
+}
+
+[data-reveal][data-revealed] .reveal-count {
+  animation: reveal-in 0.4s ease-out both;
+  animation-delay: calc(
+    0.7s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
+  );
+}
+
+[data-reveal][data-revealed] .reveal-bar {
+  animation: reveal-wipe 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(
+    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
+  );
+}

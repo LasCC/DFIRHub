@@ -6,7 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type { PipelineInfo } from "@/lib/sigma/worker/workerApi";
+import type { PipelineInfo } from "@/lib/sigma/types";
 
 interface PipelineSelectorProps {
   selectedPipeline: string;
@@ -16,20 +16,17 @@ interface PipelineSelectorProps {
   availablePipelines: PipelineInfo[];
 }
 
-export function PipelineSelector({
+export const PipelineSelector = ({
   selectedPipeline,
   onPipelineChange,
   customPipelineYaml,
   onCustomPipelineChange,
   availablePipelines,
-}: PipelineSelectorProps) {
+}: PipelineSelectorProps) => {
   const [showCustom, setShowCustom] = useState(false);
 
   const hasSelection =
     selectedPipeline !== "" || customPipelineYaml.trim() !== "";
-  const selectedLabel =
-    availablePipelines.find((p) => p.name === selectedPipeline)?.name ??
-    selectedPipeline;
 
   return (
     <Popover>
@@ -47,7 +44,7 @@ export function PipelineSelector({
           {selectedPipeline ? (
             <>
               <span className="text-muted-foreground text-xs">Pipeline</span>
-              <span>{selectedLabel}</span>
+              <span>{selectedPipeline}</span>
             </>
           ) : (
             "Pipeline"
@@ -136,4 +133,4 @@ export function PipelineSelector({
       </PopoverContent>
     </Popover>
   );
-}
+};

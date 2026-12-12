@@ -5,7 +5,7 @@ import type { KapeTarget } from "./kapefiles";
 
 const CYBERCHEF_BASE = "https://gchq.github.io/CyberChef";
 
-export interface CyberChefRecipe {
+interface CyberChefRecipe {
   id: string;
   name: string;
   description: string;
@@ -14,13 +14,13 @@ export interface CyberChefRecipe {
 }
 
 // Pre-defined recipes for common forensic decoding tasks
-export const recipes: CyberChefRecipe[] = [
+const recipes: CyberChefRecipe[] = [
   {
     id: "rot13",
     name: "ROT13 Decode",
     description: "Decode ROT13 encoded strings (e.g., UserAssist)",
     recipe: JSON.stringify([{ op: "ROT13", args: [true, true, false, 13] }]),
-    patterns: [/userassist/i],
+    patterns: [/userassist/iu],
   },
   {
     id: "base64",
@@ -29,21 +29,21 @@ export const recipes: CyberChefRecipe[] = [
     recipe: JSON.stringify([
       { op: "From Base64", args: ["A-Za-z0-9+/=", true, false] },
     ]),
-    patterns: [/base64/i, /encoded/i, /powershell.*log/i],
+    patterns: [/base64/iu, /encoded/iu, /powershell.*log/iu],
   },
   {
     id: "hex",
     name: "Hex Decode",
     description: "Decode hexadecimal data",
     recipe: JSON.stringify([{ op: "From Hex", args: ["Auto"] }]),
-    patterns: [/hex/i, /registry.*value/i],
+    patterns: [/hex/iu, /registry.*value/iu],
   },
   {
     id: "url-decode",
     name: "URL Decode",
     description: "Decode URL-encoded strings",
     recipe: JSON.stringify([{ op: "URL Decode", args: [] }]),
-    patterns: [/url/i, /browser.*history/i, /download/i],
+    patterns: [/url/iu, /browser.*history/iu, /download/iu],
   },
   {
     id: "unicode",
@@ -52,7 +52,7 @@ export const recipes: CyberChefRecipe[] = [
     recipe: JSON.stringify([
       { op: "Unescape Unicode Characters", args: ["\\u"] },
     ]),
-    patterns: [/unicode/i, /powershell/i],
+    patterns: [/unicode/iu, /powershell/iu],
   },
   {
     id: "timestamps",
@@ -65,7 +65,7 @@ export const recipes: CyberChefRecipe[] = [
       },
       { op: "From UNIX Timestamp", args: ["Seconds (s)"] },
     ]),
-    patterns: [/filetime/i, /timestamp/i, /mft/i, /ntfs/i, /prefetch/i],
+    patterns: [/filetime/iu, /timestamp/iu, /mft/iu, /ntfs/iu, /prefetch/iu],
   },
   {
     id: "guid",
@@ -75,7 +75,7 @@ export const recipes: CyberChefRecipe[] = [
       { op: "From Hex", args: ["Auto"] },
       { op: "Change IP format", args: ["Raw", "Dotted Decimal"] },
     ]),
-    patterns: [/guid/i, /uuid/i],
+    patterns: [/guid/iu, /uuid/iu],
   },
   {
     id: "registry-binary",
@@ -85,14 +85,14 @@ export const recipes: CyberChefRecipe[] = [
       { op: "From Hex", args: ["Auto"] },
       { op: "Decode text", args: ["UTF-16LE (1200)"] },
     ]),
-    patterns: [/registry/i, /ntuser/i, /usrclass/i, /sam\b/i],
+    patterns: [/registry/iu, /ntuser/iu, /usrclass/iu, /sam\b/iu],
   },
   {
     id: "sid",
     name: "Windows SID",
     description: "Parse Windows Security Identifier",
     recipe: JSON.stringify([{ op: "From Hex", args: ["Auto"] }]),
-    patterns: [/sid/i, /security.*identifier/i, /sam\b/i],
+    patterns: [/sid/iu, /security.*identifier/iu, /sam\b/iu],
   },
   {
     id: "xor-bruteforce",
@@ -104,14 +104,14 @@ export const recipes: CyberChefRecipe[] = [
         args: [100, "Standard", false, "string", "", 0],
       },
     ]),
-    patterns: [/xor/i, /encrypted/i, /obfuscated/i],
+    patterns: [/xor/iu, /encrypted/iu, /obfuscated/iu],
   },
   {
     id: "gunzip",
     name: "Gunzip Decompress",
     description: "Decompress gzip compressed data",
     recipe: JSON.stringify([{ op: "Gunzip", args: [] }]),
-    patterns: [/gzip/i, /\.gz/i, /compressed/i],
+    patterns: [/gzip/iu, /\.gz/iu, /compressed/iu],
   },
   {
     id: "deflate",
@@ -120,12 +120,12 @@ export const recipes: CyberChefRecipe[] = [
     recipe: JSON.stringify([
       { op: "Raw Inflate", args: [0, 0, "Adaptive", false, false] },
     ]),
-    patterns: [/deflate/i, /compressed/i],
+    patterns: [/deflate/iu, /compressed/iu],
   },
 ];
 
 // Get applicable recipes for an artifact
-export function getRecipesForArtifact(artifactName: string): CyberChefRecipe[] {
+function getRecipesForArtifact(artifactName: string): CyberChefRecipe[] {
   return recipes.filter((recipe) =>
     recipe.patterns.some((pattern) => pattern.test(artifactName))
   );

@@ -122,11 +122,10 @@ function locateFromCode(lines: string[], check: RuleCheck): number | null {
   return topLevelMatch ? findTopLevelKeyLine(lines, topLevelMatch[1]) : null;
 }
 
-export function locateRuleCheckLine(ruleText: string, check: RuleCheck) {
+function locateRuleCheckLine(lines: string[], check: RuleCheck) {
   if (check.line) {
     return check.line;
   }
-  const lines = ruleText.split("\n");
   return (
     locateFromDetails(lines, check) ??
     locateFromCode(lines, check) ??
@@ -141,7 +140,7 @@ function formatDetailValue(value: RuleCheckDetailValue): string {
   return String(value);
 }
 
-export function describeRuleCheck(check: RuleCheck): string {
+function describeRuleCheck(check: RuleCheck): string {
   const detailText = Object.entries(check.details)
     .filter(([, value]) => value !== null && value !== "")
     .map(
@@ -161,10 +160,11 @@ export function locateRuleChecks(
   ruleText: string,
   checks: RuleCheck[]
 ): LocatedRuleCheck[] {
+  const lines = ruleText.split("\n");
   return checks
     .map((check) => ({
       ...check,
-      resolvedLine: locateRuleCheckLine(ruleText, check),
+      resolvedLine: locateRuleCheckLine(lines, check),
       summary: describeRuleCheck(check),
     }))
     .toSorted(

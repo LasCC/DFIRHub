@@ -4,103 +4,67 @@ import type {
   ConvertParams,
   ConvertResult,
   PipelineInfo,
+  StatusUpdate,
   ValidateResult,
-  WorkerStatus,
-} from "../types";
-
-export type {
-  ConvertParams,
-  ConvertResult,
-  PipelineInfo,
-  ValidateResult,
+  WorkerMessage,
   WorkerStatus,
 } from "../types";
 
 type StatusListener = (status: WorkerStatus) => void;
 
-let worker: Worker | null = null;
-let promiseWorker: PromiseWorker | null = null;
-const statusListeners = new Set<StatusListener>();
-
-function getWorker(): Worker {
-  if (worker) {
-    return worker;
-  }
-
+function createClient() {
   if (typeof Worker === "undefined") {
     throw new TypeError("Web Workers are not supported in this environment");
   }
 
-  worker = new Worker(new URL("./webWorker.ts", import.meta.url), {
+  const worker = new Worker(new URL("webWorker.ts", import.meta.url), {
     type: "module",
   });
-
-  worker.addEventListener("message", (event: MessageEvent) => {
-    const data = event.data;
+  const listeners = new Set<StatusListener>();
+  worker.addEventListener("message", ({ data }: MessageEvent<StatusUpdate>) => {
     if (data?.type === "status_update") {
-      const status: WorkerStatus = {
-        stage: data.stage,
-        progress: data.progress,
-        ready: data.ready ?? false,
-      };
-      for (const listener of statusListeners) {
-        listener(status);
+      for (const listener of listeners) {
+        listener(data);
       }
     }
   });
 
-  promiseWorker = new PromiseWorker(worker);
-  return worker;
+  const transport = new PromiseWorker(worker);
+  return { listeners, worker, request: transport.postMessage.bind(transport) };
 }
 
-function getPromiseWorker(): PromiseWorker {
-  getWorker();
-  if (!promiseWorker) {
+let client: ReturnType<typeof createClient> | null = null;
+
+export function addStatusListener(listener: StatusListener): () => void {
+  client ??= createClient();
+  const { listeners } = client;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function request<T>(message: WorkerMessage): Promise<T> {
+  if (!client) {
     throw new Error("Promise worker not initialized");
   }
-  return promiseWorker;
+  return client.request<T, WorkerMessage>(message);
 }
 
-export function addStatusListener(cb: StatusListener): () => void {
-  statusListeners.add(cb);
-  // Ensure worker is started
-  getWorker();
-  return () => {
-    statusListeners.delete(cb);
-  };
+export function convert(payload: ConvertParams) {
+  return request<ConvertResult>({ type: "convert", payload });
 }
 
-export async function convert(params: ConvertParams): Promise<ConvertResult> {
-  const pw = getPromiseWorker();
-  return pw.postMessage({
-    type: "convert",
-    payload: params,
-  }) as Promise<ConvertResult>;
+export function validate(ruleYaml: string) {
+  return request<ValidateResult>({ type: "validate", payload: { ruleYaml } });
 }
 
-export async function validate(ruleYaml: string): Promise<ValidateResult> {
-  const pw = getPromiseWorker();
-  return pw.postMessage({
-    type: "validate",
-    payload: { ruleYaml },
-  }) as Promise<ValidateResult>;
-}
-
-export async function getAvailablePipelines(
-  backend?: string
-): Promise<PipelineInfo[]> {
-  const pw = getPromiseWorker();
-  return pw.postMessage({
+export function getAvailablePipelines(backend?: string) {
+  return request<PipelineInfo[]>({
     type: "get_pipelines",
     payload: { backend },
-  }) as Promise<PipelineInfo[]>;
+  });
 }
 
 export function destroyWorker(): void {
-  if (worker) {
-    worker.terminate();
-    worker = null;
-    promiseWorker = null;
-  }
-  statusListeners.clear();
+  client?.worker.terminate();
+  client = null;
 }

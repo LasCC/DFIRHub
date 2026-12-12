@@ -1,18 +1,12 @@
 import { useCallback, useState } from "react";
 
-import type { SearchHitKind } from "./pagefindClient";
-
-export interface RecentArtifact {
-  category: string;
-  kind: SearchHitKind;
-  title: string;
-  url: string;
-}
+import { isSearchHitKind } from "./searchResult";
+import type { SearchSummary } from "./searchResult";
 
 const STORAGE_KEY = "dfirhub-recent-artifacts";
 const MAX_RECENT = 5;
 
-const isRecentArtifact = (value: unknown): value is RecentArtifact => {
+const isRecentArtifact = (value: unknown): value is SearchSummary => {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -21,14 +15,13 @@ const isRecentArtifact = (value: unknown): value is RecentArtifact => {
     typeof candidate.url === "string" &&
     typeof candidate.title === "string" &&
     typeof candidate.category === "string" &&
-    (candidate.kind === "Artifact" ||
-      candidate.kind === "Collection" ||
-      candidate.kind === "EventLog" ||
-      candidate.kind === "Registry")
+    (candidate.kapeName === undefined ||
+      typeof candidate.kapeName === "string") &&
+    isSearchHitKind(candidate.kind)
   );
 };
 
-const readRecentArtifacts = (): RecentArtifact[] => {
+const readRecentArtifacts = (): SearchSummary[] => {
   try {
     const stored: unknown = JSON.parse(
       window.localStorage.getItem(STORAGE_KEY) ?? "[]"
@@ -41,26 +34,26 @@ const readRecentArtifacts = (): RecentArtifact[] => {
   }
 };
 
-const writeRecentArtifacts = (artifacts: RecentArtifact[]): boolean => {
+const writeRecentArtifacts = (artifacts: SearchSummary[]): void => {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(artifacts));
-    return true;
   } catch {
-    return false;
+    // Storage can be unavailable in private browsing.
   }
 };
 
 export function useRecentArtifacts() {
-  const [recent, setRecent] = useState<RecentArtifact[]>([]);
+  const [recent, setRecent] = useState<SearchSummary[]>([]);
 
   const refresh = useCallback(() => {
     setRecent(readRecentArtifacts());
   }, []);
 
-  const remember = useCallback((artifact: RecentArtifact) => {
+  const remember = useCallback((artifact: SearchSummary) => {
+    const { category, kapeName, kind, title, url } = artifact;
     const next = [
-      artifact,
-      ...readRecentArtifacts().filter(({ url }) => url !== artifact.url),
+      { category, kapeName, kind, title, url },
+      ...readRecentArtifacts().filter((item) => item.url !== url),
     ].slice(0, MAX_RECENT);
     writeRecentArtifacts(next);
   }, []);

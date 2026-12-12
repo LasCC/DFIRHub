@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useModalDialog } from "../../hooks/useModalDialog";
 import { NAV_SHORTCUTS } from "../../lib/navigation";
+import { plainShortcutKey } from "./keyboardNavigation";
 
 interface ShortcutGroup {
   title: string;
@@ -30,10 +31,7 @@ const keyIcons: Record<string, LucideIcon> = {
 
 const shortcutGroups: ShortcutGroup[] = [
   {
-    shortcuts: NAV_SHORTCUTS.map((shortcut) => ({
-      description: shortcut.description,
-      keys: shortcut.keys,
-    })),
+    shortcuts: NAV_SHORTCUTS,
     title: "Navigation",
   },
   {
@@ -155,17 +153,12 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export function KeyboardShortcuts() {
+export const KeyboardShortcuts = () => {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     const toggleOnQuestionMark = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const isTyping =
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-        target.isContentEditable;
-
-      if (e.key === "?" && e.shiftKey && !isTyping) {
+      if (plainShortcutKey(e) === "?") {
         e.preventDefault();
         setIsOpen((prev) => !prev);
       }
@@ -182,4 +175,4 @@ export function KeyboardShortcuts() {
   }
 
   return <KeyboardShortcutsDialog onClose={close} />;
-}
+};

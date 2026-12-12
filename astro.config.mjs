@@ -1,7 +1,6 @@
 // @ts-check
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
@@ -9,7 +8,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
 import { eventLogRedirects } from "./src/integrations/eventLogRedirects.ts";
-import { sitemapRefinements } from "./src/integrations/sitemapRefinements.ts";
+import { serializePage } from "./src/integrations/sitemap.ts";
+import { SITE_URL } from "./src/lib/site.ts";
 
 const __dirname = import.meta.dirname;
 
@@ -30,13 +30,13 @@ export default defineConfig({
     react(),
     sitemap({
       filter: (page) => !page.includes("?"),
+      serialize: serializePage,
     }),
-    sitemapRefinements(),
   ],
 
   output: "static",
 
-  site: "https://dfirhub.com",
+  site: SITE_URL,
 
   trailingSlash: "never",
 

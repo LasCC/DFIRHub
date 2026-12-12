@@ -2,26 +2,10 @@
 // Build-time twin of CodeBlock.tsx for code that is known when the page is
 // built. It ships highlighted HTML and no JavaScript.
 import { highlightCodeToHtml } from "../../lib/highlight";
+import type { CodeBlockProps as Props } from "../../lib/highlightShared";
 
-interface Props {
-  code: string;
-  language: "powershell" | "batch" | "bash" | "shell" | "text" | "xml";
-  flush?: boolean;
-}
-
-const SHIKI_LANGUAGES: Record<Props["language"], string> = {
-  bash: "bash",
-  batch: "bat",
-  powershell: "powershell",
-  shell: "bash",
-  text: "text",
-  xml: "xml",
-};
-
-const { code, language, flush = false } = Astro.props;
-const html = await highlightCodeToHtml(code, SHIKI_LANGUAGES[language]);
+const { code, language } = Astro.props;
+const html = await highlightCodeToHtml(code, language);
 ---
 
-<div class:list={["shiki-wrapper", { "shiki-flush": flush }]}>
-  <div class="shiki-content" set:html={html} />
-</div>
+<div class="shiki-wrapper" set:html={html} />

@@ -1,11 +1,8 @@
 ---
-import Footer from "../components/layout/Footer.astro";
-import { Header } from "../components/layout/Header";
 import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout title="404 - Page Not Found" noindex={true}>
-  <Header client:load currentPath={Astro.url.pathname} />
 
   <main
     id="main-content"
@@ -43,10 +40,11 @@ import Layout from "../layouts/Layout.astro";
     </div>
   </main>
 
-  <Footer />
 </Layout>
 
 <script>
+  import { EVENTLOG_INDEX_PATH, searchListPath } from "../lib/routes";
+
   const MISSING_EVENT_PATH_PATTERN = /^\/eventlogs\/(?:[^/]+\/)?(?<eventId>\d+)\/?$/u;
 
   const showMissingEventHint = () => {
@@ -56,7 +54,7 @@ import Layout from "../layouts/Layout.astro";
     if (!(eventId && hint && link)) {
       return;
     }
-    link.setAttribute("href", `/eventlogs?q=${eventId}`);
+    link.setAttribute("href", searchListPath(EVENTLOG_INDEX_PATH, eventId));
     link.textContent = `Search event logs for event ID ${eventId}`;
     hint.hidden = false;
   };

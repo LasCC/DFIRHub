@@ -7,15 +7,15 @@ import type { BackendConfig } from "./types";
 
 export const DEFAULT_BACKEND_ID = "splunk";
 
-const allBackends: BackendConfig[] = [
+export const backends: BackendConfig[] = [
   // SIEM
   {
     id: "splunk",
     name: "Splunk",
     category: "siem",
     package: "pySigma-backend-splunk",
-    backendClass: "SplunkBackend",
-    language: "splunk",
+    extension: "spl",
+    highlightLanguage: "kusto",
     correlationTypes: ["event_count", "value_count", "temporal"],
     correlationMethods: ["stats"],
   },
@@ -24,8 +24,8 @@ const allBackends: BackendConfig[] = [
     name: "Elastic ES|QL",
     category: "siem",
     package: "pySigma-backend-elasticsearch",
-    backendClass: "ESQLBackend",
-    language: "esql",
+    extension: "esql",
+    highlightLanguage: "sql",
     correlationTypes: ["event_count", "value_count", "temporal"],
     correlationMethods: ["stats"],
   },
@@ -34,40 +34,40 @@ const allBackends: BackendConfig[] = [
     name: "Elastic Lucene",
     category: "siem",
     package: "pySigma-backend-elasticsearch",
-    backendClass: "LuceneBackend",
-    language: "lucene",
+    extension: "json",
+    highlightLanguage: "lucene",
   },
   {
     id: "eql",
     name: "Elastic EQL",
     category: "siem",
     package: "pySigma-backend-elasticsearch",
-    backendClass: "EqlBackend",
-    language: "eql",
+    extension: "eql",
+    highlightLanguage: "python",
   },
   {
     id: "kusto",
     name: "KQL (Kusto)",
     category: "siem",
     package: "pySigma-backend-kusto",
-    backendClass: "KustoBackend",
-    language: "kql",
+    extension: "kql",
+    highlightLanguage: "kusto",
   },
   {
     id: "opensearch_lucene",
     name: "OpenSearch Lucene",
     category: "siem",
     package: "pySigma-backend-opensearch",
-    backendClass: "OpensearchLuceneBackend",
-    language: "lucene",
+    extension: "json",
+    highlightLanguage: "lucene",
   },
   {
     id: "open_search_ppl",
     name: "OpenSearch PPL",
     category: "siem",
     package: "pySigma-backend-opensearch",
-    backendClass: "OpenSearchPPLBackend",
-    language: "ppl",
+    extension: "ppl",
+    highlightLanguage: "sql",
     correlationTypes: [
       "event_count",
       "value_count",
@@ -81,16 +81,16 @@ const allBackends: BackendConfig[] = [
     name: "Google SecOps",
     category: "siem",
     package: "pySigma-backend-secops",
-    backendClass: "SecOpsBackend",
-    language: "yara-l",
+    extension: "yaral",
+    highlightLanguage: "javascript",
   },
   {
     id: "sumologic_cse",
     name: "Sumo Logic CSE",
     category: "siem",
     package: "pySigma-backend-sumologic",
-    backendClass: "SumoLogicCSEBackend",
-    language: "json",
+    extension: "json",
+    highlightLanguage: "json",
   },
   // EDR
   {
@@ -98,44 +98,36 @@ const allBackends: BackendConfig[] = [
     name: "CrowdStrike LogScale",
     category: "edr",
     package: "pySigma-backend-crowdstrike",
-    backendClass: "LogScaleBackend",
-    language: "crowdstrike",
+    extension: "txt",
+    highlightLanguage: "kusto",
   },
   {
     id: "cortex_xdr",
     name: "Cortex XDR",
     category: "edr",
     package: "pySigma-backend-cortexxdr",
-    backendClass: "CortexXDRBackend",
-    language: "xql",
+    extension: "xql",
+    highlightLanguage: "sql",
   },
   {
     id: "carbon_black",
     name: "Carbon Black",
     category: "edr",
     package: "pySigma-backend-carbonblack",
-    backendClass: "CarbonBlackBackend",
-    language: "carbonblack",
+    extension: "txt",
+    highlightLanguage: "lucene",
   },
   {
     id: "sentinel_one_pq",
     name: "SentinelOne",
     category: "edr",
     package: "pySigma-backend-sentinelone-pq",
-    backendClass: "SentinelOnePQBackend",
-    language: "sentinelone",
+    extension: "txt",
+    highlightLanguage: "sql",
   },
 ];
 
-export const backends = allBackends.filter(
-  (backend) => !backend.waitingForPysigmaRelease
-);
-
-export const backendsWaitingForPysigmaRelease = allBackends.filter(
-  (backend) => backend.waitingForPysigmaRelease
-);
-
-export const backendMap = new Map(backends.map((b) => [b.id, b]));
+const backendMap = new Map(backends.map((b) => [b.id, b]));
 
 export function getBackend(id: string): BackendConfig | undefined {
   return backendMap.get(id);
@@ -151,21 +143,6 @@ export function getBackendsByCategory(
   return backends.filter((b) => b.category === category);
 }
 
-export function getFileExtension(backendId: string): string {
-  const extensions: Record<string, string> = {
-    splunk: "spl",
-    esql: "esql",
-    lucene: "json",
-    eql: "eql",
-    kusto: "kql",
-    opensearch_lucene: "json",
-    open_search_ppl: "ppl",
-    secops: "yaral",
-    log_scale: "txt",
-    sumologic_cse: "json",
-    cortex_xdr: "xql",
-    carbon_black: "txt",
-    sentinel_one_pq: "txt",
-  };
-  return extensions[backendId] ?? "txt";
+export function queryFileName(backendId: string): string {
+  return `query-${backendId}.${getBackend(backendId)?.extension ?? "txt"}`;
 }

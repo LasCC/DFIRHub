@@ -1,7 +1,5 @@
 import type { ConversionResult } from "@/lib/sigma/types";
 
-import { getBackend } from "@/lib/sigma/backends";
-
 import { OutputPanel } from "./OutputPanel";
 
 interface DiffViewProps {
@@ -9,7 +7,7 @@ interface DiffViewProps {
   isLoading?: boolean;
 }
 
-export function DiffView({ results, isLoading }: DiffViewProps) {
+export const DiffView = ({ results, isLoading }: DiffViewProps) => {
   const entries = [...results.entries()];
 
   if (entries.length === 0 && !isLoading) {
@@ -22,20 +20,15 @@ export function DiffView({ results, isLoading }: DiffViewProps) {
 
   return (
     <div className="flex h-full flex-col divide-y divide-overlay/[0.06]">
-      {entries.map(([backendId, result]) => {
-        const config = getBackend(backendId);
-        return (
-          <div className="flex-1" key={backendId}>
-            <OutputPanel
-              backend={config?.name ?? backendId}
-              error={result.error}
-              isLoading={isLoading}
-              language={config?.language ?? "text"}
-              query={result.query ?? ""}
-            />
-          </div>
-        );
-      })}
+      {entries.map(([backendId, result]) => (
+        <div className="flex-1" key={backendId}>
+          <OutputPanel
+            backendId={backendId}
+            result={result}
+            isLoading={isLoading}
+          />
+        </div>
+      ))}
       {entries.length === 0 && isLoading && (
         <div className="flex h-full items-center justify-center p-8">
           <div className="flex items-center gap-2 text-muted-foreground text-sm">
@@ -46,4 +39,4 @@ export function DiffView({ results, isLoading }: DiffViewProps) {
       )}
     </div>
   );
-}
+};

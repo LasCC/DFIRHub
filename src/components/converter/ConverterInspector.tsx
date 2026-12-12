@@ -8,6 +8,7 @@ import {
 import { useMemo, useState } from "react";
 
 import { describeRuleTelemetry } from "@/lib/sigma/logsource-requirements";
+import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { LocatedRuleCheck } from "@/lib/sigma/rule-checks";
 
 import { LoggingRequirements } from "./LoggingRequirements";
@@ -20,7 +21,7 @@ interface ConverterInspectorProps {
   isChecking: boolean;
   isEngineReady: boolean;
   onRevealLine: (line: number) => void;
-  rule: string;
+  rule: ParsedRule;
   selectedPipeline: string;
 }
 
@@ -77,14 +78,14 @@ function checkStatus(
   };
 }
 
-export function ConverterInspector({
+export const ConverterInspector = ({
   checks,
   isChecking,
   isEngineReady,
   onRevealLine,
   rule,
   selectedPipeline,
-}: ConverterInspectorProps) {
+}: ConverterInspectorProps) => {
   const [openPanel, setOpenPanel] = useState<InspectorPanel | null>(null);
   const telemetry = useMemo(() => describeRuleTelemetry(rule), [rule]);
   const sourceCount = telemetry?.sources.length ?? 0;
@@ -181,6 +182,13 @@ export function ConverterInspector({
                   </p>
                 );
               }
+              if (isChecking) {
+                return (
+                  <p className="text-muted-foreground text-sm">
+                    Checking rule…
+                  </p>
+                );
+              }
               if (!checks) {
                 return (
                   <p className="text-muted-foreground text-sm">
@@ -202,7 +210,7 @@ export function ConverterInspector({
               return <RuleChecks checks={checks} onRevealLine={onRevealLine} />;
             })()}
 
-          {activePanel === "telemetry" && (
+          {activePanel === "telemetry" && telemetry && (
             <LoggingRequirements
               selectedPipeline={selectedPipeline}
               telemetry={telemetry}
@@ -212,4 +220,4 @@ export function ConverterInspector({
       )}
     </div>
   );
-}
+};

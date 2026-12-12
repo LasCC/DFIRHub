@@ -29,10 +29,6 @@ export function trackSearchResultSelected(query: string, url: string) {
 
 // ── Artifact Navigation ─────────────────────────────────────────────────
 
-export function trackArtifactViewed(slug: string, category: string) {
-  capture("artifact_viewed", { slug, category });
-}
-
 export function trackCategoryFilterUsed(category: string) {
   capture("category_filter_used", { category });
 }

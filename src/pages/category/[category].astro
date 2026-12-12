@@ -1,16 +1,13 @@
 ---
-import Footer from "../../components/layout/Footer.astro";
-import { Header } from "../../components/layout/Header";
+import CatalogPage from "../../components/artifacts/CatalogPage.astro";
+import SearchInput from "../../components/artifacts/SearchInput.astro";
+import TargetRow from "../../components/artifacts/TargetRow.astro";
 import Panel from "../../components/ui/Panel.astro";
-import Layout from "../../layouts/Layout.astro";
 import { getCategoryStyle } from "../../lib/categoryStyles";
-import { getCategories, getTargetsByCategory } from "../../lib/kapefiles";
-import {
-  buildBreadcrumbJsonLd,
-  serializeJsonForScript,
-  SITE_URL,
-  truncateAtWord,
-} from "../../lib/seo";
+import { getCategories, getTargetsByCategory, TARGETS_FOLDER } from "../../lib/kapefiles";
+import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../../lib/routes";
+import { truncateAtWord } from "../../lib/seo";
+import { KAPEFILES_REPO_URL } from "../../lib/site";
 
 export function getStaticPaths() {
   return getCategories().map((category) => ({
@@ -32,347 +29,88 @@ const seoDescription = truncateAtWord(
   `Browse ${targets.length} ${category} forensic artifacts with file paths and KAPE targets for DFIR triage, including ${featuredNames}.`,
   158
 );
-
-const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-  { name: "Home", path: "/" },
-  { name: "Artifacts", path: "/artifacts" },
-  { name: category, path: `/category/${category.toLowerCase()}` },
-]);
-
-const collectionJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  description: seoDescription,
-  isPartOf: { "@type": "WebSite", url: SITE_URL },
-  mainEntity: {
-    "@type": "ItemList",
-    itemListElement: targets.map((target, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      url: `${SITE_URL}/artifact/${target.slug}`,
-    })),
-  },
-  name: `${category} KAPE targets`,
-};
 ---
 
-<Layout
+<CatalogPage
   title={`${category} Forensic Artifacts & KAPE Targets`}
   description={seoDescription}
+  breadcrumbs={[
+    { name: "Artifacts", path: ARTIFACTS_PATH },
+    { name: category, path: categoryPath(category) },
+  ]}
+  collection={{
+    name: `${category} KAPE targets`,
+    paths: targets.map((target) => artifactPath(target.slug)),
+  }}
 >
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(breadcrumbJsonLd)}
-    slot="head"
-  />
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(collectionJsonLd)}
-    slot="head"
-  />
+  <Fragment slot="heading">
+    <span class={`h-2.5 w-2.5 rounded-full ${style.accent}`}></span>
+    {category} forensic artifacts
+  </Fragment>
+  <Fragment slot="summary">
+    <span class="font-medium text-foreground">{targets.length}</span> KAPE
+    targets for Windows forensic collection in the {category} category.
+  </Fragment>
 
-  <Header client:load currentPath={Astro.url.pathname} />
+  <Panel data-category-search class="page-enter [animation-delay:100ms]" headingId="targets-heading">
+    <Fragment slot="title">Targets</Fragment>
+    <Fragment slot="subtitle">
+      {targets.length} in the {category} category
+    </Fragment>
+    <a href={ARTIFACTS_PATH} slot="actions" class="panel-action focus-ring">
+      All artifacts
+    </a>
+    <div class="border-b border-border p-2">
+      <SearchInput
+        id="category-search"
+        placeholder={`Filter ${targets.length} ${category} targets`}
+        label={`Filter ${category} targets`}
+        controls="category-targets"
+      />
+    </div>
+    <ul id="category-targets" class="divide-y divide-border">
+      {targets.map((target) => <TargetRow target={target} searchable />)}
+    </ul>
+    <p id="category-empty" class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
+      No {category} targets match "<span
+        id="category-empty-query"
+        class="font-medium text-foreground"></span>".{" "}
+      <a
+        id="category-empty-link"
+        href={ARTIFACTS_PATH}
+        class="text-primary hover:underline">Search all artifacts</a>
+    </p>
+    <Fragment slot="footer">
+      <span id="category-count" class="tabular-nums" aria-live="polite">{targets.length} targets</span>
+      <a
+        href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="focus-ring rounded-sm text-primary transition-colors hover:underline"
+      >
+        KapeFiles/{TARGETS_FOLDER}/{category}
+        <span class="sr-only">(opens in new tab)</span>
+      </a>
+    </Fragment>
+  </Panel>
 
-  <main id="main-content" class="flex-1 relative" tabindex="-1">
-    <div class="mx-auto max-w-6xl px-4 py-8">
-      <nav class="mb-6 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb">
-        <ol class="flex items-center gap-1">
+  <nav class="mt-10 page-enter [animation-delay:150ms]" aria-label="Other categories">
+    <h2 class="mb-3 text-sm font-medium text-foreground">
+      Other categories
+    </h2>
+    <ul class="flex flex-wrap gap-2">
+      {
+        otherCategories.map((name) => (
           <li>
             <a
-              href="/"
-              class="hover:text-foreground transition-colors focus-ring rounded-sm px-1"
-              >Home</a
+              href={categoryPath(name)}
+              class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
+              {name}
+            </a>
           </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <a
-              href="/artifacts"
-              class="hover:text-foreground transition-colors focus-ring rounded-sm px-1"
-              >Artifacts</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <span class="text-foreground px-1" aria-current="page"
-              >{category}</span
-            >
-          </li>
-        </ol>
-      </nav>
-
-      <header class="mb-8 page-enter [animation-delay:50ms]">
-        <h1
-          class="mb-2 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl"
-        >
-          <span class={`h-2.5 w-2.5 rounded-full ${style.accent}`}></span>
-          {category} forensic artifacts
-        </h1>
-        <p class="text-sm text-muted-foreground sm:text-base">
-          <span class="font-medium text-foreground">{targets.length}</span> KAPE
-          targets for Windows forensic collection in the {category} category.
-        </p>
-      </header>
-
-      <Panel class="page-enter [animation-delay:100ms]" headingId="targets-heading">
-        <Fragment slot="title">Targets</Fragment>
-        <Fragment slot="subtitle">
-          {targets.length} in the {category} category
-        </Fragment>
-        <a href="/artifacts" slot="actions" class="panel-action focus-ring">
-          All artifacts
-        </a>
-        <div class="border-b border-border p-2">
-          <div class="relative">
-            <svg
-              aria-hidden="true"
-              class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="11" cy="11" r="8"></circle>
-              <path d="m21 21-4.3-4.3"></path>
-            </svg>
-            <input
-              id="category-search"
-              type="search"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder={`Filter ${targets.length} ${category} targets`}
-              aria-label={`Filter ${category} targets`}
-              aria-controls="category-targets"
-              class="h-9 w-full rounded-lg border border-input bg-card pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 [&::-webkit-search-cancel-button]:hidden"
-            />
-            <button
-              id="category-search-clear"
-              type="button"
-              aria-label="Clear filter"
-              class="absolute top-1/2 right-2 hidden -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-overlay/[0.06] hover:text-foreground"
-            >
-              <svg
-                aria-hidden="true"
-                class="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M18 6 6 18"></path>
-                <path d="m6 6 12 12"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <ul id="category-targets" class="divide-y divide-border">
-          {
-            targets.map((target) => {
-              const pathCount = target.entries.length;
-              const countLabel = target.isCompound
-                ? `${target.referencedTargets.length} targets`
-                : `${pathCount} ${pathCount === 1 ? "path" : "paths"}`;
-              const searchText = [target.name, target.slug, target.description]
-                .join(" ")
-                .toLowerCase();
-              return (
-                <li data-search={searchText}>
-                  <a
-                    data-artifact-link
-                    href={`/artifact/${target.slug}`}
-                    class="group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
-                  >
-                    <span
-                      class="w-48 shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-56"
-                    >
-                      {target.name}
-                    </span>
-                    <span
-                      class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block"
-                    >
-                      {target.description || "No description available"}
-                    </span>
-                    <span
-                      class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums"
-                    >
-                      {countLabel}
-                    </span>
-                  </a>
-                </li>
-              );
-            })
-          }
-        </ul>
-        <p id="category-empty" class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
-          No {category} targets match "<span
-            id="category-empty-query"
-            class="font-medium text-foreground"></span>".{" "}
-          <a
-            id="category-empty-link"
-            href="/artifacts"
-            class="text-primary hover:underline">Search all artifacts</a>
-        </p>
-        <Fragment slot="footer">
-          <span id="category-count" class="tabular-nums" aria-live="polite">{targets.length} targets</span>
-          <a
-            href={`https://github.com/EricZimmerman/KapeFiles/tree/master/Targets/${category}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="focus-ring rounded-sm text-primary transition-colors hover:underline"
-          >
-            KapeFiles/Targets/{category}
-            <span class="sr-only">(opens in new tab)</span>
-          </a>
-        </Fragment>
-      </Panel>
-
-      <nav class="mt-10 page-enter [animation-delay:150ms]" aria-label="Other categories">
-        <h2 class="mb-3 text-sm font-medium text-foreground">
-          Other categories
-        </h2>
-        <ul class="flex flex-wrap gap-2">
-          {
-            otherCategories.map((name) => (
-              <li>
-                <a
-                  href={`/category/${name.toLowerCase()}`}
-                  class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  {name}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </nav>
-    </div>
-  </main>
-
-  <Footer />
-</Layout>
-
-<script is:inline>
-(() => {
-  if (window.__categoryFilterBound) {
-    return;
-  }
-  window.__categoryFilterBound = true;
-
-  const SEARCH_INPUT_ID = "category-search";
-  const SEARCH_CLEAR_ID = "category-search-clear";
-  const SEARCH_DEBOUNCE_MS = 100;
-  let searchTimer = null;
-
-  const targetLabel = (count) => `${count} ${count === 1 ? "target" : "targets"}`;
-
-  const applyFilter = (query) => {
-    const list = document.getElementById("category-targets");
-    const emptyState = document.getElementById("category-empty");
-    const count = document.getElementById("category-count");
-    if (!(list && emptyState && count)) {
-      return;
-    }
-    const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
-    const rows = list.querySelectorAll("li[data-search]");
-    let visible = 0;
-    for (const row of rows) {
-      const text = row.getAttribute("data-search") ?? "";
-      const isMatch = terms.every((term) => text.includes(term));
-      row.hidden = !isMatch;
-      visible += isMatch ? 1 : 0;
-    }
-    emptyState.classList.toggle("hidden", visible > 0);
-    document.getElementById("category-empty-query").textContent = query;
-    document
-      .getElementById("category-empty-link")
-      ?.setAttribute("href", `/artifacts?q=${encodeURIComponent(query)}`);
-    count.textContent = terms.length
-      ? `${visible} of ${targetLabel(rows.length)}`
-      : targetLabel(rows.length);
-  };
-
-  const syncClearButton = (input) => {
-    document
-      .getElementById(SEARCH_CLEAR_ID)
-      ?.classList.toggle("hidden", !input.value.trim());
-  };
-
-  const submitSearch = (input) => {
-    const value = input.value.trim();
-    const url = new URL(window.location.href);
-    if (value) {
-      url.searchParams.set("q", value);
-    } else {
-      url.searchParams.delete("q");
-    }
-    history.replaceState(history.state, "", url);
-    applyFilter(value);
-  };
-
-  document.addEventListener("input", (event) => {
-    if (event.target?.id !== SEARCH_INPUT_ID) {
-      return;
-    }
-    syncClearButton(event.target);
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => submitSearch(event.target), SEARCH_DEBOUNCE_MS);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    const input = event.target;
-    if (input?.id !== SEARCH_INPUT_ID) {
-      return;
-    }
-    if (event.key === "Escape" && input.value) {
-      event.preventDefault();
-      input.value = "";
-      syncClearButton(input);
-      submitSearch(input);
-      return;
-    }
-    if (event.key === "Enter") {
-      // Open the only match, or the first one, without leaving the keyboard.
-      const firstMatch = document.querySelector(
-        "#category-targets li[data-search]:not([hidden]) a"
-      );
-      if (firstMatch) {
-        event.preventDefault();
-        firstMatch.click();
+        ))
       }
-    }
-  });
-
-  document.addEventListener("click", (event) => {
-    if (!event.target?.closest?.(`#${SEARCH_CLEAR_ID}`)) {
-      return;
-    }
-    const input = document.getElementById(SEARCH_INPUT_ID);
-    if (!input) {
-      return;
-    }
-    input.value = "";
-    syncClearButton(input);
-    submitSearch(input);
-    input.focus();
-  });
-
-  const refreshPage = () => {
-    const input = document.getElementById(SEARCH_INPUT_ID);
-    if (!input) {
-      return;
-    }
-    input.value = new URLSearchParams(window.location.search).get("q") ?? "";
-    syncClearButton(input);
-    applyFilter(input.value.trim());
-  };
-
-  refreshPage();
-  document.addEventListener("astro:page-load", refreshPage);
-})();
-</script>
+    </ul>
+  </nav>
+</CatalogPage>

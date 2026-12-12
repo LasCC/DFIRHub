@@ -13,12 +13,12 @@ import {
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
-import { getSiteCounts } from "./homepage";
 import { getResolvedEntries } from "./kapefiles";
 import type { KapeTarget } from "./kapefiles";
 import type { RegistryArtifact } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
-import { SITE_URL } from "./seo";
+import { SITE_URL } from "./site";
+import { getSiteCounts } from "./siteCounts";
 
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
@@ -615,4 +615,17 @@ export function renderEventLogCard(event: EventLogEvent): Promise<Uint8Array> {
     title: `${event.eventId} · ${event.title}`,
   };
   return renderCard((logoUri) => buildArtifactCard(content, logoUri));
+}
+
+export async function pngResponse(
+  image: Promise<Uint8Array>
+): Promise<Response> {
+  const png = await image;
+  return new Response(png as BodyInit, {
+    headers: { "Content-Type": "image/png" },
+  });
+}
+
+export function cardPaths<T>(pages: () => T[]): T[] {
+  return process.env.SKIP_OG_IMAGES === "1" ? [] : pages();
 }

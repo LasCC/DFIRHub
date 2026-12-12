@@ -1,13 +1,17 @@
 import type { APIRoute } from "astro";
 
-import { getArtifactInsight } from "../lib/artifactInsights";
+import { eventLogPages } from "../lib/families/eventLog";
+import { artifactPages } from "../lib/families/kape";
+import type { ReferencePage } from "../lib/families/page";
+import { registryPages } from "../lib/families/registry";
 import {
-  getEventLogInsight,
-  getEventsWithInsights,
-} from "../lib/eventLogInsights";
-import { loadEventLogEvents } from "../lib/eventlogs";
-import { loadAllTargets } from "../lib/kapefiles";
-import { isThinRegistryArtifact, loadRegistryArtifacts } from "../lib/registry";
+  ARTIFACTS_PATH,
+  BUILDER_PATH,
+  COLLECTIONS_PATH,
+  CONVERTER_PATH,
+  EVENTLOG_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
+} from "../lib/routes";
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
@@ -18,74 +22,50 @@ const TOOLS = [
     description:
       "Convert Sigma detection rules to Splunk, Microsoft Sentinel (KQL), Elastic, CrowdStrike and other query languages in the browser with pySigma.",
     name: "Sigma rule converter",
-    path: "/converter",
+    path: CONVERTER_PATH,
   },
   {
     description:
       "Build a KAPE command line from presets, targets and modules, with the output ready to copy.",
     name: "KAPE command builder",
-    path: "/builder",
+    path: BUILDER_PATH,
   },
   {
     description: "Search and filter every KAPE target by category and path.",
     name: "Forensic artifacts",
-    path: "/artifacts",
+    path: ARTIFACTS_PATH,
   },
   {
     description: "KAPE compound targets such as KapeTriage and SANS_Triage.",
     name: "Collections",
-    path: "/collections",
+    path: COLLECTIONS_PATH,
   },
   {
     description:
       "Windows event IDs with what each field means, sample XML and PowerShell queries to find them.",
     name: "Windows event logs",
-    path: "/eventlogs",
+    path: EVENTLOG_INDEX_PATH,
   },
   {
     description:
       "Windows registry artifacts with what each one proves, the key paths, and reg query and PowerShell to read them.",
     name: "Registry artifacts",
-    path: "/registry",
+    path: REGISTRY_INDEX_PATH,
   },
 ];
 
 const toLink = (name: string, path: string, description: string) =>
   `- [${name}](${SITE_URL}${path}): ${description}`;
 
-function listArtifactPages(): string[] {
-  return loadAllTargets().flatMap((target) => {
-    const insight = getArtifactInsight(target.slug);
-    return insight
-      ? [toLink(target.name, `/artifact/${target.slug}`, insight.proves)]
-      : [];
+function listPages(pages: { props: { page: ReferencePage } }[]): string[] {
+  return pages.flatMap(({ props: { page } }) => {
+    const { link, path } = page;
+    return link ? [toLink(link.name, path, link.description)] : [];
   });
 }
 
-function listEventPages(): string[] {
-  return getEventsWithInsights().map((event) =>
-    toLink(
-      `Event ID ${event.eventId}: ${event.title} (${event.channelLabel})`,
-      `/eventlogs/${event.slug}`,
-      getEventLogInsight(event.slug)?.answer ?? event.title
-    )
-  );
-}
-
-function listRegistryPages(): string[] {
-  return loadRegistryArtifacts()
-    .filter((artifact) => !isThinRegistryArtifact(artifact))
-    .map((artifact) =>
-      toLink(
-        artifact.name,
-        `/registry/${artifact.slug}`,
-        artifact.summary || artifact.category
-      )
-    );
-}
-
 function buildLlmsText(): string {
-  const eventCount = loadEventLogEvents().length;
+  const events = eventLogPages();
   return [
     "# DFIRHub",
     "",
@@ -99,17 +79,17 @@ function buildLlmsText(): string {
     "",
     "## Key Windows event IDs",
     "",
-    `Each page explains the event, what to check, how attacker activity shows up and how to turn on the logging. ${eventCount} event pages in total at ${SITE_URL}/eventlogs.`,
+    `Each page explains the event, what to check, how attacker activity shows up and how to turn on the logging. ${events.length} event pages in total at ${SITE_URL}${EVENTLOG_INDEX_PATH}.`,
     "",
-    ...listEventPages(),
+    ...listPages(events),
     "",
     "## Key forensic artifacts",
     "",
-    ...listArtifactPages(),
+    ...listPages(artifactPages()),
     "",
     "## Optional",
     "",
-    ...listRegistryPages(),
+    ...listPages(registryPages()),
     "",
   ].join("\n");
 }

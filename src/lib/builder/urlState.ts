@@ -1,23 +1,18 @@
+import { BUILDER_PATH } from "../routes";
 import {
   CONTAINER_TYPES,
   DEFAULT_CONFIG,
   OUTPUT_FORMATS,
   TRANSFER_TYPES,
 } from "./config";
-import type { KapeConfig, SecretField } from "./config";
+import type {
+  BooleanFieldKey,
+  KapeConfig,
+  SecretField,
+  TextFieldKey,
+} from "./config";
 
-type StringField = Exclude<
-  {
-    [Key in keyof KapeConfig]: string extends KapeConfig[Key] ? Key : never;
-  }[keyof KapeConfig],
-  SecretField
->;
-
-type BooleanField = {
-  [Key in keyof KapeConfig]: KapeConfig[Key] extends boolean ? Key : never;
-}[keyof KapeConfig];
-
-const STRING_PARAMS: Record<string, StringField> = {
+const STRING_PARAMS: Record<string, Exclude<TextFieldKey, SecretField>> = {
   case: "caseId",
   cmt: "transferComment",
   cn: "containerName",
@@ -37,7 +32,7 @@ const STRING_PARAMS: Record<string, StringField> = {
   src: "tsource",
 };
 
-const BOOLEAN_PARAMS: Record<string, BooleanField> = {
+const BOOLEAN_PARAMS: Record<string, BooleanFieldKey> = {
   cu: "cleanup",
   debug: "debug",
   gui: "gui",
@@ -140,13 +135,13 @@ export function configFromSearchParams(params: URLSearchParams): KapeConfig {
   return config;
 }
 
-export function builderHref(selection: {
-  targets: string[];
-  modules: string[];
-}): string {
+export function builderHref(
+  selection: Partial<KapeConfig>,
+  path = BUILDER_PATH
+): string {
   const query = configToSearchParams({
     ...DEFAULT_CONFIG,
     ...selection,
   }).toString();
-  return query ? `/builder?${query}` : "/builder";
+  return query ? `${path}?${query}` : path;
 }

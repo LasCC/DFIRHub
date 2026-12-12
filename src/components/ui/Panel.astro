@@ -1,22 +1,19 @@
 ---
 interface Props extends astroHTML.JSX.HTMLAttributes {
   headingId?: string;
-  headingTag?: "h2" | "h3" | "h4";
+  headingTag?: "h2" | "h4";
   class?: string;
-  cardClass?: string;
 }
 
 const {
   headingId,
   headingTag: Heading = "h2",
   class: className,
-  cardClass,
   ...rest
 } = Astro.props;
 
 const hasSubtitle = Astro.slots.has("subtitle");
 const hasActions = Astro.slots.has("actions");
-const hasToolbar = Astro.slots.has("toolbar");
 const hasFooter = Astro.slots.has("footer");
 ---
 
@@ -28,10 +25,7 @@ const hasFooter = Astro.slots.has("footer");
     </div>
     {hasActions && <div class="panel-actions"><slot name="actions" /></div>}
   </header>
-  <div class:list={["panel-card", cardClass]}>
-    {hasToolbar && (
-      <div class="panel-toolbar" data-pagefind-ignore><slot name="toolbar" /></div>
-    )}
+  <div class="panel-card">
     <slot />
     {hasFooter && (
       <div class="panel-footer" data-pagefind-ignore><slot name="footer" /></div>

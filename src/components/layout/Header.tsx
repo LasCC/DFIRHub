@@ -1,21 +1,11 @@
-import {
-  ArrowRight,
-  FileSearch,
-  Hammer,
-  HatGlasses,
-  KeyRound,
-  Layers,
-  Menu,
-  ScrollText,
-  X,
-} from "lucide-react";
-import type { ComponentType } from "react";
+import { ArrowRight, HatGlasses, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { NAV_ITEMS } from "../../lib/navigation";
+import { HOME_PATH, stripHtmlExtension } from "../../lib/routes";
 import { GITHUB_URL } from "../../lib/site";
 import { Search } from "../search/Search";
-import { ConverterIcon } from "../ui/ConverterIcon";
+import { NAV_ICONS } from "./navigationIcons";
 import { ThemeToggle } from "./ThemeToggle";
 
 const GitHubMark = ({ className }: { className?: string }) => (
@@ -30,34 +20,18 @@ const GitHubMark = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const HTML_EXTENSION_PATTERN = /\.html$/u;
-
 interface HeaderProps {
-  showSearch?: boolean;
-  currentPath?: string;
+  currentPath: string;
 }
 
-// Same icons as the search quick links and the home page tools.
-const NAV_ICONS: Record<
-  string,
-  ComponentType<{ className?: string; "aria-hidden"?: "true" }>
-> = {
-  artifacts: FileSearch,
-  collections: Layers,
-  registry: KeyRound,
-  eventlogs: ScrollText,
-  builder: Hammer,
-  converter: ConverterIcon,
-};
-
-export function Header({ showSearch = true, currentPath }: HeaderProps) {
+export const Header = ({ currentPath }: HeaderProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
 
-  const pagePath = currentPath?.replace(HTML_EXTENSION_PATTERN, "");
+  const pagePath = stripHtmlExtension(currentPath);
   const isActive = (href: string) =>
-    pagePath === href || pagePath?.startsWith(`${href}/`);
+    pagePath === href || pagePath.startsWith(`${href}/`);
 
   // Close mobile menu on escape
   useEffect(() => {
@@ -129,7 +103,7 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
         <a
           aria-label="DFIRHub home"
           className="focus-ring flex shrink-0 items-center gap-2 rounded-sm"
-          href="/"
+          href={HOME_PATH}
         >
           <HatGlasses aria-hidden="true" className="h-5 w-5 text-primary" />
           <span className="font-semibold text-base tracking-tight">
@@ -170,7 +144,7 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
             <GitHubMark className="h-4.5 w-4.5" />
           </a>
 
-          {showSearch && <Search />}
+          <Search />
 
           <ThemeToggle />
 
@@ -204,6 +178,7 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
           mobileMenuOpen ? "pointer-events-auto" : "pointer-events-none"
         }`}
         id="mobile-menu"
+        inert={!mobileMenuOpen}
       >
         <button
           aria-label="Close navigation menu"
@@ -245,7 +220,6 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
                   href={item.href}
                   key={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  tabIndex={mobileMenuOpen ? 0 : -1}
                 >
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
@@ -276,7 +250,6 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
               href={GITHUB_URL}
               onClick={() => setMobileMenuOpen(false)}
               rel="noopener noreferrer"
-              tabIndex={mobileMenuOpen ? 0 : -1}
               target="_blank"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-overlay/[0.03]">
@@ -296,4 +269,4 @@ export function Header({ showSearch = true, currentPath }: HeaderProps) {
       </div>
     </header>
   );
-}
+};

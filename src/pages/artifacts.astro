@@ -1,186 +1,24 @@
 ---
 import { ChevronRight } from "lucide-react";
-
-import { CategoryFilters } from "../components/artifacts/CategoryFilters";
-import Footer from "../components/layout/Footer.astro";
-import { Header } from "../components/layout/Header";
+import Catalog from "../components/artifacts/Catalog.astro";
+import CatalogPage from "../components/artifacts/CatalogPage.astro";
+import TargetRow from "../components/artifacts/TargetRow.astro";
+import { targetRow } from "../components/artifacts/targetRow";
 import Panel from "../components/ui/Panel.astro";
-import Layout from "../layouts/Layout.astro";
 import { getCategoryStyle } from "../lib/categoryStyles";
-import { getCategories, getStats, getTargetBySlug, loadAllTargets } from '../lib/kapefiles';
-import { buildBreadcrumbJsonLd, serializeJsonForScript } from '../lib/seo';
-import type { KapeTarget } from '../lib/kapefiles';
+import { getCategories, getTargetBySlug, loadAllTargets } from "../lib/kapefiles";
+import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../lib/routes";
+import { serializeJsonForScript } from "../lib/seo";
 
 const PREVIEW_ROW_COUNT = 6;
-
 const targets = loadAllTargets();
-const categories = getCategories();
-const stats = getStats();
+const byCategory = Map.groupBy(targets, (target) => target.category);
+const groups = getCategories().map((label) => ({
+  label,
+  id: label.toLowerCase(),
+  items: byCategory.get(label) ?? [],
+}));
 
-// Scenario artifact mappings (resolved to exact slugs)
-const scenarioArtifactAliases: Record<string, string[]> = {
-  "anti-forensics": [
-    "$mft",
-    "$j",
-    "$logfile",
-    "recyclebin",
-    "$usnjrnl",
-    "vss",
-    "thumbcache",
-    "usn",
-    "$mftmirr",
-    "$sds",
-    "$t",
-    "recyclebin_datafiles",
-    "recyclebin_infofiles",
-    "xprestorepoints",
-  ],
-  "browser-forensics": [
-    "chrome",
-    "firefox",
-    "edge",
-    "ienetcache",
-    "browsercache",
-    "chromiumextensions",
-    "browser",
-    "bravebrowser",
-    "opera",
-    "internetexplorer",
-    "vivaldi",
-    "chromefilesystem",
-    "edgefilesystem",
-  ],
-  execution: [
-    "prefetch",
-    "amcache",
-    "shimcache",
-    "srum",
-    "appcompatpca",
-    "userassist",
-    "bam",
-    "powershellconsole",
-    "powershelltranscripts",
-    "netclrusagelogs",
-    "evidenceofexecution",
-  ],
-  "lateral-movement": [
-    "rdpcache",
-    "eventlogs-rdp",
-    "eventlogs",
-    "psexec",
-    "bits",
-    "smbclient",
-    "networkprofiles",
-    "rdp",
-    "rdpjumplist",
-    "rdplogs",
-    "windowsnetwork",
-    "windowsfirewall",
-    "powershelltranscripts",
-  ],
-  persistence: [
-    "scheduledtasks",
-    "registryhivesuser",
-    "registryhivessystem",
-    "startupfolders",
-    "services",
-    "wbem",
-    "mof",
-    "registry",
-    "grouppolicy",
-    "startupinfo",
-    "registryhivesother",
-    "registryhivesmsixapps",
-    "appxpackages",
-  ],
-  "user-activity": [
-    "shellbags",
-    "recentfilecache",
-    "jumplists",
-    "lnkfiles",
-    "thumbcache",
-    "wordwheelquery",
-    "recent",
-    "mru",
-    "windowstimeline",
-    "recentfolders",
-    "windowsnotificationsdb",
-    "officeautosave",
-    "microsoftofficebackstage",
-    "snippingtool",
-  ],
-};
-
-const slugSet = new Set(targets.map((target) => target.slug.toLowerCase()));
-
-function resolveScenarioSlugs(candidates: string[]): string[] {
-  const resolved = new Set<string>();
-
-  for (const candidate of candidates) {
-    const normalized = candidate.toLowerCase();
-    const options = [
-      normalized,
-      normalized.replaceAll("$", ""),
-      normalized.startsWith("$") ? `-${normalized.slice(1)}` : normalized,
-    ];
-
-    for (const option of options) {
-      if (slugSet.has(option)) {
-        resolved.add(option);
-      }
-    }
-  }
-
-  return [...resolved];
-}
-
-const scenarioArtifacts = Object.fromEntries(
-  Object.entries(scenarioArtifactAliases).map(([scenario, aliases]) => [
-    scenario,
-    resolveScenarioSlugs(aliases),
-  ])
-);
-
-// Group targets by category
-const targetsByCategory = categories.reduce(
-  (acc, cat) => {
-    acc[cat] = targets.filter((t) => t.category === cat);
-    return acc;
-  },
-  {} as Record<string, KapeTarget[]>
-);
-
-// Serialize data for client-side filtering (short keys keep the JSON small)
-
-const allTargetsJson = serializeJsonForScript(
-  targets.map((t) => ({
-    n: t.name,
-    s: t.slug,
-    c: t.category,
-    i: t.isCompound,
-    d: t.description || "",
-    count: !t.isCompound
-      ? t.entries.length
-      : t.referencedTargets.length,
-    accent: getCategoryStyle(t.category).accent,
-  }))
-);
-const scenarioArtifactsJson = serializeJsonForScript(scenarioArtifacts);
-
-// Build filter categories for CategoryFilters component
-const filterCategories = [
-  { count: stats.total, id: "all", label: "All" },
-  ...categories.map((cat) => ({
-    count: stats.byCategory[cat] || 0,
-    id: cat.toLowerCase(),
-    label: cat,
-  })),
-];
-
-const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-  { name: "Home", path: "/" },
-  { name: "Artifacts", path: "/artifacts" },
-]);
 const evidenceGroups = [
   { question: "Program execution", slugs: ["prefetch", "amcache", "srum"] },
   { question: "File and folder access", slugs: ["lnkfilesandjumplists", "recyclebin", "mft"] },
@@ -195,537 +33,111 @@ const evidenceGroups = [
   }),
 }));
 
-const seoDescription = `List of ${stats.total} Windows forensic artifacts (artefacts) with file paths and KAPE targets, grouped by category: browsers, event logs, registry, remote access and more.`;
+const seoDescription = `List of ${targets.length} Windows forensic artifacts (artefacts) with file paths and KAPE targets, grouped by category: browsers, event logs, registry, remote access and more.`;
 ---
 
-<Layout title="Windows Forensic Artifacts List & KAPE Targets" description={seoDescription}>
-  <script
-    is:inline
-    type="application/ld+json"
-    set:html={serializeJsonForScript(breadcrumbJsonLd)}
-    slot="head"
-  />
-  <Header client:load currentPath={Astro.url.pathname} />
+<CatalogPage
+  title="Windows Forensic Artifacts List & KAPE Targets"
+  description={seoDescription}
+  breadcrumbs={[{ name: "Artifacts", path: ARTIFACTS_PATH }]}
+>
+  <Fragment slot="heading">Windows forensic artifacts</Fragment>
+  <Fragment slot="summary">
+    Browse <span class="font-medium text-foreground">{targets.length}</span>
+    {" forensic artifacts and the KAPE targets that collect them"}
+  </Fragment>
 
-  <main id="main-content" class="flex-1 relative" tabindex="-1">
-    <div class="mx-auto max-w-6xl px-4 py-8">
-      <!-- Breadcrumb -->
-      <nav class="mb-6 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb">
-        <ol class="flex items-center gap-1">
-          <li>
-            <a
-              href="/"
-              class="hover:text-foreground transition-colors focus-ring rounded-sm px-1"
-              >Home</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <span class="text-foreground px-1" aria-current="page"
-              >Artifacts</span
-            >
-          </li>
-        </ol>
-      </nav>
-
-      <!-- Header -->
-      <header class="mb-8 page-enter [animation-delay:50ms]">
-        <h1 class="text-2xl sm:text-3xl font-semibold mb-2 tracking-tight">
-          Windows forensic artifacts
-        </h1>
-        <p class="text-sm sm:text-base text-muted-foreground">
-          Browse <span class="font-medium text-foreground">{stats.total}</span>
-          {" forensic artifacts and the KAPE targets that collect them"}
-        </p>
-      </header>
-
-      <!-- Category Filter (sticky below header) -->
-      <div class="sticky top-14 z-40 py-3 bg-background mb-6 page-enter [animation-delay:100ms]">
-        <div class="relative mb-3">
-          <svg
-            aria-hidden="true"
-            class="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.3-4.3"></path>
-          </svg>
-          <input
-            id="artifacts-search"
-            type="search"
-            data-search-input
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Search artifacts"
-            aria-label="Search artifacts"
-            class="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30 [&::-webkit-search-cancel-button]:hidden"
-          />
-          <button
-            id="artifacts-search-clear"
-            type="button"
-            aria-label="Clear search"
-            class="hidden absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-overlay/[0.06] hover:text-foreground"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M18 6 6 18"></path>
-              <path d="m6 6 12 12"></path>
-            </svg>
-          </button>
-        </div>
-        <CategoryFilters client:idle categories={filterCategories} />
-      </div>
-
-      <!-- No results state (shown via JS when a search matches nothing) -->
-      <div id="filter-empty" class="hidden py-16 text-center">
-        <p class="text-sm text-muted-foreground">
-          No artifacts match "<span id="filter-empty-query" class="font-medium text-foreground"></span>"
-        </p>
-        <a
-          href="/artifacts"
-          class="mt-2 inline-block text-sm text-primary transition-colors hover:underline"
-        >
-          Clear search
-        </a>
-      </div>
-
-      <!-- Default View: Targets by Category (hidden when filtered) -->
-      <div id="default-view" class="flex flex-col gap-8 page-enter [animation-delay:150ms]">
-        {categories.map((category) => {
-          const style = getCategoryStyle(category);
-          const total = targetsByCategory[category].length;
-          const visibleTargets = targetsByCategory[category].slice(0, PREVIEW_ROW_COUNT);
-          return (
-            <Panel
-              class="category-section"
-              headingId={`category-${category.toLowerCase()}`}
-              data-category={category.toLowerCase()}
-            >
-              <Fragment slot="title">
-                <span class={`h-2 w-2 rounded-full ${style.accent}`}></span>
-                {category}
-              </Fragment>
-              <Fragment slot="subtitle">
-                {`${total} ${total === 1 ? "artifact" : "artifacts"}`}
-              </Fragment>
-              <ul class="divide-y divide-border">
-                {visibleTargets.map((target) => {
-                  const pathCount = target.entries.length;
-                  return (
-                    <li>
-                      <a
-                        data-artifact-link
-                        href={`/artifact/${target.slug}`}
-                        class="artifact-row group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
-                      >
-                        <span class="w-48 shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-56">
-                          {target.name}
-                        </span>
-                        <span class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
-                          {target.description || "No description available"}
-                        </span>
-                        <span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {target.isCompound
-                            ? `${target.referencedTargets.length} targets`
-                            : `${pathCount} ${pathCount === 1 ? "path" : "paths"}`}
-                        </span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-              <Fragment slot="footer">
-                <span class="tabular-nums">
-                  Showing {visibleTargets.length} of {total}
-                </span>
-                <a
-                  href={`/category/${category.toLowerCase()}`}
-                  class="focus-ring inline-flex items-center gap-1 rounded-sm font-medium text-primary transition-colors hover:underline"
-                >
-                  View all {total}
-                  <span class="sr-only">{category} artifacts</span>
-                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-                </a>
-              </Fragment>
-            </Panel>
-          );
-        })}
-      </div>
-
-      <!-- Filtered View: rendered client-side when a filter is active -->
-      <div id="filtered-view" class="hidden">
-        <Panel headingId="filtered-title">
-          <Fragment slot="title"><span id="filtered-label">Results</span></Fragment>
-          <Fragment slot="subtitle">
-            <span id="filter-status" aria-live="polite"></span>
+  <Catalog
+    id="artifacts"
+    basePath={ARTIFACTS_PATH}
+    groups={groups}
+    label="Search artifacts"
+    placeholder="Search artifacts"
+    noun="artifacts"
+  >
+    {groups.map(({ label, id, items }) => {
+      const total = items.length;
+      const visibleTargets = items.slice(0, PREVIEW_ROW_COUNT);
+      return (
+        <Panel headingId={`category-${id}`}>
+          <Fragment slot="title">
+            <span class={`h-2 w-2 rounded-full ${getCategoryStyle(label).accent}`}></span>
+            {label}
           </Fragment>
-          <ul class="divide-y divide-border" id="filtered-list"></ul>
-        </Panel>
-      </div>
-
-      <section aria-labelledby="about-artifacts-heading" class="mt-16 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-        <div class="lg:col-span-5">
-          <h2 id="about-artifacts-heading" class="text-xl font-semibold tracking-tight sm:text-2xl">
-            What is a forensic artifact?
-          </h2>
-          <div class="mt-4 space-y-3 text-sm text-muted-foreground sm:text-base">
-            <p>
-              A forensic artifact (also spelled artefact) is a trace that the
-              operating system or an application leaves on disk when someone
-              uses the computer. Prefetch files, registry hives, event logs,
-              browser history and LNK files are common examples.
-            </p>
-            <p>
-              During digital forensics and incident response (DFIR), these
-              traces show which programs ran, which files were opened, who
-              logged on, and how an attacker stayed on the host.
-            </p>
-            <p>
-              Each artifact page on DFIRHub gives the paths on disk from the
-              KapeFiles project and a ready-to-run KAPE, PowerShell or batch
-              command to collect it.
-            </p>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7">
-          <h2 class="text-xl font-semibold tracking-tight sm:text-2xl">
-            Key Windows forensic artifacts by evidence type
-          </h2>
-          <ul class="mt-4 divide-y divide-border">
-            {evidenceGroups.map((group) => (
-              <li class="grid grid-cols-1 gap-3 py-4 first:pt-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
-                <h3 class="text-sm font-medium text-foreground sm:text-base">{group.question}</h3>
-                <ul class="flex flex-wrap content-start gap-2">
-                  {group.artifacts.map((artifact) => (
-                    <li>
-                      <a
-                        href={`/artifact/${artifact.slug}`}
-                        class="inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-                      >
-                        {artifact.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+          <Fragment slot="subtitle">
+            {`${total} ${total === 1 ? "artifact" : "artifacts"}`}
+          </Fragment>
+          <ul class="divide-y divide-border">
+            {visibleTargets.map((target) => <TargetRow target={target} />)}
           </ul>
-        </div>
-      </section>
+          <Fragment slot="footer">
+            <span class="tabular-nums">
+              Showing {visibleTargets.length} of {total}
+            </span>
+            <a
+              href={categoryPath(label)}
+              class="focus-ring inline-flex items-center gap-1 rounded-sm font-medium text-primary transition-colors hover:underline"
+            >
+              View all {total}
+              <span class="sr-only">{label} artifacts</span>
+              <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </a>
+          </Fragment>
+        </Panel>
+      );
+    })}
+    <template id="artifact-row"><TargetRow /></template>
+    <script is:inline type="application/json" id="artifacts-data" set:html={serializeJsonForScript(targets.map(targetRow))} />
+  </Catalog>
+
+  <section aria-labelledby="about-artifacts-heading" class="mt-16 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+    <div class="lg:col-span-5">
+      <h2 id="about-artifacts-heading" class="text-xl font-semibold tracking-tight sm:text-2xl">
+        What is a forensic artifact?
+      </h2>
+      <div class="mt-4 space-y-3 text-sm text-muted-foreground sm:text-base">
+        <p>
+          A forensic artifact (also spelled artefact) is a trace that the
+          operating system or an application leaves on disk when someone
+          uses the computer. Prefetch files, registry hives, event logs,
+          browser history and LNK files are common examples.
+        </p>
+        <p>
+          During digital forensics and incident response (DFIR), these
+          traces show which programs ran, which files were opened, who
+          logged on, and how an attacker stayed on the host.
+        </p>
+        <p>
+          Each artifact page on DFIRHub gives the paths on disk from the
+          KapeFiles project and a ready-to-run KAPE, PowerShell or batch
+          command to collect it.
+        </p>
+      </div>
     </div>
-  </main>
 
-  <Footer />
-</Layout>
-
-
-<script is:inline type="application/json" id="artifacts-data" set:html={allTargetsJson} />
-<script is:inline type="application/json" id="scenario-artifacts-data" set:html={scenarioArtifactsJson} />
-
-<script is:inline>
-(() => {
-  if (window.__artifactsPageBound) {
-    return;
-  }
-  window.__artifactsPageBound = true;
-
-  const readJsonData = (id) =>
-    JSON.parse(document.getElementById(id)?.textContent || "null");
-  const allTargets = readJsonData("artifacts-data") ?? [];
-  const scenarioArtifacts = readJsonData("scenario-artifacts-data") ?? {};
-
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  function createRow(t) {
-    const li = el("li");
-    const a = el(
-      "a",
-      "group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
-    );
-    a.href = "/artifact/" + t.s;
-    a.setAttribute("data-artifact-link", "");
-
-    const name = el("span", "flex w-48 shrink-0 items-center gap-2 sm:w-56");
-    const dot = el(
-      "span",
-      "h-2 w-2 shrink-0 self-center rounded-full " +
-        t.accent
-    );
-    dot.title = t.c;
-    name.appendChild(dot);
-    name.appendChild(
-      el(
-        "span",
-        "truncate text-sm font-medium text-foreground group-hover:text-primary",
-        t.n
-      )
-    );
-    a.appendChild(name);
-    a.appendChild(
-      el(
-        "span",
-        "hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block",
-        t.d || "No description available"
-      )
-    );
-    a.appendChild(
-      el(
-        "span",
-        "ml-auto shrink-0 text-xs text-muted-foreground tabular-nums",
-        t.count + (t.i ? " targets" : t.count === 1 ? " path" : " paths")
-      )
-    );
-    li.appendChild(a);
-    return li;
-  }
-
-  // Scenario labels for display
-  const scenarioLabels = {
-    "anti-forensics": "Data Recovery",
-    "browser-forensics": "Browser Forensics",
-    execution: "Program Execution",
-    "lateral-movement": "Lateral Movement",
-    persistence: "Persistence",
-    "user-activity": "User Activity",
-  };
-
-  function updateFilterButtons(activeId) {
-    const buttons = document.querySelectorAll(".category-filter-btn");
-    let activeButton = null;
-
-    buttons.forEach((btn) => {
-      const filterId = btn.getAttribute("data-filter-id");
-      if (filterId === activeId) {
-        btn.setAttribute("data-active", "true");
-        activeButton = btn;
-      } else {
-        btn.removeAttribute("data-active");
-      }
-    });
-
-    if (activeButton) {
-      activeButton.scrollIntoView({
-        behavior: "auto",
-        block: "nearest",
-        inline: "center",
-      });
-    }
-  }
-
-  function applyFilter() {
-    // Parse URL parameters fresh each time
-    const params = new URLSearchParams(window.location.search);
-    const categoryParam = params.get("category");
-    const filterParam = params.get("filter");
-    const scenarioParam = params.get("scenario");
-    const qParam = params.get("q");
-
-    // Query DOM elements fresh each time (for view transitions)
-    const filterStatus = document.querySelector("#filter-status");
-    const filterEmpty = document.querySelector("#filter-empty");
-    const filterEmptyQuery = document.querySelector("#filter-empty-query");
-    const defaultView = document.querySelector("#default-view");
-    const filteredView = document.querySelector("#filtered-view");
-
-    // Determine which filter is active and update buttons
-    const activeFilterId = categoryParam || filterParam || "all";
-    updateFilterButtons(activeFilterId);
-
-    const matchingSlugs = new Set();
-    let label = "";
-    let isFiltered = false;
-
-    if (qParam) {
-      // Free-text search via ?q= param (homepage search, in-page search bar)
-      isFiltered = true;
-      label = `"${qParam}"`;
-      const needle = qParam.toLowerCase();
-      allTargets.forEach((t) => {
-        if (
-          t.n.toLowerCase().includes(needle) ||
-          t.s.toLowerCase().includes(needle) ||
-          t.c.toLowerCase().includes(needle) ||
-          (t.d || "").toLowerCase().includes(needle)
-        ) {
-          matchingSlugs.add(t.s.toLowerCase());
-        }
-      });
-    } else if (categoryParam) {
-      // Category filter via ?category= param
-      isFiltered = true;
-      label = categoryParam.charAt(0).toUpperCase() + categoryParam.slice(1);
-      allTargets.forEach((t) => {
-        if (t.c.toLowerCase() === categoryParam.toLowerCase()) {
-          matchingSlugs.add(t.s.toLowerCase());
-        }
-      });
-    } else if (filterParam) {
-      isFiltered = true;
-      label = filterParam.charAt(0).toUpperCase() + filterParam.slice(1);
-      allTargets.forEach((t) => {
-        if (t.c.toLowerCase() === filterParam.toLowerCase()) {
-          matchingSlugs.add(t.s.toLowerCase());
-        }
-      });
-    } else if (scenarioParam && scenarioArtifacts[scenarioParam]) {
-      isFiltered = true;
-      label = scenarioLabels[scenarioParam] || scenarioParam;
-      const scenarioSlugs = scenarioArtifacts[scenarioParam];
-      allTargets.forEach((t) => {
-        const slugLower = t.s.toLowerCase();
-        if (scenarioSlugs.includes(slugLower)) {
-          matchingSlugs.add(slugLower);
-        }
-      });
-    }
-
-    if (defaultView && filteredView) {
-      if (isFiltered) {
-        const hasMatches = matchingSlugs.size > 0;
-
-        const filteredLabel = document.querySelector("#filtered-label");
-        if (filterStatus && filteredLabel) {
-          if (hasMatches) {
-            filteredLabel.textContent = qParam ? `Results for ${label}` : label;
-            filterStatus.textContent =
-              matchingSlugs.size + " of " + allTargets.length + " artifacts";
-          } else {
-            filterStatus.textContent = "";
-          }
-        }
-
-        // Switch views and render matching rows client-side
-        defaultView.classList.add("hidden");
-        filteredView.classList.toggle("hidden", !hasMatches);
-
-        if (hasMatches) {
-          const list = filteredView.querySelector("#filtered-list");
-          list.textContent = "";
-          allTargets.forEach((t) => {
-            if (matchingSlugs.has(t.s.toLowerCase())) {
-              list.appendChild(createRow(t));
-            }
-          });
-        }
-
-        // Show an empty state when a search matches nothing
-        if (filterEmpty && filterEmptyQuery) {
-          filterEmpty.classList.toggle("hidden", hasMatches);
-          if (!hasMatches) {
-            filterEmptyQuery.textContent = qParam || "";
-          }
-        }
-      } else {
-        // No filter - show default view
-        if (filterStatus) {
-          filterStatus.textContent = "";
-        }
-        defaultView.classList.remove("hidden");
-        filteredView.classList.add("hidden");
-        filteredView.querySelector("#filtered-list").textContent = "";
-        if (filterEmpty) {
-          filterEmpty.classList.add("hidden");
-        }
-      }
-    }
-  }
-
-  // Apply filter on initial load, view transitions, and history navigation
-  applyFilter();
-  document.addEventListener("astro:page-load", applyFilter);
-  window.addEventListener("popstate", applyFilter);
-
-  // ── In-page search bar ─────────────────────────────────────────────
-  const SEARCH_INPUT_ID = "artifacts-search";
-  const SEARCH_CLEAR_ID = "artifacts-search-clear";
-  const getSearchInput = () => document.getElementById(SEARCH_INPUT_ID);
-  const getSearchClear = () => document.getElementById(SEARCH_CLEAR_ID);
-  let searchTimer = null;
-
-  function syncSearchClear() {
-    const searchInput = getSearchInput();
-    const searchClear = getSearchClear();
-    if (searchClear && searchInput) {
-      searchClear.classList.toggle("hidden", !searchInput.value.trim());
-    }
-  }
-
-  function syncSearchInput() {
-    const searchInput = getSearchInput();
-    if (!searchInput || document.activeElement === searchInput) {
-      return;
-    }
-    const params = new URLSearchParams(window.location.search);
-    searchInput.value = params.get("q") || "";
-    syncSearchClear();
-  }
-
-  function submitSearch() {
-    const searchInput = getSearchInput();
-    if (!searchInput) {
-      return;
-    }
-    const value = searchInput.value.trim();
-    if (value) {
-      history.replaceState(null, "", "/artifacts?q=" + encodeURIComponent(value));
-    } else {
-      history.replaceState(null, "", "/artifacts");
-    }
-    applyFilter();
-  }
-
-  document.addEventListener("input", (e) => {
-    if (e.target?.id !== SEARCH_INPUT_ID) {
-      return;
-    }
-    syncSearchClear();
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(submitSearch, 150);
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.target?.id !== SEARCH_INPUT_ID || e.key !== "Enter") {
-      return;
-    }
-    clearTimeout(searchTimer);
-    submitSearch();
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!e.target?.closest?.(`#${SEARCH_CLEAR_ID}`)) {
-      return;
-    }
-    const searchInput = getSearchInput();
-    if (!searchInput) {
-      return;
-    }
-    searchInput.value = "";
-    syncSearchClear();
-    clearTimeout(searchTimer);
-    submitSearch();
-    searchInput.focus();
-  });
-
-  document.addEventListener("astro:page-load", syncSearchInput);
-  syncSearchInput();
-})();
-</script>
+    <div class="lg:col-span-7">
+      <h2 class="text-xl font-semibold tracking-tight sm:text-2xl">
+        Key Windows forensic artifacts by evidence type
+      </h2>
+      <ul class="mt-4 divide-y divide-border">
+        {evidenceGroups.map((group) => (
+          <li class="grid grid-cols-1 gap-3 py-4 first:pt-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
+            <h3 class="text-sm font-medium text-foreground sm:text-base">{group.question}</h3>
+            <ul class="flex flex-wrap content-start gap-2">
+              {group.artifacts.map((artifact) => (
+                <li>
+                  <a
+                    href={artifactPath(artifact.slug)}
+                    class="inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                  >
+                    {artifact.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</CatalogPage>

@@ -1,0 +1,31 @@
+---
+import type { ReferenceQuery } from "../../lib/commandText";
+import CopyButton from "../copy/CopyButton.astro";
+import CodeBlock from "../ui/CodeBlock.astro";
+import Panel from "../ui/Panel.astro";
+
+interface Props {
+  title: string;
+  queries: ReferenceQuery[];
+}
+
+const { title, queries } = Astro.props;
+---
+
+<Panel headingId="query-heading">
+  <Fragment slot="title">{title}</Fragment>
+  <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
+  {queries.map((query, queryIndex) => (
+    <div class:list={[queryIndex > 0 && "border-t border-border"]}>
+      <div class="flex items-start justify-between gap-3 pt-2 pr-2 pb-2 pl-4">
+        <div class="min-w-0 pt-1">
+          <p class="text-xs font-medium text-foreground">{query.label}</p>
+          {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
+        </div>
+        <CopyButton label="Command" text={query.code} />
+      </div>
+      <CodeBlock code={query.code} language={query.language} />
+    </div>
+  ))}
+  <slot />
+</Panel>

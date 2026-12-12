@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import type { AstroIntegration } from "astro";
 
-import { getEventLogRedirects } from "../lib/eventlogs";
+import { getEventLogRedirects } from "../lib/families/eventLog";
 
 export function eventLogRedirects(): AstroIntegration {
   return {

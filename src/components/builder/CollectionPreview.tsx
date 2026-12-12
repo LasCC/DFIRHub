@@ -1,18 +1,19 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
-import { resolveCollection } from "../../lib/builder/collection";
-import type { CollectionSummary } from "../../lib/builder/collection";
+import type {
+  CollectionSummary,
+  TargetRow,
+} from "../../lib/builder/collection";
 import type { BuilderModule, BuilderTarget } from "../../lib/builder/config";
-import type { KapeTargetEntry } from "../../lib/kapeEntries";
-import { isPerUserEntry, joinPathAndMask } from "../../lib/kapeEntries";
+import type { ScriptEntry } from "../../lib/kapeEntries";
+import { isPerUserEntry, pathParts } from "../../lib/kapeEntries";
 import { isLockedOnLiveSystem } from "../../lib/lockedFiles";
 import { artifactPath } from "../../lib/routes";
 import { Panel } from "../ui/Panel";
 
 interface CollectionPreviewProps {
-  selectedTargets: BuilderTarget[];
-  targetIndex: Map<string, BuilderTarget>;
+  rows: TargetRow[];
   summary: CollectionSummary;
   leafModules: BuilderModule[];
   selectedModuleCount: number;
@@ -22,65 +23,48 @@ function pluralize(count: number, singular: string, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function EntryFlags({ entry }: { entry: KapeTargetEntry }) {
-  return (
-    <span className="flex shrink-0 gap-1">
-      {isLockedOnLiveSystem(entry) && (
-        <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 text-[11px] text-amber-700 dark:text-amber-400">
-          locked
-        </span>
-      )}
-      {isPerUserEntry(entry) && (
-        <span className="rounded border border-border px-1.5 text-[11px] text-muted-foreground">
-          per user
-        </span>
-      )}
-      {entry.recursive && (
-        <span className="rounded border border-border px-1.5 text-[11px] text-muted-foreground">
-          recursive
-        </span>
-      )}
-    </span>
-  );
-}
+const EntryFlags = ({ entry }: { entry: ScriptEntry }) => (
+  <span className="flex shrink-0 gap-1">
+    {isLockedOnLiveSystem(entry) && (
+      <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+        locked
+      </span>
+    )}
+    {isPerUserEntry(entry) && (
+      <span className="rounded border border-border px-1.5 text-[11px] text-muted-foreground">
+        per user
+      </span>
+    )}
+    {entry.recursive && (
+      <span className="rounded border border-border px-1.5 text-[11px] text-muted-foreground">
+        recursive
+      </span>
+    )}
+  </span>
+);
 
-function LeafTargetEntries({ leaf }: { leaf: BuilderTarget }) {
-  return (
-    <ul className="space-y-1 py-1.5 pl-4">
-      {leaf.entries.map((entry) => (
+const LeafTargetEntries = ({ leaf }: { leaf: BuilderTarget }) => (
+  <ul className="space-y-1 py-1.5 pl-4">
+    {leaf.entries.map((entry, index) => {
+      const { directory, mask } = pathParts(entry.path, entry.fileMask);
+      return (
         <li
           className="flex items-start justify-between gap-3 font-mono text-[11px]"
-          key={`${entry.path}|${entry.fileMask ?? ""}|${entry.name}`}
+          key={index}
         >
           <span className="min-w-0 break-all text-muted-foreground">
-            {entry.fileMask ? (
-              <>
-                {joinPathAndMask(entry.path, entry.fileMask).slice(
-                  0,
-                  -entry.fileMask.length
-                )}
-                <span className="text-foreground">{entry.fileMask}</span>
-              </>
-            ) : (
-              entry.path
-            )}
+            {directory}
+            {mask && <span className="text-foreground">{mask}</span>}
           </span>
           <EntryFlags entry={entry} />
         </li>
-      ))}
-    </ul>
-  );
-}
+      );
+    })}
+  </ul>
+);
 
-function SelectedTargetRow({
-  target,
-  targetIndex,
-}: {
-  target: BuilderTarget;
-  targetIndex: Map<string, BuilderTarget>;
-}) {
+const SelectedTargetRow = ({ target, leaves, summary }: TargetRow) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { leaves, summary } = resolveCollection([target.slug], targetIndex);
 
   return (
     <details
@@ -125,15 +109,15 @@ function SelectedTargetRow({
       )}
     </details>
   );
-}
+};
 
-function SummaryStats({
+const SummaryStats = ({
   summary,
   processorCount,
 }: {
   summary: CollectionSummary;
   processorCount: number;
-}) {
+}) => {
   const parts: { label: string; key: string; warning?: boolean }[] = [];
   if (summary.leafTargets > 0) {
     parts.push({
@@ -185,16 +169,15 @@ function SummaryStats({
       ))}
     </span>
   );
-}
+};
 
-export function CollectionPreview({
-  selectedTargets,
-  targetIndex,
+export const CollectionPreview = ({
+  rows,
   summary,
   leafModules,
   selectedModuleCount,
-}: CollectionPreviewProps) {
-  if (selectedTargets.length === 0 && selectedModuleCount === 0) {
+}: CollectionPreviewProps) => {
+  if (rows.length === 0 && selectedModuleCount === 0) {
     return null;
   }
 
@@ -206,14 +189,10 @@ export function CollectionPreview({
       headingId="preview-heading"
       title="Collection plan"
     >
-      {selectedTargets.length > 0 && (
+      {rows.length > 0 && (
         <div className="divide-y divide-border">
-          {selectedTargets.map((target) => (
-            <SelectedTargetRow
-              key={target.slug}
-              target={target}
-              targetIndex={targetIndex}
-            />
+          {rows.map((row) => (
+            <SelectedTargetRow key={row.target.slug} {...row} />
           ))}
         </div>
       )}
@@ -252,4 +231,4 @@ export function CollectionPreview({
       )}
     </Panel>
   );
-}
+};

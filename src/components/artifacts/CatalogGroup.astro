@@ -1,0 +1,23 @@
+---
+import { filteredListPath } from "../../lib/routes";
+import Panel from "../ui/Panel.astro";
+
+interface Props {
+  basePath: string;
+  group: { label: string; id: string; items: unknown[] };
+  noun: "artifact" | "event";
+}
+
+const { basePath, group: { label, id, items }, noun } = Astro.props;
+---
+
+<Panel headingId={`${basePath.slice(1)}-${id}`}>
+  <Fragment slot="title">{label}</Fragment>
+  <Fragment slot="subtitle">{`${items.length} ${noun}${items.length === 1 ? "" : "s"}`}</Fragment>
+  <a slot="actions" href={filteredListPath(basePath, id)} class="panel-action focus-ring">
+    Filter
+  </a>
+  <ul class="divide-y divide-border" data-category={id} data-label={label}>
+    <slot />
+  </ul>
+</Panel>

@@ -1,8 +1,9 @@
 import { Search as SearchIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { trackSearchQuery, trackSearchResultSelected } from "@/lib/analytics";
-import type { HomeSearchItem } from "@/lib/homepage";
+import type { HomeSearchItem } from "@/lib/homeSearch";
+import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const MAX_SUGGESTIONS = 8;
@@ -59,40 +60,42 @@ function search(index: HomeSearchItem[], needle: string): HomeSearchItem[] {
     .map(({ item }) => item);
 }
 
-export function HomeSearch() {
+export const HomeSearch = () => {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<HomeSearchItem[]>([]);
+  const [matches, setMatches] = useState<{
+    needle: string;
+    results: HomeSearchItem[];
+  } | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const needle = query.trim().toLowerCase();
-  const showList = open && needle.length > 0;
+  const current = matches?.needle === needle;
+  const results = current ? matches.results : [];
+  const showList = open && current && needle.length > 0;
 
-  const runSearch = useCallback(async (value: string) => {
-    const index = await loadIndex();
-    setResults(value ? search(index, value) : []);
-  }, []);
+  useEffect(() => {
+    if (!needle) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const index = await loadIndex();
+      if (!cancelled) {
+        setMatches({ needle, results: search(index, needle) });
+      }
+    }, DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [needle]);
 
   const handleChange = (value: string) => {
     setQuery(value);
     setOpen(true);
     setActiveIndex(-1);
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-    const next = value.trim().toLowerCase();
-    timerRef.current = setTimeout(() => runSearch(next), DEBOUNCE_MS);
   };
-
-  useEffect(
-    () => () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    },
-    []
-  );
 
   const openResult = (item: HomeSearchItem) => {
     trackSearchResultSelected(query, item.h);
@@ -123,7 +126,7 @@ export function HomeSearch() {
   return (
     <div className="relative">
       <form
-        action="/artifacts"
+        action={ARTIFACTS_PATH}
         method="get"
         onSubmit={handleSubmit}
         role="search"
@@ -138,7 +141,7 @@ export function HomeSearch() {
           />
           <input
             id="home-search"
-            name="q"
+            name={SEARCH_QUERY_PARAM}
             type="search"
             data-search-input
             autoComplete="off"
@@ -220,4 +223,4 @@ export function HomeSearch() {
       </form>
     </div>
   );
-}
+};

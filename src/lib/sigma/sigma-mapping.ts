@@ -1,4 +1,4 @@
-import * as yaml from "js-yaml";
+import { parseRule } from "./parse-rule";
 
 export interface Logsource {
   category?: string;
@@ -164,10 +164,5 @@ export function readLogsource(raw: unknown): Logsource | null {
 }
 
 export function parseLogsourceFromYaml(yamlString: string): Logsource | null {
-  try {
-    const parsed = yaml.load(yamlString) as { logsource?: unknown } | null;
-    return readLogsource(parsed?.logsource);
-  } catch {
-    return null;
-  }
+  return readLogsource(parseRule(yamlString).document?.logsource);
 }

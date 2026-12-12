@@ -1,0 +1,54 @@
+---
+import Panel from "../ui/Panel.astro";
+import { CategoryFilters } from "./CategoryFilters";
+import SearchInput from "./SearchInput.astro";
+
+interface Props {
+  id: "artifacts" | "eventlogs" | "registry";
+  basePath: string;
+  groups: { label: string; id: string; items: unknown[] }[];
+  label: string;
+  placeholder: string;
+  noun: string;
+}
+
+const { id, basePath, groups, label, placeholder, noun } = Astro.props;
+const categories = groups.map(({ label, id, items }) => ({ label, id, count: items.length }));
+const total = categories.reduce((sum, category) => sum + category.count, 0);
+const isArtifacts = id === "artifacts";
+const prefix = isArtifacts ? "" : `${id}-`;
+const emptyId = isArtifacts ? "filter-empty" : `${id}-empty`;
+---
+
+<div class="contents" data-catalog={basePath} data-noun={noun}>
+  <div class="sticky top-14 z-40 mb-6 bg-background py-3 page-enter [animation-delay:100ms]">
+    <SearchInput id={`${id}-search`} label={label} placeholder={placeholder} shortcut={isArtifacts} />
+    <CategoryFilters
+      basePath={basePath}
+      categories={[{ id: "all", label: "All", count: total }, ...categories]}
+    />
+  </div>
+
+  <div id={emptyId} data-empty class="hidden py-16 text-center">
+    <p class="text-sm text-muted-foreground">
+      No {noun} match "<span id={`${emptyId}-query`} data-empty-query class="font-medium text-foreground"></span>"
+    </p>
+    <a href={basePath} class="mt-2 inline-block text-sm text-primary transition-colors hover:underline">
+      Clear search
+    </a>
+  </div>
+
+  <div id={`${prefix}default-view`} data-default class="flex flex-col gap-8 page-enter [animation-delay:150ms]">
+    <slot />
+  </div>
+
+  <div id={`${prefix}filtered-view`} data-results class="hidden">
+    <Panel headingId={`${prefix}filtered-title`}>
+      <Fragment slot="title"><span id={`${prefix}filtered-label`} data-result-label>Results</span></Fragment>
+      <Fragment slot="subtitle">
+        <span id={`${prefix}filter-status`} data-status aria-live="polite"></span>
+      </Fragment>
+      <ul class="divide-y divide-border" id={`${prefix}filtered-list`}></ul>
+    </Panel>
+  </div>
+</div>

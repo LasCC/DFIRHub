@@ -1,12 +1,11 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const SITE_URL = "https://dfirhub.com";
 const INDEXNOW_KEY = "001d2ebbb34791c87caaf2bb9481fb44";
 const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
 const MAX_URLS_PER_REQUEST = 10_000;
-const LIVE_SNAPSHOT_FILE = path.join(tmpdir(), "dfirhub-live-sitemap.json");
+let liveEntries;
 const SITEMAP_FILE_PATTERN = /^sitemap-\d+\.xml$/u;
 const SITEMAP_LOC_PATTERN = /<sitemap>\s*<loc>(?<loc>[^<]+)<\/loc>/gu;
 const URL_BLOCK_PATTERN = /<url>(?<body>.*?)<\/url>/gsu;
@@ -76,12 +75,12 @@ async function submitToIndexNow(urls) {
 }
 
 export const onPreBuild = async () => {
+  liveEntries = undefined;
   if (!isProductionDeploy()) {
     return;
   }
   try {
-    const liveEntries = await fetchLiveEntries();
-    await writeFile(LIVE_SNAPSHOT_FILE, JSON.stringify(liveEntries));
+    liveEntries = await fetchLiveEntries();
     console.log(`IndexNow: saved ${Object.keys(liveEntries).length} live sitemap URLs`);
   } catch (error) {
     console.warn(`IndexNow: could not read the live sitemap, no URLs will be sent. ${error}`);
@@ -93,7 +92,10 @@ export const onSuccess = async ({ constants, utils }) => {
     return;
   }
   try {
-    const liveEntries = JSON.parse(await readFile(LIVE_SNAPSHOT_FILE, "utf-8"));
+    if (!liveEntries) {
+      utils.status.show({ summary: "IndexNow: skipped (live sitemap unavailable)" });
+      return;
+    }
     const changedUrls = selectChangedUrls(
       await readBuiltEntries(constants.PUBLISH_DIR),
       liveEntries

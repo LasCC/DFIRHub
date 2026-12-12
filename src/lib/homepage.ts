@@ -1,4 +1,3 @@
-import sigmaMeta from "../../public/sigma-rules/meta.json";
 import { DEFAULT_CONFIG } from "./builder/config";
 import {
   buildKapeArguments,
@@ -8,29 +7,34 @@ import {
 import { SCENARIO_PRESETS } from "./builder/presets";
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
-import { loadEventLogEvents } from "./eventlogs";
+import { getEventBySlug } from "./eventlogs";
 import { buildEventQueries } from "./eventQueries";
+import type { CodeLanguage } from "./highlightShared";
 import type { KapeTargetEntry } from "./kapeEntries";
-import { joinPathAndMask } from "./kapeEntries";
+import { pathParts } from "./kapeEntries";
 import type { KapeTarget } from "./kapefiles";
 import {
   findCollectionsContaining,
   getResolvedEntries,
-  getIndividualTargets,
-  getStats,
+  getCategoryCounts,
   getTargetBySlug,
-  loadAllTargets,
   resolveCompoundReferences,
+  referenceName,
 } from "./kapefiles";
-import { loadRegistryArtifacts } from "./registry";
+import { getRegistryArtifactBySlug } from "./registry";
+import { getHiveInfo } from "./registryHives";
 import { getRegistryInsight } from "./registryInsights";
-import { buildRegistryQueries, toLivePath } from "./registryQueries";
-import { backends } from "./sigma/backends";
+import { buildRegistryQueries } from "./registryQueries";
+import {
+  artifactPath,
+  categoryPath,
+  eventLogPath,
+  registryPath,
+} from "./routes";
+import { backends, getBackend } from "./sigma/backends";
+import { getSiteCounts } from "./siteCounts";
 
-export interface ConsolePathRow {
-  directory: string;
-  mask: string | null;
-}
+type ConsolePathRow = ReturnType<typeof pathParts>;
 
 export interface ConsolePreview {
   slug: string;
@@ -41,7 +45,6 @@ export interface ConsolePreview {
   pathCount: number;
   artifactCount: number;
   collectionCount: number;
-  kapeName: string;
   command: string;
 }
 
@@ -66,7 +69,7 @@ type QuestionSource =
 
 export interface CategoryBar {
   name: string;
-  slug: string;
+  href: string;
   count: number;
   widthPercent: number;
 }
@@ -90,35 +93,18 @@ export interface SigmaPreview {
 
 export interface ReferencePreview {
   name: string;
-  href: string;
   /** Hive file or log file the item lives in. */
   location: string;
   answer: string;
-  command: string;
+  command?: { code: string; language: CodeLanguage };
   count: number;
-}
-
-export type HomeSearchKind = "Artifact" | "Registry" | "Event";
-
-/** One row of the home search. Short keys keep the inlined index small. */
-export interface HomeSearchItem {
-  /** Name */
-  n: string;
-  /** Link */
-  h: string;
-  /** What the link opens */
-  k: HomeSearchKind;
-  /** Where the evidence lives: a path, a registry key or a log file */
-  w: string;
-  /** Extra text to match: description, category, event ID */
-  t: string;
 }
 
 export interface HomepageData {
   totalTargets: number;
   registry: ReferencePreview;
   eventLog: ReferencePreview;
-  distinctPathCount: number;
+  popular: { name: string; href: string }[];
   consolePreviews: ConsolePreview[];
   questions: QuestionRow[];
   categoryBars: CategoryBar[];
@@ -126,6 +112,18 @@ export interface HomepageData {
   builderLines: string[];
   sigma: SigmaPreview;
 }
+
+const POPULAR_SLUGS = [
+  "anydesk",
+  "screenconnect",
+  "teamviewerlogs",
+  "prefetch",
+  "amcache",
+  "chrome",
+  "srum",
+  "eventlogs",
+  "jumplists",
+];
 
 const CONSOLE_SLUGS = [
   "prefetch",
@@ -254,16 +252,7 @@ const QUESTION_DEFINITIONS: {
 ];
 
 function toPathRow(entry: KapeTargetEntry): ConsolePathRow {
-  if (!entry.fileMask) {
-    return { directory: entry.path, mask: null };
-  }
-  return {
-    directory: joinPathAndMask(entry.path, entry.fileMask).slice(
-      0,
-      -entry.fileMask.length
-    ),
-    mask: entry.fileMask,
-  };
+  return pathParts(entry.path, entry.fileMask);
 }
 
 function pickCompoundRows(target: KapeTarget): ConsolePathRow[] {
@@ -295,7 +284,6 @@ function buildConsolePreview(target: KapeTarget): ConsolePreview {
       ? resolveCompoundReferences(target).length
       : 1,
     collectionCount: findCollectionsContaining(target.slug).length,
-    kapeName: target.kapeName,
     command: formatArtifactCommand({ kapeName: target.kapeName }),
   };
 }
@@ -313,7 +301,7 @@ function resolveQuestionSource(source: QuestionSource): QuestionLink[] {
     return target
       ? [
           {
-            href: `/artifact/${target.slug}`,
+            href: artifactPath(target.slug),
             kind: "Artifact",
             name: target.name,
           },
@@ -321,24 +309,22 @@ function resolveQuestionSource(source: QuestionSource): QuestionLink[] {
       : [];
   }
   if ("registry" in source) {
-    const artifact = loadRegistryArtifacts().find(
-      (item) => item.slug === source.registry
-    );
+    const artifact = getRegistryArtifactBySlug(source.registry);
     return artifact
       ? [
           {
-            href: `/registry/${artifact.slug}`,
+            href: registryPath(artifact.slug),
             kind: "Registry key",
             name: artifact.name,
           },
         ]
       : [];
   }
-  const event = loadEventLogEvents().find((item) => item.slug === source.event);
+  const event = getEventBySlug(source.event);
   return event
     ? [
         {
-          href: `/eventlogs/${event.slug}`,
+          href: eventLogPath(event.slug),
           kind: `${event.channelLabel} event`,
           name: source.label,
         },
@@ -354,22 +340,17 @@ function buildQuestions(): QuestionRow[] {
   })).filter((row) => row.links.length > 0);
 }
 
-function buildCategoryBars(): CategoryBar[] {
-  const entries = Object.entries(getStats().byCategory).toSorted(
+function buildCategoryBars(byCategory: Record<string, number>): CategoryBar[] {
+  const entries = Object.entries(byCategory).toSorted(
     ([, left], [, right]) => right - left
   );
   const largestCount = entries[0]?.[1] ?? 1;
   return entries.map(([name, count]) => ({
     name,
-    slug: name.toLowerCase(),
+    href: categoryPath(name),
     count,
     widthPercent: Math.round((count / largestCount) * 100),
   }));
-}
-
-function toReferenceName(reference: string): string {
-  const fileName = reference.split(/[/\\]/).at(-1) ?? reference;
-  return fileName.replace(/\.tkape$/, "").replace(/^!/, "");
 }
 
 function buildCollectionPreview(): CollectionPreview {
@@ -383,7 +364,7 @@ function buildCollectionPreview(): CollectionPreview {
       pathCount: 0,
     };
   }
-  const referenceNames = target.referencedTargets.map(toReferenceName);
+  const referenceNames = target.referencedTargets.map(referenceName);
   const featuredFromPreference = COLLECTION_FEATURED_NAMES.flatMap(
     (preferred) =>
       referenceNames.filter((name) => name.toLowerCase() === preferred)
@@ -437,9 +418,9 @@ function buildBuilderLines(): string[] {
   });
 }
 
-function buildSigmaPreview(): SigmaPreview {
+function buildSigmaPreview(ruleCount: number): SigmaPreview {
   const featuredBackends = SIGMA_FEATURED_BACKEND_IDS.flatMap((id) => {
-    const backend = backends.find((candidate) => candidate.id === id);
+    const backend = getBackend(id);
     return backend ? [backend.name] : [];
   });
   return {
@@ -447,129 +428,66 @@ function buildSigmaPreview(): SigmaPreview {
     credit: "SigmaHQ rule by frack113",
     featuredBackends,
     moreBackendCount: backends.length - featuredBackends.length,
-    ruleCount: sigmaMeta.ruleCount,
+    ruleCount,
     backendCount: backends.length,
-  };
-}
-
-function countDistinctPaths(): number {
-  const paths = loadAllTargets().flatMap((target) =>
-    target.entries.map((entry) => entry.path.toLowerCase())
-  );
-  return new Set(paths).size;
-}
-
-export function getSiteCounts(): {
-  totalTargets: number;
-  distinctPathCount: number;
-  registryCount: number;
-  eventLogCount: number;
-  sigmaRuleCount: number;
-} {
-  return {
-    totalTargets: getStats().total,
-    distinctPathCount: countDistinctPaths(),
-    registryCount: loadRegistryArtifacts().length,
-    eventLogCount: loadEventLogEvents().length,
-    sigmaRuleCount: sigmaMeta.ruleCount,
   };
 }
 
 const REGISTRY_PREVIEW_SLUG = "userassist";
 const EVENT_PREVIEW_SLUG = "security/4624";
 
-function buildRegistryPreview(): ReferencePreview {
-  const artifacts = loadRegistryArtifacts();
-  const artifact = artifacts.find(
-    (item) => item.slug === REGISTRY_PREVIEW_SLUG
-  );
+function buildRegistryPreview(count: number): ReferencePreview {
+  const artifact = getRegistryArtifactBySlug(REGISTRY_PREVIEW_SLUG);
   if (!artifact) {
     throw new Error(`Registry artifact ${REGISTRY_PREVIEW_SLUG} not found`);
   }
-  const [liveQuery] = buildRegistryQueries(artifact);
+  const liveQuery = buildRegistryQueries(artifact).find(
+    (query) => query.id === "live"
+  );
   return {
     answer: getRegistryInsight(artifact.slug)?.answer ?? artifact.summary,
-    command: liveQuery?.code ?? "",
-    count: artifacts.length,
-    href: `/registry/${artifact.slug}`,
-    location: "NTUSER.DAT",
+    command: liveQuery,
+    count,
+    location: getHiveInfo(artifact.hives[0]).fileName,
     name: artifact.name,
   };
 }
 
-function buildEventLogPreview(): ReferencePreview {
-  const events = loadEventLogEvents();
-  const event = events.find((item) => item.slug === EVENT_PREVIEW_SLUG);
+function buildEventLogPreview(count: number): ReferencePreview {
+  const event = getEventBySlug(EVENT_PREVIEW_SLUG);
   if (!event) {
     throw new Error(`Event ${EVENT_PREVIEW_SLUG} not found`);
   }
   const collected = buildEventQueries(event, getEventFields(event)).find(
-    (query) => query.label.includes("collected")
+    (query) => query.id === "collected"
   );
   return {
     answer: getEventLogInsight(event.slug)?.answer ?? event.summary,
-    command: collected?.code ?? "",
-    count: events.length,
-    href: `/eventlogs/${event.slug}`,
+    command: collected,
+    count,
     location: event.logFile,
     name: `${event.eventId} ${event.title}`,
   };
 }
 
-// Prefer a current Windows path over the XP-era profile folder.
-const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
-
-function describeTargetLocation(target: KapeTarget): string {
-  const first =
-    target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
-    target.entries[0];
-  if (!first) {
-    return "";
-  }
-  return first.fileMask
-    ? joinPathAndMask(first.path, first.fileMask)
-    : first.path;
-}
-
-export function buildHomeSearchIndex(): HomeSearchItem[] {
-  const artifacts: HomeSearchItem[] = getIndividualTargets().map((target) => ({
-    h: `/artifact/${target.slug}`,
-    k: "Artifact",
-    n: target.name,
-    t: `${target.category} ${target.description ?? ""}`,
-    w: describeTargetLocation(target),
-  }));
-  const registry: HomeSearchItem[] = loadRegistryArtifacts().map((artifact) => {
-    const [first] = artifact.entries;
-    return {
-      h: `/registry/${artifact.slug}`,
-      k: "Registry",
-      n: artifact.name,
-      t: artifact.category,
-      w: first ? (toLivePath(first) ?? first.keyPath) : "",
-    };
-  });
-  const events: HomeSearchItem[] = loadEventLogEvents().map((event) => ({
-    h: `/eventlogs/${event.slug}`,
-    k: "Event",
-    n: `${event.eventId} ${event.title}`,
-    t: `${event.eventId} ${event.channelLabel}`,
-    w: event.logFile,
-  }));
-  return [...artifacts, ...registry, ...events];
-}
-
 export function getHomepageData(): HomepageData {
+  const { totalTargets, registryCount, eventLogCount, sigmaRuleCount } =
+    getSiteCounts();
   return {
-    totalTargets: getStats().total,
-    registry: buildRegistryPreview(),
-    eventLog: buildEventLogPreview(),
-    distinctPathCount: countDistinctPaths(),
+    totalTargets,
+    registry: buildRegistryPreview(registryCount),
+    eventLog: buildEventLogPreview(eventLogCount),
+    popular: POPULAR_SLUGS.flatMap((slug) => {
+      const target = getTargetBySlug(slug);
+      return target
+        ? [{ name: target.name, href: artifactPath(target.slug) }]
+        : [];
+    }),
     consolePreviews: buildConsolePreviews(),
     questions: buildQuestions(),
-    categoryBars: buildCategoryBars(),
+    categoryBars: buildCategoryBars(getCategoryCounts()),
     collection: buildCollectionPreview(),
     builderLines: buildBuilderLines(),
-    sigma: buildSigmaPreview(),
+    sigma: buildSigmaPreview(sigmaRuleCount),
   };
 }

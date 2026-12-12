@@ -3,13 +3,17 @@ import path from "node:path";
 
 import * as yaml from "js-yaml";
 
+import {
+  KAPEFILES_DIRECTORY,
+  KAPE_DISABLED_FOLDER,
+  readKapeYaml,
+  warnUnparsableKapeFile,
+} from "./kapeSource";
+
 export interface KapeModule {
   name: string;
   description: string;
-  category: string;
   folder: string;
-  author: string;
-  binaryUrl?: string;
   exportFormats: string[];
   isCompound: boolean;
   referencedModules: string[];
@@ -22,15 +26,10 @@ interface RawKapeProcessor {
 
 interface RawKapeModule {
   Description?: string;
-  Category?: string;
-  Author?: string;
-  BinaryUrl?: string;
   ExportFormat?: string;
   Processors?: RawKapeProcessor[];
 }
 
-const MODULES_DIRECTORY = "src/content/kapefiles/Modules";
-const DISABLED_FOLDER = "!Disabled";
 const MODULE_EXTENSION = ".mkape";
 
 let moduleCache: KapeModule[] | null = null;
@@ -41,7 +40,9 @@ function listModuleFiles(directory: string): string[] {
     .flatMap((dirent) => {
       const fullPath = path.join(directory, dirent.name);
       if (dirent.isDirectory()) {
-        return dirent.name === DISABLED_FOLDER ? [] : listModuleFiles(fullPath);
+        return dirent.name === KAPE_DISABLED_FOLDER
+          ? []
+          : listModuleFiles(fullPath);
       }
       return dirent.name.endsWith(MODULE_EXTENSION) ? [fullPath] : [];
     });
@@ -67,7 +68,7 @@ function parseModuleFile(
 ): KapeModule | null {
   try {
     const content = fs.readFileSync(filePath, "utf-8");
-    const raw = yaml.load(content.split(/^#/m)[0]) as RawKapeModule | null;
+    const raw = yaml.load(readKapeYaml(content)) as RawKapeModule | null;
     if (!raw?.Processors) {
       return null;
     }
@@ -79,9 +80,6 @@ function parseModuleFile(
     const [folder = ""] = path.relative(modulesRoot, filePath).split(path.sep);
 
     return {
-      author: raw.Author ?? "Unknown",
-      binaryUrl: raw.BinaryUrl,
-      category: raw.Category?.trim() || folder,
       description: raw.Description ?? "",
       exportFormats: uniqueLowercaseFormats(raw),
       folder,
@@ -90,7 +88,7 @@ function parseModuleFile(
       referencedModules,
     };
   } catch (error) {
-    console.warn(`Failed to parse ${filePath}:`, error);
+    warnUnparsableKapeFile(filePath, error);
     return null;
   }
 }
@@ -99,7 +97,7 @@ export function loadAllModules(): KapeModule[] {
   if (moduleCache) {
     return moduleCache;
   }
-  const modulesRoot = path.join(process.cwd(), MODULES_DIRECTORY);
+  const modulesRoot = path.join(process.cwd(), KAPEFILES_DIRECTORY, "Modules");
   if (!fs.existsSync(modulesRoot)) {
     console.warn("KapeFiles Modules directory not found:", modulesRoot);
     return [];

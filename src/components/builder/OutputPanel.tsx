@@ -1,61 +1,14 @@
 import { AlertTriangle, Check, Copy, Download, Link } from "lucide-react";
 
 import type { OutputFormat } from "../../lib/builder/config";
+import {
+  isScriptFormat,
+  OUTPUT_DETAILS,
+  OUTPUT_FORMATS,
+} from "../../lib/builder/config";
 import type { ConfigIssue, IssueLevel } from "../../lib/builder/kapeCommand";
 import { CodeBlock } from "../ui/CodeBlock";
 import { Panel } from "../ui/Panel";
-
-export interface OutputTab {
-  id: OutputFormat;
-  label: string;
-  fileName: string;
-  mimeType: string;
-  language: "powershell" | "batch" | "bash" | "text";
-}
-
-export const OUTPUT_TABS: OutputTab[] = [
-  {
-    fileName: "kape-command.txt",
-    id: "kape",
-    label: "KAPE command",
-    language: "powershell",
-    mimeType: "text/plain",
-  },
-  {
-    fileName: "_kape.cli",
-    id: "cli",
-    label: "_kape.cli",
-    language: "text",
-    mimeType: "text/plain",
-  },
-  {
-    fileName: "collect.ps1",
-    id: "powershell",
-    label: "PowerShell",
-    language: "powershell",
-    mimeType: "text/plain",
-  },
-  {
-    fileName: "collect.bat",
-    id: "batch",
-    label: "Batch",
-    language: "batch",
-    mimeType: "text/plain",
-  },
-  {
-    fileName: "collect.sh",
-    id: "wsl",
-    label: "WSL",
-    language: "bash",
-    mimeType: "text/plain",
-  },
-];
-
-const SCRIPT_FORMATS: ReadonlySet<OutputFormat> = new Set<OutputFormat>([
-  "powershell",
-  "batch",
-  "wsl",
-]);
 
 const ISSUE_STYLES: Record<IssueLevel, { label: string; className: string }> = {
   error: {
@@ -83,11 +36,11 @@ interface OutputPanelProps {
   copied: boolean;
   linkCopied: boolean;
   onCopy: () => void;
-  onDownload: (tab: OutputTab) => void;
+  onDownload: () => void;
   onShare: () => void;
 }
 
-function FormatHint({ format }: { format: OutputFormat }) {
+const FormatHint = ({ format }: { format: OutputFormat }) => {
   switch (format) {
     case "kape": {
       return (
@@ -124,7 +77,7 @@ function FormatHint({ format }: { format: OutputFormat }) {
         </span>
       );
     }
-    default: {
+    case "wsl": {
       return (
         <span>
           Run in WSL:{" "}
@@ -135,15 +88,15 @@ function FormatHint({ format }: { format: OutputFormat }) {
       );
     }
   }
-}
+};
 
-function ScriptLimits({
+const ScriptLimits = ({
   lockedPaths,
   moduleCount,
 }: {
   lockedPaths: number;
   moduleCount: number;
-}) {
+}) => {
   const limits = [
     lockedPaths > 0
       ? `${lockedPaths} locked ${lockedPaths === 1 ? "path" : "paths"} skipped on a live system`
@@ -166,9 +119,9 @@ function ScriptLimits({
       </span>
     </div>
   );
-}
+};
 
-export function OutputPanel({
+export const OutputPanel = ({
   format,
   onFormatChange,
   output,
@@ -180,10 +133,9 @@ export function OutputPanel({
   onCopy,
   onDownload,
   onShare,
-}: OutputPanelProps) {
-  const activeTab =
-    OUTPUT_TABS.find((tab) => tab.id === format) ?? OUTPUT_TABS[0];
-  const isScript = SCRIPT_FORMATS.has(format);
+}: OutputPanelProps) => {
+  const activeTab = OUTPUT_DETAILS[format];
+  const isScript = isScriptFormat(format);
   const hasOutput = output.trim() !== "";
   const blockingErrors = issues.filter(
     (issue) => issue.level === "error"
@@ -221,7 +173,7 @@ export function OutputPanel({
           <button
             className="panel-action panel-action-primary focus-ring active:scale-[0.98]"
             disabled={!hasOutput}
-            onClick={() => onDownload(activeTab)}
+            onClick={onDownload}
             title={`Download ${activeTab.fileName}`}
             type="button"
           >
@@ -246,21 +198,21 @@ export function OutputPanel({
         className="flex flex-wrap border-border border-b px-2"
         role="tablist"
       >
-        {OUTPUT_TABS.map((tab) => (
+        {OUTPUT_FORMATS.map((id) => (
           <button
             aria-controls="builder-output"
-            aria-selected={format === tab.id}
+            aria-selected={format === id}
             className={`focus-ring whitespace-nowrap px-3 py-2.5 text-sm transition-colors ${
-              format === tab.id
+              format === id
                 ? "border-primary border-b-2 font-medium text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
-            key={tab.id}
-            onClick={() => onFormatChange(tab.id)}
+            key={id}
+            onClick={() => onFormatChange(id)}
             role="tab"
             type="button"
           >
-            {tab.label}
+            {id === "kape" ? "KAPE command" : OUTPUT_DETAILS[id].label}
           </button>
         ))}
       </div>
@@ -290,7 +242,7 @@ export function OutputPanel({
 
       <div className="[&_pre]:max-h-96" id="builder-output" role="tabpanel">
         {hasOutput ? (
-          <CodeBlock code={output} flush language={activeTab.language} />
+          <CodeBlock code={output} language={activeTab.language} />
         ) : (
           <div className="flex min-h-24 items-center justify-center p-6 text-center">
             <p className="text-muted-foreground text-sm">
@@ -301,4 +253,4 @@ export function OutputPanel({
       </div>
     </Panel>
   );
-}
+};

@@ -1,19 +1,18 @@
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
-
-import type { KapeTarget, KapeTargetEntry } from "../../lib/kapefiles";
-import { joinPathAndMask } from "../../lib/kapeEntries";
-
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyPath } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
 import { getCategoryStyle } from "../../lib/categoryStyles";
+import type { KapeTargetEntry } from "../../lib/kapeEntries";
+import { joinPathAndMask, pathParts } from "../../lib/kapeEntries";
+import { artifactPath } from "../../lib/routes";
 import { Panel } from "../ui/Panel";
 
 interface PathBrowserProps {
-  target: KapeTarget;
-  resolvedTargets?: KapeTarget[];
+  target: { name: string; slug: string; isCompound: boolean };
+  groups: { name: string; slug: string; entries: KapeTargetEntry[] }[];
 }
 
 // ─── Category → accent classes (rounded pill badges) ───
@@ -26,8 +25,10 @@ async function copyToClipboard(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
     announce(`${label} copied to clipboard`);
+    return true;
   } catch {
     announce(`Could not copy the ${label.toLowerCase()}`);
+    return false;
   }
 }
 
@@ -38,173 +39,191 @@ interface PathSegment {
 }
 
 function parsePathSegments(pathStr: string, fileMask?: string): PathSegment[] {
+  const { directory, mask } = pathParts(pathStr, fileMask);
   const segments: PathSegment[] = [];
   // Match: drive letter, env vars (%...%), separators (\), and directory names
-  const regex = /([A-Za-z]:)|(%[^%]+%)|([\\/])|([^\\/]+)/g;
-  let match: RegExpExecArray | null = regex.exec(pathStr);
-
-  while (match !== null) {
-    if (match[1]) {
-      segments.push({ text: match[1], type: "drive" });
-    } else if (match[2]) {
-      segments.push({ text: match[2], type: "envvar" });
-    } else if (match[3]) {
-      segments.push({ text: match[3], type: "separator" });
-    } else if (match[4]) {
-      segments.push({ text: match[4], type: "dir" });
-    }
-    match = regex.exec(pathStr);
+  const regex =
+    /(?<drive>[A-Za-z]:)|(?<envvar>%[^%]+%)|(?<separator>[\\/])|[^\\/]+/gu;
+  for (const match of directory.matchAll(regex)) {
+    const groups = match.groups;
+    const type = groups?.drive
+      ? "drive"
+      : groups?.envvar
+        ? "envvar"
+        : groups?.separator
+          ? "separator"
+          : "dir";
+    segments.push({ text: match[0], type });
   }
-
-  if (fileMask) {
-    const lastSeg = segments.at(-1);
-    if (lastSeg && lastSeg.type !== "separator") {
-      const sep = pathStr.includes("/") && !pathStr.includes("\\") ? "/" : "\\";
-      segments.push({ text: sep, type: "separator" });
-    }
-    segments.push({ text: fileMask, type: "mask" });
+  if (mask) {
+    segments.push({ text: mask, type: "mask" });
   }
-
   return segments;
 }
 
+const SEGMENT_CLASSES: Record<PathSegment["type"], string> = {
+  drive: "text-foreground/70",
+  separator: "text-foreground/40",
+  envvar: "rounded-sm bg-cyan-500/10 px-0.5 text-cyan-700 dark:text-cyan-400",
+  mask: "text-primary",
+  dir: "text-foreground/80",
+};
+
+function toggleMember(previous: Set<string>, value: string) {
+  const next = new Set(previous);
+  if (next.has(value)) {
+    next.delete(value);
+  } else {
+    next.add(value);
+  }
+  return next;
+}
+
+function categoryOf(entry: KapeTargetEntry) {
+  return (entry.category || "file").toLowerCase();
+}
+
+function matchesEntry(
+  entry: KapeTargetEntry,
+  query: string,
+  categories: Set<string>
+) {
+  if (categories.size > 0 && !categories.has(categoryOf(entry))) {
+    return false;
+  }
+  return (
+    !query ||
+    [entry.path, entry.name, entry.fileMask, entry.comment].some((text) =>
+      text?.toLowerCase().includes(query)
+    )
+  );
+}
+
+function isDistinctName(entryName: string | undefined, ownerName: string) {
+  return (
+    Boolean(entryName) && entryName?.toLowerCase() !== ownerName.toLowerCase()
+  );
+}
+
+// ─── PathEntry sub-component ───
+interface PathEntryProps {
+  entry: KapeTargetEntry;
+  copiedPath: string | null;
+  onCopy: (path: string) => void;
+  showName: boolean;
+}
+
+const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
+  const fullPath = joinPathAndMask(entry.path, entry.fileMask);
+  const isCopied = copiedPath === fullPath;
+  const segments = useMemo(
+    () => parsePathSegments(entry.path, entry.fileMask),
+    [entry.path, entry.fileMask]
+  );
+
+  return (
+    <button
+      aria-label={`Copy path: ${fullPath}`}
+      className="group relative flex w-full cursor-pointer items-start justify-between px-4 py-3 text-left transition-colors hover:z-10 hover:bg-primary/5"
+      onClick={() => onCopy(fullPath)}
+      type="button"
+    >
+      <div className="min-w-0 flex-1">
+        {showName && (
+          <div className="mb-1 font-medium text-sm leading-5">{entry.name}</div>
+        )}
+        <code className="block break-all font-mono text-[13px] leading-6">
+          {segments.map((seg, index) => (
+            <span className={SEGMENT_CLASSES[seg.type]} key={index}>
+              {seg.text}
+            </span>
+          ))}
+        </code>
+        {entry.comment && (
+          <p className="mt-1 text-muted-foreground text-xs">{entry.comment}</p>
+        )}
+      </div>
+      <span
+        className={`relative ml-2 shrink-0 rounded-md p-1.5 transition-[color,opacity] sm:ml-4 ${
+          isCopied
+            ? "text-primary"
+            : "text-muted-foreground opacity-60 hover:text-foreground group-hover:opacity-100 group-focus-visible:opacity-100"
+        }`}
+        title={isCopied ? "Copied" : "Copy path"}
+      >
+        {isCopied ? (
+          <Check aria-hidden="true" size={14} />
+        ) : (
+          <Copy aria-hidden="true" size={14} />
+        )}
+      </span>
+    </button>
+  );
+};
+
 // ─── Main component ───
-export function PathBrowser({ target, resolvedTargets }: PathBrowserProps) {
+export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
   const [copiedPath, triggerCopied] = useCopyFeedbackKeyed<string>();
   // For compound targets, default-expand the first group so visitors land on
   // visible content instead of a row of collapsed accordions.
-  const firstGroupName =
-    target.isCompound && resolvedTargets?.[0]
-      ? resolvedTargets[0].name
-      : undefined;
   const [expandedTargets, setExpandedTargets] = useState<Set<string>>(
-    () => new Set(firstGroupName ? [firstGroupName] : [])
+    () => new Set(target.isCompound && groups[0] ? [groups[0].slug] : [])
   );
   const [filter, setFilter] = useState("");
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
-    new Set()
+    () => new Set()
   );
-
-  const groupedPaths = useMemo(
-    () =>
-      (target.isCompound && resolvedTargets ? resolvedTargets : [target]).map(
-        (member) => ({
-          entries: member.entries,
-          name: member.name,
-          slug: member.slug,
-        })
-      ),
-    [target, resolvedTargets]
-  );
-
   const pathEntries = useMemo(
-    () =>
-      groupedPaths.flatMap((group) =>
-        group.entries.map((entry) => ({ ...entry, sourceName: group.name }))
-      ),
-    [groupedPaths]
+    () => groups.flatMap((group) => group.entries),
+    [groups]
   );
 
   // Unique categories for filter chips
-  const uniqueCategories = useMemo(() => {
-    const cats = new Set(
-      pathEntries.map((e) => (e.category || "file").toLowerCase())
-    );
-    return [...cats].toSorted();
-  }, [pathEntries]);
+  const uniqueCategories = useMemo(
+    () => [...new Set(pathEntries.map(categoryOf))].toSorted(),
+    [pathEntries]
+  );
 
   // Filtered entries
-  const filteredEntries = useMemo(() => {
-    let entries = pathEntries;
-    if (filter) {
-      const q = filter.toLowerCase();
-      entries = entries.filter(
-        (e) =>
-          e.path.toLowerCase().includes(q) ||
-          e.name?.toLowerCase().includes(q) ||
-          e.fileMask?.toLowerCase().includes(q) ||
-          e.comment?.toLowerCase().includes(q)
-      );
-    }
-    if (activeCategories.size > 0) {
-      entries = entries.filter((e) =>
-        activeCategories.has((e.category || "file").toLowerCase())
-      );
-    }
-    return entries;
-  }, [pathEntries, filter, activeCategories]);
-
+  const filtering = Boolean(filter) || activeCategories.size > 0;
   // Filtered grouped paths for compound display
-  const filteredGroupedPaths = useMemo(() => {
-    if (!filter && activeCategories.size === 0) {
-      return groupedPaths;
+  const filteredGroups = useMemo(() => {
+    if (!filtering) {
+      return groups;
     }
-
-    const q = filter.toLowerCase();
-    return groupedPaths
+    const query = filter.toLowerCase();
+    return groups
       .map((group) => ({
         ...group,
-        entries: group.entries.filter((e) => {
-          const matchesText =
-            !filter ||
-            e.path.toLowerCase().includes(q) ||
-            e.name?.toLowerCase().includes(q) ||
-            e.fileMask?.toLowerCase().includes(q) ||
-            e.comment?.toLowerCase().includes(q);
-          const matchesCat =
-            activeCategories.size === 0 ||
-            activeCategories.has((e.category || "file").toLowerCase());
-          return matchesText && matchesCat;
-        }),
+        entries: group.entries.filter((entry) =>
+          matchesEntry(entry, query, activeCategories)
+        ),
       }))
       .filter((group) => group.entries.length > 0);
-  }, [groupedPaths, filter, activeCategories]);
+  }, [groups, filter, activeCategories, filtering]);
 
-  const handleCopyPath = async (path: string, fileMask?: string) => {
-    const fullPath = joinPathAndMask(path, fileMask);
-    await copyToClipboard(fullPath, "Path");
-    trackCopyPath(fullPath, target.name);
-    triggerCopied(fullPath);
+  const handleCopyPath = async (fullPath: string) => {
+    if (await copyToClipboard(fullPath, "Path")) {
+      triggerCopied(fullPath);
+      trackCopyPath(fullPath, target.name);
+    }
   };
 
   const handleCopyAll = async () => {
     const allPaths = pathEntries
       .map((e) => joinPathAndMask(e.path, e.fileMask))
       .join("\n");
-    await copyToClipboard(allPaths, "All paths");
-    triggerCopied("all");
-  };
-
-  const toggleExpanded = (name: string) => {
-    setExpandedTargets((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
-      } else {
-        next.add(name);
-      }
-      return next;
-    });
-  };
-
-  const toggleCategory = (cat: string) => {
-    setActiveCategories((prev) => {
-      const next = new Set(prev);
-      if (next.has(cat)) {
-        next.delete(cat);
-      } else {
-        next.add(cat);
-      }
-      return next;
-    });
+    if (await copyToClipboard(allPaths, "All paths")) {
+      triggerCopied("all");
+    }
   };
 
   const showFilter = pathEntries.length > 5;
   const hasEnvironmentVariables = pathEntries.some((e) => e.path.includes("%"));
-  const visibleCount =
-    target.isCompound && resolvedTargets
-      ? filteredGroupedPaths.reduce((n, g) => n + g.entries.length, 0)
-      : filteredEntries.length;
+  const visibleCount = filteredGroups.reduce(
+    (count, group) => count + group.entries.length,
+    0
+  );
 
   if (pathEntries.length === 0) {
     return (
@@ -239,13 +258,13 @@ export function PathBrowser({ target, resolvedTargets }: PathBrowserProps) {
           <span className="font-medium text-foreground">
             {pathEntries.length}
           </span>{" "}
-          path{pathEntries.length !== 1 ? "s" : ""}
-          {target.isCompound && resolvedTargets && (
+          path{pathEntries.length === 1 ? "" : "s"}
+          {target.isCompound && (
             <>
               {" "}
               from{" "}
               <span className="font-medium text-foreground">
-                {resolvedTargets.length}
+                {groups.length}
               </span>{" "}
               targets
             </>
@@ -275,7 +294,11 @@ export function PathBrowser({ target, resolvedTargets }: PathBrowserProps) {
                         : ""
                     }`}
                     key={cat}
-                    onClick={() => toggleCategory(cat)}
+                    onClick={() =>
+                      setActiveCategories((previous) =>
+                        toggleMember(previous, cat)
+                      )
+                    }
                     type="button"
                   >
                     {cat}
@@ -283,7 +306,7 @@ export function PathBrowser({ target, resolvedTargets }: PathBrowserProps) {
                 ))}
               </div>
             )}
-            {(filter || activeCategories.size > 0) && (
+            {filtering && (
               <span className="text-muted-foreground text-xs tabular-nums">
                 {visibleCount} / {pathEntries.length}
               </span>
@@ -294,206 +317,70 @@ export function PathBrowser({ target, resolvedTargets }: PathBrowserProps) {
     >
       {/* Paths List */}
       <div className="scrollbar-thin fade-y max-h-[480px] overflow-y-auto">
-        {target.isCompound && resolvedTargets ? (
-          // Grouped view for compound targets
-          <div className="divide-y divide-overlay/[0.04]">
-            {filteredGroupedPaths.map((group) => (
-              <div key={group.name}>
-                <button
-                  aria-expanded={expandedTargets.has(group.name)}
-                  className="focus-ring flex w-full items-center justify-between bg-overlay/[0.02] px-4 py-2 text-left transition-colors hover:bg-overlay/[0.04]"
-                  onClick={() => toggleExpanded(group.name)}
-                  type="button"
-                >
-                  <span className="font-medium text-xs">
+        <div className="divide-y divide-overlay/[0.04]">
+          {filteredGroups.map((group) => {
+            const expanded = expandedTargets.has(group.slug);
+            const entries =
+              (!target.isCompound || expanded) &&
+              group.entries.map((entry, index) => (
+                <PathEntry
+                  copiedPath={copiedPath}
+                  entry={entry}
+                  key={index}
+                  onCopy={handleCopyPath}
+                  showName={isDistinctName(entry.name, group.name)}
+                />
+              ));
+            // Flat list for individual targets
+            if (!target.isCompound) {
+              return entries;
+            }
+            // Grouped view for compound targets
+            return (
+              <div key={group.slug}>
+                <div className="flex items-center justify-between bg-overlay/[0.02] transition-colors hover:bg-overlay/[0.04]">
+                  <button
+                    aria-expanded={expanded}
+                    className="focus-ring flex-1 px-4 py-2 text-left font-medium text-xs"
+                    onClick={() =>
+                      setExpandedTargets((previous) =>
+                        toggleMember(previous, group.slug)
+                      )
+                    }
+                    type="button"
+                  >
                     <ChevronRight
                       aria-hidden="true"
-                      className={`mr-1 inline-block h-3.5 w-3.5 align-middle text-primary transition-transform ${
-                        expandedTargets.has(group.name) ? "rotate-90" : ""
-                      }`}
+                      className={`mr-1 inline-block h-3.5 w-3.5 align-middle text-primary transition-transform ${expanded ? "rotate-90" : ""}`}
                     />
                     {group.name}
                     <span className="ml-2 text-muted-foreground">
                       ({group.entries.length} path
-                      {group.entries.length !== 1 ? "s" : ""})
+                      {group.entries.length === 1 ? "" : "s"})
                     </span>
-                  </span>
+                  </button>
                   {group.slug !== target.slug && (
                     <a
-                      className="text-primary text-xs transition-colors hover:text-primary/80"
-                      href={`/artifact/${group.slug}`}
-                      onClick={(e) => e.stopPropagation()}
+                      className="px-4 py-2 text-primary text-xs transition-colors hover:text-primary/80"
+                      href={artifactPath(group.slug)}
                     >
                       View
                     </a>
                   )}
-                </button>
-                {expandedTargets.has(group.name) && (
-                  <div className="bg-sunken">
-                    {group.entries.map((entry, i) => (
-                      <PathEntry
-                        copiedPath={copiedPath}
-                        entry={entry}
-                        key={`${group.name}-${entry.path}-${i}`}
-                        onCopy={handleCopyPath}
-                        showName={isDistinctName(entry.name, group.name)}
-                      />
-                    ))}
-                  </div>
-                )}
+                </div>
+                {expanded && <div className="bg-sunken">{entries}</div>}
               </div>
-            ))}
-          </div>
-        ) : (
-          // Flat list for individual targets
-          <div className="divide-y divide-overlay/[0.04]">
-            {filteredEntries.map((entry, i) => (
-              <PathEntry
-                copiedPath={copiedPath}
-                entry={entry}
-                key={`${entry.name}-${entry.path}-${i}`}
-                onCopy={handleCopyPath}
-                showName={isDistinctName(entry.name, target.name)}
-              />
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
 
         {/* No results state */}
-        {visibleCount === 0 && (filter || activeCategories.size > 0) && (
+        {visibleCount === 0 && filtering && (
           <div className="px-4 py-6 text-center text-muted-foreground text-xs">
             No paths match the current filter
           </div>
         )}
       </div>
-
     </Panel>
   );
-}
-
-function isDistinctName(entryName: string | undefined, ownerName: string) {
-  return Boolean(entryName) && entryName?.toLowerCase() !== ownerName.toLowerCase();
-}
-
-// ─── PathEntry sub-component ───
-interface PathEntryProps {
-  entry: KapeTargetEntry;
-  copiedPath: string | null;
-  onCopy: (path: string, fileMask?: string) => void;
-  showName: boolean;
-}
-
-function PathEntry({ entry, copiedPath, onCopy, showName }: PathEntryProps) {
-  const fullPath = joinPathAndMask(entry.path, entry.fileMask);
-  const isCopied = copiedPath === fullPath;
-  const segments = useMemo(
-    () => parsePathSegments(entry.path, entry.fileMask),
-    [entry.path, entry.fileMask]
-  );
-
-  return (
-    <button
-      aria-label={`Copy path: ${fullPath}`}
-      className="group relative flex w-full cursor-pointer items-start justify-between px-4 py-3 text-left transition-colors hover:z-10 hover:bg-primary/5"
-      onClick={() => onCopy(entry.path, entry.fileMask)}
-      type="button"
-    >
-      <div className="min-w-0 flex-1">
-        {showName && (
-          <div className="mb-1 font-medium text-sm leading-5">
-            {entry.name}
-          </div>
-        )}
-        <code className="block break-all font-mono text-[13px] leading-6">
-          {segments.map((seg, i) => {
-            switch (seg.type) {
-              case "drive": {
-                return (
-                  <span className="text-foreground/70" key={i}>
-                    {seg.text}
-                  </span>
-                );
-              }
-              case "separator": {
-                return (
-                  <span className="text-foreground/40" key={i}>
-                    {seg.text}
-                  </span>
-                );
-              }
-              case "envvar": {
-                return (
-                  <span
-                    className="rounded-sm bg-cyan-500/10 px-0.5 text-cyan-700 dark:text-cyan-400"
-                    key={i}
-                  >
-                    {seg.text}
-                  </span>
-                );
-              }
-              case "mask": {
-                return (
-                  <span
-                    className="text-primary"
-                    key={i}
-                  >
-                    {seg.text}
-                  </span>
-                );
-              }
-              default: {
-                return (
-                  <span className="text-foreground/80" key={i}>
-                    {seg.text}
-                  </span>
-                );
-              }
-            }
-          })}
-        </code>
-        {entry.comment && (
-          <p className="mt-1 text-muted-foreground text-xs">{entry.comment}</p>
-        )}
-      </div>
-      <span
-        className={`relative ml-2 shrink-0 rounded-md p-1.5 transition-[color,opacity] sm:ml-4 ${
-          isCopied
-            ? "text-primary"
-            : "text-muted-foreground opacity-60 hover:text-foreground group-hover:opacity-100 group-focus-visible:opacity-100"
-        }`}
-        title={isCopied ? "Copied" : "Copy path"}
-      >
-        {isCopied ? (
-          <svg
-            aria-hidden="true"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M20 6 9 17l-5-5" />
-          </svg>
-        ) : (
-          <svg
-            aria-hidden="true"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-          </svg>
-        )}
-      </span>
-    </button>
-  );
-}
+};

@@ -10,7 +10,7 @@ import type {
 import type { Logsource } from "@/lib/sigma/sigma-mapping";
 
 interface LoggingRequirementsProps {
-  telemetry: RuleTelemetry | null;
+  telemetry: RuleTelemetry;
   selectedPipeline: string;
 }
 
@@ -33,24 +33,20 @@ function sortByPipelineMatch(
   );
 }
 
-function PolicyPath({ path }: { path: string[] }) {
-  return (
-    <ol className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-muted-foreground">
-      {path.map((segment, index) => (
-        <li className="flex items-center gap-1" key={segment}>
-          {index > 0 && (
-            <ChevronRight aria-hidden="true" className="h-3 w-3 opacity-50" />
-          )}
-          <span
-            className={index === path.length - 1 ? "text-foreground/80" : ""}
-          >
-            {segment}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+const PolicyPath = ({ path }: { path: string[] }) => (
+  <ol className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-muted-foreground">
+    {path.map((segment, index) => (
+      <li className="flex items-center gap-1" key={segment}>
+        {index > 0 && (
+          <ChevronRight aria-hidden="true" className="h-3 w-3 opacity-50" />
+        )}
+        <span className={index === path.length - 1 ? "text-foreground/80" : ""}>
+          {segment}
+        </span>
+      </li>
+    ))}
+  </ol>
+);
 
 interface CommandLineProps {
   command: string;
@@ -58,27 +54,25 @@ interface CommandLineProps {
   onCopy: (command: string) => void;
 }
 
-function CommandLine({ command, copied, onCopy }: CommandLineProps) {
-  return (
-    <div className="mt-1.5 flex items-start gap-2 rounded-md bg-console px-2.5 py-1.5">
-      <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-console-foreground">
-        {command}
-      </code>
-      <button
-        aria-label={copied ? "Command copied" : "Copy command"}
-        className="focus-ring shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
-        onClick={() => onCopy(command)}
-        type="button"
-      >
-        {copied ? (
-          <Check aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-        ) : (
-          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-        )}
-      </button>
-    </div>
-  );
-}
+const CommandLine = ({ command, copied, onCopy }: CommandLineProps) => (
+  <div className="mt-1.5 flex items-start gap-2 rounded-md bg-console px-2.5 py-1.5">
+    <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-console-foreground">
+      {command}
+    </code>
+    <button
+      aria-label={copied ? "Command copied" : "Copy command"}
+      className="focus-ring shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+      onClick={() => onCopy(command)}
+      type="button"
+    >
+      {copied ? (
+        <Check aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+      ) : (
+        <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+      )}
+    </button>
+  </div>
+);
 
 interface SetupStepItemProps {
   step: SetupStep;
@@ -86,24 +80,20 @@ interface SetupStepItemProps {
   onCopy: (command: string) => void;
 }
 
-function SetupStepItem({ step, copiedCommand, onCopy }: SetupStepItemProps) {
-  return (
-    <li className="text-xs">
-      <span className="font-medium text-foreground">{step.title}</span>
-      {step.policyPath && <PolicyPath path={step.policyPath} />}
-      {step.command && (
-        <CommandLine
-          command={step.command}
-          copied={copiedCommand === step.command}
-          onCopy={onCopy}
-        />
-      )}
-      {step.detail && (
-        <p className="mt-1 text-muted-foreground">{step.detail}</p>
-      )}
-    </li>
-  );
-}
+const SetupStepItem = ({ step, copiedCommand, onCopy }: SetupStepItemProps) => (
+  <li className="text-xs">
+    <span className="font-medium text-foreground">{step.title}</span>
+    {step.policyPath && <PolicyPath path={step.policyPath} />}
+    {step.command && (
+      <CommandLine
+        command={step.command}
+        copied={copiedCommand === step.command}
+        onCopy={onCopy}
+      />
+    )}
+    {step.detail && <p className="mt-1 text-muted-foreground">{step.detail}</p>}
+  </li>
+);
 
 interface SourceCardProps {
   source: TelemetrySource;
@@ -113,13 +103,13 @@ interface SourceCardProps {
   onCopy: (command: string) => void;
 }
 
-function SourceCard({
+const SourceCard = ({
   source,
   matchesPipeline,
   selectedPipeline,
   copiedCommand,
   onCopy,
-}: SourceCardProps) {
+}: SourceCardProps) => {
   const eventIdLabel =
     source.eventIds.length > 0
       ? `Event ID ${source.eventIds.join(", ")}`
@@ -158,12 +148,12 @@ function SourceCard({
       </ol>
     </details>
   );
-}
+};
 
-export function LoggingRequirements({
+export const LoggingRequirements = ({
   telemetry,
   selectedPipeline,
-}: LoggingRequirementsProps) {
+}: LoggingRequirementsProps) => {
   const [copiedCommand, triggerCopied] = useCopyFeedbackKeyed<string>();
 
   const handleCopy = useCallback(
@@ -175,18 +165,9 @@ export function LoggingRequirements({
   );
 
   const sources = useMemo(
-    () =>
-      telemetry ? sortByPipelineMatch(telemetry.sources, selectedPipeline) : [],
+    () => sortByPipelineMatch(telemetry.sources, selectedPipeline),
     [telemetry, selectedPipeline]
   );
-
-  if (!telemetry) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        No logging guide for this rule yet.
-      </p>
-    );
-  }
 
   return (
     <div>
@@ -197,24 +178,18 @@ export function LoggingRequirements({
         </code>
       </div>
 
-      {sources.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          No logging guide for this log source yet.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {sources.map((source) => (
-            <SourceCard
-              copiedCommand={copiedCommand}
-              key={source.id}
-              matchesPipeline={source.pipelines.includes(selectedPipeline)}
-              onCopy={handleCopy}
-              selectedPipeline={selectedPipeline}
-              source={source}
-            />
-          ))}
-        </div>
-      )}
+      <div className="space-y-2">
+        {sources.map((source) => (
+          <SourceCard
+            copiedCommand={copiedCommand}
+            key={source.id}
+            matchesPipeline={source.pipelines.includes(selectedPipeline)}
+            onCopy={handleCopy}
+            selectedPipeline={selectedPipeline}
+            source={source}
+          />
+        ))}
+      </div>
 
       {telemetry.kapeTargets.length > 0 && (
         <div className="mt-3">
@@ -237,4 +212,4 @@ export function LoggingRequirements({
       )}
     </div>
   );
-}
+};

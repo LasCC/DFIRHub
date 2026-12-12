@@ -8,7 +8,7 @@ export const CONVERTER_PATH = "/converter";
 export const CATEGORY_QUERY_PARAM = "category";
 export const SEARCH_QUERY_PARAM = "q";
 
-const HTML_EXTENSION = /\.html$/u;
+const HTML_EXTENSION = /\.html(?=$|[?#])/u;
 
 export function artifactPath(slug: string): string {
   return `/artifact/${slug}`;

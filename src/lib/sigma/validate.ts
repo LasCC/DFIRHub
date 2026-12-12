@@ -1,4 +1,4 @@
-import * as yaml from "js-yaml";
+import type { ParsedRule } from "./parse-rule";
 
 export interface SigmaDiagnostic {
   message: string;
@@ -25,7 +25,7 @@ const keyRegexCache = new Map<string, RegExp>();
 function getKeyRegex(key: string): RegExp {
   let re = keyRegexCache.get(key);
   if (!re) {
-    re = new RegExp(`^${key}\\s*:`);
+    re = new RegExp(`^${key}\\s*:`, "u");
     keyRegexCache.set(key, re);
   }
   return re;
@@ -34,172 +34,124 @@ function getKeyRegex(key: string): RegExp {
 function findKeyLine(lines: string[], key: string): number {
   const regex = getKeyRegex(key);
   const idx = lines.findIndex((l) => regex.test(l));
-  return idx !== -1 ? idx + 1 : 1;
+  return idx === -1 ? 1 : idx + 1;
 }
 
-type ParsedRule =
-  | { doc: Record<string, unknown>; diagnostics: [] }
-  | { doc: null; diagnostics: SigmaDiagnostic[] };
-
-function parseRuleDocument(content: string): ParsedRule {
-  try {
-    const parsed = yaml.load(content);
-    if (!parsed || typeof parsed !== "object") {
-      return {
-        diagnostics: [
-          {
-            endCol: 1000,
-            endLine: 1,
-            message: "Document must be a YAML mapping",
-            severity: "error",
-            startCol: 1,
-            startLine: 1,
-          },
-        ],
-        doc: null,
-      };
-    }
-    return { diagnostics: [], doc: parsed as Record<string, unknown> };
-  } catch (error: unknown) {
-    const yamlError = error as {
-      mark?: { line?: number };
-      reason?: string;
-      message?: string;
-    };
-    const line = yamlError.mark?.line ? yamlError.mark.line + 1 : 1;
-    return {
-      diagnostics: [
-        {
-          endCol: 1000,
-          endLine: line,
-          message: `YAML parse error: ${yamlError.reason || yamlError.message}`,
-          severity: "error",
-          startCol: 1,
-          startLine: line,
-        },
-      ],
-      doc: null,
-    };
-  }
+function diagnostic(
+  message: string,
+  severity: SigmaDiagnostic["severity"],
+  line = 1,
+  endCol = 1000
+): SigmaDiagnostic {
+  return {
+    message,
+    severity,
+    startLine: line,
+    startCol: 1,
+    endLine: line,
+    endCol,
+  };
 }
 
-export function validateYamlSyntax(content: string): SigmaDiagnostic[] {
-  if (!content.trim()) {
+export function validateYamlSyntax({
+  text,
+  documents,
+  error,
+}: ParsedRule): SigmaDiagnostic[] {
+  if (!text.trim()) {
     return [];
   }
-  return parseRuleDocument(content).diagnostics;
+  if (error) {
+    return [
+      diagnostic(`YAML parse error: ${error.reason}`, "error", error.line),
+    ];
+  }
+  if (!documents?.length) {
+    return [
+      diagnostic(
+        "YAML parse error: expected a document, but the input is empty",
+        "error"
+      ),
+    ];
+  }
+  return documents.every((doc) => doc && typeof doc === "object")
+    ? []
+    : [diagnostic("Document must be a YAML mapping", "error")];
 }
 
-export function validateSigmaRule(content: string): SigmaDiagnostic[] {
-  if (!content.trim()) {
-    return [];
+export function validateSigmaRule(rule: ParsedRule): SigmaDiagnostic[] {
+  const diagnostics = validateYamlSyntax(rule);
+  if (!rule.text.trim() || diagnostics.length || rule.documents?.length !== 1) {
+    return diagnostics;
   }
 
-  const parsedRule = parseRuleDocument(content);
-  if (!parsedRule.doc) {
-    return parsedRule.diagnostics;
-  }
-  const { doc } = parsedRule;
-  const diagnostics: SigmaDiagnostic[] = [];
-
+  const doc = rule.document ?? {};
   // 2. Required fields
   for (const field of REQUIRED_FIELDS) {
     if (!(field in doc)) {
-      diagnostics.push({
-        message: `Missing required field: '${field}'`,
-        startLine: 1,
-        startCol: 1,
-        endLine: 1,
-        endCol: 1,
-        severity: "error",
-      });
+      diagnostics.push(
+        diagnostic(`Missing required field: '${field}'`, "error", 1, 1)
+      );
     }
   }
 
   // 3. Recommended fields
   for (const field of RECOMMENDED_FIELDS) {
     if (!(field in doc)) {
-      diagnostics.push({
-        message: `Missing recommended field: '${field}'`,
-        startLine: 1,
-        startCol: 1,
-        endLine: 1,
-        endCol: 1,
-        severity: "warning",
-      });
+      diagnostics.push(
+        diagnostic(`Missing recommended field: '${field}'`, "warning", 1, 1)
+      );
     }
   }
 
   // Split lines once for all findKeyLine calls
-  const lines = content.split("\n");
+  const lines = rule.text.split("\n");
 
   // 4. detection must have 'condition'
   if (
     doc.detection &&
     typeof doc.detection === "object" &&
-    !("condition" in (doc.detection as Record<string, unknown>))
+    !("condition" in doc.detection)
   ) {
-    const line = findKeyLine(lines, "detection");
-    diagnostics.push({
-      message: "Detection section missing 'condition' field",
-      startLine: line,
-      startCol: 1,
-      endLine: line,
-      endCol: 1000,
-      severity: "error",
-    });
+    diagnostics.push(
+      diagnostic(
+        "Detection section missing 'condition' field",
+        "error",
+        findKeyLine(lines, "detection")
+      )
+    );
   }
 
   // 5. logsource validation
   if (doc.logsource && typeof doc.logsource === "object") {
     const logsource = doc.logsource as Record<string, unknown>;
     if (!(logsource.category || logsource.product || logsource.service)) {
-      const line = findKeyLine(lines, "logsource");
-      diagnostics.push({
-        message:
+      diagnostics.push(
+        diagnostic(
           "Logsource should have at least one of: category, product, service",
-        startLine: line,
-        startCol: 1,
-        endLine: line,
-        endCol: 1000,
-        severity: "warning",
-      });
+          "warning",
+          findKeyLine(lines, "logsource")
+        )
+      );
     }
   }
 
   // 6. Validate status enum
-  if (
-    doc.status &&
-    typeof doc.status === "string" &&
-    !VALID_STATUSES.includes(doc.status)
-  ) {
-    const line = findKeyLine(lines, "status");
-    diagnostics.push({
-      message: `Invalid status: '${doc.status}'. Expected: ${VALID_STATUSES.join(", ")}`,
-      startLine: line,
-      startCol: 1,
-      endLine: line,
-      endCol: 1000,
-      severity: "warning",
-    });
-  }
-
   // 7. Validate level enum
-  if (
-    doc.level &&
-    typeof doc.level === "string" &&
-    !VALID_LEVELS.includes(doc.level)
-  ) {
-    const line = findKeyLine(lines, "level");
-    diagnostics.push({
-      message: `Invalid level: '${doc.level}'. Expected: ${VALID_LEVELS.join(", ")}`,
-      startLine: line,
-      startCol: 1,
-      endLine: line,
-      endCol: 1000,
-      severity: "warning",
-    });
+  for (const [field, values] of [
+    ["status", VALID_STATUSES],
+    ["level", VALID_LEVELS],
+  ] as const) {
+    const value = doc[field];
+    if (value && typeof value === "string" && !values.includes(value)) {
+      diagnostics.push(
+        diagnostic(
+          `Invalid ${field}: '${value}'. Expected: ${values.join(", ")}`,
+          "warning",
+          findKeyLine(lines, field)
+        )
+      );
+    }
   }
-
   return diagnostics;
 }

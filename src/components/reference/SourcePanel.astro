@@ -1,0 +1,39 @@
+---
+import { ChevronDown } from "lucide-react";
+
+import CopyButton from "../copy/CopyButton.astro";
+import CodeBlock from "../ui/CodeBlock.astro";
+
+interface Props {
+  title: string;
+  subtitle: string;
+  commands: { code: string; label: string }[];
+}
+
+const { title, subtitle, commands } = Astro.props;
+---
+
+<details class="group panel" data-pagefind-ignore>
+  <summary class="panel-header cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+    <div class="min-w-0">
+      <h2 class="panel-title">{title}</h2>
+      <p class="panel-subtitle">{subtitle}</p>
+    </div>
+    <ChevronDown
+      aria-hidden="true"
+      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+    />
+  </summary>
+  <div class="panel-card">
+    <slot />
+    {commands.map((command) => (
+      <div class="border-t border-border">
+        <div class="flex items-center justify-between gap-3 py-1.5 pr-2 pl-4">
+          <p class="text-xs font-medium text-muted-foreground">{command.label}</p>
+          <CopyButton label="Command" text={command.code} />
+        </div>
+        <CodeBlock code={command.code} language="powershell" />
+      </div>
+    ))}
+  </div>
+</details>

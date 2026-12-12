@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { trackCopyCommand } from "@/lib/analytics";
 import type { ConsolePreview } from "@/lib/homepage";
+import { artifactPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { Panel } from "../ui/Panel";
@@ -61,7 +62,7 @@ function getTokenClassName(token: string, previousToken: string | undefined) {
   return "text-console-foreground";
 }
 
-function CommandText({ command }: { command: string }) {
+const CommandText = ({ command }: { command: string }) => {
   const tokens = command.split(" ");
   return (
     <>
@@ -75,9 +76,9 @@ function CommandText({ command }: { command: string }) {
       ))}
     </>
   );
-}
+};
 
-export function HeroConsole({ previews }: HeroConsoleProps) {
+export const HeroConsole = ({ previews }: HeroConsoleProps) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [copied, triggerCopied] = useCopyFeedback();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -124,10 +125,7 @@ export function HeroConsole({ previews }: HeroConsoleProps) {
   return (
     <Panel
       actions={
-        <a
-          className="panel-action focus-ring"
-          href={`/artifact/${active.slug}`}
-        >
+        <a className="panel-action focus-ring" href={artifactPath(active.slug)}>
           Open {active.name}
           <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
         </a>
@@ -240,11 +238,11 @@ export function HeroConsole({ previews }: HeroConsoleProps) {
             )}
             <span className="sr-only">Copy command</span>
           </button>
-          <span className="sr-only" role="status">
+          <output className="sr-only">
             {copied ? "Command copied to clipboard" : ""}
-          </span>
+          </output>
         </div>
       </div>
     </Panel>
   );
-}
+};

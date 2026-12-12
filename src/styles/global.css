@@ -59,12 +59,10 @@
   --surface-0: #09090b; /* page background */
   --surface-1: #101013; /* cards/sections */
   --surface-2: #16161a; /* raised elements */
-  --surface-3: #1c1c21; /* highlighted/interactive */
 
   --background: var(--surface-0);
   --foreground: #fafafa;
   --card: var(--surface-1);
-  --card-foreground: #fafafa;
   --popover: var(--surface-2);
   --popover-foreground: #fafafa;
 
@@ -72,16 +70,13 @@
   --primary-foreground: #022c22;
 
   --secondary: var(--surface-2);
-  --secondary-foreground: #d4d4d8;
 
   --muted: var(--surface-2);
   --muted-foreground: #a1a1aa;
 
   --accent: #f59e0b;
-  --accent-foreground: #451a03;
 
   --destructive: #ef4444;
-  --destructive-foreground: #fef2f2;
 
   --border: #26262b;
   --input: #26262b;
@@ -107,13 +102,6 @@
 
   --scrollbar-thumb: #3f3f46;
   --scrollbar-thumb-hover: #52525b;
-  --skeleton-from: #18181b;
-  --skeleton-via: #27272a;
-
-  /* Inverted tooltip (kept dark in both themes) */
-  --tooltip-bg: #27272a;
-  --tooltip-fg: #fafafa;
-  --tooltip-border: #3f3f46;
 }
 
 .light {
@@ -123,12 +111,10 @@
   --surface-0: #ffffff; /* page background */
   --surface-1: #ffffff; /* cards/sections */
   --surface-2: #f6f6f7; /* raised elements */
-  --surface-3: #e9e9ec; /* highlighted/interactive */
 
   --background: var(--surface-0);
   --foreground: #18181b;
   --card: var(--surface-1);
-  --card-foreground: #18181b;
   --popover: #ffffff;
   --popover-foreground: #18181b;
 
@@ -137,16 +123,13 @@
   --primary-foreground: #ffffff;
 
   --secondary: #e9e9ec;
-  --secondary-foreground: #3f3f46;
 
   --muted: #f6f6f7;
   --muted-foreground: #52525b;
 
   --accent: #b45309;
-  --accent-foreground: #ffffff;
 
   --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
 
   --border: #e0e0e4;
   --input: #e0e0e4;
@@ -167,9 +150,6 @@
 
   --scrollbar-thumb: #c4c4cc;
   --scrollbar-thumb-hover: #a1a1aa;
-  --skeleton-from: #e4e4e7;
-  --skeleton-via: #f4f4f5;
-  /* --tooltip-* intentionally inherit dark values (inverted tooltip) */
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -179,19 +159,15 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -470,14 +446,6 @@
     box-shadow: var(--shadow-lg);
   }
 
-  /* Tooltips / floating popovers */
-  .glass-tooltip {
-    background: var(--tooltip-bg);
-    color: var(--tooltip-fg);
-    border: 1px solid var(--tooltip-border);
-    box-shadow: var(--shadow-md);
-  }
-
   /* Focus ring utility */
   .focus-ring {
     transition:
@@ -514,31 +482,6 @@
     height: 18px;
     padding: 0 5px;
     font-size: 10px;
-  }
-
-  /* Screen reader only */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .live-region {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 }
 
@@ -591,24 +534,6 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Scrollbar on hover only */
-  .scrollbar-on-hover {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  .scrollbar-on-hover:hover {
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  .scrollbar-on-hover::-webkit-scrollbar-thumb {
-    background-color: transparent;
-  }
-
-  .scrollbar-on-hover:hover::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-  }
-
   /* Animation utilities */
   .page-enter {
     animation-name: page-enter;
@@ -621,52 +546,12 @@
     animation: animate-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
-  .animate-slide-up {
-    animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
   .animate-slide-down {
     animation: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   .animate-scale-in {
     animation: scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .animate-pulse-subtle {
-    animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  /* Stagger delays */
-  .delay-75 {
-    animation-delay: 75ms;
-  }
-  .delay-100 {
-    animation-delay: 100ms;
-  }
-  .delay-150 {
-    animation-delay: 150ms;
-  }
-  .delay-200 {
-    animation-delay: 200ms;
-  }
-  .delay-300 {
-    animation-delay: 300ms;
-  }
-  .delay-400 {
-    animation-delay: 400ms;
-  }
-  .delay-500 {
-    animation-delay: 500ms;
-  }
-  .delay-600 {
-    animation-delay: 600ms;
-  }
-  .delay-700 {
-    animation-delay: 700ms;
-  }
-  .delay-800 {
-    animation-delay: 800ms;
   }
 }
 
@@ -688,17 +573,6 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -728,181 +602,6 @@
   }
 }
 
-@keyframes pulse-subtle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-@keyframes console-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes console-type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.console-line {
-  opacity: 0;
-  animation: console-line-in 0.28s ease-out forwards;
-}
-
-.console-command {
-  clip-path: inset(0 100% 0 0);
-  animation-name: console-type;
-  animation-fill-mode: forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .console-line,
-  .console-command {
-    animation: none;
-    opacity: 1;
-    clip-path: none;
-  }
-}
-
-@keyframes reveal-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes reveal-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-[data-reveal][data-armed] {
-  transition:
-    opacity 0.5s ease-out,
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-[data-reveal][data-armed]:not([data-revealed]) {
-  opacity: 0;
-  transform: translateY(12px);
-}
-
-[data-reveal][data-armed]:not([data-revealed])
-  :is(.reveal-item, .reveal-count) {
-  opacity: 0;
-}
-
-[data-reveal][data-armed]:not([data-revealed]) .reveal-bar {
-  clip-path: inset(0 100% 0 0);
-}
-
-[data-reveal][data-revealed] .reveal-item {
-  animation: reveal-in 0.4s ease-out both;
-  animation-delay: calc(
-    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
-}
-
-[data-reveal][data-revealed] .reveal-count {
-  animation: reveal-in 0.4s ease-out both;
-  animation-delay: calc(
-    0.7s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
-}
-
-[data-reveal][data-revealed] .reveal-bar {
-  animation: reveal-wipe 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(
-    0.2s + var(--reveal-index, 0) * var(--reveal-step, 70ms)
-  );
-}
-
-/* Dialog & modal animations */
-@keyframes dialog-overlay-show {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes dialog-content-show {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-@keyframes dialog-overlay-hide {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes dialog-content-hide {
-  from {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96);
-  }
-}
-
-/* Dropdown & popover animations */
-@keyframes dropdown-show {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes dropdown-hide {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
 /* Shiki dual-theme output: tokens carry --shiki-light/--shiki-dark vars,
    switched by the site theme class on <html>. */
 .shiki,
@@ -913,37 +612,6 @@
 .dark .shiki,
 .dark .shiki span {
   color: var(--shiki-dark);
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   Loading States
-   ═══════════════════════════════════════════════════════════════════════════ */
-.skeleton {
-  background: var(--skeleton-from);
-  animation: pulse-subtle 1.5s ease-in-out infinite;
-}
-
-.loading-dots::after {
-  content: "";
-  animation: loading-dots 1.5s infinite;
-}
-
-@keyframes loading-dots {
-  0% {
-    content: "";
-  }
-  25% {
-    content: ".";
-  }
-  50% {
-    content: "..";
-  }
-  75% {
-    content: "...";
-  }
-  100% {
-    content: "";
-  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -966,7 +634,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    High Contrast Mode Support
    ═══════════════════════════════════════════════════════════════════════════ */
-@media (prefers-contrast: high) {
+@media (prefers-contrast: more) {
   :root {
     --border: #52525b;
     --muted-foreground: #d4d4d8;
@@ -986,10 +654,6 @@
    Print Styles
    ═══════════════════════════════════════════════════════════════════════════ */
 @media print {
-  .no-print {
-    display: none !important;
-  }
-
   body {
     background: white;
     color: black;
@@ -1000,41 +664,30 @@
    View Transitions - Disabled for instant page loads
    ═══════════════════════════════════════════════════════════════════════════ */
 ::view-transition-old(root),
-::view-transition-new(root),
-::view-transition-old(header),
-::view-transition-new(header),
-::view-transition-old(main),
-::view-transition-new(main) {
+::view-transition-new(root) {
   animation: none !important;
 }
 
 /* Highlighted code blocks: CodeBlock.tsx (browser) and CodeBlock.astro (build time). */
-.shiki-wrapper .shiki,
 .shiki-wrapper pre {
   margin: 0;
   padding: 1rem;
-  border-radius: 0.5rem;
   overflow-x: auto;
   max-height: 24rem;
   font-size: 13px;
   font-weight: 700;
   line-height: 1.6;
   background: var(--console) !important;
-  border: 1px solid var(--console-line);
-}
-.shiki-flush .shiki,
-.shiki-flush pre {
   border: 0;
   border-radius: 0;
 }
-.shiki-wrapper .shiki code,
 .shiki-wrapper pre code {
   font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   background: transparent !important;
 }
-    
+
 /* Copy buttons on Astro pages (src/components/copy). */
 .copy-icon-done,
 [data-copied] .copy-icon-idle,

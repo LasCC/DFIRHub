@@ -1,12 +1,17 @@
-import { readGitDates } from "./gitDates";
-import { createSlug } from "./slug";
 import fs from "node:fs";
 import path from "node:path";
 
 import * as yaml from "js-yaml";
 
+import { parseReferenceLine, uniqueReferences } from "./referenceLinks";
+import type { SourceReference } from "./referenceLinks";
+import { normalizeHive } from "./registryHives";
+import { createSlug } from "./slug";
+
 export const REGISTRY_BATCH_FILE = "DFIRBatch.reb";
-export const REGISTRY_SOURCE_URL = `https://github.com/EricZimmerman/RECmd/blob/master/BatchExamples/${REGISTRY_BATCH_FILE}`;
+export const RECMD_REPO = path.join(process.cwd(), "src/content/recmd");
+export const BATCH_PATH = `BatchExamples/${REGISTRY_BATCH_FILE}`;
+export const REGISTRY_SOURCE_URL = `https://github.com/EricZimmerman/RECmd/blob/master/${BATCH_PATH}`;
 export const REGISTRY_LICENSE_URL =
   "https://github.com/EricZimmerman/RECmd/blob/master/LICENSE";
 export const REGISTRY_CREDITS_URL =
@@ -20,27 +25,17 @@ export interface RegistryEntry {
   comment: string;
 }
 
-export interface RegistryReference {
-  url: string;
-  label?: string;
-}
-
 export interface RegistryArtifact {
   name: string;
   slug: string;
   category: string;
   entries: RegistryEntry[];
   hives: string[];
-  references: RegistryReference[];
+  references: SourceReference[];
   summary: string;
 }
 
-export interface RegistrySourceDates {
-  modified: string;
-  published: string;
-}
-
-export interface RegistryBatchInfo {
+interface RegistryBatchInfo {
   author: string;
   version: string;
 }
@@ -57,59 +52,23 @@ interface RawBatchEntry {
 
 type BatchToken =
   | { type: "entry"; entry: RawBatchEntry }
-  | { type: "reference"; reference: RegistryReference }
-  | { type: "header"; reference: RegistryReference };
+  | { type: "reference"; reference: SourceReference }
+  | { type: "header"; reference: SourceReference };
 
 const COMMENT_LINE_PATTERN = /^\s*#/u;
-const URL_PATTERN = /https?:\/\/[^\s)>\]"']+/gu;
 const SECTION_HEADER_PATTERN = /^#\s*[^#>]+->\s*(?<title>.+)$/u;
-const LABEL_SEPARATOR_PATTERN = /\s*(?:-|:)\s*$/u;
 const COMMENT_PREFIX_PATTERN = /^\s*#\s*/u;
 const BATCH_AUTHOR_PATTERN = /^Author:\s*(?<value>.+)$/mu;
 const BATCH_VERSION_PATTERN = /^Version:\s*(?<value>.+)$/mu;
 const WHITESPACE_PATTERN = /\s+/gu;
 
-const HIVE_ALIASES: Record<string, string> = {
-  DEFAULT: "DEFAULT",
-  NTUSER: "NTUSER",
-  SAM: "SAM",
-  SECURITY: "SECURITY",
-  SOFTWARE: "SOFTWARE",
-  SYSTEM: "SYSTEM",
-  USER: "User",
-  USRCLASS: "UsrClass",
-};
-
-const USER_HIVES = ["NTUSER", "UsrClass"];
-const SYSTEM_HIVES = ["DEFAULT", "SAM", "SECURITY", "SOFTWARE", "SYSTEM"];
-
-let artifactCache: RegistryArtifact[] | null = null;
-let sourceDatesCache: RegistrySourceDates | null | undefined;
-
-function recmdRepoPath(): string {
-  return path.join(process.cwd(), "src/content/recmd");
-}
-
-function batchFilePath(): string {
-  return path.join(recmdRepoPath(), "BatchExamples", REGISTRY_BATCH_FILE);
-}
-
-export function getRegistrySourceDates(): RegistrySourceDates | null {
-  if (sourceDatesCache === undefined) {
-    sourceDatesCache = readGitDates(
-      recmdRepoPath(),
-      `BatchExamples/${REGISTRY_BATCH_FILE}`
-    );
-  }
-  return sourceDatesCache;
-}
+let artifactCache: RegistryArtifact[] | undefined;
+let bySlug: Map<string, RegistryArtifact> | undefined;
+let batchSource: string | undefined;
 
 function readBatchFile(): string {
-  return fs.readFileSync(batchFilePath(), "utf-8");
-}
-
-function normalizeHive(hive: string): string {
-  return HIVE_ALIASES[hive.toUpperCase()] ?? hive;
+  batchSource ??= fs.readFileSync(path.join(RECMD_REPO, BATCH_PATH), "utf-8");
+  return batchSource;
 }
 
 function normalizeCategory(category: string): string {
@@ -117,10 +76,6 @@ function normalizeCategory(category: string): string {
     .replaceAll("-", " ")
     .replaceAll(WHITESPACE_PATTERN, " ")
     .trim();
-}
-
-function createRegistrySlug(name: string): string {
-  return createSlug(name);
 }
 
 function dedent(lines: string[]): string {
@@ -137,35 +92,6 @@ function parseEntryChunk(lines: string[]): RawBatchEntry[] {
   }
   const parsed = yaml.load(dedent(lines));
   return Array.isArray(parsed) ? (parsed as RawBatchEntry[]) : [];
-}
-
-function parseCommentReferences(line: string): RegistryReference[] {
-  const text = line.replace(COMMENT_PREFIX_PATTERN, "");
-  const urls = text.match(URL_PATTERN) ?? [];
-  return urls.map((url) => {
-    const label = text
-      .slice(0, text.indexOf(url))
-      .replace(LABEL_SEPARATOR_PATTERN, "")
-      .trim();
-    return label ? { label, url } : { url };
-  });
-}
-
-function parseSectionHeaderReference(line: string): RegistryReference | null {
-  const match = line.match(SECTION_HEADER_PATTERN);
-  if (!match) {
-    return null;
-  }
-  const title = match.groups?.title ?? "";
-  const [url] = title.match(URL_PATTERN) ?? [];
-  if (!url) {
-    return null;
-  }
-  const name = title
-    .slice(0, title.indexOf(url))
-    .replace(LABEL_SEPARATOR_PATTERN, "")
-    .trim();
-  return { label: `${name} website`, url };
 }
 
 function isCompleteEntry(entry: RawBatchEntry): boolean {
@@ -191,16 +117,24 @@ function tokenizeBatchFile(source: string): BatchToken[] {
 
     flushChunk();
 
-    const headerReference = parseSectionHeaderReference(line);
-    if (headerReference) {
-      tokens.push({ reference: headerReference, type: "header" });
-      continue;
-    }
-    if (SECTION_HEADER_PATTERN.test(line)) {
-      continue;
-    }
-    for (const reference of parseCommentReferences(line)) {
-      tokens.push({ reference, type: "reference" });
+    const header = line.match(SECTION_HEADER_PATTERN)?.groups?.title;
+    if (header) {
+      const [reference] = parseReferenceLine(header);
+      if (reference) {
+        tokens.push({
+          reference: {
+            ...reference,
+            label: `${reference.label ?? ""} website`,
+          },
+          type: "header",
+        });
+      }
+    } else {
+      for (const reference of parseReferenceLine(
+        line.replace(COMMENT_PREFIX_PATTERN, "")
+      )) {
+        tokens.push({ reference, type: "reference" });
+      }
     }
   }
   flushChunk();
@@ -208,18 +142,6 @@ function tokenizeBatchFile(source: string): BatchToken[] {
   return tokens.filter(
     (token) => token.type !== "entry" || isCompleteEntry(token.entry)
   );
-}
-
-function addReference(
-  artifact: RegistryArtifact,
-  reference: RegistryReference
-) {
-  const known = artifact.references.find((item) => item.url === reference.url);
-  if (known) {
-    known.label ??= reference.label;
-    return;
-  }
-  artifact.references.push({ ...reference });
 }
 
 function addEntry(artifact: RegistryArtifact, raw: RawBatchEntry) {
@@ -247,7 +169,7 @@ function addEntry(artifact: RegistryArtifact, raw: RawBatchEntry) {
 function assignUniqueRegistrySlugs(artifacts: RegistryArtifact[]) {
   const used = new Set<string>();
   for (const artifact of artifacts) {
-    const base = createRegistrySlug(artifact.name) || "registry-artifact";
+    const base = createSlug(artifact.name) || "registry-artifact";
     let slug = base;
     let suffix = 2;
     while (used.has(slug)) {
@@ -259,11 +181,11 @@ function assignUniqueRegistrySlugs(artifacts: RegistryArtifact[]) {
   }
 }
 
-export function parseRegistryBatch(source: string): RegistryArtifact[] {
+function parseRegistryBatch(source: string): RegistryArtifact[] {
   const artifactsByName = new Map<string, RegistryArtifact>();
   let runArtifacts: RegistryArtifact[] = [];
   let runIsClosed = true;
-  let pendingHeaderReferences: RegistryReference[] = [];
+  let pendingHeaderReferences: SourceReference[] = [];
 
   for (const token of tokenizeBatchFile(source)) {
     if (token.type === "header") {
@@ -274,7 +196,7 @@ export function parseRegistryBatch(source: string): RegistryArtifact[] {
 
     if (token.type === "reference") {
       for (const artifact of runArtifacts) {
-        addReference(artifact, token.reference);
+        artifact.references.push(token.reference);
       }
       runIsClosed = true;
       continue;
@@ -305,15 +227,14 @@ export function parseRegistryBatch(source: string): RegistryArtifact[] {
     if (!runArtifacts.includes(artifact)) {
       runArtifacts.push(artifact);
     }
-    for (const reference of pendingHeaderReferences) {
-      addReference(artifact, reference);
-    }
+    artifact.references.push(...pendingHeaderReferences);
     pendingHeaderReferences = [];
   }
 
   const artifacts = [...artifactsByName.values()];
   assignUniqueRegistrySlugs(artifacts);
   for (const artifact of artifacts) {
+    artifact.references = uniqueReferences(artifact.references);
     artifact.summary =
       artifact.entries.find((entry) => entry.comment)?.comment ?? "";
   }
@@ -333,48 +254,20 @@ export function getRegistryBatchInfo(): RegistryBatchInfo {
   };
 }
 
-export function getRegistryCategoryId(category: string): string {
-  return createRegistrySlug(category);
-}
-
-export function getRegistryCategories(): string[] {
-  return [...new Set(loadRegistryArtifacts().map((item) => item.category))];
-}
-
 export function getRegistryArtifactsByCategory(): Map<
   string,
   RegistryArtifact[]
 > {
-  const grouped = new Map<string, RegistryArtifact[]>();
-  for (const artifact of loadRegistryArtifacts()) {
-    const existing = grouped.get(artifact.category) ?? [];
-    existing.push(artifact);
-    grouped.set(artifact.category, existing);
-  }
-  return grouped;
+  return Map.groupBy(loadRegistryArtifacts(), (artifact) => artifact.category);
 }
 
-export function getRegistryArtifactsForHives(
-  hives: string[]
-): RegistryArtifact[] {
-  return loadRegistryArtifacts().filter((artifact) =>
-    artifact.hives.some((hive) => hives.includes(hive))
+export function getRegistryArtifactBySlug(
+  slug: string
+): RegistryArtifact | undefined {
+  bySlug ??= new Map(
+    loadRegistryArtifacts().map((artifact) => [artifact.slug, artifact])
   );
-}
-
-const HIVES_BY_KAPE_TARGET: Record<string, string[]> = {
-  registryhivessystem: SYSTEM_HIVES,
-  registryhivesuser: USER_HIVES,
-};
-
-export function getKapeTargetSlugForHive(hive: string): string | undefined {
-  return Object.entries(HIVES_BY_KAPE_TARGET).find(([, hives]) =>
-    hives.includes(hive)
-  )?.[0];
-}
-
-export function getHivesForKapeTarget(targetSlug: string): string[] {
-  return HIVES_BY_KAPE_TARGET[targetSlug] ?? [];
+  return bySlug.get(slug);
 }
 
 export function isThinRegistryArtifact(artifact: RegistryArtifact): boolean {
