@@ -2,9 +2,9 @@
 import { ChevronDown, ListFilter } from "lucide-react";
 import type { CatalogSection } from "./catalog";
 import CatalogGroup from "./CatalogGroup.astro";
+import CatalogResults from "./CatalogResults.astro";
 import SearchInput from "./SearchInput.astro";
 import "../../styles/trace.css";
-import "./catalog.css";
 
 interface Props {
   id: "artifacts" | "eventlogs" | "registry";
@@ -63,13 +63,5 @@ const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
     </div>
   </div>
 
-  <section id={`${prefix}filtered-view`} data-results class="hidden" aria-labelledby={`${prefix}filtered-title`}>
-    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id={`${prefix}filtered-title`} class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">
-        <span id={`${prefix}filtered-label`} data-result-label>Results</span>
-      </h2>
-      <span id={`${prefix}filter-status`} data-status aria-live="polite" class="text-sm text-muted-foreground"></span>
-    </div>
-    <ul class="divide-y divide-border overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2" id={`${prefix}filtered-list`}></ul>
-  </section>
+  <CatalogResults prefix={prefix} />
 </div>

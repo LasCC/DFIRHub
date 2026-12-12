@@ -98,7 +98,10 @@
 
 [data-results] .catalog-link {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 8rem 5rem auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(
+      --catalog-detail-width,
+      8rem
+    ) 5rem auto;
   gap: 0 1.25rem;
   padding: 0.75rem 1.25rem;
 }

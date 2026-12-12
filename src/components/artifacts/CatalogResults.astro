@@ -1,0 +1,30 @@
+---
+import "./catalog.css";
+
+interface Props {
+  prefix: string;
+  label?: string;
+  status?: string;
+  listId?: string;
+}
+
+const { prefix, label = "Results", status, listId = `${prefix}filtered-list` } = Astro.props;
+const titleId = `${prefix}filtered-title`;
+const hasRows = Astro.slots.has("default");
+const List = hasRows ? "div" : "ul";
+---
+
+<section id={`${prefix}filtered-view`} data-results class:list={[!hasRows && "hidden"]} aria-labelledby={titleId}>
+  <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id={titleId} class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">
+      <span id={`${prefix}filtered-label`} data-result-label>{label}</span>
+    </h2>
+    <span id={`${prefix}filter-status`} data-status aria-live="polite" class="text-sm text-muted-foreground">{status}</span>
+  </div>
+  <List
+    id={listId}
+    class:list={["overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2", !hasRows && "divide-y divide-border"]}
+  >
+    <slot />
+  </List>
+</section>

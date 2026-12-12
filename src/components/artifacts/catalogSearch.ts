@@ -85,6 +85,9 @@ function listFilter(root: HTMLElement) {
   const rows = root.querySelectorAll<HTMLLIElement>("li[data-search]");
   const status = find(root, "[data-status]");
   const initialStatus = status.textContent;
+  const results = root.querySelector<HTMLElement>("[data-results]");
+  const label = results && find(results, "[data-result-label]");
+  const initialLabel = label?.textContent ?? "";
   const noun = root.dataset.listSearch;
   const total = `${rows.length} ${noun}${rows.length === 1 ? "" : "s"}`;
   const more = root.querySelector<HTMLDetailsElement>("details[data-more]");
@@ -117,6 +120,10 @@ function listFilter(root: HTMLElement) {
       query
     );
     status.textContent = query ? `${visible} of ${total}` : initialStatus;
+    if (results && label) {
+      results.hidden = visible === 0;
+      label.textContent = query ? `Results for "${query}"` : initialLabel;
+    }
   };
 }
 

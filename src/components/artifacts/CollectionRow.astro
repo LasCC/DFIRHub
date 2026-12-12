@@ -1,5 +1,4 @@
 ---
-import { ChevronRight } from "lucide-react";
 import { artifactPath } from "../../lib/routes";
 import type { collectionRow } from "./collectionRow";
 
@@ -11,47 +10,10 @@ const { row } = Astro.props;
 ---
 
 <li data-search={row.search}>
-  <a
-    data-artifact-link
-    href={artifactPath(row.slug)}
-    class="group flex items-center gap-3 border-b border-border px-1 py-3 transition-colors hover:bg-primary/5 sm:gap-5 sm:px-4 md:py-4"
-  >
-    <span class="scope">
-      <span class="font-medium group-hover:text-console-accent">{row.topic}</span>
-      <span class="examples text-muted-foreground">{row.examples}</span>
-      <span class="font-mono text-xs text-muted-foreground wrap-anywhere sm:text-sm">{row.name}</span>
-    </span>
-    <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-console-accent" aria-hidden="true" />
+  <a class="catalog-link" data-artifact-link href={artifactPath(row.slug)} title={row.examples}>
+    <span class="entry-name">{row.topic}</span>
+    <span class="entry-summary">{row.examples}</span>
+    <span class="entry-detail" title={row.name}>{row.name}</span>
+    <span class="entry-count">{row.count}</span>
   </a>
 </li>
-
-<style>
-  .scope {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: .25rem .75rem;
-  }
-
-  .examples {
-    order: 1;
-    flex-basis: 100%;
-    font-size: .9rem;
-  }
-
-  @media (min-width: 900px) {
-    .scope {
-      display: grid;
-      grid-template-columns: 25% 1fr auto;
-      column-gap: 1.25rem;
-    }
-
-    .examples {
-      order: 0;
-      font-size: .95rem;
-    }
-  }
-</style>

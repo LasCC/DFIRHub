@@ -1,5 +1,6 @@
 import { getCollectionMembers, referenceName } from "../../lib/kapefiles";
 import type { KapeTarget } from "../../lib/kapefiles";
+import { targetRow } from "./targetRow";
 
 const scopes: Record<string, [topic: string, examples: string]> = {
   basiccollection: ["Windows essentials", "Event logs, registry hives, $MFT"],
@@ -104,5 +105,5 @@ export function collectionRow(target: KapeTarget) {
   ]
     .join(" ")
     .toLowerCase();
-  return { topic, examples, name: target.name, slug: target.slug, search };
+  return { ...targetRow(target), topic, examples, search };
 }

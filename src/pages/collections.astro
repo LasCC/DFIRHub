@@ -2,6 +2,7 @@
 import { ChevronDown } from "lucide-react";
 import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
+import CatalogResults from "../components/artifacts/CatalogResults.astro";
 import { collectionRow } from "../components/artifacts/collectionRow";
 import CollectionRow from "../components/artifacts/CollectionRow.astro";
 import SearchInput from "../components/artifacts/SearchInput.astro";
@@ -37,26 +38,30 @@ const others = collections
     Collect several artifacts with one KAPE command.
   </CatalogHeading>
 
-  <div data-list-search="collection">
-    <div class="py-3 [@media(scripting:none)]:hidden">
+  <div data-list-search="collection" class="relative scroll-mt-14 [&_a]:scroll-mt-36">
+    <div data-catalog-toolbar class="sticky top-14 z-40 mb-4 bg-background py-3 [@media(scripting:none)]:hidden">
       <SearchInput
         id="collections-search"
         label="Search by collection or artifact"
-        placeholder="Search by collection or artifact"
+        placeholder="Collection or artifact"
         controls="collections-list"
         shortcut
       />
     </div>
-    <p data-status class="text-sm text-muted-foreground not-empty:mt-2" role="status"></p>
-
-    <div id="collections-list" class="mt-3">
+    <CatalogResults
+      prefix="collections-"
+      listId="collections-list"
+      label="Browse by task"
+      status={`${collections.length} collections`}
+    >
       <ul>
         {featured.map((row) => <CollectionRow row={row} />)}
       </ul>
       {others.length > 0 && (
         <details data-more>
-          <summary class="flex cursor-pointer items-center justify-center gap-2 rounded-md py-4 font-medium text-console-accent hover:underline">
-            {others.length} more collections
+          <summary class="flex cursor-pointer items-center justify-center gap-2 py-3 text-sm font-medium text-console-accent -outline-offset-2 hover:bg-primary/5">
+            <span class="more">{others.length} more collections</span>
+            <span class="less">Show fewer collections</span>
             <ChevronDown aria-hidden="true" className="size-4" />
           </summary>
           <ul>
@@ -64,9 +69,9 @@ const others = collections
           </ul>
         </details>
       )}
-    </div>
+    </CatalogResults>
 
-    <p data-empty class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
+    <p data-empty role="status" class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
       No collections match “<span data-empty-query class="text-foreground"></span>”.
       <a data-empty-link href={ARTIFACTS_PATH} class="text-console-accent hover:underline">Search all artifacts</a>
     </p>
@@ -74,6 +79,24 @@ const others = collections
 </CatalogPage>
 
 <style>
+  [data-list-search] {
+    --catalog-detail-width: clamp(10rem, 21vw, 13rem);
+  }
+
+  [data-list-search] :global(.entry-detail) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Separate only visible rows, including matches across the two lists. */
+  ul :global(li:not([hidden]) ~ li),
+  ul:has(:global(li:not([hidden]))) + details:has(:global(li:not([hidden]))),
+  summary:not([hidden]) + ul {
+    border-top: 1px solid var(--border);
+  }
+
+  details:not([open]) .less,
+  details[open] .more,
   summary::-webkit-details-marker { display: none; }
   details[open] summary :global(svg) { transform: rotate(180deg); }
 </style>
