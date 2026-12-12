@@ -7,6 +7,10 @@ export const RESULT_KINDS = {
 
 type SearchHitKind = keyof typeof RESULT_KINDS;
 
+export function categoryLabel(category: string): string {
+  return category === "Compound" ? "Collection" : category;
+}
+
 export function isSearchHitKind(value: unknown): value is SearchHitKind {
   return typeof value === "string" && Object.hasOwn(RESULT_KINDS, value);
 }

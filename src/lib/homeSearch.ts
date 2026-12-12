@@ -25,7 +25,7 @@ export interface HomeSearchItem {
 // Prefer a current Windows path over the XP-era profile folder.
 const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
 
-function describeTargetLocation(target: KapeTarget): string {
+export function describeTargetLocation(target: KapeTarget): string {
   const first =
     target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
     target.entries[0];

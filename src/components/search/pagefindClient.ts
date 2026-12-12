@@ -15,6 +15,7 @@ export interface SearchOutcome {
 export interface SearchHit extends SearchSummary {
   excerpt: string;
   id: string;
+  location?: string;
   pathCount: number;
 }
 
@@ -106,6 +107,7 @@ const toHit = async (result: PagefindResult): Promise<SearchHit> => {
     id: result.id,
     kapeName: meta.kapeName,
     kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",
+    location: meta.location,
     pathCount: Number(meta.paths) || 0,
     title,
     url: cleanUrl,

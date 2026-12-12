@@ -17,6 +17,7 @@ import { getEventLogEventsForKapeTarget, registryForTarget, findRelatedArtifacts
 import { getArtifactEvidence } from '../../lib/artifactEvidence';
 import { getArtifactInsight, getParserModules } from '../../lib/artifactInsights';
 import { artifactPages } from "../../lib/families/kape";
+import { describeTargetLocation } from "../../lib/homeSearch";
 import { buildArtifactDescription, buildArtifactTitle } from "../../lib/referenceSeo";
 import { buildArticleJsonLd } from "../../lib/seo";
 
@@ -135,6 +136,7 @@ const jsonLd = buildArticleJsonLd(page, {
     category: target.category,
     paths: pathCount,
     kapeName: target.kapeName,
+    location: target.isCompound ? undefined : describeTargetLocation(target),
   }}
   current={target.name}
   breadcrumbs={[

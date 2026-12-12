@@ -44,7 +44,7 @@ export function HighlightedText({
   return splitByQueryTerms(text, query).map((segment) =>
     segment.isMatch ? (
       <mark
-        className="bg-transparent font-semibold text-foreground underline decoration-2 decoration-primary underline-offset-[3px]"
+        className="bg-transparent font-semibold text-console-accent"
         key={segment.offset}
       >
         {segment.text}

@@ -1,21 +1,14 @@
 ---
+import { traceMarks } from "../../lib/traceMarks";
+
 interface Props {
   identifier: string;
 }
-
-// Each column encodes one byte of this reference's path, most significant bit first.
-const bytes = new TextEncoder().encode(Astro.props.identifier);
-const marks = Array.from({ length: 60 }, (_, column) => {
-  const byte = bytes[column % bytes.length];
-  return Array.from({ length: 8 }, (_, bit) =>
-    byte & (128 >> bit) ? `M${column * 7} ${bit * 13}v10` : ""
-  ).join("");
-}).join("");
 ---
 
 <div class="trace-signal" aria-hidden="true">
   <svg viewBox="0 0 420 104" fill="none" stroke="currentColor">
-    <path d={marks} stroke-width="4" />
+    <path d={traceMarks(Astro.props.identifier)} stroke-width="4" />
   </svg>
 </div>
 

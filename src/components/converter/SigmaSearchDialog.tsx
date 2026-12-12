@@ -1,12 +1,7 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  CornerDownLeft,
-  Loader2,
-  Search as SearchIcon,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { SearchFooter } from "@/components/search/SearchFooter";
 import {
   CommandDialog,
   CommandEmpty,
@@ -14,6 +9,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSuggestions,
 } from "@/components/ui/command";
 import { useSigmaSearch } from "@/hooks/useSigmaSearch";
 import { techniqueTags, techniqueId } from "@/lib/sigma/metadata";
@@ -111,7 +107,7 @@ const RuleItem = ({
   showDate?: boolean;
 }) => (
   <CommandItem
-    className="group my-0.5 rounded-lg py-2.5 text-sm"
+    className="text-sm"
     onSelect={() => onSelect(entry)}
     value={entry.id}
   >
@@ -153,6 +149,7 @@ export const SigmaSearchDialog = ({
     status: "loading" | "failed";
   } | null>(null);
   const request = useRef<AbortController | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => request.current?.abort(), []);
 
   function cancelSelection() {
@@ -168,6 +165,7 @@ export const SigmaSearchDialog = ({
   }
 
   function changeQuery(value: string) {
+    searchInputRef.current?.focus();
     cancelSelection();
     setQuery(value);
   }
@@ -197,9 +195,14 @@ export const SigmaSearchDialog = ({
       : "Loading Sigma index…";
 
   return (
-    <CommandDialog onOpenChange={changeOpen} open={open}>
+    <CommandDialog
+      label="Search SigmaHQ rules"
+      onOpenChange={changeOpen}
+      open={open}
+    >
       <CommandInput
-        disabled={!index}
+        readOnly={!index}
+        ref={searchInputRef}
         onValueChange={changeQuery}
         placeholder={placeholder}
         value={query}
@@ -231,7 +234,18 @@ export const SigmaSearchDialog = ({
         </div>
       )}
 
-      <CommandList className="max-h-[400px]">
+      {index && !hasQuery && (
+        <CommandSuggestions
+          onSelect={changeQuery}
+          suggestions={POPULAR_SEARCHES}
+        />
+      )}
+
+      <CommandList
+        aria-busy={(!index && !failed) || pending}
+        className="max-h-[400px]"
+        label="SigmaHQ rules"
+      >
         {((!index && !failed) || pending) && (
           <div className="py-8 text-center text-muted-foreground text-sm">
             <output className="inline-flex items-center gap-2">
@@ -242,50 +256,28 @@ export const SigmaSearchDialog = ({
         )}
 
         {index && hasQuery && !pending && results.length === 0 && (
-          <CommandEmpty className="py-8 text-center text-muted-foreground text-sm">
-            <div className="flex flex-col items-center gap-2">
-              <SearchIcon className="h-8 w-8 text-muted-foreground/50" />
-              <span>No rules found for "{query}"</span>
-              <span className="text-muted-foreground text-xs">
-                Try a different search term or MITRE technique ID
-              </span>
-            </div>
+          <CommandEmpty className="flex flex-col items-center gap-2 px-5 py-10 text-center wrap-anywhere">
+            <output className="font-medium">
+              No rules for &ldquo;{query}&rdquo;
+            </output>
+            <p className="text-muted-foreground text-sm">
+              Try a rule name or a MITRE technique ID.
+            </p>
           </CommandEmpty>
         )}
 
-        {index && !hasQuery && (
-          <>
-            <div className="px-3 pt-3 pb-1">
-              <p className="mb-2 px-1 text-muted-foreground text-xs">
-                Popular searches
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {POPULAR_SEARCHES.map((term) => (
-                  <button
-                    className="focus-ring rounded-md border border-overlay/[0.08] bg-overlay/[0.03] px-2.5 py-1 text-foreground text-xs transition-colors hover:border-primary/40 hover:bg-primary/10"
-                    key={term}
-                    onClick={() => changeQuery(term)}
-                    type="button"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {index.newestRules.length > 0 && (
-              <CommandGroup heading="Newest in SigmaHQ">
-                {index.newestRules.map((entry) => (
-                  <RuleItem
-                    entry={entry}
-                    isLoading={loadingId === entry.id}
-                    key={entry.id}
-                    onSelect={handleSelect}
-                    showDate
-                  />
-                ))}
-              </CommandGroup>
-            )}
-          </>
+        {index && !hasQuery && index.newestRules.length > 0 && (
+          <CommandGroup heading="Newest in SigmaHQ">
+            {index.newestRules.map((entry) => (
+              <RuleItem
+                entry={entry}
+                isLoading={loadingId === entry.id}
+                key={entry.id}
+                onSelect={handleSelect}
+                showDate
+              />
+            ))}
+          </CommandGroup>
         )}
 
         {results.length > 0 && (
@@ -311,35 +303,9 @@ export const SigmaSearchDialog = ({
         )}
       </CommandList>
 
-      <div className="flex items-center justify-between border-overlay/[0.06] border-t bg-overlay/[0.02] px-4 py-2.5 text-muted-foreground text-xs">
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <div className="flex items-center gap-0.5">
-              <kbd className="kbd kbd-compact">
-                <ArrowUp aria-hidden="true" className="h-2.5 w-2.5" />
-                <span className="sr-only">Up</span>
-              </kbd>
-              <kbd className="kbd kbd-compact">
-                <ArrowDown aria-hidden="true" className="h-2.5 w-2.5" />
-                <span className="sr-only">Down</span>
-              </kbd>
-            </div>
-            <span>Navigate</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="kbd kbd-compact">
-              <CornerDownLeft aria-hidden="true" className="h-2.5 w-2.5" />
-              <span className="sr-only">Enter</span>
-            </kbd>
-            <span>Import</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="kbd kbd-compact">esc</kbd>
-            <span>Close</span>
-          </span>
-        </div>
-        <div>SigmaHQ</div>
-      </div>
+      {index && (hasQuery ? results : index.newestRules).length > 0 && (
+        <SearchFooter primaryActionLabel="Import rule" />
+      )}
     </CommandDialog>
   );
 };

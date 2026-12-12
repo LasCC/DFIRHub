@@ -11,6 +11,7 @@ import {
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
+import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
   trackConverterBackendChanged,
   trackConverterInputRejected,
@@ -114,21 +115,11 @@ export const ConverterLayout = () => {
     isSigmaInput ? parsed : null
   );
 
-  // Keyboard shortcut: Cmd+Shift+K to open Sigma search
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "k"
-      ) {
-        e.preventDefault();
-        setShowSigmaSearch(true);
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  useSearchShortcut({
+    open: showSigmaSearch,
+    onOpenChange: setShowSigmaSearch,
+    shiftKey: true,
+  });
 
   // Record pasted queries (KQL, SPL...) so we can see what people expect.
   const rejectedLanguage = rejectedInputName(ruleInput);
@@ -359,6 +350,7 @@ export const ConverterLayout = () => {
               <h2 id="converter-heading">Sigma rule</h2>
               <div className="flex items-center gap-1">
                 <button
+                  aria-keyshortcuts="Control+Shift+K Meta+Shift+K"
                   aria-label="Search SigmaHQ rules"
                   className="converter-utility"
                   onClick={() => setShowSigmaSearch(true)}
