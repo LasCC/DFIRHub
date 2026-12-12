@@ -2,6 +2,7 @@
 import { ArrowUpRight, ChevronDown, ListFilter } from "lucide-react";
 import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
+import CatalogResults from "../../components/artifacts/CatalogResults.astro";
 import SearchInput from "../../components/artifacts/SearchInput.astro";
 import TargetRow from "../../components/artifacts/TargetRow.astro";
 import { getCategories, getCategoryCounts, getTargetsByCategory, TARGETS_FOLDER } from "../../lib/kapefiles";
@@ -60,8 +61,8 @@ const seoDescription = truncateAtWord(
     {summary}
   </CatalogHeading>
 
-  <div data-list-search="target" class="relative scroll-mt-14">
-    <div data-catalog-toolbar class="sticky top-14 z-40 flex gap-3 bg-background py-3">
+  <div data-list-search="target" class="relative scroll-mt-14 [&_a]:scroll-mt-36">
+    <div data-catalog-toolbar class="sticky top-14 z-40 mb-4 flex gap-3 bg-background py-3">
       <div class="min-w-0 flex-1 [@media(scripting:none)]:hidden">
         <SearchInput
           id="category-search"
@@ -106,11 +107,14 @@ const seoDescription = truncateAtWord(
       </nav>
     </div>
 
-    <div class="flex items-center justify-between gap-3 border-b py-3 text-sm text-muted-foreground">
-      <span data-status role="status" class="tabular-nums">
-        {targets.length} {targets.length === 1 ? "target" : "targets"}
-      </span>
+    <CatalogResults
+      prefix="category-"
+      listId="category-targets"
+      label={category}
+      status={`${targets.length} ${targets.length === 1 ? "target" : "targets"}`}
+    >
       <a
+        slot="actions"
         href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -120,12 +124,11 @@ const seoDescription = truncateAtWord(
         <ArrowUpRight aria-hidden="true" className="size-4" />
         <span class="sr-only">(opens in new tab)</span>
       </a>
-    </div>
-
-    <ul id="category-targets">
-      {targets.map((target) => <TargetRow target={target} />)}
-    </ul>
-    <p data-empty class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
+      <ul>
+        {targets.map((target) => <TargetRow target={target} />)}
+      </ul>
+    </CatalogResults>
+    <p data-empty role="status" class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
       No targets match “<span data-empty-query class="text-foreground"></span>”.
       <a data-empty-link href={ARTIFACTS_PATH} class="text-console-accent hover:underline">Search all artifacts</a>
     </p>

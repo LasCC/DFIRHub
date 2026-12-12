@@ -1,5 +1,4 @@
 ---
-import { ChevronRight } from "lucide-react";
 import { shortenWindowsPath } from "../../lib/artifactEvidence";
 import { describeTargetLocation } from "../../lib/homeSearch";
 import { joinPathAndMask } from "../../lib/kapeEntries";
@@ -30,22 +29,12 @@ const search = [
 ---
 
 <li data-search={search}>
-  <a
-    data-artifact-link
-    href={artifactPath(row.slug)}
-    class="group grid scroll-mt-36 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-b px-1 py-3 transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_5rem_auto] md:gap-x-5 md:py-3.5"
-  >
-    <span class="font-medium wrap-anywhere group-hover:text-console-accent group-focus-visible:text-console-accent" title={row.description}>
-      {row.name}
-    </span>
+  <a class="catalog-link" data-artifact-link href={artifactPath(row.slug)} title={row.description}>
+    <span class="entry-name">{row.name}</span>
     <span
-      class:list={[
-        "truncate text-muted-foreground max-md:col-span-2 max-md:row-start-2",
-        collection ? "text-sm" : "font-mono text-xs font-normal md:text-[13px]",
-      ]}
+      class:list={["entry-detail", !collection && "font-mono font-normal"]}
       title={collection ? preview : location}
     >{preview}</span>
-    <span class="text-right text-xs text-muted-foreground tabular-nums md:text-sm">{row.count}</span>
-    <ChevronRight className="size-4 text-muted-foreground group-hover:text-console-accent max-md:col-start-3 max-md:row-span-2 max-md:row-start-1" aria-hidden="true" />
+    <span class="entry-count">{row.count}</span>
   </a>
 </li>

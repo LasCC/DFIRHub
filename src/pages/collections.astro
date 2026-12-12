@@ -88,8 +88,7 @@ const others = collections
     overflow-wrap: anywhere;
   }
 
-  /* Separate only visible rows, including matches across the two lists. */
-  ul :global(li:not([hidden]) ~ li),
+  /* Separate the lists only when both have matches. */
   ul:has(:global(li:not([hidden]))) + details:has(:global(li:not([hidden]))),
   summary:not([hidden]) + ul {
     border-top: 1px solid var(--border);

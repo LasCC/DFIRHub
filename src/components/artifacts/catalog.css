@@ -96,6 +96,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+[data-results] li:not([hidden]) ~ li {
+  border-top: 1px solid var(--border);
+}
+
 [data-results] .catalog-link {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(
@@ -112,6 +116,10 @@
 
 [data-results] .catalog-link:has(.event-id) {
   grid-template-columns: 3.25rem minmax(0, 1fr) minmax(0, 28%) auto;
+}
+
+[data-list-search="target"] .catalog-link {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 5rem auto;
 }
 
 [data-results] .entry-name {

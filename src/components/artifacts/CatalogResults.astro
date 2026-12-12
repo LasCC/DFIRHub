@@ -19,12 +19,12 @@ const List = hasRows ? "div" : "ul";
     <h2 id={titleId} class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">
       <span id={`${prefix}filtered-label`} data-result-label>{label}</span>
     </h2>
-    <span id={`${prefix}filter-status`} data-status aria-live="polite" class="text-sm text-muted-foreground">{status}</span>
+    <div class="flex items-center gap-4 text-sm text-muted-foreground">
+      <span id={`${prefix}filter-status`} data-status aria-live="polite">{status}</span>
+      <slot name="actions" />
+    </div>
   </div>
-  <List
-    id={listId}
-    class:list={["overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2", !hasRows && "divide-y divide-border"]}
-  >
+  <List id={listId} class="overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2">
     <slot />
   </List>
 </section>
