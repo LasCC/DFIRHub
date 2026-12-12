@@ -7,13 +7,16 @@ import Layout from "./Layout.astro";
 interface Props {
   title: string;
   description: string;
+  image: string;
+  imageAlt: string;
   path: string;
   label: string;
   breadcrumb: string;
   heading: string;
 }
 
-const { title, description, path, label, breadcrumb, heading } = Astro.props;
+const { title, description, image, imageAlt, path, label, breadcrumb, heading } =
+  Astro.props;
 const breadcrumbJsonLd = buildBreadcrumbJsonLd([
   { name: "Home", path: HOME_PATH },
   { name: breadcrumb, path },
@@ -23,6 +26,7 @@ const applicationJsonLd = {
   "@type": "SoftwareApplication",
   applicationCategory: "SecurityApplication",
   description,
+  image: `${SITE_URL}${image}`,
   isAccessibleForFree: true,
   name: title,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
@@ -32,7 +36,7 @@ const applicationJsonLd = {
 };
 ---
 
-<Layout title={title} description={description}>
+<Layout title={title} description={description} image={image} imageAlt={imageAlt}>
   <script
     is:inline
     type="application/ld+json"

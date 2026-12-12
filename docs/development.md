@@ -16,6 +16,12 @@ Follow the [local setup](../README.md#run-locally) first. Use `bun run build:fas
 
 See [package.json](../package.json) for the full list of scripts. The site uses React and [Tailwind CSS](https://tailwindcss.com). The Sigma converter runs Python in a browser worker with [Pyodide](https://pyodide.org).
 
+## Social previews
+
+[The card renderer](../src/lib/og-card.tsx) combines the page name and a [short caption](../src/lib/ogCaptions.ts) with a 670 × 630 illustration from [src/assets/og](../src/assets/og). Keep the artwork free of text. The renderer measures each line in the site's fonts and uses the same caption as the image alt text.
+
+Check `dist/og-image.png` and `dist/og-converter.png` after a fast build. A full build also creates the artifact, collection, Registry and event images in `dist/og/`.
+
 ## Analytics
 
 [PostHog Web Analytics](https://posthog.com/docs/web-analytics) reports traffic, sources, engagement and Web Vitals. Only `https://dfirhub.com` loads the SDK. [The slim client](../src/lib/posthog.ts) uses the Netlify `/ingest` proxy. Keep pageviews on pathname changes so filtering a catalog does not count as another visit.

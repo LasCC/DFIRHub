@@ -2,6 +2,7 @@
 import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
+import { registryCaption } from "../../lib/ogCaptions";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
@@ -91,7 +92,7 @@ const kapeCommand = kapeModuleCommand("RECmd_DFIRBatch");
 
 const seoTitle = buildRegistryTitle(artifact);
 const seoDescription = buildRegistryDescription(artifact, lede);
-const socialImageAlt = `${artifact.name} Windows registry forensic artifact on DFIRHub`;
+const socialImageAlt = `Windows Registry, ${artifact.name}: ${registryCaption(artifact)}`;
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows registry forensic artifact for incident response",

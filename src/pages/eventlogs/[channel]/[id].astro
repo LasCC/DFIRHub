@@ -8,6 +8,7 @@ import ReferencesPanel from "../../../components/reference/ReferencesPanel.astro
 import SourcePanel from "../../../components/reference/SourcePanel.astro";
 import { filteredListPath, artifactPath, EVENTLOG_INDEX_PATH, eventLogPath } from "../../../lib/routes";
 import { getEventFields, getKeyFields } from "../../../lib/eventFields";
+import { eventCaption } from "../../../lib/ogCaptions";
 import { describeEventField } from "../../../lib/eventFieldGlossary";
 import { buildEventQueries } from "../../../lib/eventQueries";
 import CopyButton from "../../../components/copy/CopyButton.astro";
@@ -101,7 +102,7 @@ const kapeCommand = kapeModuleCommand("EvtxECmd");
 
 const seoTitle = buildEventLogTitle(event);
 const seoDescription = buildEventLogDescription(event, fieldCount, insight);
-const socialImageAlt = `Windows event ID ${event.eventId} in the ${event.channelLabel} log on DFIRHub`;
+const socialImageAlt = `${event.channelLabel} log, event ${event.eventId}: ${eventCaption(event)}`;
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows event log entry for incident response",

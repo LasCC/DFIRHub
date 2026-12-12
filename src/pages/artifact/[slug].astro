@@ -17,6 +17,7 @@ import { getEventLogEventsForKapeTarget, registryForTarget, findRelatedArtifacts
 import { getArtifactEvidence } from '../../lib/artifactEvidence';
 import { getArtifactInsight, getParserModules } from '../../lib/artifactInsights';
 import { artifactPages } from "../../lib/families/kape";
+import { artifactCaption } from "../../lib/ogCaptions";
 import { describeTargetLocation } from "../../lib/homeSearch";
 import { buildArtifactDescription, buildArtifactTitle } from "../../lib/referenceSeo";
 import { buildArticleJsonLd } from "../../lib/seo";
@@ -105,7 +106,7 @@ const hiddenIncludedCount = Math.max(
 
 const seoTitle = buildArtifactTitle(target, evidence);
 const seoDescription = buildArtifactDescription(target, evidence, insight?.proves);
-const socialImageAlt = `${target.name} forensic artifact and KAPE target on DFIRHub`;
+const socialImageAlt = `${target.isCompound ? "KAPE collection" : "Windows artifact"} ${target.name}: ${artifactCaption(target)}`;
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows forensic artifact for incident response",

@@ -278,9 +278,12 @@ const SHORT_EVENT_TITLES: Record<string, string> = {
   "windows-defender/1117": "Threat remediation action taken",
 };
 
+export function eventMeaning(event: EventLogEvent): string {
+  return SHORT_EVENT_TITLES[event.slug] ?? event.title;
+}
+
 export function buildEventLogTitle(event: EventLogEvent): string {
-  const meaning = SHORT_EVENT_TITLES[event.slug] ?? event.title;
-  return `Event ID ${event.eventId}: ${meaning} (${event.channelLabel})`;
+  return `Event ID ${event.eventId}: ${eventMeaning(event)} (${event.channelLabel})`;
 }
 
 function describeEventLogFields(fieldCount: number): string {

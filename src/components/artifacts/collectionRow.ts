@@ -91,6 +91,10 @@ const scopes: Record<string, [topic: string, examples: string]> = {
   wsl: ["Windows Subsystem for Linux", "Debian, Ubuntu, Kali, openSUSE"],
 };
 
+export function collectionTopic(target: KapeTarget): string | undefined {
+  return scopes[target.slug]?.[0];
+}
+
 export function collectionRow(target: KapeTarget) {
   const [topic, examples] = scopes[target.slug] ?? [
     target.name,
