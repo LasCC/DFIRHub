@@ -1,120 +1,79 @@
 ---
+import { ChevronDown } from "lucide-react";
+import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
-import TargetRow from "../components/artifacts/TargetRow.astro";
-import Panel from "../components/ui/Panel.astro";
-import { getCompoundTargets, resolveCompoundReferences } from "../lib/kapefiles";
-import { artifactPath, COLLECTIONS_PATH } from "../lib/routes";
+import { collectionRow } from "../components/artifacts/collectionRow";
+import CollectionRow from "../components/artifacts/CollectionRow.astro";
+import SearchInput from "../components/artifacts/SearchInput.astro";
+import { getCompoundTargets } from "../lib/kapefiles";
+import { ARTIFACTS_PATH, artifactPath, COLLECTIONS_PATH } from "../lib/routes";
 
-const collections = getCompoundTargets();
-
-// Sort collections by number of referenced targets (most comprehensive first)
-const sortedCollections = collections.toSorted(
-  (a, b) => b.referencedTargets.length - a.referencedTargets.length
-);
-
-// Highlight featured collections
-const featuredNames = [
-  "KapeTriage",
-  "BasicCollection",
-  "SANS_Triage",
-  "EvidenceOfExecution",
+const highlights = [
+  "basiccollection",
+  "kapetriage",
+  "sans_triage",
+  "evidenceofexecution",
+  "remoteadmin",
+  "aicodingagents",
 ];
-const featured = sortedCollections.filter((c) =>
-  featuredNames.some((name) =>
-    c.name.toLowerCase().includes(name.toLowerCase())
-  )
-);
-
-const seoDescription = `Browse ${collections.length} pre-built KAPE triage collections, such as KapeTriage and SANS Triage, for rapid forensic acquisition during incident response.`;
+const collections = getCompoundTargets().map(collectionRow);
+const bySlug = new Map(collections.map((target) => [target.slug, target]));
+const featured = highlights.flatMap((slug) => bySlug.get(slug) ?? []);
+const others = collections
+  .filter(({ slug }) => !highlights.includes(slug))
+  .sort((a, b) => a.topic.localeCompare(b.topic));
 ---
 
 <CatalogPage
   title="KAPE Triage Collections"
-  description={seoDescription}
+  description="Find KAPE collections by the artifacts they include. Compare Windows triage presets, see the files each collects and copy the command."
   breadcrumbs={[{ name: "Collections", path: COLLECTIONS_PATH }]}
+  collection={{
+    name: "KAPE collections",
+    paths: [...featured, ...others].map(({ slug }) => artifactPath(slug)),
+  }}
 >
-  <Fragment slot="heading">Triage collections</Fragment>
-  <Fragment slot="summary">
-    <span class="font-medium text-foreground">{collections.length}</span> KAPE
-    compound targets, each a ready-made set of artifacts for triage
-  </Fragment>
+  <CatalogHeading slot="header" source="compound" title="KAPE collections">
+    Collect several artifacts with one KAPE command.
+  </CatalogHeading>
 
-  <!-- Info Box -->
-  <div
-    class="mb-8 rounded-lg border border-border bg-card p-4 page-enter [animation-delay:100ms]"
-  >
-    <p class="text-sm text-muted-foreground">
-      <span class="font-medium text-foreground">Compound targets</span> group several
-      targets into one collection, so one KAPE command collects all of them.
+  <div data-list-search="collection">
+    <div class="py-3 [@media(scripting:none)]:hidden">
+      <SearchInput
+        id="collections-search"
+        label="Search by collection or artifact"
+        placeholder="Search by collection or artifact"
+        controls="collections-list"
+        shortcut
+      />
+    </div>
+    <p data-status class="text-sm text-muted-foreground not-empty:mt-2" role="status"></p>
+
+    <div id="collections-list" class="mt-3">
+      <ul>
+        {featured.map((row) => <CollectionRow row={row} />)}
+      </ul>
+      {others.length > 0 && (
+        <details data-more>
+          <summary class="flex cursor-pointer items-center justify-center gap-2 rounded-md py-4 font-medium text-console-accent hover:underline">
+            {others.length} more collections
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </summary>
+          <ul>
+            {others.map((row) => <CollectionRow row={row} />)}
+          </ul>
+        </details>
+      )}
+    </div>
+
+    <p data-empty class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
+      No collections match “<span data-empty-query class="text-foreground"></span>”.
+      <a data-empty-link href={ARTIFACTS_PATH} class="text-console-accent hover:underline">Search all artifacts</a>
     </p>
   </div>
-
-  <!-- Featured Collections -->
-  {featured.length > 0 && (
-    <div class="mb-8 page-enter [animation-delay:150ms]">
-      <Panel headingId="featured-heading">
-        <Fragment slot="title">Featured collections</Fragment>
-        <Fragment slot="subtitle">{featured.length} starting points for triage</Fragment>
-        <div class="grid grid-cols-1 gap-px bg-border md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
-          {featured.map((collection) => {
-            const resolved = resolveCompoundReferences(collection);
-            const totalPaths = resolved.reduce(
-              (acc, t) =>
-                acc + t.entries.length,
-              0,
-            );
-            return (
-              <a
-                data-artifact-link
-                href={artifactPath(collection.slug)}
-                class="group focus-ring block bg-background p-5 transition-colors hover:bg-muted"
-              >
-                <h3 class="mb-2 text-base font-medium text-foreground">
-                  {collection.name}
-                </h3>
-                <p class="mb-4 line-clamp-2 text-sm text-muted-foreground">
-                  {collection.description}
-                </p>
-                <div class="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span>
-                    <span class="font-medium tabular-nums text-foreground">
-                      {collection.referencedTargets.length}
-                    </span>{" "}
-                    targets
-                  </span>
-                  <span>
-                    <span class="font-medium tabular-nums text-foreground">
-                      {resolved.length}
-                    </span>{" "}
-                    resolved
-                  </span>
-                  <span>
-                    <span class="font-medium tabular-nums text-foreground">
-                      {totalPaths}
-                    </span>{" "}
-                    paths
-                  </span>
-                </div>
-              </a>
-            );
-          })}
-        </div>
-      </Panel>
-    </div>
-  )}
-
-  <!-- All Collections -->
-  <div class="page-enter [animation-delay:200ms]">
-    <Panel headingId="all-heading">
-      <Fragment slot="title">All collections</Fragment>
-      <Fragment slot="subtitle">Pre-built compound targets</Fragment>
-      <ul class="divide-y divide-border">
-        {sortedCollections.map((collection) => <TargetRow target={collection} collection />)}
-      </ul>
-      <Fragment slot="footer">
-        <span class="tabular-nums">{sortedCollections.length} collections</span>
-        <span>Sorted by number of targets</span>
-      </Fragment>
-    </Panel>
-  </div>
 </CatalogPage>
+
+<style>
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+</style>

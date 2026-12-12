@@ -12,10 +12,10 @@ import { COLLECTIONS_PATH, CONVERTER_PATH } from "../lib/routes";
 import { SITE_NAME } from "../lib/site";
 import "../components/home/home.css";
 
-const { questions, popular, backendCount, collectionName } = getHomepageData();
+const { questions, popular, backendCount } = getHomepageData();
 const tools = [
   { href: CONVERTER_PATH, icon: ConverterIcon, name: "Sigma Converter", summary: `Translate Sigma rules into ${backendCount} query languages in your browser.` },
-  { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: `Explore presets like ${collectionName} and the artifacts they collect.` },
+  { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: "Find a KAPE collection by the artifacts you need." },
 ];
 ---
 

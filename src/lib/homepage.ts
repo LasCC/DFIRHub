@@ -184,7 +184,6 @@ export function getHomepageData() {
   return {
     popular: POPULAR_SOURCES.flatMap(resolveQuestionSource),
     questions: buildQuestions(),
-    collectionName: getTargetBySlug("kapetriage")?.name ?? "KapeTriage",
     backendCount: backends.length,
   };
 }

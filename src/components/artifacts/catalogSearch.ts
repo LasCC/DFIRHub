@@ -81,12 +81,28 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
   };
 }
 
-function categoryFilter(root: HTMLElement) {
+function listFilter(root: HTMLElement) {
   const rows = root.querySelectorAll<HTMLLIElement>("li[data-search]");
-  const total = `${rows.length} ${rows.length === 1 ? "target" : "targets"}`;
+  const status = find(root, "[data-status]");
+  const initialStatus = status.textContent;
+  const noun = root.dataset.listSearch;
+  const total = `${rows.length} ${noun}${rows.length === 1 ? "" : "s"}`;
+  const more = root.querySelector<HTMLDetailsElement>("details[data-more]");
+  const toggle = more && find(more, "summary");
+  let expanded = more?.open;
+
   return (value: string) => {
     const query = value.trim();
     const terms = query.toLowerCase().split(WHITESPACE).filter(Boolean);
+    // Search the full list and restore the disclosure when the query clears.
+    if (more && toggle && toggle.hidden !== Boolean(query)) {
+      if (query) {
+        expanded = more.open;
+      }
+      more.open = Boolean(query || expanded);
+      toggle.hidden = Boolean(query);
+    }
+
     let visible = 0;
     for (const row of rows) {
       row.hidden = !terms.every((term) => row.dataset.search?.includes(term));
@@ -94,15 +110,13 @@ function categoryFilter(root: HTMLElement) {
         visible++;
       }
     }
-    find(root, "#category-empty").classList.toggle("hidden", visible > 0);
-    find(root, "#category-empty-query").textContent = query;
-    find<HTMLAnchorElement>(root, "#category-empty-link").href = searchListPath(
+    find(root, "[data-empty]").classList.toggle("hidden", visible > 0);
+    find(root, "[data-empty-query]").textContent = query;
+    find<HTMLAnchorElement>(root, "[data-empty-link]").href = searchListPath(
       ARTIFACTS_PATH,
       query
     );
-    find(root, "#category-count").textContent = query
-      ? `${visible} of ${total}`
-      : total;
+    status.textContent = query ? `${visible} of ${total}` : initialStatus;
   };
 }
 
@@ -116,7 +130,7 @@ function bindSearch(root: HTMLElement) {
     ? find<HTMLSelectElement>(root, "[data-category-select]")
     : null;
   const toolbar = select && find(root, "[data-catalog-toolbar]");
-  const apply = select ? catalogFilter(root, select) : categoryFilter(root);
+  const apply = select ? catalogFilter(root, select) : listFilter(root);
   let timer: number | undefined;
 
   function syncClear() {
@@ -227,7 +241,7 @@ function bindSearch(root: HTMLElement) {
 
 document.addEventListener("astro:page-load", () => {
   const root = document.querySelector<HTMLElement>(
-    "[data-catalog], [data-category-search]"
+    "[data-catalog], [data-list-search]"
   );
   if (root) {
     bindSearch(root);

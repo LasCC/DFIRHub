@@ -29,7 +29,8 @@ const TOOLS = [
     path: ARTIFACTS_PATH,
   },
   {
-    description: "KAPE compound targets such as KapeTriage and SANS_Triage.",
+    description:
+      "Find KAPE compound targets by collection name or included artifact.",
     name: "Collections",
     path: COLLECTIONS_PATH,
   },

@@ -52,7 +52,7 @@ const seoDescription = truncateAtWord(
     targets for Windows forensic collection in the {category} category.
   </Fragment>
 
-  <Panel data-category-search class="page-enter [animation-delay:100ms]" headingId="targets-heading">
+  <Panel data-list-search="target" class="page-enter [animation-delay:100ms]" headingId="targets-heading">
     <Fragment slot="title">Targets</Fragment>
     <Fragment slot="subtitle">
       {targets.length} in the {category} category
@@ -69,19 +69,21 @@ const seoDescription = truncateAtWord(
       />
     </div>
     <ul id="category-targets" class="divide-y divide-border">
-      {targets.map((target) => <TargetRow target={target} searchable />)}
+      {targets.map((target) => <TargetRow target={target} />)}
     </ul>
-    <p id="category-empty" class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
+    <p data-empty class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
       No {category} targets match "<span
-        id="category-empty-query"
+        data-empty-query
         class="font-medium text-foreground"></span>".{" "}
       <a
-        id="category-empty-link"
+        data-empty-link
         href={ARTIFACTS_PATH}
         class="text-primary hover:underline">Search all artifacts</a>
     </p>
     <Fragment slot="footer">
-      <span id="category-count" class="tabular-nums" aria-live="polite">{targets.length} targets</span>
+      <span data-status class="tabular-nums" aria-live="polite">
+        {targets.length} {targets.length === 1 ? "target" : "targets"}
+      </span>
       <a
         href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
         target="_blank"

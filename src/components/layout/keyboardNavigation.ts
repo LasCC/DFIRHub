@@ -103,7 +103,7 @@ export function installKeyboardNavigation() {
         ...document.querySelectorAll<HTMLElement>(
           '[role="option"], [data-artifact-link]'
         ),
-      ].filter((element) => element.offsetParent !== null);
+      ].filter((element) => element.checkVisibility());
 
       if (focusableItems.length > 0) {
         const currentIndex = focusableItems.indexOf(

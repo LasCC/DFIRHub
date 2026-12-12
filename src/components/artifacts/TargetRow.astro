@@ -1,43 +1,29 @@
 ---
-import { artifactPath } from "../../lib/routes";
 import type { KapeTarget } from "../../lib/kapefiles";
+import { artifactPath } from "../../lib/routes";
 import { targetRow } from "./targetRow";
 
 interface Props {
   target: KapeTarget;
-  collection?: boolean;
-  searchable?: boolean;
 }
 
-const { target, collection, searchable } = Astro.props;
-const row = targetRow(target);
-const searchText = searchable
-  ? [row.name, row.slug, row.description].join(" ").toLowerCase()
-  : undefined;
-const description = collection ? "Compound target collection" : "No description available";
-const nameClass = "truncate text-sm font-medium text-foreground";
+const row = targetRow(Astro.props.target);
+const searchText = [row.name, row.slug, row.description].join(" ").toLowerCase();
 ---
 
 <li data-search={searchText}>
   <a
     data-artifact-link
     href={artifactPath(row.slug)}
-    class:list={["group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted", collection && "focus-ring"]}
+    class="group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
   >
-    <span class:list={["w-48 shrink-0 sm:w-56", nameClass, collection ? "transition-colors" : "group-hover:text-primary"]}>
+    <span class="w-48 shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-56">
       {row.name}
     </span>
     <span class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
-      {row.description || description}
+      {row.description || "No description available"}
     </span>
-    {collection && (
-      <span class="hidden w-52 shrink-0 truncate text-right text-xs text-muted-foreground lg:block" title={target.author}>
-        by {target.author}
-      </span>
-    )}
-    <span
-      class:list={["ml-auto shrink-0 text-xs tabular-nums text-muted-foreground", collection && "w-20 text-right"]}
-    >
+    <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
       {row.count}
     </span>
   </a>
