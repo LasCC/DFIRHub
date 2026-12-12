@@ -385,7 +385,11 @@ def convert_json(params_json):
             output = json.dumps(output, indent=2)
         return json.dumps({"success": True, "query": str(output)})
     except Exception as error:
-        return json.dumps({"success": False, "error": str(error)})
+        return json.dumps({
+            "success": False,
+            "error": str(error),
+            "errorType": type(error).__name__,
+        })
 
 
 def validate_json(rule_yaml):

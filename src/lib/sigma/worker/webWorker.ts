@@ -170,6 +170,7 @@ registerPromiseWorker<
         return {
           success: false,
           error: error instanceof Error ? error.message : String(error),
+          errorType: "BackendLoadError",
         };
       }
       return JSON.parse(

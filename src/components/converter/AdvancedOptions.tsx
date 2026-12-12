@@ -65,7 +65,7 @@ export const AdvancedOptions = ({
   );
 
   return (
-    <div className="ph-no-capture rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
+    <div className="ph-sensitive rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Filter YAML */}
         <div className="lg:col-span-2">
@@ -87,6 +87,7 @@ export const AdvancedOptions = ({
           </div>
           <textarea
             className="w-full rounded-md border border-overlay/[0.06] bg-secondary px-3 py-2 font-mono text-foreground text-xs placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20"
+            data-converter-field=""
             id="sigma-filter"
             name="sigma-filter"
             onChange={(e) => onFilterChange(e.target.value)}
@@ -119,6 +120,7 @@ export const AdvancedOptions = ({
             <select
               className="w-full rounded-md border border-overlay/[0.06] bg-secondary px-2.5 py-1.5 text-foreground text-xs focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20 disabled:opacity-50"
               disabled={!correlationMethods.length}
+              data-converter-field=""
               id="correlation-method"
               name="correlation-method"
               onChange={(e) => onCorrelationMethodChange(e.target.value)}
@@ -182,6 +184,7 @@ export const AdvancedOptions = ({
                     <input
                       aria-label={`Backend option key ${idx + 1}`}
                       className="w-1/2 rounded-md border border-overlay/[0.06] bg-secondary px-2 py-1 font-mono text-foreground text-xs placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none"
+                      data-converter-field=""
                       name={`backend-key-${idx}`}
                       onChange={(e) =>
                         handleOptionKeyChange(key, e.target.value)
@@ -192,6 +195,7 @@ export const AdvancedOptions = ({
                     <input
                       aria-label={`Backend option value ${idx + 1}`}
                       className="w-1/2 rounded-md border border-overlay/[0.06] bg-secondary px-2 py-1 font-mono text-foreground text-xs placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none"
+                      data-converter-field=""
                       name={`backend-val-${idx}`}
                       onChange={(e) =>
                         handleOptionValueChange(key, e.target.value)

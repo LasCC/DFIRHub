@@ -34,6 +34,7 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
   // Restore source order for search, independently of the card highlights.
   const rows = [...groups.querySelectorAll<HTMLLIElement>("li[data-search]")];
   rows.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
+  groups.dataset.catalogReady = "";
 
   return (value: string, params: URLSearchParams) => {
     const query = value.trim();

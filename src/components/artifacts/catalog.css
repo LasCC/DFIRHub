@@ -40,6 +40,11 @@
   }
 }
 
+/* Session players restore the DOM in a frame with scripting disabled. */
+[data-catalog-ready] .catalog-grid li:nth-child(n + 7) {
+  display: none;
+}
+
 .catalog-link {
   display: flex;
   align-items: center;

@@ -93,6 +93,7 @@ export interface ConvertResult {
   success: boolean;
   query?: string;
   error?: string;
+  errorType?: string;
 }
 
 export interface ValidateResult {

@@ -105,15 +105,7 @@ export function useConversion(
         return false;
       }
       setConversion({ request, results });
-      const successes = [...results.values()].filter(
-        (result) => result.success && result.query
-      );
-      trackConverterConvert(
-        request.targets,
-        multiMode,
-        trigger,
-        successes.length
-      );
+      trackConverterConvert(request, multiMode, trigger, results);
       return true;
     },
     [converter, request, multiMode]

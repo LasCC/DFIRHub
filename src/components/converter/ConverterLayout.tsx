@@ -373,10 +373,7 @@ export const ConverterLayout = () => {
               rule={parsed}
             />
           </section>
-          <div
-            className="converter-output ph-no-capture scroll-mt-20"
-            ref={outputRef}
-          >
+          <div className="converter-output scroll-mt-20" ref={outputRef}>
             {renderOutput()}
           </div>
         </div>

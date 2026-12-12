@@ -267,7 +267,7 @@ export const SigmaEditor = ({
 
   return (
     <div
-      className="ph-no-capture relative min-h-0 flex-1"
+      className="relative min-h-0 flex-1"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={(e) => e.preventDefault()}
@@ -294,6 +294,7 @@ export const SigmaEditor = ({
         <textarea
           aria-label="Sigma rule YAML"
           className="absolute inset-0 h-full w-full resize-none bg-white p-4 font-mono text-[13px] leading-5 text-foreground dark:bg-sunken"
+          data-converter-field=""
           onBlur={() => setEditingPlainText(false)}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setEditingPlainText(true)}

@@ -48,12 +48,10 @@ export function useSigmaEngine() {
         }
       } catch (error) {
         if (active) {
-          trackConverterEngineFailed();
-          setEngine((state) => ({
-            ...state,
-            error:
-              error instanceof Error ? error.message : "Failed to initialize",
-          }));
+          const message =
+            error instanceof Error ? error.message : "Failed to initialize";
+          trackConverterEngineFailed(message);
+          setEngine((state) => ({ ...state, error: message }));
         }
       }
     }

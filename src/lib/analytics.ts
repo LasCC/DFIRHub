@@ -1,3 +1,6 @@
+import type { ConversionRequest } from "./sigma/sigma-converter";
+import type { ConversionResult } from "./sigma/types";
+
 declare global {
   interface Window {
     posthog?: {
@@ -103,11 +106,24 @@ export function trackReferenceCopy(kind: string, format?: string) {
 // ── Converter ───────────────────────────────────────────────────────────
 
 export function trackConverterConvert(
-  targets: string[],
+  { params, targets }: ConversionRequest,
   multiMode: boolean,
   trigger: "initial" | "automatic" | "manual",
-  successes: number
+  results: ReadonlyMap<string, ConversionResult>
 ) {
+  const failures = targets.flatMap((backend) => {
+    const result = results.get(backend);
+    return result?.success && result.query
+      ? []
+      : [
+          {
+            backend,
+            type: result?.errorType ?? "ConversionError",
+            message: result?.error || "No query returned",
+          },
+        ];
+  });
+  const successes = targets.length - failures.length;
   capture("converter_convert", {
     backend: multiMode ? "multiple" : targets[0],
     backends: targets,
@@ -121,6 +137,12 @@ export function trackConverterConvert(
           : "failure",
     success_count: successes,
     backend_count: targets.length,
+    ...(failures.length > 0 && {
+      failed_backends: failures.map(({ backend }) => backend),
+      error_types: [...new Set(failures.map(({ type }) => type))],
+      failures,
+      conversion_input: params,
+    }),
   });
 }
 
@@ -128,8 +150,8 @@ export function trackConverterQueryCopied(backend: string, multiMode: boolean) {
   capture("converter_query_copied", { backend, multi_mode: multiMode });
 }
 
-export function trackConverterEngineFailed() {
-  capture("converter_engine_failed");
+export function trackConverterEngineFailed(message: string) {
+  capture("converter_engine_failed", { message });
 }
 
 export function trackConverterBackendChanged(

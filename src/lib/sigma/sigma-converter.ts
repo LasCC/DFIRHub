@@ -101,7 +101,12 @@ export class SigmaConverter {
 
     const correlationProblem = findCorrelationProblem(correlations, config);
     if (correlationProblem) {
-      return { success: false, error: correlationProblem, backend };
+      return {
+        success: false,
+        error: correlationProblem,
+        errorType: "CorrelationError",
+        backend,
+      };
     }
 
     // A method picked for another target would make pySigma fail.
@@ -120,14 +125,14 @@ export class SigmaConverter {
       });
 
       return {
-        success: result.success,
-        query: result.query,
+        ...result,
         error: result.error ? explainConversionError(result.error) : undefined,
         backend,
       };
     } catch (error: unknown) {
       return {
         success: false,
+        errorType: "WorkerError",
         error: explainConversionError(
           error instanceof Error ? error.message : String(error)
         ),
