@@ -7,7 +7,6 @@ import QueryPanel from "../../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../../components/reference/ReferencesPanel.astro";
 import SourcePanel from "../../../components/reference/SourcePanel.astro";
 import { filteredListPath, artifactPath, EVENTLOG_INDEX_PATH, eventLogPath } from "../../../lib/routes";
-import { FileText, ListTree, ScrollText, Tag } from "lucide-react";
 import { getEventFields, getKeyFields } from "../../../lib/eventFields";
 import { describeEventField } from "../../../lib/eventFieldGlossary";
 import { buildEventQueries } from "../../../lib/eventQueries";
@@ -72,14 +71,13 @@ const showAllFields = keyFields.length === 0 || remainingFields.length < MIN_HID
 const primaryFields = showAllFields ? eventFields : keyFields;
 const otherFields = showAllFields ? [] : remainingFields;
 const fieldCount = eventFields.length;
-const fieldLabel = `${fieldCount} ${fieldCount === 1 ? "field" : "fields"}`;
 const mapFieldCount = event.maps.reduce((total, map) => total + map.fields.length, 0);
 const queries = buildEventQueries(event, rawEventFields);
-// Long event titles wrap to three lines at the large heading size.
-const LONG_TITLE_LENGTH = 48;
 const providers = [...new Set(event.maps.map((map) => map.provider))];
 const authors = [...new Set(event.maps.map((map) => map.author).filter(Boolean))];
+const summary = insight?.answer || event.summary;
 const notes = [...new Set(event.maps.flatMap((map) => map.notes))];
+const additionalNotes = notes.filter((note) => note !== summary);
 
 const categoryHref = filteredListPath(EVENTLOG_INDEX_PATH, createSlug(event.category));
 
@@ -146,10 +144,6 @@ const faqJsonLd =
       question: `How do I find event ID ${event.eventId}?`,
     },
   ]);
-
-
-const codeChipClass =
-  "rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground";
 ---
 
 <DetailPage
@@ -170,74 +164,49 @@ const codeChipClass =
     { name: "Event logs", path: EVENTLOG_INDEX_PATH },
     { name: event.category, path: categoryHref },
   ]}
-  slug={event.slug}
+  summary={summary}
   sidebarLabel="Queries and related events"
 >
   <Fragment slot="heading">
-    <h1
-      class:list={[
-        "max-w-4xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance",
-        event.title.length > LONG_TITLE_LENGTH ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
-      ]}
-    >
-      <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-        Windows event log · {event.channel}
-      </span>
-      <span class="font-mono tabular-nums">{event.eventId}</span>
-      {" "}
-      {event.title}
-    </h1>
-    {event.summary && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{event.summary}</p>}
+    <span class="sr-only">{event.channel} event ID </span>
+    <span class="event-number">{event.eventId}</span>{" "}{event.title}
   </Fragment>
   <Fragment slot="metadata">
-    <li class="inline-flex items-center gap-1.5">
-      <Tag aria-hidden="true" className="h-4 w-4" />
-      {event.category}
-    </li>
-    {fieldCount > 0 && (
-      <li class="inline-flex items-center gap-1.5">
-        <ListTree aria-hidden="true" className="h-4 w-4" />
-        {fieldLabel}
-      </li>
+    <div data-pagefind-ignore><dt>Log</dt><dd><code title={event.channel}>{event.logFile}</code></dd></div>
+    {providers.length > 0 && (
+      <div data-pagefind-ignore>
+        <dt>{providers.length > 1 ? "Providers" : "Provider"}</dt>
+        <dd>
+          {providers.map((provider, i) => <Fragment>{i > 0 && ", "}<code>{provider}</code></Fragment>)}
+        </dd>
+      </div>
     )}
-    <li class="inline-flex flex-wrap items-center gap-1.5">
-      <FileText aria-hidden="true" className="h-4 w-4" />
-      <code class={codeChipClass}>{event.logFile}</code>
-    </li>
-    <li class="inline-flex flex-wrap items-center gap-1.5">
-      <ScrollText aria-hidden="true" className="h-4 w-4" />
-      {providers.map((provider) => <code class={codeChipClass}>{provider}</code>)}
-    </li>
   </Fragment>
 
-  {insight && (
-    <InsightPanel
-      answer={insight.answer}
-      attackerUse={insight.attackerUse}
-      check={insight.check}
-      headingId="insight-heading"
-      notes={insight.enable ? [{ label: "How to turn it on", text: insight.enable }] : []}
-      title={`What event ${event.eventId} means`}
-    />
-  )}
+  <Fragment slot="evidence">
+    {insight && (
+      <InsightPanel
+        attackerUse={insight.attackerUse}
+        check={insight.check}
+        headingId="insight-heading"
+        notes={insight.enable ? [{ label: "How to turn it on", text: insight.enable }] : []}
+      />
+    )}
+    {notes.length === 1 && additionalNotes.length > 0 && <p class="detail-note">{additionalNotes[0]}</p>}
+  </Fragment>
 
   {notes.length > 1 && (
     <Panel headingId="notes-heading">
       <Fragment slot="title">Notes</Fragment>
       <ul class="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
-        {notes.map((note) => <li>{note}</li>)}
+        {additionalNotes.map((note) => <li>{note}</li>)}
       </ul>
     </Panel>
   )}
 
   {fieldCount > 0 && (
-    <Panel headingId="fields-heading">
-      <Fragment slot="title">Fields in event {event.eventId}</Fragment>
-      <Fragment slot="subtitle">
-        {otherFields.length > 0
-          ? `The ${primaryFields.length} fields to read first, from the event XML`
-          : `${primaryFields.length} ${primaryFields.length === 1 ? "field" : "fields"} from the event XML`}
-      </Fragment>
+    <Panel headingId="fields-heading" class={!insight ? "max-lg:-order-2" : undefined}>
+      <Fragment slot="title">Event fields <span class="trace-count">{fieldCount}</span></Fragment>
       <ul class="divide-y divide-border">
         {primaryFields.map((field) => <EventFieldRow field={field} primary />)}
       </ul>
@@ -291,7 +260,7 @@ const codeChipClass =
             {map.fields.map((field) => (
               <li class="flex flex-wrap items-baseline gap-2 px-4 py-2.5">
                 <span class="font-mono text-xs font-medium text-primary">{field.property}</span>
-                <code class="font-mono text-sm wrap-break-word text-foreground">{field.template}</code>
+                <code class="min-w-0 font-mono text-sm wrap-anywhere text-foreground">{field.template}</code>
               </li>
             ))}
           </ul>
@@ -300,13 +269,12 @@ const codeChipClass =
     </SourcePanel>
   )}
 
-  <Fragment slot="sidebar">
-    <QueryPanel title="Find it" queries={queries} />
+  <QueryPanel slot="tool" title="Event query" queries={queries} />
 
+  <Fragment slot="sidebar">
     {eventLogsTarget && (
       <Panel headingId="collect-heading">
-        <Fragment slot="title">Collect the log</Fragment>
-        <Fragment slot="subtitle">The log file on disk</Fragment>
+        <Fragment slot="title">Log file</Fragment>
         <CopyRow label="Log path" text={logPath}>
           <PathText path={logPath} class="text-xs leading-5" />
         </CopyRow>
@@ -320,7 +288,6 @@ const codeChipClass =
     {insightEvents.length > 0 && (
       <Panel headingId="investigate-with-heading">
         <Fragment slot="title">Investigate with</Fragment>
-        <Fragment slot="subtitle">Events to correlate with {event.eventId}</Fragment>
         <ChipList links={insightEvents.map((related) => ({
           href: eventLogPath(related.slug),
           eventId: related.eventId,

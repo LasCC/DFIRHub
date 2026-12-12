@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyPath } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
-import { getCategoryStyle } from "../../lib/categoryStyles";
 import type { KapeTargetEntry } from "../../lib/kapeEntries";
 import { joinPathAndMask, pathParts } from "../../lib/kapeEntries";
 import { artifactPath } from "../../lib/routes";
@@ -13,12 +12,6 @@ import { Panel } from "../ui/Panel";
 interface PathBrowserProps {
   target: { name: string; slug: string; isCompound: boolean };
   groups: { name: string; slug: string; entries: KapeTargetEntry[] }[];
-}
-
-// ─── Category → accent classes (rounded pill badges) ───
-function getCategoryClasses(category: string): string {
-  const style = getCategoryStyle(category);
-  return `${style.bg} ${style.text} border-current/40`;
 }
 
 async function copyToClipboard(text: string, label: string) {
@@ -62,11 +55,11 @@ function parsePathSegments(pathStr: string, fileMask?: string): PathSegment[] {
 }
 
 const SEGMENT_CLASSES: Record<PathSegment["type"], string> = {
-  drive: "text-foreground/70",
+  drive: "text-foreground",
   separator: "text-foreground/40",
-  envvar: "rounded-sm bg-cyan-500/10 px-0.5 text-cyan-700 dark:text-cyan-400",
-  mask: "text-primary",
-  dir: "text-foreground/80",
+  envvar: "text-console-accent",
+  mask: "text-console-accent",
+  dir: "text-foreground/90",
 };
 
 function toggleMember(previous: Set<string>, value: string) {
@@ -132,10 +125,11 @@ const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
         {showName && (
           <div className="mb-1 font-medium text-sm leading-5">{entry.name}</div>
         )}
-        <code className="block break-all font-mono text-[13px] leading-6">
+        <code className="block font-mono text-[13px] leading-6 wrap-anywhere sm:text-sm">
           {segments.map((seg, index) => (
             <span className={SEGMENT_CLASSES[seg.type]} key={index}>
               {seg.text}
+              {seg.type === "separator" && <wbr />}
             </span>
           ))}
         </code>
@@ -253,34 +247,21 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
         ) : undefined
       }
       headingId="paths-heading"
-      subtitle={
+      title={
         <>
-          <span className="font-medium text-foreground">
-            {pathEntries.length}
-          </span>{" "}
-          path{pathEntries.length === 1 ? "" : "s"}
-          {target.isCompound && (
-            <>
-              {" "}
-              from{" "}
-              <span className="font-medium text-foreground">
-                {groups.length}
-              </span>{" "}
-              targets
-            </>
-          )}
+          Paths on disk
+          <span className="trace-count">{pathEntries.length}</span>
         </>
       }
-      title="Paths on disk"
       toolbar={
         showFilter ? (
           <>
             <input
               aria-label="Filter paths"
-              className="h-8 min-w-48 flex-1 rounded-lg border border-border bg-background px-3 text-foreground text-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              className="h-10 min-w-40 flex-1 rounded-lg border border-border bg-background px-3 text-foreground text-base placeholder:text-muted-foreground focus:border-primary focus:outline-none sm:text-sm"
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter paths"
-              type="text"
+              type="search"
               value={filter}
             />
             {uniqueCategories.length > 1 && (
@@ -288,11 +269,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                 {uniqueCategories.map((cat) => (
                   <button
                     aria-pressed={activeCategories.has(cat)}
-                    className={`inline-flex cursor-pointer items-center rounded-md border px-2 py-0.5 font-medium text-xs transition-opacity ${getCategoryClasses(cat)} ${
-                      activeCategories.size > 0 && !activeCategories.has(cat)
-                        ? "opacity-30"
-                        : ""
-                    }`}
+                    className="cursor-pointer rounded-md border border-border px-2 py-1 text-muted-foreground text-xs hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-console-accent"
                     key={cat}
                     onClick={() =>
                       setActiveCategories((previous) =>
@@ -317,7 +294,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     >
       {/* Paths List */}
       <div className="scrollbar-thin fade-y max-h-[480px] overflow-y-auto">
-        <div className="divide-y divide-overlay/[0.04]">
+        <div className="divide-y divide-border">
           {filteredGroups.map((group) => {
             const expanded = expandedTargets.has(group.slug);
             const entries =

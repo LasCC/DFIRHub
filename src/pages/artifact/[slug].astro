@@ -3,14 +3,13 @@ import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
-import { ARTIFACTS_PATH, artifactPath, categoryPath, EVENTLOG_INDEX_PATH, eventLogPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
-import { ArrowRight, Folder, Info, Tag, User, Users } from "lucide-react";
-import { CategoryChip } from "../../components/artifact/CategoryChip";
+import { ARTIFACTS_PATH, artifactPath, categoryPath, filteredListPath, EVENTLOG_INDEX_PATH, eventLogPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
+import { ArrowRight } from "lucide-react";
 import { CommandGenerator } from "../../components/artifact/CommandGenerator";
 import { CyberChefLinks } from "../../components/artifact/CyberChefLinks";
 import { PathBrowser } from "../../components/artifact/PathBrowser";
 import Panel from "../../components/ui/Panel.astro";
-import { findCollectionsContaining, findTargetByReference, getCollectionMembers, getResolvedEntries, targetSourcePath, resolveCompoundReferences } from '../../lib/kapefiles';
+import { findCollectionsContaining, findTargetByReference, getCollectionMembers, getResolvedEntries, targetSourcePath } from '../../lib/kapefiles';
 import { KAPEFILES_REPO_URL } from "../../lib/site";
 import { isPerUserEntry, toScriptEntry } from '../../lib/kapeEntries';
 import { builderHref } from '../../lib/builder/urlState';
@@ -70,12 +69,12 @@ for (const entry of docNotes) {
   }
 }
 
-const MAX_SUMMARY_FILES = 6;
-const MAX_SUMMARY_LOCATIONS = 3;
 const evidence = getArtifactEvidence(target);
-const summaryFiles = target.isCompound ? [] : evidence.keyFiles.slice(0, MAX_SUMMARY_FILES);
-const summaryLocations = target.isCompound ? [] : evidence.locations.slice(0, MAX_SUMMARY_LOCATIONS);
-const hiddenLocationCount = Math.max(0, evidence.locations.length - MAX_SUMMARY_LOCATIONS);
+const facts = target.isCompound ? [] : [
+  { label: "File", values: evidence.keyFiles },
+  { label: "Location", values: evidence.locations },
+].filter(({ values }) => values.length > 0);
+const categoryFilter = filteredListPath(ARTIFACTS_PATH, target.category.toLowerCase());
 const relatedArtifacts = findRelatedArtifacts(target);
 const insight = getArtifactInsight(target.slug);
 const parserModules = insight ? getParserModules(insight) : [];
@@ -89,19 +88,6 @@ const showDescription =
 
 const pathCount = resolvedEntries.length;
 const searchKind = target.isCompound ? "Collection" : "Artifact";
-const MAX_FILE_TYPES = 3;
-const LONG_DESCRIPTION_LENGTH = 160;
-const numberFormat = new Intl.NumberFormat("en-US");
-const hasLongDescription = target.description.length > LONG_DESCRIPTION_LENGTH;
-const allFileTypes = target.isCompound
-  ? []
-  : [
-      ...new Set(
-        resolvedEntries.flatMap((entry) => (entry.fileMask ? [entry.fileMask] : []))
-      ),
-    ];
-const visibleFileTypes =
-  allFileTypes.length <= MAX_FILE_TYPES ? allFileTypes : [];
 const hasPerUserData = resolvedEntries.some(isPerUserEntry);
 
 const MAX_INCLUDED_LINKS = 20;
@@ -160,145 +146,82 @@ const jsonLd = buildArticleJsonLd(page, {
     { name: "Artifacts", path: ARTIFACTS_PATH },
     { name: target.category, path: categoryPath(target.category) },
   ]}
-  slug={target.slug}
+  summary={insight?.proves ?? (showDescription ? target.description : undefined)}
   sidebarLabel="Collect and related information"
   stickySidebar
 >
   <Fragment slot="heading">
-    <h1
-      id="artifact-title"
-      class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl"
-    >
-      <span data-pagefind-ignore class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-        {target.isCompound ? "KAPE triage collection" : "Windows forensic artifact"}
-      </span>
-      {target.name}
-    </h1>
-    {showDescription && (
-      <p
-        class:list={[
-          "mt-4 whitespace-pre-line text-muted-foreground",
-          hasLongDescription ? "max-w-3xl text-base" : "max-w-2xl text-lg",
-        ]}
-      >
-        {target.description}
-      </p>
-    )}
-    {summaryLocations.length > 0 && (
-      <p class="mt-4 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-        {summaryFiles.length > 0 && (
-          <Fragment>
-            Look for{" "}
-            {summaryFiles.map((file, index) => (
-              <Fragment>
-                {index > 0 && ", "}
-                <code class="font-mono text-foreground">{file}</code>
-              </Fragment>
-            ))}{" "}
-            in{" "}
-          </Fragment>
-        )}
-        {summaryFiles.length === 0 && "Evidence lives in "}
-        {summaryLocations.map((location, index) => (
-          <Fragment>
-            {index > 0 && (index === summaryLocations.length - 1 && hiddenLocationCount === 0 ? " and " : ", ")}
-            <code class="font-mono break-words text-foreground">{location}</code>
-          </Fragment>
-        ))}
-        {hiddenLocationCount > 0 && ` and ${hiddenLocationCount} more ${hiddenLocationCount === 1 ? "folder" : "folders"}`}.
-      </p>
-    )}
+    {target.name.split(/(?<=[a-z])(?=[A-Z])/u).map((part, i) => <Fragment>{i > 0 && <wbr />}{part}</Fragment>)}
   </Fragment>
   <Fragment slot="metadata">
-    <li>
-      <CategoryChip
-        category={target.category}
-        isCompound={target.isCompound}
-      />
-    </li>
-    <li class="inline-flex items-center gap-1.5">
-      <Folder aria-hidden="true" className="h-4 w-4" />
-      <span>
-        {numberFormat.format(pathCount)} {pathCount === 1 ? "path" : "paths"}
-        {target.isCompound && ` from ${numberFormat.format(resolveCompoundReferences(target).length)} artifacts`}
-      </span>
-    </li>
-    {visibleFileTypes.length > 0 && (
-      <li class="flex flex-wrap items-center gap-1.5">
-        {visibleFileTypes.map((fileType) => (
-          <code class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-            {fileType}
-          </code>
-        ))}
-      </li>
+    {facts.map(({ label, values }) => (
+      <div>
+        <dt>{label}{values.length > 1 && "s"}</dt>
+        <dd>
+          {values.length === 1 ? <code>{values[0]}</code> : (
+            <details class="group">
+              <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <code>{values[0]}</code>
+                <span class="ml-2 whitespace-nowrap text-console-accent group-hover:underline" data-pagefind-ignore>
+                  <span class="group-open:hidden">+{values.length - 1} more</span>
+                  <span class="hidden group-open:inline">Show less</span>
+                </span>
+              </summary>
+              <ul class="mt-1 max-h-52 overflow-y-auto pr-2 scrollbar-thin">
+                {values.slice(1).map((value) => <li><code>{value}</code></li>)}
+              </ul>
+            </details>
+          )}
+        </dd>
+      </div>
+    ))}
+    {hasPerUserData && <div data-pagefind-ignore><dt>Scope</dt><dd>Per user</dd></div>}
+    {target.isCompound && (
+      <div data-pagefind-ignore>
+        <dt>Collection</dt>
+        <dd>{pathGroups.length} {pathGroups.length === 1 ? "artifact" : "artifacts"}</dd>
+      </div>
     )}
-    {hasPerUserData && (
-      <li
-        class="inline-flex items-center gap-1.5"
-        title="Paths contain %user%, so every user profile is collected"
-      >
-        <Users aria-hidden="true" className="h-4 w-4" />
-        Per-user data
-      </li>
-    )}
-    <li class="inline-flex items-center gap-1.5">
-      <Tag aria-hidden="true" className="h-4 w-4" />
-      Version {target.version}
-    </li>
-    <li class="inline-flex items-center gap-1.5">
-      <User aria-hidden="true" className="h-4 w-4" />
-      {target.author}
-    </li>
   </Fragment>
 
-  {insight && (
-    <Panel headingId="insight-heading">
-      <Fragment slot="title">What it shows</Fragment>
-      <Fragment slot="subtitle">Investigation value and how to parse it</Fragment>
-      <div class="space-y-4 p-5 text-sm leading-relaxed">
-        <p class="text-foreground">{insight.proves}</p>
-        {insight.tip && (
-          <div class="flex gap-3 rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-muted-foreground">
-            <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p>{insight.tip}</p>
-          </div>
-        )}
-      </div>
-      {parserModules.length > 0 && (
-        <ul class="divide-y divide-border border-t border-border">
-          {parserModules.map((module) => (
-            <li class="flex items-center justify-between gap-4 px-5 py-2.5">
-              <span class="min-w-0">
-                <span class="block font-mono text-sm text-foreground">{module.name}</span>
-                <span class="block text-xs text-muted-foreground">{module.description}</span>
-              </span>
-              <span class="shrink-0 text-xs text-muted-foreground">KAPE module</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {parserModules.length > 0 && (
-        <div class="panel-footer" data-pagefind-ignore>
-          <a href={builderUrl} class="focus-ring rounded-sm text-primary transition-colors hover:underline">
-            Collect and parse in the command builder
-          </a>
-        </div>
-      )}
+  <Fragment slot="evidence">
+    <div data-pagefind-ignore={target.isCompound ? "all" : undefined}>
+      <PathBrowser
+        client:idle
+        target={{ name: target.name, slug: target.slug, isCompound: target.isCompound }}
+        groups={pathGroups}
+      />
+    </div>
+    {insight?.tip && <p class="detail-note">{insight.tip}</p>}
+  </Fragment>
+
+  <CommandGenerator
+    slot="tool"
+    client:idle
+    referencedTargetCount={target.referencedTargets.length}
+    target={commandTarget}
+  />
+
+  {parserModules.length > 0 && (
+    <Panel headingId="parsers-heading">
+      <Fragment slot="title">Parsing tools</Fragment>
+      <a slot="actions" href={builderUrl} class="focus-ring text-sm text-console-accent hover:underline">
+        Open in command builder
+      </a>
+      <ul class="divide-y divide-border">
+        {parserModules.map((module) => (
+          <li class="px-4 py-3">
+            <h3 class="font-mono text-sm text-foreground">{module.name}</h3>
+            <p class="mt-1 text-sm text-muted-foreground">{module.description}</p>
+          </li>
+        ))}
+      </ul>
     </Panel>
   )}
 
-  <div data-pagefind-ignore={target.isCompound ? "all" : undefined}>
-    <PathBrowser
-      client:idle
-      target={{ name: target.name, slug: target.slug, isCompound: target.isCompound }}
-      groups={pathGroups}
-    />
-  </div>
-
   {target.isCompound && (
     <Panel headingId="includes-heading">
-      <Fragment slot="title">Includes {target.referencedTargets.length} targets</Fragment>
-      <Fragment slot="subtitle">Each one is collected with this target</Fragment>
+      <Fragment slot="title">Included artifacts <span class="trace-count">{target.referencedTargets.length}</span></Fragment>
       <ul class="divide-y divide-border">
         {includedArtifacts.map((included) => (
           <li>
@@ -346,16 +269,15 @@ const jsonLd = buildArticleJsonLd(page, {
 
   <ReferencesPanel references={docReferences.flatMap(parseReferenceLine)} />
 
-  {relatedArtifacts.length > 0 && (
+  {relatedArtifacts.length > 0 ? (
     <Panel headingId="related-heading">
       <Fragment slot="title">Related artifacts</Fragment>
-      <Fragment slot="subtitle">Often collected in the same investigation</Fragment>
       <a
-        href={categoryPath(target.category)}
+        href={categoryFilter}
         slot="actions"
-        class="panel-action focus-ring"
+        class="focus-ring text-sm text-console-accent hover:underline"
       >
-        All {target.category.toLowerCase()} artifacts
+        All {target.category} artifacts
       </a>
       <ul class="divide-y divide-border" data-pagefind-ignore>
         {relatedArtifacts.map((related) => (
@@ -376,17 +298,16 @@ const jsonLd = buildArticleJsonLd(page, {
         ))}
       </ul>
     </Panel>
+  ) : (
+    <a class="w-fit text-sm text-console-accent hover:underline" href={categoryFilter} data-pagefind-ignore>
+      All {target.category} artifacts
+    </a>
   )}
 
   <Fragment slot="sidebar">
-    <CommandGenerator client:idle referencedTargetCount={target.referencedTargets.length} target={commandTarget} />
-
     {includedInCollections.length > 0 && (
       <Panel headingId="collections-heading">
-        <Fragment slot="title">Part of these collections</Fragment>
-        <Fragment slot="subtitle">
-          {`${includedInCollections.length} ${includedInCollections.length === 1 ? "collection collects" : "collections collect"} this target`}
-        </Fragment>
+        <Fragment slot="title">In these collections</Fragment>
         <ChipList links={includedInCollections.map((collection) => ({
           href: artifactPath(collection.slug),
           label: collection.name,
@@ -433,6 +354,7 @@ const jsonLd = buildArticleJsonLd(page, {
   <Attribution
     slot="attribution"
     as="footer"
+    byline={`v${target.version} by ${target.author}`}
     sources={[{
       href: `${KAPEFILES_REPO_URL}/blob/master/${targetSourcePath(target)}`,
       label: `KapeFiles/${target.category}/${target.sourceFile}`,

@@ -1,6 +1,7 @@
 ---
 interface Props {
   sources: { href: string; label: string }[];
+  byline?: string;
   credits?: {
     author: string;
     version?: string;
@@ -10,7 +11,7 @@ interface Props {
   as?: "footer" | "p";
 }
 
-const { sources, credits, as: Tag = "p" } = Astro.props;
+const { sources, byline, credits, as: Tag = "p" } = Astro.props;
 const externalLinkClass =
   "focus-ring rounded-sm text-primary transition-colors hover:underline";
 ---
@@ -26,6 +27,7 @@ const externalLinkClass =
       </a>
     </>
   ))}
+  {byline && ` ${byline}`}
   {credits && (
     <>
       {credits.version !== undefined && ` v${credits.version}`}

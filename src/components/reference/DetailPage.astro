@@ -5,6 +5,9 @@ import type { SearchSummary } from "../search/searchResult";
 import Layout from "../../layouts/Layout.astro";
 import { HOME_PATH } from "../../lib/routes";
 import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../../lib/seo";
+import TraceSignal from "./TraceSignal.astro";
+import "../../styles/trace.css";
+import "./detail.css";
 
 interface Props {
   title: string;
@@ -22,7 +25,7 @@ interface Props {
   };
   current: string;
   breadcrumbs: { name: string; path: string }[];
-  slug: string;
+  summary?: string;
   sidebarLabel: string;
   stickySidebar?: boolean;
 }
@@ -34,7 +37,7 @@ const {
   current,
   page,
   breadcrumbs,
-  slug,
+  summary,
   sidebarLabel,
   stickySidebar,
   ...layout
@@ -50,7 +53,7 @@ const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: p
     ))}
   </Fragment>
 
-  <main id="main-content" class="relative flex-1" tabindex="-1" data-pagefind-body>
+  <main id="main-content" class="reference-detail relative flex-1" tabindex="-1" data-pagefind-body>
     <span hidden data-pagefind-meta={`title:${search.title}`}></span>
     <span hidden data-pagefind-meta={`kind:${search.kind}`}></span>
     <span hidden data-pagefind-meta={`category:${search.category}`}></span>
@@ -59,7 +62,7 @@ const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: p
     {search.kapeName !== undefined && <span hidden data-pagefind-meta={`kapeName:${search.kapeName}`}></span>}
 
     <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <nav class="mb-8 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb" data-pagefind-ignore>
+      <nav class="text-xs text-muted-foreground" aria-label="Breadcrumb" data-pagefind-ignore>
         <ol class="flex flex-wrap items-center gap-1" role="list">
           {links.map((link, index) => (
             <li class="flex items-center gap-1">
@@ -71,30 +74,34 @@ const data = [article, buildBreadcrumbJsonLd([...links, { name: current, path: p
           ))}
           <li class="flex items-center gap-1">
             <span aria-hidden="true">/</span>
-            <span class="px-1 text-foreground" aria-current="page">{slug}</span>
+            <span class="px-1 text-foreground" aria-current="page">{current}</span>
           </li>
         </ol>
       </nav>
 
-      <header class="mb-12 page-enter [animation-delay:50ms]">
-        <slot name="heading" />
-        <ul data-pagefind-ignore class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
-          <slot name="metadata" />
-        </ul>
+      <header class="detail-heading">
+        <TraceSignal identifier={page.path} />
+        <h1 id="artifact-title" class:list={[search.title.length > 50 && "long-title"]}>
+          <slot name="heading" />
+        </h1>
+        {summary && <p id={search.kapeName ? "insight-heading" : undefined} class="detail-summary">{summary}</p>}
+        <dl class="detail-facts"><slot name="metadata" /></dl>
       </header>
 
-      <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 page-enter [animation-delay:100ms]">
-        <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
+      <div class="detail-grid">
+        <div class="detail-article">
+          <div class="detail-evidence"><slot name="evidence" /></div>
           <slot />
         </div>
         <aside
           data-pagefind-ignore
           aria-label={sidebarLabel}
           class:list={[
-            "flex min-w-0 flex-col gap-8 lg:col-span-5",
-            stickySidebar && "lg:sticky lg:top-20 lg:-mx-2 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden lg:px-2",
+            "detail-sidebar",
+            stickySidebar && "lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto scrollbar-thin",
           ]}
         >
+          <div class="detail-tool"><slot name="tool" /></div>
           <slot name="sidebar" />
         </aside>
       </div>

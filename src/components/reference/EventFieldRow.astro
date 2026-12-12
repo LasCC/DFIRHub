@@ -11,21 +11,29 @@ interface Props {
 
 const { field, primary = false } = Astro.props;
 const MAX_INLINE_VALUES = 4;
+const MAX_INLINE_LENGTH = 72;
+const longSample = field.sample.length > MAX_INLINE_LENGTH;
 ---
 
 <li class:list={["flex flex-col gap-1 px-4", primary ? "py-3" : "py-2.5"]}>
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <span class="font-mono text-sm font-medium text-foreground">{field.name}</span>
-    {field.sample && (
-      <span class="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
-        Example
-        <code class="truncate rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground" title={field.sample}>
+    <span class="font-mono text-sm font-medium text-console-accent">{field.name}</span>
+    {field.sample && !longSample && (
+      <span class="inline-flex max-w-full items-baseline gap-1.5 text-xs text-muted-foreground" data-pagefind-ignore>
+        <span class="shrink-0">Example</span>
+        <code class="min-w-0 wrap-anywhere rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" title={field.sample}>
           {field.sample}
         </code>
       </span>
     )}
   </div>
-  {field.meaning && <p class="text-sm text-muted-foreground">{field.meaning}</p>}
+  {field.meaning && <p class="text-sm leading-relaxed text-muted-foreground">{field.meaning}</p>}
+  {longSample && (
+    <details class="mt-1 text-sm" data-pagefind-ignore>
+      <summary class="cursor-pointer text-xs text-primary hover:underline">Example value</summary>
+      <pre class="scrollbar-thin mt-2 max-h-56 overflow-y-auto rounded-lg bg-sunken p-3 font-mono text-xs leading-5 whitespace-pre-wrap wrap-anywhere"><code>{field.sample}</code></pre>
+    </details>
+  )}
   {primary && field.values.length > 0 && (
     <details class="group mt-1 text-sm" open={field.values.length <= MAX_INLINE_VALUES}>
       <summary class="cursor-pointer text-xs text-primary select-none hover:underline">

@@ -1,0 +1,339 @@
+.reference-detail {
+  overflow-wrap: anywhere;
+  --detail-space: clamp(2rem, 3.2vw, 2.75rem);
+}
+
+.detail-heading {
+  position: relative;
+  padding-block: 2rem 2.25rem;
+  margin-bottom: 2.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-heading h1 {
+  font-size: clamp(2.4rem, 4.5vw, 3.7rem);
+  font-weight: 570;
+  letter-spacing: -0.05em;
+  line-height: 1.07;
+  text-wrap: balance;
+}
+
+.detail-heading .long-title {
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+}
+
+.detail-heading .event-number {
+  color: var(--console-accent);
+  font: 700 0.88em var(--font-mono);
+  letter-spacing: -0.045em;
+  margin-right: 0.18em;
+}
+
+.detail-summary {
+  margin-top: 1rem;
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
+  font-size: clamp(1.05rem, 1.55vw, 1.175rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+.detail-facts {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.detail-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.detail-facts dd {
+  min-width: 0;
+  color: var(--foreground);
+}
+
+.detail-facts dt {
+  flex: none;
+}
+
+.detail-facts code {
+  font-family: var(--font-mono);
+  font-size: 0.81rem;
+}
+
+.detail-facts:not(:has(dt)) {
+  display: none;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--detail-space);
+}
+
+.detail-article,
+.detail-sidebar,
+.detail-evidence {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--detail-space);
+}
+
+.detail-evidence {
+  gap: 1.25rem;
+}
+
+.detail-evidence:empty {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .detail-heading > :is(h1, p, dl) {
+    max-width: 68%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(23.5rem, 1fr);
+    gap: clamp(2.5rem, 4.5vw, 4rem);
+  }
+  .detail-sidebar {
+    gap: 2rem;
+  }
+  .detail-sidebar > * {
+    flex: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .detail-article,
+  .detail-sidebar {
+    display: contents;
+  }
+  .detail-evidence {
+    order: -2;
+  }
+  .detail-tool {
+    order: -1;
+  }
+  .detail-heading {
+    padding-block: 1.5rem;
+    margin-bottom: 1.75rem;
+  }
+}
+
+.reference-detail :is(h1, h2, h3, #insight-heading) {
+  scroll-margin-top: 5rem;
+}
+
+/* Article headings sit on the page. Only the data beneath them needs a frame. */
+.reference-detail .panel {
+  background: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.reference-detail .panel-header {
+  padding: 0 0 0.9rem;
+}
+
+.reference-detail .panel-title {
+  font-size: 1.4rem;
+  letter-spacing: -0.03em;
+  font-weight: 560;
+  line-height: 1.25;
+}
+
+.detail-sidebar .panel-title {
+  font-size: 1.2rem;
+}
+.reference-detail .panel-subtitle {
+  font-size: 0.875rem;
+  margin-top: 0.35rem;
+}
+.reference-detail .panel-card {
+  background: var(--card);
+}
+.reference-detail .panel-footer {
+  background: var(--background);
+  padding-block: 0.85rem;
+  font-size: 0.825rem;
+  line-height: 1.55;
+}
+
+.reference-detail .panel-action {
+  min-height: 2.125rem;
+  height: auto;
+  background: var(--card);
+  font-size: 0.825rem;
+}
+
+.reference-detail .panel-action:hover {
+  color: var(--console-accent);
+  border-color: var(--primary);
+}
+
+.reference-detail .trace-count {
+  line-height: 1.55;
+  margin-left: 0.1rem;
+}
+
+.reference-detail .panel-card:has(> .reference-links:only-child) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.reference-detail details.panel {
+  border-block: 1px solid var(--border);
+}
+
+.reference-detail details.panel > summary {
+  padding-block: 1rem;
+  flex-wrap: nowrap;
+}
+
+.reference-detail details.panel .panel-title {
+  font-size: 1.05rem;
+}
+.reference-detail details.panel[open] {
+  padding-bottom: 1rem;
+}
+
+.detail-note {
+  padding-left: 1rem;
+  border-left: 2px solid var(--primary);
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.detail-note strong {
+  color: var(--foreground);
+  font-weight: 550;
+}
+
+/* The working area keeps its controls and code together in one surface. */
+.detail-tool .panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.detail-tool .panel-header {
+  padding: 1rem 1.2rem 0.75rem;
+  gap: 0.5rem;
+}
+
+.detail-tool .panel-title {
+  font-size: 1.22rem;
+}
+.detail-tool .panel-card {
+  border: 0;
+  border-radius: 0;
+}
+
+.detail-tool .panel-action {
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.detail-tool .panel-action:hover {
+  color: var(--primary-foreground);
+  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  border-color: transparent;
+}
+
+.detail-formats {
+  display: flex;
+  padding-inline: 1.2rem;
+  gap: clamp(0.85rem, 1.5vw, 1.25rem);
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-formats > :is(button, label) {
+  padding: 0.6rem 0 0.7rem;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.detail-formats > :is(button, label):hover {
+  color: var(--foreground);
+}
+
+.detail-formats :is([aria-selected="true"], label:has(:checked)) {
+  color: var(--console-accent);
+  box-shadow: inset 0 -2px var(--primary);
+}
+
+.detail-formats label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.reference-detail .shiki-wrapper pre {
+  background: var(--sunken) !important;
+  font-weight: 400;
+  font-size: 0.825rem;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+
+.detail-tool .shiki-wrapper pre {
+  padding: 1.2rem;
+}
+
+.detail-tool .shiki-wrapper pre code {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.detail-tool [aria-labelledby="format-kape"] pre {
+  text-wrap: balance;
+}
+
+.detail-tool .panel-footer {
+  background: var(--card);
+  padding-inline: 1.2rem;
+}
+
+@media (max-width: 420px) {
+  .detail-tool .panel-header,
+  .detail-formats {
+    padding-inline: 0.9rem;
+  }
+  .detail-formats {
+    gap: 0.75rem;
+  }
+  .detail-formats > :is(label, button) {
+    font-size: 0.8rem;
+  }
+  .detail-tool .panel-title {
+    font-size: 1.08rem;
+  }
+  .reference-detail .panel-action {
+    padding-inline: 0.65rem;
+  }
+  .detail-tool .shiki-wrapper pre,
+  .detail-tool .panel-footer {
+    padding-inline: 0.9rem;
+  }
+}

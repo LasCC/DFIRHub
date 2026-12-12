@@ -10,22 +10,70 @@ interface Props {
 }
 
 const { title, queries } = Astro.props;
+const labels: Record<string, string> = {
+  live: "Live",
+  powershell: "PowerShell",
+  collected: "Offline",
+  wevtutil: "wevtutil",
+  viewer: "Event Viewer",
+};
 ---
 
-<Panel headingId="query-heading">
+<Panel headingId="query-heading" class="query-panel">
   <Fragment slot="title">{title}</Fragment>
-  <Fragment slot="subtitle">Built-in Windows tools, no install needed</Fragment>
-  {queries.map((query, queryIndex) => (
-    <div class:list={[queryIndex > 0 && "border-t border-border"]}>
-      <div class="flex items-start justify-between gap-3 pt-2 pr-2 pb-2 pl-4">
-        <div class="min-w-0 pt-1">
-          <p class="text-xs font-medium text-foreground">{query.label}</p>
-          {query.note && <p class="mt-1 text-xs text-muted-foreground">{query.note}</p>}
+  <div class="detail-formats query-formats" role="radiogroup" aria-label="Query method">
+    {queries.map((query, index) => (
+      <>
+        <label>
+          <input type="radio" name="query-method" class="sr-only" checked={index === 0} value={query.id} />
+          {query.id === "live" && query.language === "batch" ? "reg query" : labels[query.id]}
+        </label>
+        <div class="query-result">
+          <CopyButton label="Command" text={query.code} variant="action">Copy</CopyButton>
+          <p class="px-4 pt-4 text-sm font-medium">{query.label}</p>
+          <CodeBlock code={query.code} language={query.language} />
+          {query.note && <p class="panel-footer">{query.note}</p>}
         </div>
-        <CopyButton label="Command" text={query.code} />
-      </div>
-      <CodeBlock code={query.code} language={query.language} />
-    </div>
-  ))}
+      </>
+    ))}
+  </div>
   <slot />
 </Panel>
+
+<style>
+  .query-panel { position: relative; }
+  .query-panel :global(.panel-header) { min-height: 3.875rem; padding-right: 5.5rem; }
+  .query-formats {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .query-formats label:first-child { margin-left: 1.2rem; }
+  .query-result {
+    order: 1;
+    width: 100%;
+    border-top: 1px solid var(--border);
+  }
+  .query-result > p:first-of-type {
+    padding-inline: 1.2rem;
+    background: var(--sunken);
+  }
+  .query-result :global(.shiki-wrapper pre) { padding-top: .65rem; }
+  .query-result :global(.copy-action) {
+    position: absolute;
+    top: 1rem;
+    right: 1.2rem;
+  }
+  label:not(:has(:checked)) + .query-result { display: none; }
+  @media (max-width: 420px) {
+    .query-result > p:first-of-type { padding-inline: .9rem; }
+    .query-formats label:first-child { margin-left: .9rem; }
+    .query-result :global(.copy-action) { right: .9rem; }
+  }
+  @media print {
+    label:not(:has(:checked)) + .query-result { display: block; }
+    .query-result :global(.copy-action) { display: none; }
+  }
+</style>

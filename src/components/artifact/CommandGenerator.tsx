@@ -1,4 +1,3 @@
-import { Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
@@ -23,7 +22,7 @@ interface CommandGeneratorProps {
 }
 
 const inputClassName =
-  "h-8 rounded-lg border border-border bg-background px-2.5 font-mono text-xs outline-none focus:border-primary/50";
+  "h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-base outline-none focus:border-primary sm:text-sm";
 
 const FormatHint = ({ format }: { format: CommandFormat }) => {
   switch (format) {
@@ -84,7 +83,7 @@ export const CommandGenerator = ({
   );
   const [useVss, setUseVss] = useState(false);
   const [useVhdx, setUseVhdx] = useState(false);
-  const [copiedId, triggerCopied] = useCopyFeedbackKeyed<string>();
+  const [copiedCommand, triggerCopied] = useCopyFeedbackKeyed<string>();
 
   const currentCommand = useMemo(() => {
     if (format === "kape") {
@@ -99,11 +98,11 @@ export const CommandGenerator = ({
     return SCRIPT_GENERATORS[format](target, { destination, source });
   }, [format, target, destination, source, useVss, useVhdx]);
 
-  const handleCopy = async (command: string, id: string) => {
+  const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(command);
-      trackCopyCommand(id, target.name);
-      triggerCopied(id);
+      await navigator.clipboard.writeText(currentCommand);
+      trackCopyCommand(format, target.name);
+      triggerCopied(currentCommand);
       announce("Command copied to clipboard");
     } catch {
       announce("Could not copy the command");
@@ -111,7 +110,7 @@ export const CommandGenerator = ({
   };
 
   const activeTab = OUTPUT_DETAILS[format];
-  const isCopied = copiedId === format;
+  const isCopied = copiedCommand === currentCommand;
 
   return (
     <Panel
@@ -119,39 +118,48 @@ export const CommandGenerator = ({
         <button
           aria-label={isCopied ? "Copied to clipboard" : "Copy command"}
           className="panel-action focus-ring"
-          onClick={() => handleCopy(currentCommand, format)}
+          onClick={handleCopy}
           type="button"
         >
-          {isCopied ? (
-            <Check aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-          ) : (
-            <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-          )}
           {isCopied ? "Copied" : "Copy"}
         </button>
       }
       footer={<FormatHint format={format} />}
       headingId="commands-heading"
-      subtitle={`${activeTab.description} for ${target.name}`}
-      title="Collect it"
+      title="Collection command"
     >
       <div
         aria-label="Command format selection"
-        className="fade-x flex overflow-x-auto border-border border-b px-2"
+        className="detail-formats"
         role="tablist"
       >
-        {COMMAND_FORMATS.map((id) => (
+        {COMMAND_FORMATS.map((id, index) => (
           <button
-            aria-controls={`${id}-panel`}
+            aria-controls="command-output"
             aria-selected={format === id}
-            className={`focus-ring whitespace-nowrap px-3 py-2.5 text-sm transition-colors ${
-              format === id
-                ? "border-primary border-b-2 font-medium text-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+            id={`format-${id}`}
             key={id}
             onClick={() => setFormat(id)}
+            onKeyDown={(event) => {
+              const count = COMMAND_FORMATS.length;
+              const next = {
+                ArrowLeft: (index + count - 1) % count,
+                ArrowRight: (index + 1) % count,
+                Home: 0,
+                End: count - 1,
+              }[event.key];
+              if (next !== undefined) {
+                event.preventDefault();
+                setFormat(COMMAND_FORMATS[next]);
+                document
+                  .querySelector<HTMLButtonElement>(
+                    `#format-${COMMAND_FORMATS[next]}`
+                  )
+                  ?.focus();
+              }
+            }}
             role="tab"
+            tabIndex={format === id ? 0 : -1}
             type="button"
           >
             {OUTPUT_DETAILS[id].label}
@@ -159,13 +167,13 @@ export const CommandGenerator = ({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-b px-4 py-3 text-xs">
-        <div className="flex items-center gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 border-border border-b p-4 text-sm sm:p-5">
+        <div className="grid gap-1.5">
           <label className="text-muted-foreground" htmlFor="source-input">
             Source
           </label>
           <input
-            className={`${inputClassName} w-16`}
+            className={inputClassName}
             id="source-input"
             onChange={(e) => setSource(e.target.value)}
             placeholder={ARTIFACT_COMMAND_DEFAULTS.source}
@@ -174,12 +182,12 @@ export const CommandGenerator = ({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid gap-1.5">
           <label className="text-muted-foreground" htmlFor="dest-input">
             Destination
           </label>
           <input
-            className={`${inputClassName} w-40`}
+            className={inputClassName}
             id="dest-input"
             onChange={(e) => setDestination(e.target.value)}
             placeholder={ARTIFACT_COMMAND_DEFAULTS.destination}
@@ -189,7 +197,7 @@ export const CommandGenerator = ({
         </div>
 
         {format === "kape" && (
-          <>
+          <div className="col-span-2 flex gap-5 text-xs">
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
                 checked={useVss}
@@ -208,29 +216,25 @@ export const CommandGenerator = ({
               />
               <span className="font-mono text-muted-foreground">--vhdx</span>
             </label>
-          </>
+          </div>
         )}
       </div>
 
-      <div className="[&_pre]:max-h-72!" id={`${format}-panel`} role="tabpanel">
+      <div
+        className="[&_pre]:max-h-72!"
+        id="command-output"
+        aria-labelledby={`format-${format}`}
+        role="tabpanel"
+      >
         <CodeBlock code={currentCommand} language={activeTab.language} />
       </div>
 
       {referencedTargetCount > 0 && (
-        <div className="border-border border-t p-3">
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-            <span className="font-medium text-amber-700 dark:text-amber-400">
-              Note:
-            </span>{" "}
-            <span className="text-muted-foreground">
-              This is a compound target that references {referencedTargetCount}{" "}
-              other target
-              {referencedTargetCount === 1 ? "" : "s"}. The KAPE command
-              resolves them natively; the PowerShell/Batch/WSL scripts flatten
-              every referenced path into explicit copy commands.
-            </span>
-          </div>
-        </div>
+        <p className="border-border border-t px-5 py-3 text-muted-foreground text-sm">
+          KAPE resolves {referencedTargetCount} linked{" "}
+          {referencedTargetCount === 1 ? "target" : "targets"}. The other
+          formats list each file path in the script.
+        </p>
       )}
     </Panel>
   );

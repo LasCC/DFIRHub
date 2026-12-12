@@ -6,7 +6,6 @@ import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import { filteredListPath, artifactPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
-import { Database, KeyRound, Tag } from "lucide-react";
 import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyRow from "../../components/copy/CopyRow.astro";
 import PathText from "../../components/copy/PathText.astro";
@@ -48,7 +47,6 @@ const MAX_RELATED_ARTIFACTS = 12;
 
 const { summary } = artifact;
 const keyCount = artifact.entries.length;
-const keyLabel = `${keyCount} ${keyCount === 1 ? "key" : "keys"}`;
 
 const categoryHref = filteredListPath(REGISTRY_INDEX_PATH, createSlug(artifact.category));
 
@@ -110,8 +108,6 @@ const jsonLd = buildArticleJsonLd(page, {
     artifact.category,
   ],
 });
-
-
 ---
 
 <DetailPage
@@ -126,57 +122,25 @@ const jsonLd = buildArticleJsonLd(page, {
     { name: "Registry", path: REGISTRY_INDEX_PATH },
     { name: artifact.category, path: categoryHref },
   ]}
-  slug={artifact.slug}
+  summary={lede}
   sidebarLabel="Queries and related artifacts"
 >
-  <Fragment slot="heading">
-    <h1 class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
-      <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-        Windows registry artifact
-      </span>
-      {artifact.name}
-    </h1>
-    {lede && <p class="mt-4 max-w-2xl text-lg text-muted-foreground">{lede}</p>}
-  </Fragment>
+  <Fragment slot="heading">{artifact.name}</Fragment>
   <Fragment slot="metadata">
-    <li class="inline-flex items-center gap-1.5">
-      <Tag aria-hidden="true" className="h-4 w-4" />
-      {artifact.category}
-    </li>
-    <li class="inline-flex items-center gap-1.5">
-      <KeyRound aria-hidden="true" className="h-4 w-4" />
-      {keyLabel}
-    </li>
-    <li class="inline-flex flex-wrap items-center gap-1.5">
-      <Database aria-hidden="true" className="h-4 w-4" />
-      {hiveFiles.map((hiveInfo) => (
-        <code
-          class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
-          title={hiveInfo.file}
-        >
-          {hiveInfo.fileName}
-        </code>
-      ))}
-    </li>
+    <div data-pagefind-ignore>
+      <dt>{hiveFiles.length > 1 ? "Hives" : "Hive"}</dt>
+      <dd>
+        {hiveFiles.map((hive, i) => <Fragment>{i > 0 && ", "}<code title={hive.file}>{hive.fileName}</code></Fragment>)}
+      </dd>
+    </div>
   </Fragment>
 
-  {insight && (
-    <InsightPanel
-      attackerUse={insight.attackerUse}
-      check={insight.check}
-      headingId="insight-heading"
-      notes={insight.caveats ? [{ label: "Limits", text: insight.caveats }] : []}
-      title="What it tells you"
-    />
-  )}
-
-  <Panel headingId="keys-heading">
-    <Fragment slot="title">Keys and values</Fragment>
-    <Fragment slot="subtitle">Where the evidence is in the registry</Fragment>
+  <Panel slot="evidence" headingId="keys-heading">
+    <Fragment slot="title">Keys and values <span class="trace-count">{keyCount}</span></Fragment>
     <Fragment slot="actions">
       <CopyButton label="All key paths" text={allKeyPaths} variant="action">Copy all</CopyButton>
     </Fragment>
-    <ul class="divide-y divide-border">
+    <ul class="scrollbar-thin max-h-[480px] divide-y divide-border overflow-y-auto">
       {keyRows.map(({ entry, hiveFile, path }) => (
         <li>
           <CopyRow label="Key path" text={path}>
@@ -203,6 +167,15 @@ const jsonLd = buildArticleJsonLd(page, {
       </Fragment>
     )}
   </Panel>
+
+  {insight && (
+    <InsightPanel
+      attackerUse={insight.attackerUse}
+      check={insight.check}
+      headingId="insight-heading"
+      notes={insight.caveats ? [{ label: "Limits", text: insight.caveats }] : []}
+    />
+  )}
 
   <ReferencesPanel references={artifact.references} />
 
@@ -232,36 +205,33 @@ const jsonLd = buildArticleJsonLd(page, {
     </ul>
   </SourcePanel>
 
-  <Fragment slot="sidebar">
-    <QueryPanel title="Look at it" queries={queries}>
-      {regeditPaths.length > 0 && (
-        <div class="border-t border-border">
-          <div class="px-4 pt-3 pb-1">
-            <p class="text-xs font-medium text-foreground">Regedit</p>
-            <p class="mt-1 text-xs text-muted-foreground">Paste the path in the address bar.</p>
-          </div>
-          <ul>
-            {regeditPaths.map((path) => (
-              <li>
-                <CopyRow label="Regedit path" text={path}>
-                  <PathText path={path} class="text-xs leading-5" />
-                </CopyRow>
-              </li>
-            ))}
-          </ul>
-          <p class="px-4 pb-3 text-xs text-muted-foreground">
-            To see when a key last changed, select it and use File &gt; Export with Save as type
-            Text Files. The text file shows the Last Write Time of each key.
-          </p>
+  <QueryPanel slot="tool" title="Registry query" queries={queries}>
+    {regeditPaths.length > 0 && (
+      <details class="border-t border-border">
+        <summary class="cursor-pointer px-4 py-3 text-sm text-console-accent">Open in Regedit</summary>
+        <div class="px-4 pb-1">
+          <p class="mt-1 text-xs text-muted-foreground">Paste the path in the address bar.</p>
         </div>
-      )}
-    </QueryPanel>
+        <ul>
+          {regeditPaths.map((path) => (
+            <li>
+              <CopyRow label="Regedit path" text={path}>
+                <PathText path={path} class="text-xs leading-5" />
+              </CopyRow>
+            </li>
+          ))}
+        </ul>
+        <p class="px-4 pb-3 text-xs text-muted-foreground">
+          To see when a key last changed, select it and use File &gt; Export with Save as type
+          Text Files. The text file shows the Last Write Time of each key.
+        </p>
+      </details>
+    )}
+  </QueryPanel>
 
+  <Fragment slot="sidebar">
     <Panel headingId="collect-heading">
-      <Fragment slot="title">Collect the hives</Fragment>
-      <Fragment slot="subtitle">
-        {hiveFiles.length === 1 ? "The hive file on disk" : "The hive files on disk"}
-      </Fragment>
+      <Fragment slot="title">{hiveFiles.length === 1 ? "Hive file" : "Hive files"}</Fragment>
       <ul class="divide-y divide-border">
         {hiveFiles.map((hiveInfo) => (
           <li>
@@ -287,7 +257,6 @@ const jsonLd = buildArticleJsonLd(page, {
     {insightArtifacts.length > 0 && (
       <Panel headingId="investigate-with-heading">
         <Fragment slot="title">Investigate with</Fragment>
-        <Fragment slot="subtitle">Artifacts to correlate with {artifact.name}</Fragment>
         <ChipList links={insightArtifacts.map((related) => ({
           href: registryPath(related.slug),
           label: related.name,
