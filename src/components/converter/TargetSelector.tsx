@@ -6,7 +6,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { trackConverterBackendRequest } from "@/lib/analytics";
+import {
+  trackConverterBackendChanged,
+  trackConverterBackendRequest,
+} from "@/lib/analytics";
 import {
   backends as allBackends,
   getBackendsByCategory,
@@ -196,12 +199,17 @@ export const TargetSelector = ({
 
   const handleClick = (backendId: string) => {
     if (multiSelect) {
-      const newSelection = selectedMulti.includes(backendId)
+      const removing = selectedMulti.includes(backendId);
+      const newSelection = removing
         ? selectedMulti.filter((id) => id !== backendId)
         : [...selectedMulti, backendId];
       onMultiSelect(newSelection);
+      trackConverterBackendChanged(backendId, removing ? "remove" : "add");
     } else {
       onSelect(backendId);
+      if (backendId !== selected) {
+        trackConverterBackendChanged(backendId, "select");
+      }
       // One target: the choice is made, so close like a select does.
       setOpen(false);
     }

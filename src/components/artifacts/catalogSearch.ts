@@ -1,4 +1,7 @@
-import { trackCategoryFilterUsed } from "../../lib/analytics";
+import {
+  createSearchTracker,
+  trackCategoryFilterUsed,
+} from "../../lib/analytics";
 import {
   ARTIFACTS_PATH,
   CATEGORY_QUERY_PARAM,
@@ -78,6 +81,7 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
     find(results, "[data-result-label]").textContent = query
       ? `Results for "${query}"${suffix}`
       : (categoryLabel ?? scenario?.label ?? "Results");
+    return matches.length;
   };
 }
 
@@ -122,6 +126,7 @@ function listFilter(root: HTMLElement) {
     status.textContent = query ? `${visible} of ${total}` : initialStatus;
     results.hidden = visible === 0;
     label.textContent = query ? `Results for "${query}"` : initialLabel;
+    return visible;
   };
 }
 
@@ -136,6 +141,8 @@ function bindSearch(root: HTMLElement) {
     : null;
   const toolbar = root.querySelector<HTMLElement>("[data-catalog-toolbar]");
   const apply = select ? catalogFilter(root, select) : listFilter(root);
+  const tracking = createSearchTracker("catalog");
+  let appliedQuery = "";
   let timer: number | undefined;
 
   // Keyboard shortcuts can move focus to search without a click outside the menu.
@@ -163,9 +170,11 @@ function bindSearch(root: HTMLElement) {
 
   function refresh() {
     window.clearTimeout(timer);
+    tracking.cancel();
     const params = new URLSearchParams(window.location.search);
     const query = params.get(SEARCH_QUERY_PARAM) ?? "";
     input.value = query;
+    appliedQuery = query.trim();
     syncClear();
     apply(query, params);
   }
@@ -194,7 +203,11 @@ function bindSearch(root: HTMLElement) {
     if (toolbar && toolbar.offsetTop > 0) {
       root.scrollIntoView({ behavior: "instant" });
     }
-    apply(query, url.searchParams);
+    const count = apply(query, url.searchParams);
+    if (query !== appliedQuery) {
+      tracking.schedule(query, count);
+      appliedQuery = query;
+    }
   }
 
   function reset() {
@@ -206,15 +219,28 @@ function bindSearch(root: HTMLElement) {
   select?.addEventListener(
     "change",
     () => {
-      trackCategoryFilterUsed(select.value || "all");
+      trackCategoryFilterUsed(select.value || "all", "catalog");
       submit(true);
     },
     { signal }
   );
 
+  root.addEventListener(
+    "click",
+    ({ target }) => {
+      const link =
+        target instanceof Element &&
+        target.closest<HTMLAnchorElement>("a[data-artifact-link]");
+      if (link && appliedQuery) {
+        tracking.select(link.pathname);
+      }
+    },
+    { signal }
+  );
   input.addEventListener(
     "input",
     () => {
+      tracking.cancel();
       syncClear();
       window.clearTimeout(timer);
       timer = window.setTimeout(submit, basePath ? 150 : 100);
@@ -230,6 +256,7 @@ function bindSearch(root: HTMLElement) {
       }
       if (event.key === "Enter") {
         submit();
+        tracking.flush();
         if (!basePath) {
           const first = root.querySelector<HTMLAnchorElement>(
             "li[data-search]:not([hidden]) a"
@@ -256,6 +283,7 @@ function bindSearch(root: HTMLElement) {
     "astro:before-swap",
     () => {
       window.clearTimeout(timer);
+      tracking.cancel();
       controller.abort();
     },
     { once: true }

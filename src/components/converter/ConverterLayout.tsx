@@ -13,7 +13,6 @@ import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
-  trackConverterBackendChanged,
   trackConverterInputRejected,
   trackConverterShareLink,
   trackSigmaRuleImported,
@@ -258,7 +257,6 @@ export const ConverterLayout = () => {
             onMultiSelect={(ids) => updateSettings({ selectedMulti: ids })}
             onSelect={(backend) => {
               updateSettings({ selectedBackend: backend });
-              trackConverterBackendChanged(backend);
             }}
             selected={selectedBackend}
             selectedMulti={selectedMulti}
@@ -375,7 +373,10 @@ export const ConverterLayout = () => {
               rule={parsed}
             />
           </section>
-          <div className="converter-output scroll-mt-20" ref={outputRef}>
+          <div
+            className="converter-output ph-no-capture scroll-mt-20"
+            ref={outputRef}
+          >
             {renderOutput()}
           </div>
         </div>

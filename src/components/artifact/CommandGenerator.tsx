@@ -235,7 +235,7 @@ export const CommandGenerator = ({
       </div>
 
       <div
-        className="[&_pre]:max-h-72!"
+        className="ph-no-capture [&_pre]:max-h-72!"
         id="command-output"
         aria-labelledby={`format-${format}`}
         role="tabpanel"

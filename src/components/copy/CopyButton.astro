@@ -5,12 +5,15 @@ interface Props {
   text: string;
   // What is copied, for the screen reader message: "Command", "Path".
   label: string;
+  kind?: "all" | "xml";
+  format?: string;
   // "icon": a small icon button. "action": the panel header button ("Copy all").
   variant?: "icon" | "action";
   class?: string;
 }
 
-const { text, label, variant = "icon", class: className } = Astro.props;
+const { text, label, kind, format, variant = "icon", class: className } = Astro.props;
+const tracking = { "data-copy-kind": kind, "data-copy-format": format };
 ---
 
 {
@@ -20,6 +23,7 @@ const { text, label, variant = "icon", class: className } = Astro.props;
       class:list={["panel-action focus-ring copy-action", className]}
       data-copy={text}
       data-copy-label={label}
+      {...tracking}
       aria-label={`Copy ${label.toLowerCase()} to clipboard`}
     >
       <span class="copy-action-idle"><slot>Copy</slot></span>
@@ -34,6 +38,7 @@ const { text, label, variant = "icon", class: className } = Astro.props;
       ]}
       data-copy={text}
       data-copy-label={label}
+      {...tracking}
       aria-label={`Copy ${label.toLowerCase()}`}
       title={`Copy ${label.toLowerCase()}`}
     >

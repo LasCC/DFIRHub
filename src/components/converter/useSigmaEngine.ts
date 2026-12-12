@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { trackConverterEngineFailed } from "@/lib/analytics";
 import { SigmaConverter } from "@/lib/sigma/sigma-converter";
 import type { PipelineInfo } from "@/lib/sigma/types";
 
@@ -47,6 +48,7 @@ export function useSigmaEngine() {
         }
       } catch (error) {
         if (active) {
+          trackConverterEngineFailed();
           setEngine((state) => ({
             ...state,
             error:

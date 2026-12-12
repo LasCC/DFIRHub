@@ -4,7 +4,7 @@ import { SIGMA_RULES_DATA_PATH, SIGMA_RULES_INDEX_PATH } from "./paths";
 import type { SigmaRuleEntry } from "./types";
 
 const NEWEST_RULE_COUNT = 8;
-const RESULT_LIMIT = 50;
+export const RESULT_LIMIT = 50;
 
 export interface SigmaIndex {
   ruleCount: number;

@@ -199,7 +199,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
   const handleCopyPath = async (fullPath: string) => {
     if (await copyToClipboard(fullPath, "Path")) {
       triggerCopied(fullPath);
-      trackCopyPath(fullPath, target.name);
+      trackCopyPath(target.name, "single");
     }
   };
 
@@ -209,6 +209,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
       .join("\n");
     if (await copyToClipboard(allPaths, "All paths")) {
       triggerCopied("all");
+      trackCopyPath(target.name, "all");
     }
   };
 

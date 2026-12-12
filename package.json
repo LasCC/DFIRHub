@@ -40,6 +40,7 @@
     "minisearch": "^7.2.0",
     "monaco-editor": "^0.57.0",
     "pagefind": "^1.5.2",
+    "posthog-js": "1.458.9",
     "promise-worker": "^2.0.1",
     "pyodide": "314.0.7",
     "react": "^19.3.1",

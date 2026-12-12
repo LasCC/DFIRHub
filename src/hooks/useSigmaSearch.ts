@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { createSearchTracker, trackSearchUnavailable } from "../lib/analytics";
 import type { SigmaIndex } from "../lib/sigma/sigma-search";
-import { loadSigmaIndex } from "../lib/sigma/sigma-search";
+import { loadSigmaIndex, RESULT_LIMIT } from "../lib/sigma/sigma-search";
 
 export function useSigmaSearch(enabled: boolean) {
+  const tracking = useMemo(() => createSearchTracker("sigmahq"), []);
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
   const [loaded, setLoaded] = useState<SigmaIndex | "failed" | null>(null);
@@ -18,6 +20,9 @@ export function useSigmaSearch(enabled: boolean) {
     async function load() {
       const result = await loadSigmaIndex().catch(() => "failed" as const);
       if (!cancelled) {
+        if (result === "failed") {
+          trackSearchUnavailable("sigmahq");
+        }
         setLoaded(result);
       }
     }
@@ -41,7 +46,19 @@ export function useSigmaSearch(enabled: boolean) {
     [index, searchTerm, pending]
   );
 
+  useEffect(() => {
+    if (enabled && index && searchTerm && !pending) {
+      tracking.schedule(
+        searchTerm,
+        results.length,
+        results.length === RESULT_LIMIT
+      );
+    }
+    return tracking.cancel;
+  }, [enabled, index, searchTerm, pending, results, tracking]);
+
   return {
+    flushSearch: tracking.flush,
     query,
     setQuery,
     results,

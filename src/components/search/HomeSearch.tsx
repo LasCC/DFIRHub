@@ -1,7 +1,8 @@
+import { navigate } from "astro:transitions/client";
 import { Search as SearchIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { trackSearchQuery, trackSearchResultSelected } from "@/lib/analytics";
+import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
 import type { HomeSearchItem } from "@/lib/homeSearch";
 import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -16,9 +17,15 @@ let indexPromise: Promise<HomeSearchItem[]> | null = null;
 // first focus, so the page HTML stays small.
 function loadIndex(): Promise<HomeSearchItem[]> {
   indexPromise ??= fetch(INDEX_URL)
-    .then((response) => (response.ok ? response.json() : []))
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Search index unavailable");
+      }
+      return response.json();
+    })
     .catch(() => {
       indexPromise = null;
+      trackSearchUnavailable("home");
       return [];
     });
   return indexPromise;
@@ -56,11 +63,11 @@ function search(index: HomeSearchItem[], needle: string): HomeSearchItem[] {
       (left, right) =>
         left.score - right.score || left.item.n.localeCompare(right.item.n)
     )
-    .slice(0, MAX_SUGGESTIONS)
     .map(({ item }) => item);
 }
 
 export const HomeSearch = () => {
+  const tracking = useMemo(() => createSearchTracker("home"), []);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<{
     needle: string;
@@ -82,14 +89,19 @@ export const HomeSearch = () => {
     const timer = setTimeout(async () => {
       const index = await loadIndex();
       if (!cancelled) {
-        setMatches({ needle, results: search(index, needle) });
+        const found = search(index, needle);
+        setMatches({ needle, results: found.slice(0, MAX_SUGGESTIONS) });
+        if (index.length) {
+          tracking.schedule(needle, found.length);
+        }
       }
     }, DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      tracking.cancel();
     };
-  }, [needle]);
+  }, [needle, tracking]);
 
   const handleChange = (value: string) => {
     setQuery(value);
@@ -98,8 +110,8 @@ export const HomeSearch = () => {
   };
 
   const openResult = (item: HomeSearchItem) => {
-    trackSearchResultSelected(query, item.h);
-    window.location.href = item.h;
+    tracking.select(item.h);
+    navigate(item.h);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -119,18 +131,13 @@ export const HomeSearch = () => {
   };
 
   const handleSubmit = () => {
-    trackSearchQuery(query.trim(), results.length);
+    tracking.flush();
     setOpen(false);
   };
 
   return (
-    <div className="relative">
-      <form
-        action={ARTIFACTS_PATH}
-        method="get"
-        onSubmit={handleSubmit}
-        role="search"
-      >
+    <search className="relative">
+      <form action={ARTIFACTS_PATH} method="get" onSubmit={handleSubmit}>
         <label htmlFor="home-search" className="sr-only">
           Search artifacts, registry keys and event IDs
         </label>
@@ -152,7 +159,9 @@ export const HomeSearch = () => {
                 ? `home-search-option-${activeIndex}`
                 : undefined
             }
-            aria-controls="home-search-results"
+            aria-controls={
+              showList && results.length ? "home-search-options" : undefined
+            }
             aria-expanded={showList}
             aria-autocomplete="list"
             role="combobox"
@@ -182,45 +191,49 @@ export const HomeSearch = () => {
                 a key like UserAssist, or an event ID like 4624.
               </p>
             ) : (
-              <ul
+              <div
                 aria-label="Search results"
                 className="max-h-96 overflow-y-auto py-1.5"
+                id="home-search-options"
+                // A native select cannot contain navigable suggestions with file paths.
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                 role="listbox"
               >
                 {results.map((item, index) => (
-                  <li key={item.h}>
-                    <a
-                      aria-selected={index === activeIndex}
-                      className={cn(
-                        "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 px-4 py-2.5 transition-colors",
-                        index === activeIndex && "bg-overlay/[0.06]"
-                      )}
-                      href={item.h}
-                      id={`home-search-option-${index}`}
-                      onClick={() => trackSearchResultSelected(query, item.h)}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      role="option"
-                    >
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {item.n}
+                  <a
+                    aria-selected={index === activeIndex}
+                    key={item.h}
+                    className={cn(
+                      "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 px-4 py-2.5 transition-colors",
+                      index === activeIndex && "bg-overlay/[0.06]"
+                    )}
+                    href={item.h}
+                    id={`home-search-option-${index}`}
+                    onClick={() => tracking.select(item.h)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    // Keep the link usable with the browser's open-in-new-tab action.
+                    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+                    role="option"
+                  >
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {item.n}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {item.k}
+                    </span>
+                    {item.w && (
+                      <span className="col-span-2 mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                        {item.w}
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {item.k}
-                      </span>
-                      {item.w && (
-                        <span className="col-span-2 mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                          {item.w}
-                        </span>
-                      )}
-                    </a>
-                  </li>
+                    )}
+                  </a>
                 ))}
-              </ul>
+              </div>
             )}
           </div>
         )}
       </form>
-    </div>
+    </search>
   );
 };

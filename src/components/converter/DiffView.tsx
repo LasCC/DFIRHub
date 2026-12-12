@@ -24,6 +24,7 @@ export const DiffView = ({ results, isLoading }: DiffViewProps) => {
         <div className="flex-1" key={backendId}>
           <OutputPanel
             backendId={backendId}
+            multiMode
             result={result}
             isLoading={isLoading}
           />

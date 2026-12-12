@@ -87,26 +87,37 @@ export function useConversion(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hasAutoConverted = useRef(false);
-  const convert = useCallback(async () => {
-    if (!request || !converter?.isReady()) {
-      return false;
-    }
-    if (timer.current !== null) {
-      clearTimeout(timer.current);
-    }
-    hasAutoConverted.current = true;
-    pending.current?.owner.abort();
-    const owner = new AbortController();
-    pending.current = { request, owner };
-    setConversion({ request });
-    trackConverterConvert(selectedBackend, multiMode);
-    const results = await converter.convertTargets(request, owner.signal);
-    if (owner.signal.aborted) {
-      return false;
-    }
-    setConversion({ request, results });
-    return true;
-  }, [converter, request, selectedBackend, multiMode]);
+  const convert = useCallback(
+    async (trigger: "initial" | "automatic" | "manual" = "manual") => {
+      if (!request || !converter?.isReady()) {
+        return false;
+      }
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+      }
+      hasAutoConverted.current = true;
+      pending.current?.owner.abort();
+      const owner = new AbortController();
+      pending.current = { request, owner };
+      setConversion({ request });
+      const results = await converter.convertTargets(request, owner.signal);
+      if (owner.signal.aborted) {
+        return false;
+      }
+      setConversion({ request, results });
+      const successes = [...results.values()].filter(
+        (result) => result.success && result.query
+      );
+      trackConverterConvert(
+        request.targets,
+        multiMode,
+        trigger,
+        successes.length
+      );
+      return true;
+    },
+    [converter, request, multiMode]
+  );
 
   useLayoutEffect(
     () => () => {
@@ -126,7 +137,7 @@ export function useConversion(
     // Auto-convert with debounce (when toggle is on)
     const timeout = setTimeout(
       () => {
-        convert();
+        convert(hasAutoConverted.current ? "automatic" : "initial");
       },
       hasAutoConverted.current ? 500 : 0
     );

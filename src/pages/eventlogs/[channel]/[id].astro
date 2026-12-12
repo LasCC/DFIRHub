@@ -231,7 +231,7 @@ const faqJsonLd =
         {hasSeveralProviders ? `${map.provider} event XML` : "Event XML from the map file"}
       </Fragment>
       <Fragment slot="actions">
-        <CopyButton label="Event XML" text={map.sampleXml} variant="action">Copy XML</CopyButton>
+        <CopyButton label="Event XML" kind="xml" text={map.sampleXml} variant="action">Copy XML</CopyButton>
       </Fragment>
       <div data-pagefind-ignore>
         <CodeBlock code={map.sampleXml} language="xml" />
@@ -276,7 +276,7 @@ const faqJsonLd =
     {eventLogsTarget && (
       <Panel headingId="collect-heading">
         <Fragment slot="title">Log file</Fragment>
-        <CopyRow label="Log path" text={logPath}>
+        <CopyRow label="Log path" kind="log" text={logPath}>
           <PathText path={logPath} class="text-xs leading-5" />
         </CopyRow>
         <ChipList

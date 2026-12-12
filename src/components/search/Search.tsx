@@ -1,5 +1,6 @@
+import { navigate } from "astro:transitions/client";
 import { ArrowRight, Search as SearchIcon, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
 import { NAV_ICONS } from "@/components/layout/navigationIcons";
@@ -14,7 +15,12 @@ import {
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
-import { trackSearchQuery, trackSearchResultSelected } from "@/lib/analytics";
+import {
+  createSearchTracker,
+  trackCategoryFilterUsed,
+  trackCopyCommand,
+  trackSearchUnavailable,
+} from "@/lib/analytics";
 import { announce } from "@/lib/announce";
 import { NAV_SHORTCUTS } from "@/lib/navigation";
 import { SITE_URL } from "@/lib/site";
@@ -88,6 +94,7 @@ const SearchTrigger = (props: ComponentProps<"button">) => {
 };
 
 export const Search = () => {
+  const tracking = useMemo(() => createSearchTracker("global"), []);
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
   const [copied, triggerCopied] =
@@ -112,6 +119,12 @@ export const Search = () => {
   const showSkeleton = hasQuery && isLoading;
   const showNoResults = hasQuery && status === "ready" && !hasHits;
   const showUnavailable = hasQuery && status === "unavailable";
+  useEffect(() => {
+    if (showUnavailable) {
+      trackSearchUnavailable("global");
+    }
+    return tracking.cancel;
+  }, [showUnavailable, tracking]);
   const showChips = hasQuery && status !== "unavailable";
   const showBrowseAll = hasQuery && hasHits && total > hits.length;
   const resultsHeading =
@@ -147,6 +160,7 @@ export const Search = () => {
       reset();
       setSelectedValue("");
       if (!nextOpen) {
+        tracking.flush();
         return;
       }
       refresh();
@@ -154,20 +168,22 @@ export const Search = () => {
         "Search dialog opened. Type an artifact, registry key or event ID."
       );
     },
-    [reset, refresh]
+    [reset, refresh, tracking]
   );
 
   const copySelectedCommand = useCallback(
     async (name: string) => {
       try {
         await copyKapeCommand(name);
+        tracking.flush();
+        trackCopyCommand("kape", name, "global");
         triggerCopied(name);
         announce("KAPE command copied");
       } catch {
         announce("Could not copy the KAPE command");
       }
     },
-    [triggerCopied]
+    [triggerCopied, tracking]
   );
 
   useSearchShortcut({ open, onOpenChange: changeOpen });
@@ -199,7 +215,14 @@ export const Search = () => {
   }, [open, copySelectedCommand, kapeName]);
 
   const runSearch = useCallback(
-    async (nextQuery: string, nextCategory: string | null) => {
+    async (
+      nextQuery: string,
+      nextCategory: string | null,
+      filtering = false
+    ) => {
+      if (!filtering) {
+        tracking.cancel();
+      }
       searchInputRef.current?.focus();
       setSelectedValue("");
       const outcome = await search(nextQuery, nextCategory);
@@ -207,10 +230,12 @@ export const Search = () => {
         return;
       }
       setSelectedValue(outcome.hits[0]?.url ?? "");
-      trackSearchQuery(nextQuery.trim(), outcome.total);
+      if (!filtering) {
+        tracking.schedule(nextQuery, outcome.total);
+      }
       announce(`${outcome.total} results found`);
     },
-    [search]
+    [search, tracking]
   );
 
   const handleQueryChange = useCallback(
@@ -220,25 +245,31 @@ export const Search = () => {
   );
 
   const handleCategoryChange = useCallback(
-    (nextCategory: string | null) => runSearch(query, nextCategory),
+    (nextCategory: string | null) => {
+      trackCategoryFilterUsed(nextCategory ?? "all", "global");
+      return runSearch(query, nextCategory, true);
+    },
     [runSearch, query]
   );
 
   const handleClearQuery = useCallback(() => {
+    tracking.cancel();
     reset();
     setSelectedValue("");
     searchInputRef.current?.focus();
-  }, [reset]);
+  }, [reset, tracking]);
 
   const handleSelect = (selection: SearchSummary | string) => {
     const url = typeof selection === "string" ? selection : selection.url;
-    trackSearchResultSelected(trimmedQuery, url);
+    if (hasQuery) {
+      tracking.select(url, typeof selection === "string" ? "browse" : "result");
+    }
     if (typeof selection !== "string") {
       remember(selection);
     }
     setOpen(false);
     announce("Navigating to result");
-    window.location.assign(url);
+    navigate(url);
   };
 
   return (

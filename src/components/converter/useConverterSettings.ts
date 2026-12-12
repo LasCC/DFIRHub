@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { trackSigmaRuleImported } from "@/lib/analytics";
 import {
   DEFAULT_BACKEND_ID,
   getBackend,
@@ -91,6 +92,7 @@ export function useConverterSettings() {
     if (shared) {
       // Clean up the URL hash after restoring
       window.history.replaceState(null, "", window.location.pathname);
+      trackSigmaRuleImported("share");
     }
   }, [shared]);
 

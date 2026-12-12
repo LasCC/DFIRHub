@@ -3,6 +3,7 @@ import { useCallback } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useHighlightedCode } from "@/hooks/useHighlightedCode";
+import { trackConverterQueryCopied } from "@/lib/analytics";
 import { getBackend } from "@/lib/sigma/backends";
 import type { ConversionResult } from "@/lib/sigma/types";
 
@@ -10,12 +11,14 @@ interface OutputPanelProps {
   backendId: string;
   result?: ConversionResult;
   isLoading?: boolean;
+  multiMode?: boolean;
 }
 
 export const OutputPanel = ({
   backendId,
   result,
   isLoading,
+  multiMode = false,
 }: OutputPanelProps) => {
   const config = getBackend(backendId);
   const backend = config?.name ?? backendId;
@@ -34,8 +37,9 @@ export const OutputPanel = ({
       return;
     }
     await navigator.clipboard.writeText(query);
+    trackConverterQueryCopied(backendId, multiMode);
     triggerCopied(query);
-  }, [query, triggerCopied]);
+  }, [backendId, multiMode, query, triggerCopied]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

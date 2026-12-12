@@ -144,12 +144,12 @@ const jsonLd = buildArticleJsonLd(page, {
   <Panel slot="evidence" headingId="keys-heading">
     <Fragment slot="title">Keys and values <span class="trace-count">{keyCount}</span></Fragment>
     <Fragment slot="actions">
-      <CopyButton label="All key paths" text={allKeyPaths} variant="action">Copy all</CopyButton>
+      <CopyButton label="All key paths" kind="all" text={allKeyPaths} variant="action">Copy all</CopyButton>
     </Fragment>
     <ul class="scrollbar-thin max-h-[480px] divide-y divide-border overflow-y-auto">
       {keyRows.map(({ entry, hiveFile, path }) => (
         <li>
-          <CopyRow label="Key path" text={path}>
+          <CopyRow label="Key path" kind="key" text={path}>
             {entry.comment && (
               <span class="mb-1 block text-sm font-medium text-foreground">{entry.comment}</span>
             )}
@@ -221,7 +221,7 @@ const jsonLd = buildArticleJsonLd(page, {
         <ul>
           {regeditPaths.map((path) => (
             <li>
-              <CopyRow label="Regedit path" text={path}>
+              <CopyRow label="Regedit path" kind="regedit" text={path}>
                 <PathText path={path} class="text-xs leading-5" />
               </CopyRow>
             </li>
@@ -241,7 +241,7 @@ const jsonLd = buildArticleJsonLd(page, {
       <ul class="divide-y divide-border">
         {hiveFiles.map((hiveInfo) => (
           <li>
-            <CopyRow label="Hive path" text={hiveInfo.file}>
+            <CopyRow label="Hive path" kind="hive" text={hiveInfo.file}>
               <PathText path={hiveInfo.file} class="text-xs leading-5" />
               {hiveInfo.note && <span class="mt-1 block text-xs text-muted-foreground">{hiveInfo.note}</span>}
             </CopyRow>

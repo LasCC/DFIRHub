@@ -1,3 +1,4 @@
+import { trackReferenceCopy } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
 
 const COPIED_MS = 1500;
@@ -21,6 +22,10 @@ document.addEventListener("click", async (event) => {
     return;
   }
   button.dataset.copied = "";
+  trackReferenceCopy(
+    button.dataset.copyKind ?? "single",
+    button.dataset.copyFormat
+  );
   setTimeout(() => {
     delete button.dataset.copied;
   }, COPIED_MS);

@@ -2,6 +2,7 @@ import { Check, ChevronRight, Copy, ExternalLink } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
+import { trackCopyCommand } from "@/lib/analytics";
 import type {
   RuleTelemetry,
   SetupStep,
@@ -159,6 +160,7 @@ export const LoggingRequirements = ({
   const handleCopy = useCallback(
     async (command: string) => {
       await navigator.clipboard.writeText(command);
+      trackCopyCommand("telemetry", undefined, "converter");
       triggerCopied(command);
     },
     [triggerCopied]

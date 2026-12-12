@@ -267,7 +267,7 @@ export const SigmaEditor = ({
 
   return (
     <div
-      className="relative min-h-0 flex-1"
+      className="ph-no-capture relative min-h-0 flex-1"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={(e) => e.preventDefault()}

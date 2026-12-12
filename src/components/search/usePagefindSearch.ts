@@ -80,7 +80,7 @@ export function usePagefindSearch() {
       } catch (error) {
         console.error("Search error:", error);
         if (!isStale()) {
-          setState({ ...EMPTY_STATE, ...request, status: "ready" });
+          setState({ ...EMPTY_STATE, ...request, status: "unavailable" });
         }
         return null;
       }

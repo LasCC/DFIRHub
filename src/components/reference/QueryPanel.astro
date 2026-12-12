@@ -29,7 +29,7 @@ const labels: Record<string, string> = {
           {query.id === "live" && query.language === "batch" ? "reg query" : labels[query.id]}
         </label>
         <div class="query-result">
-          <CopyButton label="Command" text={query.code} variant="action">Copy</CopyButton>
+          <CopyButton label="Command" format={query.id} text={query.code} variant="action">Copy</CopyButton>
           <p class="px-4 pt-4 text-sm font-medium">{query.label}</p>
           <CodeBlock code={query.code} language={query.language} />
           {query.note && <p class="panel-footer">{query.note}</p>}

@@ -30,7 +30,7 @@ const { title, subtitle, commands } = Astro.props;
       <div class="border-t border-border">
         <div class="flex items-center justify-between gap-3 py-1.5 pr-2 pl-4">
           <p class="text-xs font-medium text-muted-foreground">{command.label}</p>
-          <CopyButton label="Command" text={command.code} />
+          <CopyButton label="Command" format={command.label} text={command.code} />
         </div>
         <CodeBlock code={command.code} language="powershell" />
       </div>

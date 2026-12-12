@@ -20,7 +20,7 @@ const DOCS = {
     "https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-filters-specification.md",
 };
 
-export function AdvancedOptions({
+export const AdvancedOptions = ({
   backend,
   filterYml,
   onFilterChange,
@@ -28,7 +28,7 @@ export function AdvancedOptions({
   onCorrelationMethodChange,
   backendOptions,
   onBackendOptionsChange,
-}: AdvancedOptionsProps) {
+}: AdvancedOptionsProps) => {
   const optionEntries = Object.entries(backendOptions);
   const correlationMethods = backend?.correlationMethods ?? [];
 
@@ -65,7 +65,7 @@ export function AdvancedOptions({
   );
 
   return (
-    <div className="rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
+    <div className="ph-no-capture rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Filter YAML */}
         <div className="lg:col-span-2">
@@ -217,4 +217,4 @@ export function AdvancedOptions({
       </div>
     </div>
   );
-}
+};

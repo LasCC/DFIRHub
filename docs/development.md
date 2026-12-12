@@ -16,6 +16,14 @@ Follow the [local setup](../README.md#run-locally) first. Use `bun run build:fas
 
 See [package.json](../package.json) for the full list of scripts. The site uses React and [Tailwind CSS](https://tailwindcss.com). The Sigma converter runs Python in a browser worker with [Pyodide](https://pyodide.org).
 
+## Analytics
+
+[PostHog Web Analytics](https://posthog.com/docs/web-analytics) reports traffic, sources, engagement and Web Vitals. Only `https://dfirhub.com` loads the SDK. [The slim client](../src/lib/posthog.ts) uses the Netlify `/ingest` proxy. Keep pageviews on pathname changes so filtering a catalog does not count as another visit.
+
+[Action events](../src/lib/analytics.ts) measure outcomes. Filter `converter_convert` by `trigger` (initial, automatic or manual) and `outcome` (success, partial or failure). Use `converter_query_copied` to count copied results. `search_query` records counts and the search surface; `search_result_selected` records the destination path.
+
+Keep search input, clipboard contents and Sigma rules out of events. Use `ph-no-capture` on new panels that render user data. Replay network timing can expose shared rule links, so it stays off.
+
 ## Data updates
 
 Both GitHub Actions workflows commit changes and trigger a [Netlify](https://netlify.com) build only when the data changes.

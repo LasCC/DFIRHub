@@ -142,8 +142,17 @@ export const SigmaSearchDialog = ({
   onOpenChange,
   onSelect,
 }: SigmaSearchDialogProps) => {
-  const { query, setQuery, results, index, pending, hasQuery, failed, retry } =
-    useSigmaSearch(open);
+  const {
+    query,
+    setQuery,
+    results,
+    index,
+    pending,
+    hasQuery,
+    failed,
+    retry,
+    flushSearch,
+  } = useSigmaSearch(open);
   const [selection, setSelection] = useState<{
     entry: SigmaRuleEntry;
     status: "loading" | "failed";
@@ -171,6 +180,7 @@ export const SigmaSearchDialog = ({
   }
 
   const handleSelect = async (entry: SigmaRuleEntry) => {
+    flushSearch();
     request.current?.abort();
     const owner = new AbortController();
     request.current = owner;
