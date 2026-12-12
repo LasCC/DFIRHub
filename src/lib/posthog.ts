@@ -1,3 +1,6 @@
+// Load the recorder and Web Vitals with the production-only client.
+import "posthog-js/dist/posthog-recorder";
+import "posthog-js/dist/web-vitals-with-attribution";
 import {
   AnalyticsExtensions,
   ErrorTrackingExtensions,

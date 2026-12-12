@@ -24,11 +24,13 @@ Check `dist/og-image.png` and `dist/og-converter.png` after a fast build. A full
 
 ## Analytics
 
-[PostHog Web Analytics](https://posthog.com/docs/web-analytics) reports traffic, sources, engagement and Web Vitals. Only `https://dfirhub.com` loads the SDK. [The slim client](../src/lib/posthog.ts) uses the Netlify `/ingest` proxy. Keep pageviews on pathname changes so filtering a catalog does not count as another visit.
+[PostHog Web Analytics](https://posthog.com/docs/web-analytics) reports traffic, sources, engagement and Web Vitals. Only `https://dfirhub.com` loads the [slim client](../src/lib/posthog.ts). The client bundles the recorder and Web Vitals observers. Netlify routes `/ingest/array/*` and `/ingest/static/*` to the EU assets host and other `/ingest/*` requests to EU ingestion. Keep pageviews on pathname changes so filtering a catalog does not count as another visit.
+
+The production replay trigger matches `^https://dfirhub\.com/.*$`. Set sampling in PostHog. Console logs, canvas and network capture are off. Network timings can expose shared rule links.
 
 [Action events](../src/lib/analytics.ts) measure outcomes. Filter `converter_convert` by `trigger` (initial, automatic or manual) and `outcome` (success, partial or failure). Use `converter_query_copied` to count copied results. `search_query` records counts and the search surface; `search_result_selected` records the destination path.
 
-Keep search input, clipboard contents and Sigma rules out of events. Use `ph-no-capture` on new panels that render user data. Replay network timing can expose shared rule links, so it stays off.
+Keep search input and clipboard contents out of events. Use `ph-no-capture` on new panels that render user data. The converter is an exception: replay shows fields marked `data-converter-field`, and partial or failed conversions include the submitted rule and options in `conversion_input`.
 
 ## Data updates
 
