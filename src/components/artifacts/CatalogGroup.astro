@@ -1,23 +1,47 @@
 ---
-import { filteredListPath } from "../../lib/routes";
-import Panel from "../ui/Panel.astro";
+import { ArrowUpRight } from "lucide-react";
+import { ARTIFACTS_PATH, categoryPath, filteredListPath } from "../../lib/routes";
+import TraceArt from "../ui/TraceArt.astro";
+import type { CatalogSection } from "./catalog";
 
 interface Props {
   basePath: string;
-  group: { label: string; id: string; items: unknown[] };
-  noun: "artifact" | "event";
+  group: CatalogSection;
+  noun: string;
 }
 
-const { basePath, group: { label, id, items }, noun } = Astro.props;
+const { basePath, group: { id, label, items }, noun } = Astro.props;
+const isArtifacts = basePath === ARTIFACTS_PATH;
+const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
 ---
 
-<Panel headingId={`${basePath.slice(1)}-${id}`}>
-  <Fragment slot="title">{label}</Fragment>
-  <Fragment slot="subtitle">{`${items.length} ${noun}${items.length === 1 ? "" : "s"}`}</Fragment>
-  <a slot="actions" href={filteredListPath(basePath, id)} class="panel-action focus-ring">
-    Filter
-  </a>
-  <ul class="divide-y divide-border" data-category={id} data-label={label}>
-    <slot />
+<section class="trace-card" aria-labelledby={`category-${id}`}>
+  <h2 id={`category-${id}`}>
+    <a class="category-title group" href={href} aria-label={`View all ${items.length} ${label} ${noun}`}>
+      <TraceArt source={id} />
+      <span class="flex items-center gap-2.5 text-balance">
+        {label}<span class="trace-count">{items.length}</span>
+      </span>
+      <ArrowUpRight aria-hidden="true" className="absolute top-5 right-5 size-4.5 text-muted-foreground group-hover:text-console-accent" />
+    </a>
+  </h2>
+  <ul data-category={id}>
+    {items.map((item) => (
+      <li
+        data-order={item.order}
+        data-event-id={item.eventId}
+        data-slug={isArtifacts ? item.slug : undefined}
+        data-search={item.search}
+      >
+        <a class="catalog-link" href={item.href} data-artifact-link title={item.description || item.name}>
+          {item.eventId !== undefined && <span class="event-id">{item.eventId}</span>}
+          {item.caption && <span class="caption">{item.caption}</span>}
+          <span class="entry-name">{item.name}</span>
+          {item.description !== undefined && <span class="entry-summary">{item.description}</span>}
+          <span class="entry-detail">{item.detail}</span>
+          {item.count && <span class="entry-count">{item.count}</span>}
+        </a>
+      </li>
+    ))}
   </ul>
-</Panel>
+</section>

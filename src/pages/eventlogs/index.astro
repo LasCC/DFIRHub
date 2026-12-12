@@ -1,86 +1,99 @@
 ---
+import { groupCatalog } from "../../components/artifacts/catalog";
 import Catalog from "../../components/artifacts/Catalog.astro";
-import CatalogGroup from "../../components/artifacts/CatalogGroup.astro";
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import Attribution from "../../components/reference/Attribution.astro";
 import {
   EVENTLOG_CONTRIBUTORS_URL,
   EVENTLOG_LICENSE_URL,
   EVENTLOG_MAPS_URL,
-  getEventLogEventsByCategory,
   loadEventLogEvents,
 } from "../../lib/eventlogs";
-import type { EventLogEvent } from "../../lib/eventlogs";
 import { EVENTLOG_INDEX_PATH, eventLogPath } from "../../lib/routes";
-import { truncateAtWord } from "../../lib/seo";
-import { createSlug } from "../../lib/slug";
 
 const events = loadEventLogEvents();
-const groups = [...getEventLogEventsByCategory()].map(([label, items]) => ({
-  label, id: createSlug(label), items,
-}));
-const channelCount = new Set(events.map((event) => event.channel)).size;
-const seoDescription = truncateAtWord(
-  `Browse ${events.length} Windows event IDs from ${channelCount} event logs, from Security 4624 and 4688 to Sysmon, PowerShell and RDP, with what each field means.`,
-  158
+const groups = groupCatalog(
+  events.map((event) => ({
+    category: event.category,
+    slug: event.slug,
+    href: eventLogPath(event.slug),
+    eventId: event.eventId,
+    name: event.title,
+    detail: event.channelLabel,
+    keywords: [
+      event.channel, event.logFile,
+      ...event.maps.flatMap((map) => [
+        map.provider, ...map.fields.map((field) => field.property), ...map.notes,
+      ]),
+    ].join(" "),
+  })),
+  {
+    Security: [
+      "security/4624", "security/4625", ["security/4688", "Process created"],
+      ["security/4698", "Scheduled task created"], ["security/5379", "Stored credentials read"], "security/1102",
+    ],
+    Sysmon: [
+      "sysmon/1", "sysmon/3", "sysmon/7", ["sysmon/11", "File created"],
+      ["sysmon/13", "Registry value set"], ["sysmon/22", "DNS query"],
+    ],
+    System: [
+      ["system/7045", "Service installed"], "system/7036", "system/104",
+      ["system/6008", "Unexpected shutdown"], ["system/12", "System startup"], ["system/13", "System shutdown"],
+    ],
+    PowerShell: [
+      ["powershell/4104", "Script block logged"], "powershell/4103", "powershell/4100",
+      ["windows-powershell/400", "Engine started"], ["windows-powershell/403", "Engine stopped"],
+      ["windows-powershell/800", "Pipeline execution details"],
+    ],
+    "Remote access": [
+      ["terminalservices-remoteconnectionmanager/1149", "RDP connection"],
+      ["terminalservices-localsessionmanager/21", "RDP session logon"],
+      ["terminalservices-localsessionmanager/24", "RDP session disconnected"],
+      ["terminalservices-localsessionmanager/25", "RDP session reconnected"],
+      ["winrm/91", "WinRM shell created"], "openssh/4",
+    ],
+    Application: [
+      "application/1000", "application/1001", ["application/1002", "Program terminated"],
+      ["application/11707", "Installation completed"], ["application/11724", "Program uninstalled"], "application/1027",
+    ],
+    "Defender and policy": [
+      ["windows-defender/1116", "Threat detected"], ["windows-defender/1117", "Protection action taken"],
+      ["windows-defender/5001", "Real-time protection off"], ["windows-defender/5007", "Configuration changed"],
+      ["applocker-exe-and-dll/8004", "AppLocker block"], ["windows-firewall-with-advanced-security-firewall/2004", "Firewall rule added"],
+    ],
+    "Windows operational": [
+      ["taskscheduler/106", "Scheduled task created"], ["taskscheduler/140", "Scheduled task updated"],
+      ["partition-diagnostic/1006", "USB or VHD change"], ["printservice/307", "Document printed"],
+      ["networkprofile/10000", "Network connected"], ["wmi-activity/5861", "WMI consumer registered"],
+    ],
+    "Third party": [
+      ["cisco-anyconnect-secure-mobility-client/2039", "AnyConnect VPN connected"],
+      "crowdstrike-falcon-sensor-csfalconservice/3", ["sentinelone/26", "File already quarantined"],
+      ["oalerts/300", "Office alert"], ["kaspersky-security/3203", "Kaspersky threat detected"],
+      ["varonis/900", "Varonis volume information"],
+    ],
+  }
 );
-
-function searchText(event: EventLogEvent) {
-  return [
-    event.title, event.slug, event.category, event.channelLabel, event.channel, event.logFile,
-    ...event.maps.flatMap((map) => [
-      map.provider,
-      ...map.fields.map((field) => field.property),
-      ...map.notes,
-    ]),
-  ].join(" ").toLowerCase();
-}
 ---
 
 <CatalogPage
   title="Windows Event Log IDs for Forensics"
-  description={seoDescription}
+  description="Look up Windows event IDs from Security, Sysmon, PowerShell, and other logs. Read sample events, interpret fields, and find matching PowerShell queries."
   breadcrumbs={[{ name: "Event logs", path: EVENTLOG_INDEX_PATH }]}
   collection={{ name: "Windows event log IDs", paths: events.map((event) => eventLogPath(event.slug)) }}
 >
-  <Fragment slot="heading">Windows event logs</Fragment>
-  <span slot="summary" class="block max-w-3xl">
-    <span class="font-medium text-foreground">{events.length}</span>
-    {" event IDs from "}
-    <span class="font-medium text-foreground">{channelCount}</span>
-    {" event logs, with what each field means, a sample event and how to find it"}
-  </span>
+  <CatalogHeading slot="header" source="eventlogs" title="Windows event logs">
+    Look up event IDs, see sample events, and learn what each field means.
+  </CatalogHeading>
   <Catalog
     id="eventlogs"
     basePath={EVENTLOG_INDEX_PATH}
     groups={groups}
     label="Search event logs"
-    placeholder="Search event IDs or channels"
+    placeholder="Search event IDs"
     noun="events"
-  >
-    {groups.map((group) => (
-      <CatalogGroup basePath={EVENTLOG_INDEX_PATH} group={group} noun="event">
-        {group.items.map((event) => (
-          <li data-search={searchText(event)} data-event-id={event.eventId}>
-            <a
-              href={eventLogPath(event.slug)}
-              class="group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
-            >
-              <span class="w-14 shrink-0 font-mono text-sm text-foreground tabular-nums group-hover:text-primary">
-                {event.eventId}
-              </span>
-              <span class="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-primary">
-                {event.title}
-              </span>
-              <span class="ml-auto hidden max-w-[40%] shrink-0 truncate font-mono text-xs text-muted-foreground sm:inline">
-                {event.channelLabel}
-              </span>
-            </a>
-          </li>
-        ))}
-      </CatalogGroup>
-    ))}
-  </Catalog>
+  />
   <Attribution
     sources={[{ href: EVENTLOG_MAPS_URL, label: "EvtxECmd maps (evtx/Maps)" }]}
     credits={{

@@ -1,13 +1,11 @@
 import { trackCategoryFilterUsed } from "../../lib/analytics";
 import {
   ARTIFACTS_PATH,
-  artifactPath,
   CATEGORY_QUERY_PARAM,
   SEARCH_QUERY_PARAM,
   searchListPath,
 } from "../../lib/routes";
 import { scenarios } from "./scenarios";
-import type { TargetRowData } from "./targetRow";
 
 const EVENT_ID = /^\d+$/u;
 const WHITESPACE = /\s+/u;
@@ -23,143 +21,63 @@ function find<T extends Element = HTMLElement>(
   return element;
 }
 
-function renderTarget(template: HTMLTemplateElement, target: TargetRowData) {
-  const row = document.importNode(template.content, true);
-  find<HTMLAnchorElement>(row, "a").href = artifactPath(target.slug);
-  find(row, "[data-category]").textContent = target.category;
-  find(row, "[data-name]").textContent = target.name;
-  if (target.description) {
-    find(row, "[data-description]").textContent = target.description;
-  }
-  find(row, "[data-count]").textContent = target.count;
-  return row;
-}
-
-function targetSearch(root: HTMLElement) {
-  const template = find<HTMLTemplateElement>(root, "#artifact-row");
-  const targets: TargetRowData[] = JSON.parse(
-    find(root, "#artifacts-data").textContent
-  );
-  return (query: string, category: string, scenarioId: string) => {
-    const scenario = Object.hasOwn(scenarios, scenarioId)
-      ? scenarios[scenarioId]
-      : undefined;
-    if (!(query || category || scenario)) {
-      return;
-    }
-    const needle = query.toLowerCase();
-    const matches = targets.filter((target) => {
-      if (category && target.category.toLowerCase() !== category) {
-        return false;
-      }
-      if (query) {
-        return [
-          target.name,
-          target.slug,
-          target.category,
-          target.description,
-        ].some((field) => field.toLowerCase().includes(needle));
-      }
-      return !scenario || scenario.slugs.includes(target.slug);
-    });
-    return {
-      label: scenario?.label,
-      rows: matches.map((target) => renderTarget(template, target)),
-      total: targets.length,
-    };
-  };
-}
-
-function groupedSearch(root: HTMLElement) {
-  const rows = [...root.querySelectorAll<HTMLLIElement>("li[data-search]")];
-  if (rows[0]?.dataset.order !== undefined) {
-    rows.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
-  }
-  return (query: string, category: string) => {
-    if (!(query || category)) {
-      return;
-    }
-    const needle = query.toLowerCase();
-    const numeric = EVENT_ID.test(needle);
-    const matches = rows.filter(({ dataset, parentElement }) => {
-      if (!query) {
-        return parentElement?.dataset.category === category;
-      }
-      if (numeric && dataset.eventId !== undefined) {
-        return dataset.eventId.startsWith(needle);
-      }
-      return dataset.search?.includes(needle);
-    });
-    return {
-      label: matches[0]?.parentElement?.dataset.label,
-      rows: matches.map((row) => row.cloneNode(true)),
-      total: rows.length,
-    };
-  };
-}
-
-function catalogFilter(
-  root: HTMLElement,
-  signal: AbortSignal,
-  select: HTMLSelectElement | null
-) {
+function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
-  const search = isArtifacts ? targetSearch(root) : groupedSearch(root);
   const groups = find(root, "[data-default]");
   const results = find(root, "[data-results]");
   const empty = find(root, "[data-empty]");
   const list = find(results, "ul");
   const status = find(results, "[data-status]");
-  const buttons = root.querySelectorAll<HTMLAnchorElement>("[data-filter-id]");
-  for (const button of buttons) {
-    button.addEventListener(
-      "click",
-      () => trackCategoryFilterUsed(button.dataset.filterId ?? ""),
-      { signal }
-    );
-  }
+  // Restore source order for search, independently of the card highlights.
+  const rows = [...groups.querySelectorAll<HTMLLIElement>("li[data-search]")];
+  rows.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
 
   return (value: string, params: URLSearchParams) => {
     const query = value.trim();
-    let category = (
+    const needle = query.toLowerCase();
+    const numeric = EVENT_ID.test(needle);
+    select.value = (
       params.get(CATEGORY_QUERY_PARAM) ||
       (isArtifacts && params.get("filter")) ||
       ""
     ).toLowerCase();
-    if (select) {
-      select.value = category;
-      if (select.selectedIndex === -1) {
-        select.value = "";
-        category = "";
-      }
+    if (select.selectedIndex === -1) {
+      select.value = "";
     }
-    for (const button of buttons) {
-      if (button.dataset.filterId === (category || "all")) {
-        button.dataset.active = "true";
-        button.scrollIntoView({ block: "nearest", inline: "center" });
-      } else {
-        delete button.dataset.active;
-      }
-    }
-    const categoryLabel = select?.selectedOptions[0]?.dataset.label;
+    const category = select.value;
+    const categoryLabel = select.selectedOptions[0]?.dataset.label;
+    const scenarioId = isArtifacts ? params.get("scenario") : null;
+    const scenario =
+      scenarioId && Object.hasOwn(scenarios, scenarioId)
+        ? scenarios[scenarioId]
+        : undefined;
+    const filtering = Boolean(query || category || scenario);
+    const matches = filtering
+      ? rows.filter(({ dataset, parentElement }) => {
+          if (category && parentElement?.dataset.category !== category) {
+            return false;
+          }
+          if (numeric && dataset.eventId !== undefined) {
+            return dataset.eventId.startsWith(needle);
+          }
+          if (needle) {
+            return dataset.search?.includes(needle);
+          }
+          return !scenario || scenario.slugs.includes(dataset.slug ?? "");
+        })
+      : [];
+
     const suffix = categoryLabel ? ` in ${categoryLabel}` : "";
-    const result = search(query, category, params.get("scenario") ?? "");
-    const count = result?.rows.length;
-    groups.classList.toggle("hidden", Boolean(result));
-    results.classList.toggle("hidden", !count);
-    empty.classList.toggle("hidden", count !== 0);
+    groups.classList.toggle("hidden", filtering);
+    results.classList.toggle("hidden", matches.length === 0);
+    empty.classList.toggle("hidden", !filtering || matches.length > 0);
     find(empty, "[data-empty-query]").textContent = query;
-    if (select) {
-      find(empty, "[data-empty-category]").textContent = suffix;
-    }
-    list.replaceChildren(...(result?.rows ?? []));
-    status.textContent =
-      result && (count || !isArtifacts)
-        ? `${count} of ${result.total} ${root.dataset.noun}`
-        : "";
+    find(empty, "[data-empty-category]").textContent = suffix;
+    list.replaceChildren(...matches.map((row) => row.cloneNode(true)));
+    status.textContent = `${matches.length} of ${rows.length} ${root.dataset.noun}`;
     find(results, "[data-result-label]").textContent = query
       ? `Results for "${query}"${suffix}`
-      : (categoryLabel ?? result?.label ?? "Results");
+      : (categoryLabel ?? scenario?.label ?? "Results");
   };
 }
 
@@ -194,13 +112,11 @@ function bindSearch(root: HTMLElement) {
   const input = find<HTMLInputElement>(root, 'input[type="search"]');
   const clear = find(root, "[data-clear]");
   const basePath = root.dataset.catalog;
-  const select = root.querySelector<HTMLSelectElement>(
-    "[data-category-select]"
-  );
+  const select = basePath
+    ? find<HTMLSelectElement>(root, "[data-category-select]")
+    : null;
   const toolbar = select && find(root, "[data-catalog-toolbar]");
-  const apply = basePath
-    ? catalogFilter(root, signal, select)
-    : categoryFilter(root);
+  const apply = select ? catalogFilter(root, select) : categoryFilter(root);
   let timer: number | undefined;
 
   function syncClear() {

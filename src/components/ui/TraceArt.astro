@@ -1,4 +1,6 @@
 ---
+import { getCategoryIcon } from "../../lib/categoryIcons";
+
 interface Props {
   source: string;
 }
@@ -6,6 +8,24 @@ interface Props {
 const { source } = Astro.props;
 const tint = `tint-${source}`;
 const stroke = `url(#${tint})`;
+const shapes: Record<string, string> = {
+  "web-browsers": "browsers",
+  "third-party-applications": "apps",
+  "network-shares": "p2p",
+  "volume-shadow-copies": "compound",
+  "event-logs": "logs",
+  "system-info": "system",
+  "windows-operational": "windows",
+  "defender-and-policy": "antivirus",
+  application: "apps",
+  "installed-software": "package",
+  "third-party": "package",
+  "microsoft-exchange": "badge",
+  "microsoft-office": "badge",
+  "user-accounts": "badge",
+};
+const shape = shapes[source] ?? source;
+const Glyph = getCategoryIcon(source);
 ---
 
 <svg aria-hidden="true" viewBox="0 -4 96 94" class="source-art" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25">
@@ -15,7 +35,7 @@ const stroke = `url(#${tint})`;
       <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
     </linearGradient>
   </defs>
-  {source === "artifacts" && (
+  {shape === "artifacts" && (
     <g>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(0 ${-level * 12})`} opacity={0.45 + level * 0.275}>
@@ -27,7 +47,7 @@ const stroke = `url(#${tint})`;
       <path d="M32 29l13-7m-6 10 20-10m-13 13 20-10" />
     </g>
   )}
-  {source === "registry" && (
+  {shape === "registry" && (
     <g>
       {[[47, 27], [26, 38], [68, 38], [47, 49], [47, 5], [26, 16], [68, 16], [47, 27], [15, 1], [82, 6]].map(([x,y], i) => (
         <g transform={`translate(${x} ${y}) scale(${i > 7 ? 0.4 : 1})`} opacity={i === 6 ? .42 : 1}>
@@ -38,7 +58,7 @@ const stroke = `url(#${tint})`;
       ))}
     </g>
   )}
-  {(source === "eventlogs" || source === "logs") && (
+  {(shape === "eventlogs" || shape === "logs") && (
     <g>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(${level * 11} ${level * 5})`} opacity={0.4 + level * 0.3}>
@@ -49,7 +69,7 @@ const stroke = `url(#${tint})`;
       ))}
     </g>
   )}
-  {source === "apps" && (
+  {shape === "apps" && (
     <g>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(${level * 11} ${level * 6})`} opacity={.35 + level * .325}>
@@ -61,7 +81,7 @@ const stroke = `url(#${tint})`;
       <path d="m51 47-8 9 8 1m10-15 8 1-8 9m-3-12-5 18" />
     </g>
   )}
-  {source === "windows" && (
+  {shape === "windows" && (
     <g>
       {[[0,-4],[32,-19],[0,25],[32,10]].map(([x,y]) => (
         <g transform={`translate(${x} ${y})`}>
@@ -71,7 +91,7 @@ const stroke = `url(#${tint})`;
       ))}
     </g>
   )}
-  {source === "browsers" && (
+  {shape === "browsers" && (
     <g>
       <ellipse cx="48" cy="48" rx="45" ry="15" transform="rotate(-27 48 48)" stroke-dasharray="2 4" opacity=".65" />
       <circle cx="48" cy="43" r="34" fill="var(--card)" />
@@ -84,7 +104,7 @@ const stroke = `url(#${tint})`;
       <path d="M8 68c5 12 86-27 80-41" />
     </g>
   )}
-  {source === "antivirus" && (
+  {shape === "antivirus" && (
     <g>
       <path d="M13 31Q29 23 43 4q10 6 26 3v22q0 26-26 48Q13 75 13 53Z" fill={stroke} />
       <path d="m13 31 12 6M43 4l12 6M69 7l12 6M43 77l12 6" />
@@ -93,7 +113,7 @@ const stroke = `url(#${tint})`;
       <path d="m41 52 9 6 17-28" stroke-width="2.5" />
     </g>
   )}
-  {source === "p2p" && (
+  {shape === "p2p" && (
     <g>
       <path d="M21 60V47l27-14 27 14v13M21 60h54" stroke-dasharray="3 3" />
       {[[48,5],[21,47],[75,47]].map(([x,y]) => (
@@ -105,7 +125,7 @@ const stroke = `url(#${tint})`;
       ))}
     </g>
   )}
-  {source === "compound" && (
+  {shape === "compound" && (
     <g>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(0 ${level * -14})`} opacity={.5 + level * .25}>
@@ -114,6 +134,125 @@ const stroke = `url(#${tint})`;
         </g>
       ))}
       <path d="m28 19 40 20M68 19 28 39M8 29v28m80-28v28M48 49v28" stroke-dasharray="3 3" />
+    </g>
+  )}
+  {shape === "security" && (
+    <g>
+      <path d="M25 37V26C25 7 49-2 57 9l8 5m-31 18v-6c0-7 8-14 14-13" fill={stroke} />
+      <path d="M32 43V31c0-24 34-34 34-9v10l-8 4V24c0-14-18-8-18 6v10z" fill={stroke} />
+      <path fill={stroke} d="M10 45 63 19l21 10v30L31 85 10 75z" />
+      <path fill="var(--card)" d="m31 55 53-26v30L31 85z" />
+      <path fill={stroke} d="m31 55 53-26v30L31 85zM10 45l21 10v30L10 75z" />
+      <path d="M55 60c-5-2-1-12 4-10 4 2 2 7 0 9l1 5-6 3z" fill="currentColor" />
+    </g>
+  )}
+  {shape === "system" && (
+    <g>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <g transform={`translate(${i * 6} ${-i * 3})`}>
+          <path d="m11 40-7-4M54 63l7 4" />
+        </g>
+      ))}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <g transform={`translate(${i * 6} ${i * 3})`}>
+          <path d="m11 48-7 4M54 25l7-4" />
+        </g>
+      ))}
+      <path d="M9 39 48 19l39 20v10L48 69 9 49z" fill="var(--card)" />
+      <path d="M9 39 48 19l39 20-39 20zM9 39v10l39 20V59zM87 39v10L48 69" fill={stroke} />
+      <path d="m24 32 24-12 24 12v8L48 52 24 40z" fill="var(--card)" />
+      <path d="m24 32 24-12 24 12-24 12zM24 32v8l24 12v-8zM72 32v8L48 52" fill={stroke} />
+      <path d="m36 32 12-6 12 6-12 6z" stroke-dasharray="2 2" />
+    </g>
+  )}
+  {(shape === "sysmon" || shape === "remote-access") && (
+    <g>
+      <path d="m28 74 28-14 14 7-28 14zM42 60v14l12-6V54" fill={stroke} />
+      <path d="M9 31 69 1l10 5v45L19 81 9 76z" fill={stroke} />
+      <path d="M19 36 79 6v45L19 81z" fill="var(--card)" />
+      <path d="M19 36 79 6v45L19 81zM9 31l10 5m0 38 60-30" fill={stroke} />
+      {shape === "sysmon" ? (
+        <path d="m26 52 10-5 5-13 8 21 6-17 5 4 11-6" stroke-width="2" />
+      ) : (
+        <g>
+          <path d="m30 47 23-11-6-3m6 3-6 9" stroke-width="2" />
+          <path d="M52 56 87 39v29L52 85z" fill="var(--card)" />
+          <path d="M52 56 87 39v29L52 85zM52 79l35-17" fill={stroke} />
+          <path d="m78 54-17 8 5-8m-5 8 5 3" stroke-width="2" />
+        </g>
+      )}
+    </g>
+  )}
+  {(shape === "program-execution" || shape === "powershell") && (
+    <g>
+      <path d="M8 32 75 0l11 6-67 32L8 32v46l11 6V38" fill={stroke} />
+      <path d="M19 38 86 6v46L19 84zM19 48l67-32" fill={stroke} />
+      <path d="m25 40 2-1m4-2 2-1m4-2 2-1" stroke-width="2" />
+      <g transform="matrix(1 -.48 0 1 52 49)">
+        {shape === "powershell"
+          ? <path d="m-17-10 10 10-10 10M0 10h16" stroke-width="2.6" />
+          : <path d="M-8-12 12 0-8 12z" fill={stroke} stroke-width="2" />}
+      </g>
+    </g>
+  )}
+  {shape === "user-activity" && (
+    <g>
+      <g transform="matrix(1 -.5 0 1 30 33)">
+        <circle r="24" stroke-dasharray="3 4" opacity=".7" />
+        <circle r="16" fill={stroke} />
+        <circle r="8" />
+      </g>
+      <path d="m27 34 10-5 46 20-10 5-16 2 17 20-10 5-17-20-10 11z" fill="var(--card)" />
+      <path d="m27 34 10-5 46 20-10 5zM27 34l46 20-16 2 17 20-10 5-17-20-10 11zM64 81 47 61l10-5" fill={stroke} />
+    </g>
+  )}
+  {shape === "devices" && (
+    <g>
+      <path d="M47 24 68 13l21 11v17L68 52" fill={stroke} />
+      <path d="M89 24 68 35v17m-4-29 5-2 4 2-5 2zM76 37l7-4" />
+      <path d="M5 43 47 22l27 14V58L32 79 5 65z" fill="var(--card)" />
+      <path d="M5 43 47 22l27 14-42 21zM5 43v22l27 14V57z" fill={stroke} />
+      <path d="m13 55 11 6v6l-11-6zM40 64l12-6m-25-12 22-11m-10 5V34m-3 8 10 1" />
+    </g>
+  )}
+  {["autoruns", "services", "threat-hunting"].includes(shape) && (
+    <g>
+      {shape === "threat-hunting" && <path d="M52 54 78 82l10-6-26-28zM57 51l26 28" fill={stroke} />}
+      <g transform="matrix(1 -.32 0 1 48 45)">
+        <circle cx="-10" cy="-9" r="29" fill={stroke} />
+        <path d="m-29-31 10 9m-10 35 10 9" />
+        <circle r="29" fill="var(--card)" />
+        <circle r="29" fill={stroke} />
+        <g transform="scale(1.5) translate(-12 -12)"><Glyph /></g>
+      </g>
+    </g>
+  )}
+  {shape === "package" && (
+    <g>
+      <path d="M11 24 48 5l37 19v41L48 84 11 65z" fill={stroke} />
+      <path d="M11 24 48 43l37-19M48 43v41M11 24l37 19v41L11 65z" fill={stroke} />
+      <path d="m24 17 37 19v15l11-6V31L35 11zM18 57l11 6m-11-1 16 8" fill={stroke} />
+    </g>
+  )}
+  {shape === "cloud-storage" && (
+    <g>
+      {[0, 1].map((i) => (
+        <g transform={`matrix(1 -.45 0 1 ${5 + 13*i} ${27 + 7*i})`}>
+          <path d="M14 52a14 14 0 0 1 0-28 21 21 0 0 1 42 1 14 14 0 0 1 0 27z" fill="var(--card)" />
+          <path d="M14 52a14 14 0 0 1 0-28 21 21 0 0 1 42 1 14 14 0 0 1 0 27z" fill={stroke} />
+          <path d="M35 43V20l-9 9m9-9 9 9" stroke-width="2" />
+        </g>
+      ))}
+    </g>
+  )}
+  {shape === "badge" && (
+    <g>
+      <path d="M7 36 77 1l10 5-70 35L7 36v43l10 5V41" fill={stroke} />
+      <path d="M17 41 87 6v43L17 84z" fill={stroke} />
+      <path d="m59 37 20-10M59 44l20-10M59 51l12-6" />
+      <g transform="matrix(1.25 -.625 0 1.25 38 52) translate(-12 -12)">
+        <Glyph />
+      </g>
     </g>
   )}
 </svg>

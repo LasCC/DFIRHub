@@ -1,10 +1,10 @@
 ---
+import { groupCatalog } from "../../components/artifacts/catalog";
 import Catalog from "../../components/artifacts/Catalog.astro";
-import CatalogGroup from "../../components/artifacts/CatalogGroup.astro";
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import Attribution from "../../components/reference/Attribution.astro";
 import {
-  getRegistryArtifactsByCategory,
   getRegistryBatchInfo,
   loadRegistryArtifacts,
   BATCH_PATH,
@@ -12,78 +12,65 @@ import {
   REGISTRY_LICENSE_URL,
   REGISTRY_SOURCE_URL,
 } from "../../lib/registry";
-import type { RegistryArtifact } from "../../lib/registry";
 import { REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
-import { truncateAtWord } from "../../lib/seo";
-import { createSlug } from "../../lib/slug";
 
 const artifacts = loadRegistryArtifacts();
-const groups = [...getRegistryArtifactsByCategory()].map(([label, items]) => ({
-  label, id: createSlug(label), items,
-}));
-const searchOrder = new Map(artifacts.map((artifact, index) => [artifact.slug, index]));
 const batchInfo = getRegistryBatchInfo();
-const entryCount = artifacts.reduce((total, artifact) => total + artifact.entries.length, 0);
-const seoDescription = truncateAtWord(
-  `Browse ${artifacts.length} Windows registry forensic artifacts with hive, key path and value, from UserAssist and BAM to USBSTOR and Run keys, with what each one proves.`,
-  158
+const groups = groupCatalog(
+  artifacts.map((artifact) => ({
+    category: artifact.category,
+    slug: artifact.slug,
+    href: registryPath(artifact.slug),
+    name: artifact.name,
+    description: artifact.summary,
+    detail: artifact.hives.join(", "),
+    count: `${artifact.entries.length} ${artifact.entries.length === 1 ? "key" : "keys"}`,
+    keywords: artifact.entries.flatMap((entry) => [
+      entry.hive, entry.keyPath, entry.valueName, entry.comment,
+    ]).join(" "),
+  })),
+  {
+    "Program Execution": [
+      "userassist", "appcompatcache", "runmru", ["background-activity-moderator-bam", "BAM"],
+      "recentapps", "jumplistdata",
+    ],
+    "User Activity": ["recentdocs", "typedpaths", "typedurls", "wordwheelquery", "opensavemru", "featureusage"],
+    Devices: ["usbstor", "usb", "mountpoints2", "mounted-devices", "bluetooth-devices", "volume-info-cache"],
+    Autoruns: ["run-ntuser", "run-system", "runonce-ntuser", "runonce-system", "startup-programs", "scheduled-tasks-taskcache"],
+    "System Info": ["winlogon", "shutdown-time", "system-time-zone-information", "network-adapters", "windows-boot-volume", "prefetch-status"],
+    "User Accounts": [],
+    "Threat Hunting": ["winlogon-shell", "winlogon-userinit", "shadow-rdp-sessions", "windows-defender", "portproxy-configuration", "powershell-info"],
+    "Installed Software": ["app-paths", "sysinternals", "products", "windows-app-list", "file-extensions", "add-remove-programs-entries"],
+    "Third Party Applications": ["anydesk", "teamviewer", "connectwise-screenconnect", "putty", "winscp", "7-zip"],
+    "Web Browsers": [],
+    "Cloud Storage": [],
+    "Event Logs": [],
+    "Network Shares": [],
+    "Microsoft Office": [],
+    Services: [],
+    "Microsoft Exchange": [],
+    "Volume Shadow Copies": [],
+  }
 );
-
-function searchText(artifact: RegistryArtifact) {
-  return [
-    artifact.name, artifact.slug, artifact.category, artifact.hives.join(", "), artifact.summary,
-    ...artifact.entries.flatMap((entry) => [entry.hive, entry.keyPath, entry.valueName, entry.comment]),
-  ].join(" ").toLowerCase();
-}
 ---
 
 <CatalogPage
   title="Windows Registry Forensic Artifacts"
-  description={seoDescription}
+  description="Find Windows registry keys, values, and hive files. Learn how to interpret UserAssist, USBSTOR, Run keys, and other traces of activity."
   breadcrumbs={[{ name: "Registry", path: REGISTRY_INDEX_PATH }]}
   collection={{ name: "Windows registry forensic artifacts", paths: artifacts.map((artifact) => registryPath(artifact.slug)) }}
 >
-  <Fragment slot="heading">Windows registry artifacts</Fragment>
-  <span slot="summary" class="block max-w-3xl">
-    <span class="font-medium text-foreground">{artifacts.length}</span>
-    {" registry artifacts and "}
-    <span class="font-medium text-foreground">{entryCount}</span>
-    {" keys and values to examine during an investigation, with the hive that holds each one"}
-  </span>
+  <CatalogHeading slot="header" source="registry" title="Windows registry artifacts">
+    Find registry keys, the hives that store them, and what their values mean.
+  </CatalogHeading>
   <Catalog
     id="registry"
     basePath={REGISTRY_INDEX_PATH}
     groups={groups}
     label="Search registry artifacts"
-    placeholder="Search keys, values or hives"
+    placeholder="Search registry"
     noun="registry artifacts"
-  >
-    {groups.map((group) => (
-      <CatalogGroup basePath={REGISTRY_INDEX_PATH} group={group} noun="artifact">
-        {group.items.map((artifact) => (
-          <li data-search={searchText(artifact)} data-order={searchOrder.get(artifact.slug)}>
-            <a
-              href={registryPath(artifact.slug)}
-              class="group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
-            >
-              <span class="w-48 shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-64">
-                {artifact.name}
-              </span>
-              <span class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
-                {artifact.summary}
-              </span>
-              <span class="ml-auto hidden shrink-0 font-mono text-xs text-muted-foreground md:inline">
-                {artifact.hives.join(", ")}
-              </span>
-              <span class="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                {`${artifact.entries.length} ${artifact.entries.length === 1 ? "key" : "keys"}`}
-              </span>
-            </a>
-          </li>
-        ))}
-      </CatalogGroup>
-    ))}
-  </Catalog>
+  />
   <Attribution
     sources={[{ href: REGISTRY_SOURCE_URL, label: `RECmd/${BATCH_PATH}` }]}
     credits={{

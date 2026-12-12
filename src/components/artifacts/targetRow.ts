@@ -9,5 +9,3 @@ export function targetRow(target: KapeTarget) {
     : `${paths} ${paths === 1 ? "path" : "paths"}`;
   return { name, slug, description, category, count };
 }
-
-export type TargetRowData = ReturnType<typeof targetRow>;

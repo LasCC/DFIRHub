@@ -45,6 +45,7 @@
 }
 .landing .suggestions {
   margin-top: 1rem;
+  max-width: 26rem;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -110,11 +111,9 @@
   }
   .landing .suggestions {
     justify-content: center;
+    margin-inline: auto;
     gap: 0.4rem;
     font-size: 0.8rem;
-  }
-  .landing .suggestions span {
-    display: none;
   }
   .landing .suggestions a {
     padding-inline: 0.5rem;

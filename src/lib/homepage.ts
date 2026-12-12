@@ -31,12 +31,16 @@ type QuestionSource =
   | { registry: string }
   | { event: string; label: string };
 
-// Most visited reference pages by unique visitors in PostHog, 30 days to 2026-12-12.
 const POPULAR_SOURCES: QuestionSource[] = [
   { artifact: "anydesk" },
-  { artifact: "eventlogs" },
+  { artifact: "screenconnect" },
+  { artifact: "teamviewerlogs" },
+  { artifact: "prefetch" },
+  { artifact: "amcache" },
   { artifact: "chrome" },
-  { event: "security/5379", label: "Event 5379" },
+  { artifact: "srum" },
+  { artifact: "eventlogs" },
+  { artifact: "jumplists" },
 ];
 
 const QUESTION_DEFINITIONS: {

@@ -2,15 +2,16 @@
 import TraceArt from "../ui/TraceArt.astro";
 
 interface Props {
-  total: number;
+  source: "artifacts" | "registry" | "eventlogs";
+  title: string;
 }
 
-const { total } = Astro.props;
+const { source, title } = Astro.props;
 ---
 
 <header class="catalog-heading">
-  <h1>Windows forensic artifacts</h1>
-  <p>Find file paths and collection commands for {total} KAPE targets.</p>
+  <h1>{title}</h1>
+  <p><slot /></p>
   <div class="drawing" aria-hidden="true">
     <svg viewBox="0 0 340 164" fill="none" stroke="currentColor">
       <g opacity=".55">
@@ -21,7 +22,7 @@ const { total } = Astro.props;
         <rect x={x-2} y={y-2} width="4" height="4" fill="currentColor" />
       )}
     </svg>
-    <TraceArt source="artifacts" />
+    <TraceArt source={source} />
   </div>
 </header>
 
