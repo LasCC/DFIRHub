@@ -12,7 +12,6 @@ interface Props {
 
 const { title, description, breadcrumbs, collection } = Astro.props;
 const trail: Props["breadcrumbs"] = [{ name: "Home", path: HOME_PATH }, ...breadcrumbs];
-const customHeader = Astro.slots.has("header");
 ---
 
 <Layout title={title} description={description}>
@@ -27,8 +26,8 @@ const customHeader = Astro.slots.has("header");
     )}
   </Fragment>
   <main id="main-content" class="relative flex-1" tabindex="-1">
-    <div class:list={["mx-auto max-w-6xl px-4 py-8", customHeader && "sm:py-10"]}>
-      <nav class:list={["text-xs text-muted-foreground page-enter", customHeader ? "mb-8" : "mb-6"]} aria-label="Breadcrumb">
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+      <nav class="page-enter mb-8 text-xs text-muted-foreground" aria-label="Breadcrumb">
         <ol class="flex flex-wrap items-center gap-1">
           {trail.map((item, index) => (
             <li class="flex items-center gap-1">
@@ -42,16 +41,7 @@ const customHeader = Astro.slots.has("header");
           ))}
         </ol>
       </nav>
-      <slot name="header">
-        <header class="mb-8 page-enter [animation-delay:50ms]">
-          <h1 class="mb-2 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
-            <slot name="heading" />
-          </h1>
-          <p class="text-sm text-muted-foreground sm:text-base">
-            <slot name="summary" />
-          </p>
-        </header>
-      </slot>
+      <slot name="header" />
       <slot />
     </div>
   </main>

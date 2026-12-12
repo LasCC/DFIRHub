@@ -15,7 +15,7 @@ const REGISTRY_HIVE_FILES = new Set(hivesForTarget(SYSTEM_HIVE_TARGET));
 
 const PATH_SHORTCUTS: [RegExp, string][] = [
   [/^C:\\Users\\%user%\\AppData\\Roaming/iu, "%AppData%"],
-  [/^C:\\Users\\%user%\\AppData\\Local/iu, "%LocalAppData%"],
+  [/^C:\\Users\\%user%\\AppData\\Local(?=\\|$)/iu, "%LocalAppData%"],
   [/^C:\\Users\\%user%/iu, "%UserProfile%"],
   [/^C:\\ProgramData/iu, "%ProgramData%"],
   [/^C:\\Program Files\*/iu, "C:\\Program Files"],
@@ -53,7 +53,7 @@ function limitPathDepth(path: string): string {
   return segments.join("\\");
 }
 
-function shortenWindowsPath(path: string): string {
+export function shortenWindowsPath(path: string): string {
   const trimmed = path
     .replace(TRAILING_SEPARATOR_PATTERN, "")
     .replace(TRAILING_WILDCARD_SEGMENT_PATTERN, "");

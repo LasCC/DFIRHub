@@ -1,30 +1,51 @@
 ---
+import { ChevronRight } from "lucide-react";
+import { shortenWindowsPath } from "../../lib/artifactEvidence";
+import { describeTargetLocation } from "../../lib/homeSearch";
+import { joinPathAndMask } from "../../lib/kapeEntries";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { artifactPath } from "../../lib/routes";
+import { collectionRow } from "./collectionRow";
 import { targetRow } from "./targetRow";
 
 interface Props {
   target: KapeTarget;
 }
 
-const row = targetRow(Astro.props.target);
-const searchText = [row.name, row.slug, row.description].join(" ").toLowerCase();
+const { target } = Astro.props;
+const row = targetRow(target);
+// Some collections live in Apps or Antivirus, and SQLiteDatabases lists paths directly.
+const collection = target.isCompound || row.category === "Compound" ? collectionRow(target) : null;
+const location = describeTargetLocation(target);
+const shortPath = shortenWindowsPath(location);
+const preview = collection?.examples ?? shortPath;
+const search = [
+  row.name,
+  row.slug,
+  row.description,
+  shortPath,
+  collection?.search,
+  ...target.entries.map(({ path, fileMask }) => joinPathAndMask(path, fileMask)),
+].join(" ").toLowerCase();
 ---
 
-<li data-search={searchText}>
+<li data-search={search}>
   <a
     data-artifact-link
     href={artifactPath(row.slug)}
-    class="group flex items-baseline gap-4 px-4 py-2.5 transition-colors hover:bg-muted"
+    class="group grid scroll-mt-36 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-b px-1 py-3 transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_5rem_auto] md:gap-x-5 md:py-3.5"
   >
-    <span class="w-48 shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-56">
+    <span class="font-medium wrap-anywhere group-hover:text-console-accent group-focus-visible:text-console-accent" title={row.description}>
       {row.name}
     </span>
-    <span class="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
-      {row.description || "No description available"}
-    </span>
-    <span class="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-      {row.count}
-    </span>
+    <span
+      class:list={[
+        "truncate text-muted-foreground max-md:col-span-2 max-md:row-start-2",
+        collection ? "text-sm" : "font-mono text-xs font-normal md:text-[13px]",
+      ]}
+      title={collection ? preview : location}
+    >{preview}</span>
+    <span class="text-right text-xs text-muted-foreground tabular-nums md:text-sm">{row.count}</span>
+    <ChevronRight className="size-4 text-muted-foreground group-hover:text-console-accent max-md:col-start-3 max-md:row-span-2 max-md:row-start-1" aria-hidden="true" />
   </a>
 </li>

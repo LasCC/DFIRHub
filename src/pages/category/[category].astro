@@ -1,10 +1,10 @@
 ---
+import { ArrowUpRight, ChevronDown, ListFilter } from "lucide-react";
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import SearchInput from "../../components/artifacts/SearchInput.astro";
 import TargetRow from "../../components/artifacts/TargetRow.astro";
-import Panel from "../../components/ui/Panel.astro";
-import { getCategoryStyle } from "../../lib/categoryStyles";
-import { getCategories, getTargetsByCategory, TARGETS_FOLDER } from "../../lib/kapefiles";
+import { getCategories, getCategoryCounts, getTargetsByCategory, TARGETS_FOLDER } from "../../lib/kapefiles";
 import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../../lib/routes";
 import { truncateAtWord } from "../../lib/seo";
 import { KAPEFILES_REPO_URL } from "../../lib/site";
@@ -17,9 +17,22 @@ export function getStaticPaths() {
 }
 
 const { category } = Astro.props;
-const style = getCategoryStyle(category);
 const targets = getTargetsByCategory(category);
-const otherCategories = getCategories().filter((name) => name !== category);
+const counts = getCategoryCounts();
+const headings: Record<string, [string, string]> = {
+  Antivirus: ["Antivirus artifacts", "Find detection history, quarantine records, and scan logs."],
+  Apps: ["Application artifacts", "Find settings, logs, and databases that apps store on Windows."],
+  Browsers: ["Browser artifacts", "Locate browsing history, cookies, downloads, and saved sessions."],
+  Compound: ["Compound targets", "Check which artifacts each KAPE target collects."],
+  Logs: ["Log files", "Locate web server, database, and PowerShell logs."],
+  P2P: ["P2P artifacts", "Find transfer records and settings for file-sharing clients."],
+  Windows: ["Windows artifacts", "Find system files that record program execution, logons, and file access."],
+};
+const [heading, summary] = headings[category] ?? [
+  `${category} artifacts`,
+  "Find file paths and KAPE collection commands.",
+];
+const searchHint = category === "Compound" ? "Target or artifact" : "Name or file path";
 
 const featuredNames = targets
   .slice(0, 4)
@@ -43,76 +56,89 @@ const seoDescription = truncateAtWord(
     paths: targets.map((target) => artifactPath(target.slug)),
   }}
 >
-  <Fragment slot="heading">
-    <span class={`h-2.5 w-2.5 rounded-full ${style.accent}`}></span>
-    {category} forensic artifacts
-  </Fragment>
-  <Fragment slot="summary">
-    <span class="font-medium text-foreground">{targets.length}</span> KAPE
-    targets for Windows forensic collection in the {category} category.
-  </Fragment>
+  <CatalogHeading slot="header" source={category.toLowerCase()} title={heading}>
+    {summary}
+  </CatalogHeading>
 
-  <Panel data-list-search="target" class="page-enter [animation-delay:100ms]" headingId="targets-heading">
-    <Fragment slot="title">Targets</Fragment>
-    <Fragment slot="subtitle">
-      {targets.length} in the {category} category
-    </Fragment>
-    <a href={ARTIFACTS_PATH} slot="actions" class="panel-action focus-ring">
-      All artifacts
-    </a>
-    <div class="border-b border-border p-2">
-      <SearchInput
-        id="category-search"
-        placeholder={`Filter ${targets.length} ${category} targets`}
-        label={`Filter ${category} targets`}
-        controls="category-targets"
-      />
+  <div data-list-search="target" class="relative scroll-mt-14">
+    <div data-catalog-toolbar class="sticky top-14 z-40 flex gap-3 bg-background py-3">
+      <div class="min-w-0 flex-1 [@media(scripting:none)]:hidden">
+        <SearchInput
+          id="category-search"
+          label={`Search by ${searchHint.toLowerCase()}`}
+          placeholder={searchHint}
+          controls="category-targets"
+          shortcut
+        />
+      </div>
+      <button
+        type="button"
+        popovertarget="category-menu"
+        aria-label={`Switch category: ${category}`}
+        class="focus-ring flex min-h-12 w-12 items-center justify-center gap-3 rounded-xl border border-overlay/15 bg-card text-console-accent transition-colors hover:border-primary sm:w-52 sm:justify-start sm:px-4 [@media(scripting:none)]:w-full"
+      >
+        <ListFilter aria-hidden="true" className="size-4.5" />
+        <span class="hidden sm:inline [@media(scripting:none)]:inline">{category}</span>
+        <ChevronDown aria-hidden="true" className="ml-auto hidden size-4 sm:block [@media(scripting:none)]:block" />
+      </button>
+      <nav
+        id="category-menu"
+        popover="auto"
+        aria-label="Artifact categories"
+        class="anchored-menu w-52 overflow-y-auto overscroll-contain rounded-xl border bg-card p-1.5 text-sm text-foreground shadow-xl"
+      >
+        <a href={ARTIFACTS_PATH} class="block rounded-lg px-3 py-2 hover:bg-muted">All artifacts</a>
+        <ul class="mt-1 border-t pt-1">
+          {getCategories().map((name) => (
+            <li>
+              {name === category ? (
+                <span aria-current="page" class="flex justify-between rounded-lg bg-primary/10 px-3 py-2 text-console-accent">
+                  {name}<span class="tabular-nums">{counts[name]}</span>
+                </span>
+              ) : (
+                <a href={categoryPath(name)} class="flex justify-between rounded-lg px-3 py-2 hover:bg-muted">
+                  {name}<span class="tabular-nums text-muted-foreground">{counts[name]}</span>
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
-    <ul id="category-targets" class="divide-y divide-border">
-      {targets.map((target) => <TargetRow target={target} />)}
-    </ul>
-    <p data-empty class="hidden px-4 py-10 text-center text-sm text-muted-foreground">
-      No {category} targets match "<span
-        data-empty-query
-        class="font-medium text-foreground"></span>".{" "}
-      <a
-        data-empty-link
-        href={ARTIFACTS_PATH}
-        class="text-primary hover:underline">Search all artifacts</a>
-    </p>
-    <Fragment slot="footer">
-      <span data-status class="tabular-nums" aria-live="polite">
+
+    <div class="flex items-center justify-between gap-3 border-b py-3 text-sm text-muted-foreground">
+      <span data-status role="status" class="tabular-nums">
         {targets.length} {targets.length === 1 ? "target" : "targets"}
       </span>
       <a
         href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
         target="_blank"
         rel="noopener noreferrer"
-        class="focus-ring rounded-sm text-primary transition-colors hover:underline"
+        class="focus-ring inline-flex items-center gap-1 rounded-sm transition-colors hover:text-console-accent"
       >
-        KapeFiles/{TARGETS_FOLDER}/{category}
+        KapeFiles
+        <ArrowUpRight aria-hidden="true" className="size-4" />
         <span class="sr-only">(opens in new tab)</span>
       </a>
-    </Fragment>
-  </Panel>
+    </div>
 
-  <nav class="mt-10 page-enter [animation-delay:150ms]" aria-label="Other categories">
-    <h2 class="mb-3 text-sm font-medium text-foreground">
-      Other categories
-    </h2>
-    <ul class="flex flex-wrap gap-2">
-      {
-        otherCategories.map((name) => (
-          <li>
-            <a
-              href={categoryPath(name)}
-              class="inline-block rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              {name}
-            </a>
-          </li>
-        ))
-      }
+    <ul id="category-targets">
+      {targets.map((target) => <TargetRow target={target} />)}
     </ul>
-  </nav>
+    <p data-empty class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
+      No targets match “<span data-empty-query class="text-foreground"></span>”.
+      <a data-empty-link href={ARTIFACTS_PATH} class="text-console-accent hover:underline">Search all artifacts</a>
+    </p>
+  </div>
 </CatalogPage>
+
+<style>
+  #category-menu {
+    max-height: calc(100% - 1rem);
+    position-try-order: most-height;
+  }
+
+  @supports not (position-area: block-end) {
+    #category-menu { inset: 0; margin: auto; }
+  }
+</style>

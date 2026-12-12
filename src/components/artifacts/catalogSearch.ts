@@ -129,9 +129,28 @@ function bindSearch(root: HTMLElement) {
   const select = basePath
     ? find<HTMLSelectElement>(root, "[data-category-select]")
     : null;
-  const toolbar = select && find(root, "[data-catalog-toolbar]");
+  const toolbar = root.querySelector<HTMLElement>("[data-catalog-toolbar]");
   const apply = select ? catalogFilter(root, select) : listFilter(root);
   let timer: number | undefined;
+
+  // Keyboard shortcuts can move focus to search without a click outside the menu.
+  const trigger = toolbar?.querySelector<HTMLButtonElement>("[popovertarget]");
+  const menu = trigger?.popoverTargetElement;
+  if (menu instanceof HTMLElement) {
+    document.addEventListener(
+      "focusin",
+      ({ target }) => {
+        if (
+          target instanceof Node &&
+          target !== trigger &&
+          !menu.contains(target)
+        ) {
+          menu.hidePopover();
+        }
+      },
+      { signal }
+    );
+  }
 
   function syncClear() {
     clear.classList.toggle("hidden", !input.value.trim());

@@ -64,6 +64,10 @@ const scopes: Record<string, [topic: string, examples: string]> = {
     "Windows events, execution traces, file metadata",
   ],
   sophos: ["Sophos activity", "Sophos logs and Windows application events"],
+  sqlitedatabases: [
+    "SQLite databases",
+    "Chrome, Firefox, OneNote, Windows notifications",
+  ],
   symantec_av_logs: [
     "Symantec protection",
     "Endpoint Protection logs and quarantine files",
