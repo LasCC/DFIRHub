@@ -6,7 +6,6 @@ import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import {
   ARTIFACTS_PATH,
-  BUILDER_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
   EVENTLOG_INDEX_PATH,
@@ -23,12 +22,6 @@ const TOOLS = [
       "Convert Sigma detection rules to Splunk, Microsoft Sentinel (KQL), Elastic, CrowdStrike and other query languages in the browser with pySigma.",
     name: "Sigma rule converter",
     path: CONVERTER_PATH,
-  },
-  {
-    description:
-      "Build a KAPE command line from presets, targets and modules, with the output ready to copy.",
-    name: "KAPE command builder",
-    path: BUILDER_PATH,
   },
   {
     description: "Search and filter every KAPE target by category and path.",

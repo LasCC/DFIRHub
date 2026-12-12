@@ -72,24 +72,3 @@ export function trackConverterShareLink() {
 export function trackSigmaRuleImported(source: "sigmahq" | "example" | "file") {
   capture("sigma_rule_imported", { source });
 }
-
-// ── Builder ─────────────────────────────────────────────────────────────
-
-export function trackBuilderDownload(format: string, targetCount: number) {
-  capture("builder_download", { format, target_count: targetCount });
-}
-
-export function trackBuilderCopy(format: string, targetCount: number) {
-  capture("builder_copy", { format, target_count: targetCount });
-}
-
-export function trackBuilderPreset(presetId: string) {
-  capture("builder_preset", { preset: presetId });
-}
-
-export function trackBuilderShare(targetCount: number, moduleCount: number) {
-  capture("builder_share", {
-    module_count: moduleCount,
-    target_count: targetCount,
-  });
-}

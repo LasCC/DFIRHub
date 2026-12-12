@@ -3,18 +3,32 @@ import { useMemo, useState } from "react";
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyCommand } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
-import { OUTPUT_DETAILS, OUTPUT_FORMATS } from "../../lib/builder/config";
+import {
+  generateBatch,
+  generatePowerShell,
+  generateWsl,
+} from "../../lib/generators";
+import type { ScriptTarget } from "../../lib/generators";
 import {
   ARTIFACT_COMMAND_DEFAULTS,
   formatArtifactCommand,
-} from "../../lib/builder/kapeCommand";
-import { SCRIPT_GENERATORS } from "../../lib/builder/output";
-import type { ScriptTarget } from "../../lib/generators";
+} from "../../lib/kapeCommand";
 import { CodeBlock } from "../ui/CodeBlock";
 import { Panel } from "../ui/Panel";
 
-const COMMAND_FORMATS = OUTPUT_FORMATS.filter((id) => id !== "cli");
+const COMMAND_FORMATS = ["kape", "powershell", "batch", "wsl"] as const;
 type CommandFormat = (typeof COMMAND_FORMATS)[number];
+
+const OUTPUT_DETAILS = {
+  kape: { label: "KAPE", language: "powershell" },
+  powershell: {
+    label: "PowerShell",
+    language: "powershell",
+    generate: generatePowerShell,
+  },
+  batch: { label: "Batch", language: "batch", generate: generateBatch },
+  wsl: { label: "WSL", language: "bash", generate: generateWsl },
+} as const;
 
 interface CommandGeneratorProps {
   target: ScriptTarget & { kapeName: string };
@@ -95,7 +109,7 @@ export const CommandGenerator = ({
         vss: useVss,
       });
     }
-    return SCRIPT_GENERATORS[format](target, { destination, source });
+    return OUTPUT_DETAILS[format].generate(target, { destination, source });
   }, [format, target, destination, source, useVss, useVhdx]);
 
   const handleCopy = async () => {

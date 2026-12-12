@@ -298,10 +298,6 @@ function getReferencedTargets(target: KapeTarget): KapeTarget[] {
   return [...new Set(found)];
 }
 
-export function getDirectReferenceSlugs(target: KapeTarget): string[] {
-  return getReferencedTargets(target).map((referenced) => referenced.slug);
-}
-
 const collections = new WeakMap<
   KapeTarget,
   {

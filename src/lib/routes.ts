@@ -3,7 +3,6 @@ export const ARTIFACTS_PATH = "/artifacts";
 export const COLLECTIONS_PATH = "/collections";
 export const REGISTRY_INDEX_PATH = "/registry";
 export const EVENTLOG_INDEX_PATH = "/eventlogs";
-export const BUILDER_PATH = "/builder";
 export const CONVERTER_PATH = "/converter";
 export const CATEGORY_QUERY_PARAM = "category";
 export const SEARCH_QUERY_PARAM = "q";

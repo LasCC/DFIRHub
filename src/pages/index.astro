@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight, Hammer, Layers } from "lucide-react";
+import { ArrowUpRight, Layers } from "lucide-react";
 import Fingerprint from "../components/home/Fingerprint.astro";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ReferenceIndex from "../components/home/ReferenceIndex.astro";
@@ -8,13 +8,12 @@ import { HomeSearch } from "../components/search/HomeSearch";
 import { ConverterIcon } from "../components/ui/ConverterIcon";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
-import { BUILDER_PATH, COLLECTIONS_PATH, CONVERTER_PATH } from "../lib/routes";
+import { COLLECTIONS_PATH, CONVERTER_PATH } from "../lib/routes";
 import { SITE_NAME } from "../lib/site";
 import "../components/home/home.css";
 
 const { questions, popular, backendCount, collectionName } = getHomepageData();
 const tools = [
-  { href: BUILDER_PATH, icon: Hammer, name: "KAPE Command Builder", summary: "Select targets and modules to build a collection script." },
   { href: CONVERTER_PATH, icon: ConverterIcon, name: "Sigma Converter", summary: `Translate Sigma rules into ${backendCount} query languages in your browser.` },
   { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: `Explore presets like ${collectionName} and the artifacts they collect.` },
 ];

@@ -20,7 +20,7 @@ export default defineConfig({
   // this avoids a Netlify edge canonicalization loop: directory indices
   // canonicalize to the trailing-slash form, which the netlify.toml rules
   // force back to no-slash, producing ERR_TOO_MANY_REDIRECTS on /converter,
-  // /artifacts, /builder, and /collections.
+  // /artifacts, and /collections.
   build: {
     format: "file",
   },

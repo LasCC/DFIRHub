@@ -13,21 +13,11 @@ import {
 export interface KapeModule {
   name: string;
   description: string;
-  folder: string;
-  exportFormats: string[];
-  isCompound: boolean;
-  referencedModules: string[];
-}
-
-interface RawKapeProcessor {
-  Executable?: string;
-  ExportFormat?: string;
 }
 
 interface RawKapeModule {
   Description?: string;
-  ExportFormat?: string;
-  Processors?: RawKapeProcessor[];
+  Processors?: unknown[];
 }
 
 const MODULE_EXTENSION = ".mkape";
@@ -48,44 +38,16 @@ function listModuleFiles(directory: string): string[] {
     });
 }
 
-function moduleNameFromFile(fileName: string): string {
-  return path.basename(fileName.replaceAll("\\", "/"), MODULE_EXTENSION);
-}
-
-function uniqueLowercaseFormats(raw: RawKapeModule): string[] {
-  const formats = [
-    raw.ExportFormat,
-    ...(raw.Processors ?? []).map((processor) => processor.ExportFormat),
-  ]
-    .filter((format): format is string => Boolean(format?.trim()))
-    .map((format) => format.trim().toLowerCase());
-  return [...new Set(formats)];
-}
-
-function parseModuleFile(
-  filePath: string,
-  modulesRoot: string
-): KapeModule | null {
+function parseModuleFile(filePath: string): KapeModule | null {
   try {
     const content = fs.readFileSync(filePath, "utf-8");
     const raw = yaml.load(readKapeYaml(content)) as RawKapeModule | null;
     if (!raw?.Processors) {
       return null;
     }
-    const referencedModules = raw.Processors.map(
-      (processor) => processor.Executable ?? ""
-    )
-      .filter((executable) => executable.endsWith(MODULE_EXTENSION))
-      .map(moduleNameFromFile);
-    const [folder = ""] = path.relative(modulesRoot, filePath).split(path.sep);
-
     return {
       description: raw.Description ?? "",
-      exportFormats: uniqueLowercaseFormats(raw),
-      folder,
-      isCompound: referencedModules.length > 0,
-      name: moduleNameFromFile(filePath),
-      referencedModules,
+      name: path.basename(filePath, MODULE_EXTENSION),
     };
   } catch (error) {
     warnUnparsableKapeFile(filePath, error);
@@ -103,7 +65,7 @@ export function loadAllModules(): KapeModule[] {
     return [];
   }
   const modules = listModuleFiles(modulesRoot)
-    .map((filePath) => parseModuleFile(filePath, modulesRoot))
+    .map(parseModuleFile)
     .filter((module): module is KapeModule => module !== null)
     .toSorted((left, right) => left.name.localeCompare(right.name));
   moduleCache = modules;

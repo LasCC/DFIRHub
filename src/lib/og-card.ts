@@ -5,14 +5,10 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import type { Font } from "satori";
 
-import {
-  artifactCommandConfig,
-  buildKapeArguments,
-  KAPE_EXECUTABLE,
-} from "./builder/kapeCommand";
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
+import { buildKapeArguments, KAPE_EXECUTABLE } from "./kapeCommand";
 import { getResolvedEntries } from "./kapefiles";
 import type { KapeTarget } from "./kapefiles";
 import type { RegistryArtifact } from "./registry";
@@ -201,10 +197,7 @@ function pickTitleFontSize(title: string): number {
 const TARGET_FLAG = "--target";
 
 function buildCommandRow(kapeName: string): CardNode {
-  const tokens = [
-    KAPE_EXECUTABLE,
-    ...buildKapeArguments(artifactCommandConfig({ kapeName })),
-  ];
+  const tokens = [KAPE_EXECUTABLE, ...buildKapeArguments({ kapeName })];
   const command = tokens.join(" ");
   const characterCount = `PS> ${command}`.length + COMMAND_SAFETY_CHARACTERS;
   const fontSize = Math.min(

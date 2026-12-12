@@ -1,40 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadAllTargets } from "../../kapefiles";
-import { loadAllModules } from "../../kapeModules";
-import { isLockedOnLiveSystem } from "../../lockedFiles";
-import { SCENARIO_PRESETS } from "../presets";
-
-const targetNames = new Set(
-  loadAllTargets().map((target) =>
-    target.sourceFile.replace(/\.tkape$/, "").toLowerCase()
-  )
-);
-const moduleNames = new Set(
-  loadAllModules().map((module) => module.name.toLowerCase())
-);
-
-describe("scenario presets", () => {
-  it.each(SCENARIO_PRESETS)(
-    "$id only uses targets that exist in KapeFiles",
-    (preset) => {
-      const missing = preset.targets.filter(
-        (name) => !targetNames.has(name.toLowerCase())
-      );
-      expect(missing).toEqual([]);
-    }
-  );
-
-  it.each(SCENARIO_PRESETS)(
-    "$id only uses modules that exist in KapeFiles",
-    (preset) => {
-      const missing = preset.modules.filter(
-        (name) => !moduleNames.has(name.toLowerCase())
-      );
-      expect(missing).toEqual([]);
-    }
-  );
-});
+import { isLockedOnLiveSystem } from "../lockedFiles";
 
 describe("locked file detection", () => {
   it("flags files Windows keeps open on a live system", () => {

@@ -1,16 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { formatArtifactCommand } from "../builder/kapeCommand";
-import {
-  generateBatch,
-  generatePowerShell,
-  generateWsl,
-} from "../generators";
+import { generateBatch, generatePowerShell, generateWsl } from "../generators";
+import { formatArtifactCommand } from "../kapeCommand";
 import { getResolvedEntries } from "../kapefiles";
 import type { KapeTarget } from "../kapefiles";
 
@@ -89,6 +85,21 @@ describe("formatArtifactCommand", () => {
     );
   });
 
+  it("quotes target names that contain spaces or parentheses", () => {
+    const command = formatArtifactCommand({
+      kapeName: "Everything (VoidTools)",
+    });
+    expect(command).toContain('--target "Everything (VoidTools)"');
+  });
+
+  it("drops the trailing backslash inside quotes so it cannot escape the quote", () => {
+    const command = formatArtifactCommand({
+      destination: "E:\\My Cases\\",
+      kapeName: "Prefetch",
+    });
+    expect(command).toContain('--tdest "E:\\My Cases"');
+  });
+
   it("threads --vss and --vhdx flags", () => {
     const cmd = formatArtifactCommand({
       kapeName: anyDesk.kapeName,
@@ -110,7 +121,7 @@ describe("generatePowerShell — AnyDesk", () => {
 
   it("iterates every user profile under $SourceRoot\\Users", () => {
     expect(script).toContain('Get-ChildItem "$SourceRoot\\Users" -Directory');
-    expect(script).toMatch(/ForEach-Object \{/);
+    expect(script).toMatch(/ForEach-Object \{/u);
   });
 
   it("honors a custom source drive for BOTH user and system paths", () => {
@@ -133,20 +144,20 @@ describe("generatePowerShell — AnyDesk", () => {
 
   it("suffixes per-user folder names with the username to avoid collisions", () => {
     expect(script).toContain("$UserName");
-    expect(script).toMatch(/AnyDesk_Logs_User_Profile_trace_\$UserName/);
+    expect(script).toMatch(/AnyDesk_Logs_User_Profile_trace_\$UserName/u);
   });
 
   it("collapses underscore runs in folder names", () => {
     // original generator produced "AnyDesk_Logs___User_Profile_____trace"
     expect(script).not.toContain("___");
-    expect(script).not.toMatch(/_ _/);
+    expect(script).not.toMatch(/_ _/u);
   });
 
   it("preserves Path vs. FileMask relationship for trailing-slash-less paths", () => {
     // chat dir (no trailing \) + *.txt
-    expect(script).toMatch(/AppData\\Roaming\\AnyDesk\\chat/);
+    expect(script).toMatch(/AppData\\Roaming\\AnyDesk\\chat/u);
     // file_transfer path (no trailing \) + file_transfer_trace.txt
-    expect(script).toMatch(/AppData\\Roaming\\AnyDesk/);
+    expect(script).toMatch(/AppData\\Roaming\\AnyDesk/u);
   });
 
   it("flattens a compound target into copy commands for resolved paths", () => {
@@ -207,7 +218,7 @@ describe("wildcard expansion in path segments", () => {
     expect(out).toContain("powershell -NoProfile");
     expect(out).toContain("Get-Item -Path");
     // robocopy operates on the per-iteration variable, not the raw pattern.
-    expect(out).toMatch(/robocopy "%%D\\"/);
+    expect(out).toMatch(/robocopy "%%D\\"/u);
   });
 
   it("Batch keeps simple if-exist + robocopy for non-wildcarded paths", () => {
@@ -221,15 +232,15 @@ describe("wildcard expansion in path segments", () => {
     const out = generateWsl(wildcardTarget, defaultOpts);
     expect(out).toContain('compgen -G "$src_pattern"');
     expect(out).toContain("mapfile -t matches");
-    expect(out).toContain('for src in "${matches[@]}"');
+    expect(out).toContain(`for src in "\${matches[@]}"`);
     // The raw `find "$src_dir"` form is gone — find now runs on each match.
     expect(out).not.toContain('find "$src_dir"');
   });
 
   it("WSL passes bash syntax check with wildcarded paths", () => {
     const out = generateWsl(wildcardTarget, defaultOpts);
-    const dir = mkdtempSync(join(tmpdir(), "dfirhub-wsl-wc-"));
-    const file = join(dir, "collect.sh");
+    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-wc-"));
+    const file = path.join(dir, "collect.sh");
     writeFileSync(file, out, "utf-8");
     try {
       execFileSync("bash", ["-n", file], { stdio: "pipe" });
@@ -255,7 +266,7 @@ describe("generateBatch — AnyDesk", () => {
 
   it("does not use goto labels inside parenthesized for blocks", () => {
     // goto inside a for (...) body is a common batch footgun
-    expect(script).not.toMatch(/\(\s*[\s\S]*?goto :/);
+    expect(script).not.toMatch(/\(\s*[\s\S]*?goto :/u);
   });
 
   it("honors a custom source drive", () => {
@@ -294,8 +305,8 @@ describe("generateWsl — AnyDesk", () => {
   });
 
   it("passes bash -n syntax check", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dfirhub-wsl-"));
-    const file = join(dir, "collect.sh");
+    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-"));
+    const file = path.join(dir, "collect.sh");
     writeFileSync(file, script, "utf-8");
     try {
       execFileSync("bash", ["-n", file], { stdio: "pipe" });
@@ -306,8 +317,8 @@ describe("generateWsl — AnyDesk", () => {
 
   it("parses the compound variant without syntax errors", () => {
     const out = generateWsl(compound, defaultOpts);
-    const dir = mkdtempSync(join(tmpdir(), "dfirhub-wsl-"));
-    const file = join(dir, "collect.sh");
+    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-"));
+    const file = path.join(dir, "collect.sh");
     writeFileSync(file, out, "utf-8");
     try {
       execFileSync("bash", ["-n", file], { stdio: "pipe" });
@@ -353,13 +364,6 @@ const mixedTarget: KapeTarget = {
   ],
 };
 
-const custodyOpts = {
-  ...defaultOpts,
-  caseId: "IR-'42'",
-  chainOfCustody: true,
-  examiner: "Analyst",
-};
-
 describe("KAPE target naming", () => {
   it("keeps the leading ! that KAPE needs to find compound targets", () => {
     expect(formatArtifactCommand({ kapeName: mixedTarget.kapeName })).toContain(
@@ -387,9 +391,9 @@ describe("Recursive and regex file masks", () => {
   it("Batch adds /E only for recursive entries and filters regex masks with PowerShell", () => {
     const out = generateBatch(mixedTarget, defaultOpts);
     expect(out).toMatch(
-      /robocopy "C:\\Windows\\prefetch\\" "%DEST%\\Prefetch" "\*\.pf" \/COPY:DAT/
+      /robocopy "C:\\Windows\\prefetch\\" "%DEST%\\Prefetch" "\*\.pf" \/COPY:DAT/u
     );
-    expect(out).toMatch(/"\*\.log" \/E \/COPY:DAT/);
+    expect(out).toMatch(/"\*\.log" \/E \/COPY:DAT/u);
     expect(out).toContain("-match '.+\\.(db|db-wal)'");
   });
 
@@ -428,45 +432,5 @@ describe("locked file warning", () => {
 
   it("stays silent when nothing is locked", () => {
     expect(generatePowerShell(anyDesk, defaultOpts)).not.toContain("WARNING");
-  });
-});
-
-describe("chain of custody", () => {
-  it("PowerShell writes a transcript, case info and a SHA-256 manifest", () => {
-    const out = generatePowerShell(mixedTarget, custodyOpts);
-    expect(out).toContain("Start-Transcript");
-    expect(out).toContain("'Case: IR-''42'''");
-    expect(out).toContain("Get-FileHash -Algorithm SHA256");
-    expect(out.indexOf("Stop-Transcript")).toBeLessThan(
-      out.indexOf("Get-FileHash")
-    );
-  });
-
-  it("Batch strips characters that would break echo", () => {
-    const out = generateBatch(mixedTarget, {
-      ...custodyOpts,
-      caseId: "IR&42|x>y",
-    });
-    expect(out).toContain("echo Case: IR42xy");
-    expect(out).toContain("SHA256SUMS.csv");
-  });
-
-  it("is off unless asked for", () => {
-    expect(generatePowerShell(mixedTarget, defaultOpts)).not.toContain(
-      "Start-Transcript"
-    );
-  });
-
-  it("WSL custody script passes bash -n", () => {
-    const out = generateWsl(mixedTarget, custodyOpts);
-    expect(out).toContain("sha256sum");
-    const dir = mkdtempSync(join(tmpdir(), "dfirhub-wsl-coc-"));
-    const file = join(dir, "collect.sh");
-    writeFileSync(file, out, "utf-8");
-    try {
-      execFileSync("bash", ["-n", file], { stdio: "pipe" });
-    } finally {
-      rmSync(dir, { force: true, recursive: true });
-    }
   });
 });

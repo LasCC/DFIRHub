@@ -12,7 +12,6 @@ import Panel from "../../components/ui/Panel.astro";
 import { findCollectionsContaining, findTargetByReference, getCollectionMembers, getResolvedEntries, targetSourcePath } from '../../lib/kapefiles';
 import { KAPEFILES_REPO_URL } from "../../lib/site";
 import { isPerUserEntry, toScriptEntry } from '../../lib/kapeEntries';
-import { builderHref } from '../../lib/builder/urlState';
 import { parseReferenceLine } from '../../lib/referenceLinks';
 import { getEventLogEventsForKapeTarget, registryForTarget, findRelatedArtifacts } from "../../lib/collectionLinks";
 import { getArtifactEvidence } from '../../lib/artifactEvidence';
@@ -78,10 +77,6 @@ const categoryFilter = filteredListPath(ARTIFACTS_PATH, target.category.toLowerC
 const relatedArtifacts = findRelatedArtifacts(target);
 const insight = getArtifactInsight(target.slug);
 const parserModules = insight ? getParserModules(insight) : [];
-const builderUrl = builderHref({
-  modules: parserModules.map((module) => module.name),
-  targets: [target.slug],
-});
 const showDescription =
   Boolean(target.description) &&
   target.description.trim().toLowerCase() !== target.name.toLowerCase();
@@ -205,9 +200,6 @@ const jsonLd = buildArticleJsonLd(page, {
   {parserModules.length > 0 && (
     <Panel headingId="parsers-heading">
       <Fragment slot="title">Parsing tools</Fragment>
-      <a slot="actions" href={builderUrl} class="focus-ring text-sm text-console-accent hover:underline">
-        Open in command builder
-      </a>
       <ul class="divide-y divide-border">
         {parserModules.map((module) => (
           <li class="px-4 py-3">

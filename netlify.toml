@@ -160,6 +160,11 @@ from = "/artefacts"
 to = "/artifacts"
 status = 301
 
+[[redirects]]
+from = "/builder"
+to = "/collections"
+status = 301
+
 # PostHog reverse proxy (avoids ad blockers)
 [[redirects]]
 from = "/ingest/static/*"

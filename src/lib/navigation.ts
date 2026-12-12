@@ -1,6 +1,5 @@
 import {
   ARTIFACTS_PATH,
-  BUILDER_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
   EVENTLOG_INDEX_PATH,
@@ -15,7 +14,6 @@ interface NavItem {
     | "collections"
     | "registry"
     | "eventlogs"
-    | "builder"
     | "converter";
   href: string;
   label: string;
@@ -60,13 +58,6 @@ export const NAV_ITEMS: NavItem[] = [
     key: "eventlogs",
     label: "Event logs",
     shortcut: "e",
-  },
-  {
-    footerLabel: "Command Builder",
-    href: BUILDER_PATH,
-    key: "builder",
-    label: "Builder",
-    shortcut: "b",
   },
   {
     footerLabel: "Sigma Converter",

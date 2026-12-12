@@ -7,12 +7,9 @@ export interface ScriptTarget extends EntryGroup {
   name: string;
 }
 
-export interface ScriptOptions {
+interface ScriptOptions {
   source: string;
   destination: string;
-  chainOfCustody?: boolean;
-  caseId?: string;
-  examiner?: string;
 }
 
 interface NormalizedEntry {
@@ -27,7 +24,6 @@ const NON_ALPHANUMERIC_RUN = /[^a-zA-Z0-9]+/gu;
 const LEADING_UNDERSCORE = /^_+|_+$/gu;
 const DRIVE_LETTER = /^(?<drive>[A-Za-z]):(?<rest>.*)/u;
 const REGEX_MASK_PREFIX = /^regex:\*?/iu;
-const BATCH_UNSAFE_CHARACTERS = /[&|<>^%!"()]/gu;
 const MAX_LISTED_LOCKED_ENTRIES = 12;
 const REGEX_MASK_MARKER = "regex:";
 
@@ -97,10 +93,6 @@ function quoteBashSingle(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-function stripBatchSpecialCharacters(value: string): string {
-  return value.replaceAll(BATCH_UNSAFE_CHARACTERS, "");
-}
-
 function lockedEntryWarning(
   target: ScriptTarget,
   commentPrefix: string
@@ -139,44 +131,6 @@ function powerShellCollectCall(
   return parts.filter(Boolean).join(" ");
 }
 
-function powerShellCustodyStart(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  return [
-    "$null = New-Item -ItemType Directory -Force -Path $DestBase",
-    'Start-Transcript -Path (Join-Path $DestBase "collection-log.txt") -Append | Out-Null',
-    '$CollectionStart = (Get-Date).ToUniversalTime().ToString("o")',
-    "",
-  ];
-}
-
-function powerShellCustodyEnd(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  return [
-    "",
-    "@(",
-    `    ${quotePowerShell(`Case: ${opts.caseId ?? ""}`)}`,
-    `    ${quotePowerShell(`Examiner: ${opts.examiner ?? ""}`)}`,
-    '    "Host: $env:COMPUTERNAME"',
-    '    "Collected by: $env:USERDOMAIN\\$env:USERNAME"',
-    '    "Source: $SourceRoot"',
-    '    "Started (UTC): $CollectionStart"',
-    "    \"Finished (UTC): $((Get-Date).ToUniversalTime().ToString('o'))\"",
-    ') | Set-Content -Path (Join-Path $DestBase "collection-info.txt") -Encoding UTF8',
-    "Stop-Transcript | Out-Null",
-    "",
-    '$ManifestPath = Join-Path $DestBase "SHA256SUMS.csv"',
-    "Get-ChildItem -LiteralPath $DestBase -File -Recurse -Force |",
-    "    Where-Object { $_.FullName -ne $ManifestPath } |",
-    "    Get-FileHash -Algorithm SHA256 |",
-    "    Select-Object Hash, Path |",
-    "    Export-Csv -NoTypeInformation -Encoding UTF8 -Path $ManifestPath",
-  ];
-}
-
 export function generatePowerShell(
   target: ScriptTarget,
   opts: ScriptOptions
@@ -195,7 +149,6 @@ export function generatePowerShell(
     `$DestBase   = "${opts.destination}"`,
     "$Summary = @{ Copied = 0; Missed = 0; Errors = 0 }",
     "",
-    ...powerShellCustodyStart(opts),
     "function Collect-Artifact {",
     "    param(",
     "        [Parameter(Mandatory)][string]$SourceDir,",
@@ -269,7 +222,6 @@ export function generatePowerShell(
   }
 
   lines.push(
-    ...powerShellCustodyEnd(opts),
     'Write-Host ("Collection complete. Copied: {0}  Missed: {1}  Errors: {2}" -f $Summary.Copied, $Summary.Missed, $Summary.Errors) -ForegroundColor Green'
   );
 
@@ -304,34 +256,6 @@ function batchCopy(
   return `robocopy "${sourceExpression}\\" "${destinationExpression}"${mask} ${batchRobocopyFlags(entry)} >nul 2>&1`;
 }
 
-function batchCustodyStart(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  const info = `"%DEST%\\collection-info.txt"`;
-  return [
-    `> ${info} echo Case: ${stripBatchSpecialCharacters(opts.caseId ?? "")}`,
-    `>> ${info} echo Examiner: ${stripBatchSpecialCharacters(opts.examiner ?? "")}`,
-    `>> ${info} echo Host: %COMPUTERNAME%`,
-    `>> ${info} echo Collected by: %USERDOMAIN%\\%USERNAME%`,
-    `>> ${info} echo Source: %SRC%`,
-    `>> ${info} echo Started: %DATE% %TIME%`,
-    "",
-  ];
-}
-
-function batchCustodyEnd(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  return [
-    `>> "%DEST%\\collection-info.txt" echo Finished: %DATE% %TIME%`,
-    "echo Hashing collected files...",
-    `powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%DEST%' -File -Recurse -Force | Where-Object { $_.Name -ne 'SHA256SUMS.csv' } | Get-FileHash -Algorithm SHA256 | Select-Object Hash, Path | Export-Csv -NoTypeInformation -Encoding UTF8 -Path '%DEST%\\SHA256SUMS.csv'"`,
-    "",
-  ];
-}
-
 export function generateBatch(
   target: ScriptTarget,
   opts: ScriptOptions
@@ -351,7 +275,6 @@ export function generateBatch(
     `set "DEST=${opts.destination}"`,
     `if not exist "%DEST%" mkdir "%DEST%"`,
     "",
-    ...batchCustodyStart(opts),
   ];
 
   for (const entry of nonUserEntries) {
@@ -405,12 +328,7 @@ export function generateBatch(
     lines.push(`    )`, `)`, "");
   }
 
-  lines.push(
-    ...batchCustodyEnd(opts),
-    "echo Collection complete!",
-    "endlocal",
-    "pause"
-  );
+  lines.push("echo Collection complete!", "endlocal", "pause");
 
   return lines.join("\r\n");
 }
@@ -435,36 +353,6 @@ function wslCopyCall(
   return `copy_artifact ${sourceExpression} ${destinationExpression} ${mask} ${recurse}`;
 }
 
-function wslCustodyStart(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  return [
-    'exec > >(tee -a "$DEST/collection-log.txt") 2>&1',
-    'STARTED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")',
-    "",
-  ];
-}
-
-function wslCustodyEnd(opts: ScriptOptions): string[] {
-  if (!opts.chainOfCustody) {
-    return [];
-  }
-  return [
-    "",
-    "{",
-    `    echo ${quoteBashSingle(`Case: ${opts.caseId ?? ""}`)}`,
-    `    echo ${quoteBashSingle(`Examiner: ${opts.examiner ?? ""}`)}`,
-    '    echo "Host: $(hostname)"',
-    '    echo "Collected by: $(whoami)"',
-    '    echo "Source: $SRC"',
-    '    echo "Started (UTC): $STARTED"',
-    '    echo "Finished (UTC): $(date -u +"%Y-%m-%dT%H:%M:%SZ")"',
-    '} > "$DEST/collection-info.txt"',
-    '(cd "$DEST" && find . -type f ! -name SHA256SUMS ! -name collection-log.txt -print0 | xargs -0 sha256sum > SHA256SUMS)',
-  ];
-}
-
 export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
   const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
 
@@ -485,7 +373,6 @@ export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
     "COPIED=0",
     "MISSED=0",
     'mkdir -p "$DEST"',
-    ...wslCustodyStart(opts),
     "",
     "copy_artifact() {",
     "    local src_pattern=$1",
@@ -549,7 +436,6 @@ export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
   }
 
   lines.push(
-    ...wslCustodyEnd(opts),
     "",
     'echo -e "\\033[32mCollection complete. Copied: $COPIED  Missed: $MISSED\\033[0m"'
   );

@@ -18,11 +18,9 @@ export function browseAllHref(category: string | null, query: string): string {
 }
 
 export async function copyKapeCommand(kapeName: string) {
-  const { artifactCommandConfig, buildKapeArguments } =
-    await import("@/lib/builder/kapeCommand");
-  const config = artifactCommandConfig({ kapeName });
+  const { buildKapeArguments } = await import("@/lib/kapeCommand");
   await navigator.clipboard.writeText(
-    ["kape.exe", ...buildKapeArguments(config)].join(" ")
+    ["kape.exe", ...buildKapeArguments({ kapeName })].join(" ")
   );
 }
 

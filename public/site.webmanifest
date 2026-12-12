@@ -1,7 +1,7 @@
 {
   "name": "DFIRHub - Windows Forensic Artifacts Reference",
   "short_name": "DFIRHub",
-  "description": "Windows forensic artifacts search, KAPE command builder, and Sigma rule converter for DFIR",
+  "description": "Look up Windows forensic artifacts, registry keys and event IDs, or convert a Sigma rule.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",
@@ -42,12 +42,6 @@
       "short_name": "Converter",
       "url": "/converter",
       "description": "Convert Sigma detection rules to SIEM queries"
-    },
-    {
-      "name": "Script Builder",
-      "short_name": "Builder",
-      "url": "/builder",
-      "description": "Build custom KAPE collection scripts"
     }
   ]
 }
