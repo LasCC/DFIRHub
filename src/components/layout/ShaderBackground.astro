@@ -1,27 +1,67 @@
 ---
+import type { Design } from "../home/designs";
 
+interface Props {
+  design: Design;
+}
+
+const { design } = Astro.props;
 ---
 
-<div
-  aria-hidden="true"
-  class="shader-background pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px] sm:h-[780px]"
-  data-shader-background
-  transition:persist="shader-background"
->
-  <canvas class="block h-full w-full" data-shader-canvas></canvas>
-</div>
+<evidence-field aria-hidden="true" data-pattern={design}>
+  <canvas class="block h-full w-full"></canvas>
+</evidence-field>
+
+<script>
+  import { startShaderBackground } from "../home/shader";
+
+  class EvidenceField extends HTMLElement {
+    stop?: () => void;
+
+    connectedCallback() {
+      this.stop = startShaderBackground(this);
+    }
+
+    disconnectedCallback() {
+      this.stop?.();
+    }
+  }
+
+  customElements.define("evidence-field", EvidenceField);
+</script>
 
 <style>
-  .shader-background {
-    transition: opacity 300ms ease;
+  evidence-field {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    color: var(--primary);
+    background-color: transparent;
+    mask-image: linear-gradient(transparent, black 20%, black 70%, transparent);
   }
 
-  :global(body[data-shader="off"]) .shader-background {
-    display: none;
+  [data-pattern="trace"] {
+    inset: 0 auto 0 calc(50% + min(27.5%, 19.8rem));
+    width: min(66%, 54rem);
+    transform: translateX(-50%);
+    mask-image: radial-gradient(ellipse, #000 20%, transparent 70%);
+    background: radial-gradient(ellipse closest-side, color-mix(in srgb, currentColor 12%, transparent), transparent);
   }
 
-  .shader-background {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 100%);
+  [data-pattern="signal"] { mask-image: linear-gradient(transparent 8%, black 49%, black 93%, transparent); }
+  [data-pattern="casebook"] { mask-image: linear-gradient(to right, transparent 10%, black); }
+  [data-pattern="atlas"] { mask-image: linear-gradient(to right, transparent 25%, black 85%); }
+  [data-pattern="console"] { mask-image: radial-gradient(ellipse 42% 70% at 73% 45%, black 42%, transparent); }
+  [data-fallback] {
+    background-image: radial-gradient(currentColor 1px, transparent 1.5px);
+    background-size: 12px 12px;
+    opacity: .2;
+  }
+  @media (max-width: 760px) {
+    [data-pattern="trace"] { inset: 0; width: 100%; height: 17rem; transform: none; }
+    [data-pattern="atlas"], [data-pattern="casebook"], [data-pattern="console"] { opacity: .35; }
+    [data-pattern="signal"] { mask-image: linear-gradient(transparent 25%, black 65%, transparent); }
   }
 </style>

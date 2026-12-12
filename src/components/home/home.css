@@ -1,3 +1,265 @@
+.design-switcher {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0px, 1.5vw, 1.5rem);
+  border-bottom: 1px solid var(--border);
+  background: var(--secondary);
+  font-size: clamp(0.75rem, 3vw, 0.875rem);
+  color: var(--muted-foreground);
+}
+
+.design-switcher a {
+  padding: 0.6rem clamp(0.35rem, 1.6vw, 1.25rem);
+  text-transform: capitalize;
+  border-bottom: 2px solid transparent;
+}
+
+.design-switcher a:hover {
+  color: var(--foreground);
+}
+.design-switcher [aria-current] {
+  color: var(--console-accent);
+  border-color: currentColor;
+}
+
+.landing {
+  overflow: clip;
+  --title-size: clamp(3rem, 5.2vw, 4.4rem);
+  --section-gap: clamp(3rem, 6vw, 5rem);
+}
+
+.landing .hero {
+  z-index: 1;
+}
+
+.landing .hero-inner {
+  display: grid;
+  align-items: center;
+  position: relative;
+  padding-block: clamp(4rem, 7vw, 6.25rem);
+}
+
+.landing .introduction {
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.landing h1 {
+  font-size: var(--title-size);
+  line-height: 1.035;
+  letter-spacing: -0.05em;
+  font-weight: 580;
+  text-wrap: balance;
+}
+
+.landing .lede {
+  max-width: 33rem;
+  color: var(--muted-foreground);
+  font-size: 1.15rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+  margin-top: 1.4rem;
+}
+
+.landing .lookup {
+  margin-top: 2rem;
+  max-width: 34rem;
+}
+.landing .suggestions {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--muted-foreground);
+}
+
+.landing .suggestions span {
+  margin-right: 0.25rem;
+}
+.landing .suggestions a {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.65rem;
+}
+
+.landing .suggestions a:hover {
+  color: var(--console-accent);
+  border-color: var(--primary);
+}
+
+.landing .section-title {
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  margin-bottom: 1.45rem;
+}
+
+.landing .lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--section-gap);
+  margin-top: var(--section-gap);
+}
+
+[data-design="trace"] .hero-inner {
+  grid-template-columns: 56% 44%;
+}
+[data-design="trace"] .scan {
+  position: absolute;
+  right: -2%;
+  width: 49%;
+  pointer-events: none;
+}
+
+[data-design="signal"] .hero-inner {
+  text-align: center;
+  padding-block: 6.25rem 10rem;
+}
+
+[data-design="signal"] :is(.lede, .lookup) {
+  max-width: 41rem;
+  margin-inline: auto;
+}
+[data-design="signal"] .suggestions {
+  justify-content: center;
+}
+[data-design="signal"] .questions {
+  margin: var(--section-gap) auto 0;
+  max-width: 46rem;
+}
+
+[data-design="casebook"] .hero-inner {
+  grid-template-columns: 1fr;
+  padding-block: 4.5rem 3rem;
+}
+
+[data-design="casebook"] .introduction {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 1rem 2rem;
+  align-items: end;
+}
+
+[data-design="casebook"] h1 {
+  font-size: min(var(--title-size), 3.2rem);
+}
+[data-design="casebook"] .lede {
+  grid-column: 1;
+  margin-top: 0;
+}
+[data-design="casebook"] .lookup {
+  grid-area: 1 / 2 / 3;
+  margin-top: 0;
+}
+
+[data-design="console"] .hero-inner {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 2.5rem;
+}
+
+[data-design="console"] h1 {
+  font-size: min(4.35vw, 3.6rem);
+}
+[data-design="console"] .panel {
+  box-shadow: 0 25px 60px #0001;
+}
+[data-design="atlas"] .hero-inner {
+  padding-block: 4.5rem;
+}
+[data-design="atlas"] .lede {
+  max-width: 32rem;
+}
+[data-design="atlas"] .questions {
+  margin-top: var(--section-gap);
+}
+
+@media (max-width: 960px) {
+  .landing .lede {
+    font-size: 1.05rem;
+  }
+  [data-design="console"] .hero-inner {
+    grid-template-columns: 1fr;
+  }
+  [data-design="console"] h1 {
+    font-size: 3rem;
+  }
+  [data-design="casebook"] .introduction {
+    display: block;
+  }
+  [data-design="casebook"] :is(.lookup, .lede) {
+    margin-top: 1.25rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .landing {
+    --title-size: clamp(2rem, 9.6vw, 3.3rem);
+  }
+  .landing .hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 3.25rem;
+  }
+  .landing .lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing .suggestions {
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .landing .suggestions span {
+    display: none;
+  }
+  .landing .suggestions a {
+    padding-inline: 0.5rem;
+  }
+  .landing .lookup {
+    margin-top: 1.5rem;
+  }
+  .landing .lede {
+    margin-top: 1rem;
+  }
+  [data-design="trace"] .hero-inner {
+    padding-block: 1rem 2.75rem;
+  }
+  [data-design="trace"] .scan {
+    position: relative;
+    order: -1;
+    right: auto;
+    margin: 0 auto 0.5rem;
+    width: min(76%, 18rem);
+  }
+  [data-design="trace"] .introduction {
+    margin: 0 auto;
+    max-width: 32rem;
+    text-align: center;
+  }
+  [data-design="trace"] .suggestions {
+    justify-content: center;
+  }
+  [data-design="signal"] .hero-inner {
+    padding-block: 4rem 8rem;
+  }
+  [data-design="console"] h1 {
+    font-size: var(--title-size);
+  }
+}
+
+@media (max-width: 355px) {
+  .landing .suggestions {
+    font-size: 0.75rem;
+  }
+  .landing .suggestions a {
+    padding-inline: 0.35rem;
+  }
+}
+
 @keyframes console-line-in {
   from {
     opacity: 0;

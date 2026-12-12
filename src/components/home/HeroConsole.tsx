@@ -175,6 +175,9 @@ export const HeroConsole = ({ previews }: HeroConsoleProps) => {
         key={active.slug}
         role="tabpanel"
       >
+        <p className="px-5 pt-4 text-sm text-muted-foreground">
+          {active.summary}
+        </p>
         <ul
           className="space-y-1 px-5 pt-5 pb-4 font-mono text-[13px] leading-6"
           style={{ minHeight: `${getListMinHeightRem(previews)}rem` }}
@@ -212,7 +215,7 @@ export const HeroConsole = ({ previews }: HeroConsoleProps) => {
           </span>
           <div className="scrollbar-thin min-w-0 flex-1 overflow-x-auto py-1">
             <code
-              className="console-command inline-block whitespace-pre-wrap break-words font-mono text-[13px] sm:whitespace-pre sm:break-normal"
+              className="console-command inline-block whitespace-pre-wrap break-words font-mono text-[13px]"
               style={{
                 animationDelay: `${commandDelayMs}ms`,
                 animationDuration: `${active.command.length * COMMAND_CHARACTER_MS}ms`,

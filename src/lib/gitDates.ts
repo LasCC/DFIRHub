@@ -38,6 +38,12 @@ function readGitDates(repo: string, path: string): GitDates | undefined {
   return modified && published ? { modified, published } : undefined;
 }
 
+export function lastModified(paths: string[]): string | undefined {
+  return readHistory(process.cwd(), ["-1", "--format=%cI", "--", ...paths]).at(
+    0
+  );
+}
+
 /**
  * The later of the batch file date and the analyst notes date, so the
  * sitemap lastmod (and IndexNow on deploy) follows edits to the notes too.

@@ -4,7 +4,6 @@ import { ClientRouter } from "astro:transitions";
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
 import { KeyboardShortcuts } from "../components/layout/KeyboardShortcuts";
-import ShaderBackground from "../components/layout/ShaderBackground.astro";
 import PostHog from "../components/PostHog.astro";
 import { LIVE_ANNOUNCER_ID } from "../lib/announce";
 import { HOME_PATH, stripHtmlExtension } from "../lib/routes";
@@ -206,7 +205,6 @@ const fullTitle =
   </head>
   <body
     class="min-h-screen bg-background text-foreground antialiased scrollbar-thin overflow-x-hidden"
-    data-shader={canonicalPath === HOME_PATH ? "full" : "off"}
   >
     <!-- Skip Link for Accessibility -->
     <a href="#main-content" class="skip-link"> Skip to main content </a>
@@ -220,7 +218,7 @@ const fullTitle =
     ></div>
 
     <div class="relative isolate flex min-h-screen flex-col">
-      <ShaderBackground />
+      <slot name="preview" />
       <Header client:load currentPath={Astro.url.pathname} />
       <slot />
       <Footer />

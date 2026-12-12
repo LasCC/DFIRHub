@@ -1,3 +1,4 @@
+import { getArtifactInsight } from "./artifactInsights";
 import { DEFAULT_CONFIG } from "./builder/config";
 import {
   buildKapeArguments,
@@ -41,6 +42,7 @@ export interface ConsolePreview {
   name: string;
   isCompound: boolean;
   rows: ConsolePathRow[];
+  summary: string;
   hiddenPathCount: number;
   pathCount: number;
   artifactCount: number;
@@ -59,6 +61,14 @@ export interface QuestionRow {
   question: string;
   note: string;
   links: QuestionLink[];
+  topic:
+    | "Program execution"
+    | "File access"
+    | "Logon activity"
+    | "Remote access"
+    | "Browser activity"
+    | "USB devices"
+    | "Automatic starts";
 }
 
 /** A KAPE target, a registry artifact, or an event ID with a short label. */
@@ -113,16 +123,11 @@ export interface HomepageData {
   sigma: SigmaPreview;
 }
 
-const POPULAR_SLUGS = [
-  "anydesk",
-  "screenconnect",
-  "teamviewerlogs",
-  "prefetch",
-  "amcache",
-  "chrome",
-  "srum",
-  "eventlogs",
-  "jumplists",
+const POPULAR_SOURCES: QuestionSource[] = [
+  { artifact: "anydesk" },
+  { artifact: "chrome" },
+  { artifact: "prefetch" },
+  { event: "security/4624", label: "Event 4624" },
 ];
 
 const CONSOLE_SLUGS = [
@@ -132,7 +137,7 @@ const CONSOLE_SLUGS = [
   "srum",
   "kapetriage",
 ];
-const CONSOLE_MAX_ROWS = 5;
+const CONSOLE_MAX_ROWS = 3;
 const COMPOUND_FEATURED_SLUGS = [
   "eventlogs",
   "prefetch",
@@ -172,10 +177,12 @@ const QUESTION_DEFINITIONS: {
   question: string;
   note: string;
   sources: QuestionSource[];
+  topic: QuestionRow["topic"];
 }[] = [
   {
+    topic: "Program execution",
     question: "Did this program run?",
-    note: "Prefetch, UserAssist and BAM record execution. Amcache and ShimCache can still show a program after someone deletes it.",
+    note: "Check Prefetch for run times and UserAssist for launches from Explorer. Amcache can show that a file existed, even if it never ran.",
     sources: [
       { artifact: "prefetch" },
       { artifact: "amcache" },
@@ -185,8 +192,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "File access",
     question: "Which files did the user open?",
-    note: "Jump lists and LNK files list recent files with timestamps. RecentDocs and OpenSaveMRU keep the names in the registry.",
+    note: "Look for paths and timestamps in Jump Lists and LNK files. Check RecentDocs and OpenSaveMRU for filenames in the registry.",
     sources: [
       { artifact: "jumplists" },
       { artifact: "lnkfilesandjumplists" },
@@ -196,8 +204,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "Logon activity",
     question: "Who logged on, and from where?",
-    note: "The Security log records every logon and failure. The RDP logs add the address it came from.",
+    note: "Compare successful and failed logons in the Security log. For a remote desktop session, check the RDP logs for a source address.",
     sources: [
       { event: "security/4624", label: "4624 Logon" },
       { event: "security/4625", label: "4625 Failed logon" },
@@ -210,8 +219,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "Remote access",
     question: "Did someone use remote access software?",
-    note: "Attackers often reuse the tools IT already trusts. Each of these keeps its own logs.",
+    note: "Check each application's own logs for the times of remote sessions, the connecting device and any file transfers.",
     sources: [
       { artifact: "anydesk" },
       { artifact: "screenconnect" },
@@ -219,8 +229,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "Browser activity",
     question: "What did the user browse?",
-    note: "Browser profiles hold history, downloads and cache for every user on the host.",
+    note: "Check each browser profile for visited URLs and downloads. Look for cached files that match the time of interest.",
     sources: [
       { artifact: "chrome" },
       { artifact: "edge" },
@@ -229,8 +240,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "USB devices",
     question: "What was plugged in?",
-    note: "Windows remembers each USB device that connected, with the first and last time, and which user opened it.",
+    note: "Match USB storage devices to connection events. Check MountPoints2 in the user's registry hive for associated volumes.",
     sources: [
       { registry: "usbstor" },
       { registry: "mountpoints2" },
@@ -239,8 +251,9 @@ const QUESTION_DEFINITIONS: {
     ],
   },
   {
+    topic: "Automatic starts",
     question: "What survives a reboot?",
-    note: "Run keys, services and scheduled tasks keep attacker code alive after a restart. Windows logs when a task or service is created.",
+    note: "Check Run keys, services and scheduled tasks for automatic starts. Look for task creation and service installation events.",
     sources: [
       { registry: "run-ntuser" },
       { registry: "run-system" },
@@ -262,7 +275,7 @@ function pickCompoundRows(target: KapeTarget): ConsolePathRow[] {
     return entry ? [toPathRow(entry)] : [];
   });
   if (featuredRows.length > 0) {
-    return featuredRows;
+    return featuredRows.slice(0, CONSOLE_MAX_ROWS);
   }
   return getResolvedEntries(target).slice(0, CONSOLE_MAX_ROWS).map(toPathRow);
 }
@@ -275,6 +288,7 @@ function buildConsolePreview(target: KapeTarget): ConsolePreview {
 
   return {
     slug: target.slug,
+    summary: getArtifactInsight(target.slug)?.proves ?? target.description,
     name: target.name,
     isCompound: target.isCompound,
     rows,
@@ -337,6 +351,7 @@ function buildQuestions(): QuestionRow[] {
     links: definition.sources.flatMap(resolveQuestionSource),
     note: definition.note,
     question: definition.question,
+    topic: definition.topic,
   })).filter((row) => row.links.length > 0);
 }
 
@@ -477,12 +492,7 @@ export function getHomepageData(): HomepageData {
     totalTargets,
     registry: buildRegistryPreview(registryCount),
     eventLog: buildEventLogPreview(eventLogCount),
-    popular: POPULAR_SLUGS.flatMap((slug) => {
-      const target = getTargetBySlug(slug);
-      return target
-        ? [{ name: target.name, href: artifactPath(target.slug) }]
-        : [];
-    }),
+    popular: POPULAR_SOURCES.flatMap(resolveQuestionSource),
     consolePreviews: buildConsolePreviews(),
     questions: buildQuestions(),
     categoryBars: buildCategoryBars(getCategoryCounts()),

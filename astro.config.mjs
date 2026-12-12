@@ -29,7 +29,8 @@ export default defineConfig({
     eventLogRedirects(),
     react(),
     sitemap({
-      filter: (page) => !page.includes("?"),
+      filter: (page) =>
+        !page.includes("?") && !new URL(page).pathname.startsWith("/preview/"),
       serialize: serializePage,
     }),
   ],

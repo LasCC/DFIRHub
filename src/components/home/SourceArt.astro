@@ -1,0 +1,60 @@
+---
+interface Props {
+  source: "artifacts" | "registry" | "eventlogs";
+}
+
+const { source } = Astro.props;
+const tint = `tint-${source}`;
+const stroke = `url(#${tint})`;
+---
+
+<svg aria-hidden="true" viewBox="0 0 96 80" class="source-art" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25">
+  <defs>
+    <linearGradient id={tint} x1="0" y1="0" x2="0.9" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".45" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
+    </linearGradient>
+  </defs>
+  {source === "artifacts" && (
+    <g>
+      {[0, 1, 2].map((level) => (
+        <g transform={`translate(0 ${-level * 12})`} opacity={0.45 + level * 0.275}>
+          <path fill="var(--card)" d="M7 54l41 -21 41 21v5L48 80 7 59z" />
+          <path fill={stroke} d="M7 54l41 -21 41 21-41 21zM7 54v5l41 21v-5z" />
+          <path d="M89 54v5L48 80" />
+        </g>
+      ))}
+      <path d="M32 29l13-7m-6 10 20-10m-13 13 20-10" />
+    </g>
+  )}
+  {source === "registry" && (
+    <g>
+      {[[47, 27], [26, 38], [68, 38], [47, 49], [47, 5], [26, 16], [68, 16], [47, 27], [15, 1], [82, 6]].map(([x,y], i) => (
+        <g transform={`translate(${x} ${y}) scale(${i > 7 ? 0.4 : 1})`} opacity={i === 6 ? .42 : 1}>
+          <path fill="var(--card)" d="M0 0l18 9v18L0 36l-18-9V9Z" />
+          <path fill={stroke} d="M0 0l18 9L0 18l-18-9zM0 18v18l-18-9V9z" />
+          <path fill="currentColor" opacity=".14" d="M0 0l18 9L0 18l-18-9z" />
+        </g>
+      ))}
+    </g>
+  )}
+  {source === "eventlogs" && (
+    <g>
+      {[0, 1, 2].map((level) => (
+        <g transform={`translate(${level * 11} ${level * 5})`} opacity={0.4 + level * 0.3}>
+          <path d="M8 27 59 1v42L8 69z" fill="var(--card)" />
+          <path d="M8 27 59 1v42L8 69z" fill={stroke} />
+          <path d="M15 35l4-2m4-2 26-13M15 44l4-2m4-2 18-9M15 53l4-2m4-2 26-13" />
+        </g>
+      ))}
+    </g>
+  )}
+</svg>
+
+<style>
+  .source-art {
+    width: 4.75rem;
+    color: var(--console-accent);
+    filter: drop-shadow(0 0 12px color-mix(in srgb, currentColor 14%, transparent));
+  }
+</style>

@@ -1,0 +1,174 @@
+---
+import { ArrowUpRight, Hammer, Layers, SquareTerminal } from "lucide-react";
+import Layout from "../../layouts/Layout.astro";
+import { getHomepageData } from "../../lib/homepage";
+import { BUILDER_PATH, COLLECTIONS_PATH, CONVERTER_PATH } from "../../lib/routes";
+import { SITE_NAME } from "../../lib/site";
+import ShaderBackground from "../layout/ShaderBackground.astro";
+import { HomeSearch } from "../search/HomeSearch";
+import { ConverterIcon } from "../ui/ConverterIcon";
+import { designs, type Design } from "./designs";
+import Fingerprint from "./Fingerprint.astro";
+import { HeroConsole } from "./HeroConsole";
+import QuestionIndex from "./QuestionIndex.astro";
+import ReferenceIndex from "./ReferenceIndex.astro";
+import ToolShowcase from "./ToolShowcase.astro";
+import "./home.css";
+
+interface Props {
+  design?: Design;
+  preview?: boolean;
+}
+
+const { design = "trace", preview = false } = Astro.props;
+const { questions, popular, consolePreviews, ...showcase } = getHomepageData();
+const { sigma, collection, categoryBars } = showcase;
+const intros = {
+  trace: {
+    title: "Windows forensic artifacts, explained.",
+    description: "Look up file paths, registry keys, and event IDs. Learn what they record and how to collect the evidence with KAPE.",
+  },
+  signal: {
+    title: "Search Windows evidence",
+    description: "Find the artifact behind a file, registry key, or Windows event ID.",
+  },
+  casebook: {
+    title: "What happened on this PC?",
+    description: "Choose an investigation question to find the Windows artifacts that can help answer it.",
+  },
+  console: {
+    title: "From artifact to KAPE command",
+    description: "Check the paths a Windows artifact covers, then copy the command to collect it.",
+  },
+  atlas: {
+    title: "Windows evidence atlas",
+    description: "A directory of forensic artifacts, registry keys, and event logs for incident responders.",
+  },
+};
+const { title, description } = intros[design];
+
+const tools = [
+  { href: BUILDER_PATH, icon: Hammer, name: "KAPE Command Builder", summary: "Select targets and modules to build a collection script." },
+  { href: CONVERTER_PATH, icon: ConverterIcon, name: "Sigma Converter", summary: `Translate Sigma rules into ${sigma.backendCount} query languages in your browser.` },
+  { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: `Explore presets like ${collection.name} and the artifacts they collect.` },
+];
+---
+
+<Layout
+  title={preview ? `${design[0].toUpperCase()}${design.slice(1)} preview` : SITE_NAME}
+  description="Search Windows forensic artifacts, registry keys, and event IDs. Find file paths, interpret the evidence, and build KAPE collection commands with DFIRHub."
+  noindex={preview}
+>
+  {preview && (
+    <nav slot="preview" aria-label="Landing page designs" class="design-switcher" data-pagefind-ignore="all">
+      {designs.map((item) => (
+        <a href={`/preview/${item}`} aria-current={item === design ? "page" : undefined}>{item}</a>
+      ))}
+    </nav>
+  )}
+  <main id="main-content" tabindex="-1" class="landing" data-design={design}>
+    <section class="hero relative isolate">
+      <ShaderBackground design={design} />
+      <div class="hero-inner mx-auto max-w-6xl px-4">
+        <div class="introduction">
+          <h1>{title}</h1>
+          <p class="lede">{description}</p>
+          <div class="lookup">
+            <HomeSearch client:load />
+          </div>
+          {design === "console" ? (
+            <div class="mt-5 flex flex-wrap items-center gap-5">
+              <a href={BUILDER_PATH} class="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground hover:brightness-110">
+                <SquareTerminal className="size-4" aria-hidden="true" /> Open builder
+              </a>
+              <a href={COLLECTIONS_PATH} class="flex items-center gap-2 font-medium hover:text-console-accent">
+                <Layers className="size-4" aria-hidden="true" /> Browse collections
+              </a>
+            </div>
+          ) : design !== "casebook" && (
+            <div class="suggestions">
+              <span>Popular</span>
+              {popular.map((item) => <a href={item.href}>{item.name}</a>)}
+            </div>
+          )}
+        </div>
+        {design === "trace" && <div class="scan"><Fingerprint /></div>}
+        {design === "console" && (
+          <div class="min-w-0">
+            <HeroConsole client:load previews={consolePreviews} />
+          </div>
+        )}
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-6xl px-4 pb-20">
+      {design === "casebook" && <QuestionIndex questions={questions} featured />}
+      <ReferenceIndex data={showcase} design={design} />
+
+      {design === "signal" ? (
+        <>
+          <QuestionIndex questions={questions} />
+          <ToolShowcase {...showcase} />
+        </>
+      ) : (
+        <div class="lower-grid">
+          {design === "casebook" || design === "atlas" ? (
+            <section>
+              <h2 class="section-title">KAPE targets by category</h2>
+              <div class="divide-y divide-border">
+                {categoryBars.map(({ href, name, count, widthPercent }) => (
+                  <a class="group grid grid-cols-[7rem_1fr_3rem] items-center gap-3 py-3 hover:text-console-accent" href={href}>
+                    {name}
+                    <div class="h-1.5 rounded-sm bg-secondary">
+                      <div class="h-full rounded-sm bg-primary/70 group-hover:bg-primary" style={`width:${widthPercent}%`}></div>
+                    </div>
+                    <span class="text-right text-sm tabular-nums text-muted-foreground">{count}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ) : <QuestionIndex questions={questions} />}
+          <section aria-labelledby="tools-heading">
+            <h2 id="tools-heading" class="section-title">Investigation tools</h2>
+            <div class="divide-y divide-border">
+              {tools.map((tool) => (
+                <a class="group flex items-start gap-4 py-4" href={tool.href}>
+                  <tool.icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-console-accent" />
+                  <div class="grow">
+                    <h3 class="text-base font-medium group-hover:text-console-accent">{tool.name}</h3>
+                    <p class="mt-1 text-sm text-muted-foreground">{tool.summary}</p>
+                  </div>
+                  <ArrowUpRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-console-accent" />
+                </a>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+      {design === "atlas" && <QuestionIndex questions={questions} />}
+      {design === "trace" && (
+        <section class="mt-(--section-gap) grid items-center gap-8 border-t pt-(--section-gap) lg:grid-cols-[5fr_7fr]">
+          <div>
+            <h2 class="section-title">Collect evidence with KAPE</h2>
+            <p class="max-w-sm text-base text-muted-foreground">
+              Choose a target to see the paths it collects and copy its command.
+              Browse all {showcase.totalTargets} targets by category:
+            </p>
+            <ul class="mt-5 flex max-w-sm flex-wrap gap-2">
+              {categoryBars.map(({ href, name, count }) => (
+                <li>
+                  <a class="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-sm hover:border-primary" href={href}>
+                    {name}<span class="text-xs tabular-nums text-muted-foreground">{count}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div class="min-w-0">
+            <HeroConsole client:visible={{ rootMargin: "400px" }} previews={consolePreviews} />
+          </div>
+        </section>
+      )}
+    </div>
+  </main>
+</Layout>

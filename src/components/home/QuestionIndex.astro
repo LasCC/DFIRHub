@@ -1,57 +1,128 @@
 ---
+import { ArrowUpRight, ChevronDown, ChevronRight, Files, Globe, LogIn, Monitor, MousePointerClick, Power, SquareTerminal, Usb } from "lucide-react";
 import type { QuestionRow } from "../../lib/homepage";
 
 interface Props {
   questions: QuestionRow[];
+  featured?: boolean;
 }
 
-const { questions } = Astro.props;
+const { questions, featured = false } = Astro.props;
+const icons = {
+  "Program execution": SquareTerminal,
+  "File access": Files,
+  "Logon activity": LogIn,
+  "Remote access": Monitor,
+  "Browser activity": Globe,
+  "USB devices": Usb,
+  "Automatic starts": Power,
+};
 ---
 
-<section
-  aria-labelledby="questions-heading"
-  class="py-10 sm:py-14"
->
-  <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-    <div class="lg:col-span-4">
-      <div class="lg:sticky lg:top-24">
-        <h2
-          id="questions-heading"
-          class="max-w-sm text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
-        >
-          Start with the question you need answered
-        </h2>
-        <p class="mt-4 max-w-sm text-muted-foreground">
-          Evidence only matters when it answers something. Pick a question to
-          see which files, registry keys and events hold the answer.
-        </p>
-      </div>
-    </div>
-
-    <ul class="divide-y divide-border lg:col-span-8">
-      {questions.map((row) => (
-        <li class="grid grid-cols-1 gap-4 py-6 first:pt-0 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-8">
-          <div>
-            <h3 class="text-lg font-medium tracking-tight">{row.question}</h3>
-            <p class="mt-1 max-w-md text-sm text-muted-foreground">
-              {row.note}
-            </p>
+<section aria-labelledby="questions-heading" class:list={["questions", { featured }]}>
+  <h2 id="questions-heading" class:list={["section-title", { "sr-only": featured }]}>Investigation questions</h2>
+  <div class="answers">
+    {questions.map((row, i) => {
+      const Icon = icons[row.topic];
+      return (
+        <details name="question" open={i === 0}>
+          <summary class="flex items-center gap-3">
+            <Icon className="topic-icon size-4.5 shrink-0" aria-hidden="true" />
+            <span class="grow">{row.question}</span>
+            <ChevronDown className="down size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </summary>
+          <div class="answer">
+            {featured && (
+              <h3 class="mb-3 hidden items-center gap-3 text-2xl font-medium tracking-tight min-[860px]:flex">
+                <Icon className="size-6 text-console-accent" aria-hidden="true" /> {row.topic}
+              </h3>
+            )}
+            <p class="text-muted-foreground">{row.note}</p>
+            <ul class:list={["mt-4", featured ? "divide-y divide-border" : "flex flex-wrap gap-2"]}>
+              {row.links.map((link) => (
+                <li>
+                  {featured ? (
+                    <a href={link.href} class="group flex items-center gap-3 py-3 hover:text-console-accent">
+                      <span class="grow font-medium">{link.name}</span>
+                      <span class="text-right text-sm text-muted-foreground">{link.kind}</span>
+                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-console-accent" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <a class="inline-flex items-center gap-1 text-sm text-console-accent hover:underline" href={link.href} title={link.kind}>
+                      {link.name}
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul class="flex flex-wrap content-start gap-2">
-            {row.links.map((link) => (
-              <li>
-                <a
-                  href={link.href}
-                  title={link.kind}
-                  class="inline-flex rounded-md border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
-                >
-                  {link.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
+        </details>
+      );
+    })}
+    {featured && (
+      <p class="prompt">
+        <MousePointerClick aria-hidden="true" className="size-6 text-console-accent" />
+        Choose a question to see the relevant evidence.
+      </p>
+    )}
   </div>
 </section>
+
+<style>
+  .featured { margin-bottom: 4.5rem; }
+  details { border-bottom: 1px solid var(--border); }
+  summary {
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 500;
+    padding: .9rem 0;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+  summary :global(.topic-icon) { color: var(--muted-foreground); }
+  summary:hover, details[open] :global(.topic-icon) { color: var(--console-accent); }
+  details[open] :global(.down) { transform: rotate(180deg); }
+  .answer { padding: 0 1rem 1.4rem 1.9rem; }
+  .featured .answer { padding: 1rem 0; }
+  .prompt { display: none; }
+
+  @media (min-width: 860px) {
+    .featured .answers {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: .4rem 3rem;
+      align-items: center;
+    }
+    .featured details { display: contents; }
+    .featured summary { grid-column: 1; padding-inline: 1rem; border-radius: .6rem; }
+    .featured details[open] summary {
+      background: color-mix(in srgb, var(--primary) 10%, transparent);
+      color: var(--console-accent);
+    }
+    .featured summary :global(.down) { transform: rotate(-90deg); }
+    .featured details::details-content {
+      grid-column: 2;
+      grid-row: 1 / 8;
+      align-self: stretch;
+    }
+    .featured .answer {
+      grid-column: 2;
+      grid-row: 1 / 8;
+      height: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 2rem;
+    }
+    .answers:not(:has(details[open])) .prompt {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      grid-area: 1 / 2 / 8;
+      justify-content: center;
+      color: var(--muted-foreground);
+    }
+  }
+</style>

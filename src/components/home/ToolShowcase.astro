@@ -61,7 +61,7 @@ const referenceSections = await Promise.all(
       href: EVENTLOG_INDEX_PATH,
       label: "Event logs",
       preview: eventLog,
-      text: `${numberFormat.format(eventLog.count)} Windows event IDs with what each field means and the PowerShell to find them.`,
+      text: `${numberFormat.format(eventLog.count)} Windows event references with field descriptions and PowerShell queries.`,
     },
   ].map(async (section) => {
     const { command } = section.preview;
@@ -88,7 +88,7 @@ const linkClass =
     id="tools-heading"
     class="max-w-xl text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
   >
-    Find it, read it, collect it, then hunt for it
+    Windows references and DFIR tools
   </h2>
 
   <ul class="mt-10 flex flex-col gap-16">

@@ -134,10 +134,10 @@ export const HomeSearch = () => {
         <label htmlFor="home-search" className="sr-only">
           Search artifacts, registry keys and event IDs
         </label>
-        <div className="flex h-12 items-center gap-3 rounded-xl border border-input bg-card px-4 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30">
+        <div className="flex h-14 items-center gap-3 rounded-xl border border-overlay/20 bg-card px-4 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:h-15 sm:px-5">
           <SearchIcon
             aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-muted-foreground"
+            className="size-5 shrink-0 text-console-accent"
           />
           <input
             id="home-search"
@@ -146,7 +146,7 @@ export const HomeSearch = () => {
             data-search-input
             autoComplete="off"
             spellCheck="false"
-            placeholder="Search amcache, UserAssist or 4624"
+            placeholder="Find artifacts, keys, or event IDs"
             aria-activedescendant={
               showList && activeIndex >= 0
                 ? `home-search-option-${activeIndex}`
@@ -156,7 +156,7 @@ export const HomeSearch = () => {
             aria-expanded={showList}
             aria-autocomplete="list"
             role="combobox"
-            className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground sm:text-base"
+            className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground max-sm:placeholder:text-sm"
             onBlur={() => setOpen(false)}
             onChange={(event) => handleChange(event.target.value)}
             onFocus={() => {
@@ -166,7 +166,7 @@ export const HomeSearch = () => {
             onKeyDown={handleKeyDown}
             value={query}
           />
-          <kbd className="kbd" aria-hidden="true">
+          <kbd className="kbd max-sm:hidden!" aria-hidden="true">
             /
           </kbd>
         </div>

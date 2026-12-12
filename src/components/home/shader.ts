@@ -1,10 +1,8 @@
-const CELL_SIZE_CSS_PX = 14;
+import type { Design } from "./designs";
+
 const MAX_PIXEL_RATIO = 1.5;
-const ANIMATION_SPEED = 1.4;
-const FRAME_INTERVAL_MS = 1000 / 10;
-const STILL_FRAME_SECONDS = 14;
-const DARK_INTENSITY = 1;
-const LIGHT_INTENSITY = 0.75;
+const FRAME_INTERVAL_MS = 1000 / 24;
+const STILL_FRAME_SECONDS = 2;
 const FALLBACK_ACCENT: [number, number, number] = [0.2, 0.83, 0.6];
 const ACCENT_HEX_PATTERN =
   /^#(?<red>[0-9a-f]{2})(?<green>[0-9a-f]{2})(?<blue>[0-9a-f]{2})$/iu;
@@ -25,54 +23,87 @@ const FRAGMENT_SOURCE = `
 
   uniform vec2 u_resolution;
   uniform float u_time;
-  uniform float u_cell;
+  uniform float u_ratio;
   uniform vec3 u_color;
   uniform float u_intensity;
 
   float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
   }
 
-  float valueNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
+  float pattern(vec2 uv, vec2 px);
 
   void main() {
     vec2 pixel = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
-    vec2 grid = pixel / u_cell;
-    vec2 cell = floor(grid);
-    vec2 local = fract(grid) - 0.5;
-
-    float field = valueNoise(cell * 0.07 + vec2(u_time * 0.06, -u_time * 0.035));
-    float lit = smoothstep(0.44, 0.78, field);
-    float breathing = 0.7 + 0.3 * sin(u_time * 0.8 + hash(cell) * 6.2831853);
-
-    float diagonal = (pixel.x * 0.45 + pixel.y) / (u_resolution.x * 0.45 + u_resolution.y);
-    float sweepPosition = fract(u_time * 0.06) * 1.5 - 0.25;
-    float sweepOffset = (diagonal - sweepPosition) * 9.0;
-    float sweepBand = exp(-sweepOffset * sweepOffset);
-    float sweep = sweepBand * (0.35 + 0.65 * hash(cell * 1.7));
-
-    float energy = 0.04 + lit * 0.55 * breathing + sweep * 0.6;
-    energy = clamp(energy, 0.0, 1.0);
-
-    float squareRadius = mix(0.11, 0.3, energy);
-    float edge = max(abs(local.x), abs(local.y));
-    float shape = 1.0 - smoothstep(squareRadius - 0.07, squareRadius, edge);
-
-    float calmLeft = mix(0.45, 1.0, smoothstep(0.1, 0.9, pixel.x / u_resolution.x));
-    float alpha = shape * energy * u_intensity * calmLeft;
-
+    float alpha = clamp(pattern(pixel / u_resolution, pixel / u_ratio) * u_intensity, 0.0, 1.0);
     gl_FragColor = vec4(u_color * alpha, alpha);
   }
 `;
+
+// Compile only the current field. px is in CSS pixels, uv spans the hero.
+const patterns: Record<Design, string> = {
+  trace: `
+    float pattern(vec2 uv, vec2 px) {
+      vec2 cell = floor(px / 8.0);
+      vec2 p = abs(mod(px, 8.0) - 4.0);
+      float seed = hash(cell);
+      float ring = length((uv - .5) * vec2(1.7, 1.0));
+      float glow = .5 + .5 * sin(u_time * 1.7 - ring * 18.0 + seed * 12.0);
+      float scatter = smoothstep(.91, 1.0, seed) * smoothstep(.15, .34, ring);
+      float size = .75 + 2.0 * scatter;
+      float dot = 1.0 - smoothstep(size-.6, size+.3, max(p.x, p.y));
+      return dot * (.22 + scatter * (.24 + .74 * glow));
+    }`,
+  signal: `
+    float pattern(vec2 uv, vec2 px) {
+      float t = u_time * .35;
+      float x = uv.x * 10.0;
+      float y = uv.y - .77 + .22 * cos(x * .68 - .5) + .051 * sin(1.65*x + t);
+      float depth = .07 + .24 * pow(abs(uv.x - .5)*2.0, 1.5);
+      float phase = y / depth;
+      float curve = phase + .34 * sin(phase * 2.0 + x + t);
+      float line = abs(fract(curve * 13.0) - .5);
+      float dots = abs(fract(px.x * .21 + t) - .5);
+      float particle = 1.0 - smoothstep(.05, .34, length(vec2(line, dots)));
+      float band = exp(-1.5 * phase * phase);
+      return band * (.092 + .85 * particle + .12 * (1.0 - smoothstep(.0, .22, line)));
+    }`,
+  casebook: `
+    float pattern(vec2 uv, vec2 px) {
+      vec2 p = px / 18.0;
+      float row = floor(p.y);
+      float seed = hash(vec2(row, 2.0));
+      float offset = fract(p.x * .024 + seed - u_time * .07);
+      float pulse = exp(-offset * 6.0);
+      float d = length(fract(p)-.5);
+      float trace = 1.0 - smoothstep(.0, .058, abs(fract(p.y)-.5));
+      return (.1 + pulse * .85) * ((1.0-smoothstep(.04, .1, d)) + trace * .25);
+    }`,
+  console: `
+    float pattern(vec2 uv, vec2 px) {
+      vec2 block = floor(px / vec2(7.0, 12.0));
+      vec2 p = abs(fract(px / vec2(7.0, 12.0)) - .5);
+      float lane = hash(vec2(block.x, 11.0));
+      float head = fract(uv.y - u_time * (.045 + lane * .07) + lane);
+      float fragment = step(.53, hash(block)) * (1.0 - smoothstep(.24, .38, max(p.x,p.y)));
+      return (.09 + .65 * exp((head-1.0)*7.0)) * fragment;
+    }`,
+  atlas: `
+    float pattern(vec2 uv, vec2 px) {
+      vec2 p = (uv - vec2(.76,.49)) * vec2(8.0, 3.2);
+      float t = u_time * .18;
+      p.x += .3 * sin(p.y * 1.8 + t) + .15 * cos(p.y * 3.0 - t);
+      p.y += .18 * sin(p.x * 2.3 - t);
+      float height = length(p) + .17 * sin(p.x * 3.0 + t) * sin(p.y * 3.0);
+      float level = height * 10.0;
+      float line = abs(fract(level) - .5);
+      float major = step(3.0, mod(level, 4.0));
+      float contour = (1.0 - smoothstep(.01, .1, line)) * (.35 + .45 * major);
+      return (contour + .08) * (1.0 - smoothstep(.75, 2.5, height));
+    }`,
+};
 
 function compileShader(
   gl: WebGLRenderingContext,
@@ -88,9 +119,16 @@ function compileShader(
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
-function createProgram(gl: WebGLRenderingContext): WebGLProgram | null {
+function createProgram(
+  gl: WebGLRenderingContext,
+  design: Design
+): WebGLProgram | null {
   const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SOURCE);
-  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SOURCE);
+  const fragment = compileShader(
+    gl,
+    gl.FRAGMENT_SHADER,
+    FRAGMENT_SOURCE + patterns[design]
+  );
   const program = gl.createProgram();
   if (!(vertex && fragment && program)) {
     return null;
@@ -116,44 +154,19 @@ function readAccentColor(): [number, number, number] {
   ];
 }
 
-interface ShaderContext {
-  canvas: HTMLCanvasElement;
-  container: HTMLElement;
-  gl: WebGLRenderingContext;
-  program: WebGLProgram;
-}
-
-function createShaderContext(): ShaderContext | null {
-  const container = document.querySelector<HTMLElement>(
-    "[data-shader-background]"
-  );
-  const canvas = container?.querySelector<HTMLCanvasElement>(
-    "[data-shader-canvas]"
-  );
-  if (!(container && canvas)) {
-    return null;
-  }
-
-  const gl = canvas.getContext("webgl", {
+export function startShaderBackground(container: HTMLElement) {
+  const design = container.dataset.pattern as Design;
+  const canvas = container.querySelector("canvas");
+  const gl = canvas?.getContext("webgl", {
     alpha: true,
     antialias: false,
     premultipliedAlpha: true,
   });
-  const program = gl ? createProgram(gl) : null;
-  if (!(gl && program)) {
-    container.remove();
-    return null;
-  }
-  return { canvas, container, gl, program };
-}
-
-export function startShaderBackground() {
-  const context = createShaderContext();
-  if (!context) {
+  const program = gl ? createProgram(gl, design) : null;
+  if (!(canvas && gl && program)) {
+    container.dataset.fallback = "";
     return;
   }
-  const { canvas, container, gl, program } = context;
-
   const quad = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(
@@ -168,7 +181,7 @@ export function startShaderBackground() {
   gl.clearColor(0, 0, 0, 0);
 
   const uniforms = {
-    cell: gl.getUniformLocation(program, "u_cell"),
+    ratio: gl.getUniformLocation(program, "u_ratio"),
     color: gl.getUniformLocation(program, "u_color"),
     intensity: gl.getUniformLocation(program, "u_intensity"),
     resolution: gl.getUniformLocation(program, "u_resolution"),
@@ -183,14 +196,14 @@ export function startShaderBackground() {
   let lastFrameAt = 0;
   let elapsedSeconds = 0;
 
-  function applyTheme() {
+  const applyTheme = () => {
     const isDark = document.documentElement.classList.contains("dark");
     const [red, green, blue] = readAccentColor();
     gl.uniform3f(uniforms.color, red, green, blue);
-    gl.uniform1f(uniforms.intensity, isDark ? DARK_INTENSITY : LIGHT_INTENSITY);
-  }
+    gl.uniform1f(uniforms.intensity, isDark ? 1 : 0.75);
+  };
 
-  function resize() {
+  const resize = () => {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     const width = Math.max(1, Math.round(container.clientWidth * pixelRatio));
     const height = Math.max(1, Math.round(container.clientHeight * pixelRatio));
@@ -198,15 +211,15 @@ export function startShaderBackground() {
     canvas.height = height;
     gl.viewport(0, 0, width, height);
     gl.uniform2f(uniforms.resolution, width, height);
-    gl.uniform1f(uniforms.cell, CELL_SIZE_CSS_PX * pixelRatio);
-  }
+    gl.uniform1f(uniforms.ratio, pixelRatio);
+  };
 
-  function draw() {
+  const draw = () => {
     const isStill = reducedMotionQuery.matches;
     gl.uniform1f(uniforms.time, isStill ? STILL_FRAME_SECONDS : elapsedSeconds);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
+  };
 
   function tick(now: number) {
     frameHandle = 0;
@@ -218,7 +231,7 @@ export function startShaderBackground() {
     }
     const delta = now - lastFrameAt;
     if (delta >= FRAME_INTERVAL_MS) {
-      elapsedSeconds += (delta / 1000) * ANIMATION_SPEED;
+      elapsedSeconds += delta / 1000;
       lastFrameAt = now;
       draw();
     }
@@ -239,26 +252,40 @@ export function startShaderBackground() {
   applyTheme();
   resize();
 
-  new ResizeObserver(() => {
+  const size = new ResizeObserver(() => {
     resize();
     draw();
-  }).observe(container);
+  });
+  size.observe(container);
 
-  new MutationObserver(() => {
+  const theme = new MutationObserver(() => {
     applyTheme();
     draw();
-  }).observe(document.documentElement, {
+  });
+  theme.observe(document.documentElement, {
     attributeFilter: ["class"],
     attributes: true,
   });
 
-  new IntersectionObserver(([entry]) => {
+  const visibility = new IntersectionObserver(([entry]) => {
     isVisible = entry.isIntersecting;
     schedule();
-  }).observe(container);
+  });
+  visibility.observe(container);
 
   document.addEventListener("visibilitychange", schedule);
   reducedMotionQuery.addEventListener("change", schedule);
 
   schedule();
+
+  return () => {
+    cancelAnimationFrame(frameHandle);
+    size.disconnect();
+    theme.disconnect();
+    visibility.disconnect();
+    document.removeEventListener("visibilitychange", schedule);
+    reducedMotionQuery.removeEventListener("change", schedule);
+    gl.deleteBuffer(quad);
+    gl.deleteProgram(program);
+  };
 }

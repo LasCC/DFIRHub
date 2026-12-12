@@ -31,9 +31,8 @@ const COMMAND_SAFETY_CHARACTERS = 2;
 const GRID_CELL_SIZE = 24;
 const GRID_REACH = 0.85;
 const GRID_LIT_THRESHOLD = 0.04;
-const DEFAULT_EYEBROW = "Windows forensic artifacts reference";
-const DEFAULT_HEADLINE =
-  "Where the evidence lives, what it proves, and how to collect it";
+const DEFAULT_EYEBROW = "Digital forensics and incident response";
+const DEFAULT_HEADLINE = "Windows forensic artifacts, explained.";
 const ARTIFACT_EYEBROW = "Windows forensic artifact";
 const COLLECTION_EYEBROW = "KAPE triage collection";
 const REGISTRY_EYEBROW = "Windows registry artifact";
@@ -586,9 +585,9 @@ export function renderDefaultCard(): Promise<Uint8Array> {
     getSiteCounts();
   const formatCount = (count: number) => count.toLocaleString("en-US");
   const stats: DefaultCardStat[] = [
-    { label: "forensic artifacts", value: formatCount(totalTargets) },
+    { label: "KAPE targets", value: formatCount(totalTargets) },
     { label: "registry artifacts", value: formatCount(registryCount) },
-    { label: "event IDs", value: formatCount(eventLogCount) },
+    { label: "event references", value: formatCount(eventLogCount) },
     { label: "Sigma rules", value: formatCount(sigmaRuleCount) },
   ];
   return renderCard((logoUri) => buildDefaultCard(stats, logoUri));

@@ -98,21 +98,19 @@ export const Header = ({ currentPath }: HeaderProps) => {
 
   return (
     <header className="glass-header relative sticky top-0 z-50 w-full">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-6">
         {/* Logo */}
         <a
           aria-label="DFIRHub home"
           className="focus-ring flex shrink-0 items-center gap-2 rounded-sm"
           href={HOME_PATH}
         >
-          <HatGlasses aria-hidden="true" className="h-5 w-5 text-primary" />
-          <span className="font-semibold text-base tracking-tight">
-            DFIRHub
-          </span>
+          <HatGlasses aria-hidden="true" className="size-6 text-primary" />
+          <span className="font-semibold text-lg tracking-tight">DFIRHub</span>
         </a>
 
         {/* Desktop navigation */}
-        <nav aria-label="Main navigation" className="hidden md:block">
+        <nav aria-label="Main navigation" className="hidden lg:block">
           <ul className="flex items-center gap-1">
             {NAV_ITEMS.map((item) => (
               <li key={item.href}>
@@ -136,7 +134,7 @@ export const Header = ({ currentPath }: HeaderProps) => {
         <div className="ml-auto flex items-center gap-2">
           <a
             aria-label="DFIRHub on GitHub (opens in new tab)"
-            className="focus-ring hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground md:flex"
+            className="focus-ring hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground lg:flex"
             href={GITHUB_URL}
             rel="noopener noreferrer"
             target="_blank"
@@ -155,7 +153,7 @@ export const Header = ({ currentPath }: HeaderProps) => {
             aria-label={
               mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
             }
-            className={`focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground md:hidden ${
+            className={`focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground lg:hidden ${
               mobileMenuOpen ? "bg-overlay/[0.06] text-foreground" : ""
             }`}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -174,7 +172,7 @@ export const Header = ({ currentPath }: HeaderProps) => {
       {/* Mobile Navigation */}
       <div
         aria-hidden={!mobileMenuOpen}
-        className={`absolute inset-x-0 top-full md:hidden ${
+        className={`absolute inset-x-0 top-full lg:hidden ${
           mobileMenuOpen ? "pointer-events-auto" : "pointer-events-none"
         }`}
         id="mobile-menu"

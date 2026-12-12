@@ -1,0 +1,195 @@
+---
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import type { HomepageData } from "../../lib/homepage";
+import { buildHomeSearchIndex } from "../../lib/homeSearch";
+import {
+  ARTIFACTS_PATH,
+  EVENTLOG_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
+  artifactPath,
+  eventLogPath,
+  registryPath,
+} from "../../lib/routes";
+import { NAV_ICONS } from "../layout/navigationIcons";
+import type { Design } from "./designs";
+import SourceArt from "./SourceArt.astro";
+
+interface Props {
+  data: Pick<HomepageData, "totalTargets" | "registry" | "eventLog">;
+  design: Design;
+}
+
+const { data, design } = Astro.props;
+const sources = [
+  {
+    key: "artifacts",
+    name: "Artifacts",
+    count: data.totalTargets,
+    href: ARTIFACTS_PATH,
+    description: "File paths and KAPE targets for Windows and installed apps.",
+    entries: ["prefetch", "amcache", "srum", "jumplists", "anydesk"].map(artifactPath),
+  },
+  {
+    key: "registry",
+    name: "Registry",
+    count: data.registry.count,
+    href: REGISTRY_INDEX_PATH,
+    description: "Registry keys, what their values mean, and how to read them.",
+    entries: ["userassist", "recentdocs", "usbstor", "appcompatcache", "mountpoints2"].map(registryPath),
+  },
+  {
+    key: "eventlogs",
+    name: "Event logs",
+    count: data.eventLog.count,
+    href: EVENTLOG_INDEX_PATH,
+    description: "Windows event IDs with field definitions and PowerShell queries.",
+    entries: ["security/4624", "security/4625", "security/4688", "security/4698", "system/7045"].map(eventLogPath),
+  },
+] as const;
+const atlas = design === "atlas";
+const index = atlas ? new Map(buildHomeSearchIndex().map((entry) => [entry.h, entry])) : null;
+const compact = design === "signal" || design === "console";
+---
+
+<section class:list={["reference", { compact, atlas }]} aria-labelledby="reference-heading">
+  <h2 id="reference-heading" class:list={["section-title", { "sr-only": compact || atlas }]}>Browse by source</h2>
+  <div class="sources">
+    {sources.map((source) => {
+      const Icon = NAV_ICONS[source.key];
+      const entries = source.entries.flatMap((path) => index?.get(path) ?? []);
+      return (
+        <div class="source">
+          <a class="source-link" href={source.href}>
+            {!compact && <SourceArt source={source.key} />}
+            <div class="source-title">
+              {compact && <Icon aria-hidden="true" className="mr-1 size-5 text-console-accent" />}
+              <h3>{source.name}</h3>
+              <span>{source.count}</span>
+            </div>
+            {!compact && !atlas && <p>{source.description}</p>}
+            <ArrowUpRight aria-hidden="true" className="source-arrow" />
+          </a>
+          {atlas && (
+            <ul class="divide-y divide-border">
+              {entries.map((item) => (
+                <li>
+                  <a href={item.h} class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-4">
+                    <div class="min-w-0">
+                      <div class="truncate font-medium group-hover:text-console-accent">{item.n}</div>
+                      <code class="mt-1 block truncate text-xs font-normal text-muted-foreground" title={item.w}>{item.w}</code>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+    })}
+  </div>
+</section>
+
+<style>
+  .sources {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .source-link {
+    display: block;
+    height: 100%;
+    position: relative;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.4rem 1.55rem 1.55rem;
+    transition: border-color .2s, background-color .2s;
+  }
+
+  .source-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: .16;
+    background: radial-gradient(var(--primary) .75px, transparent .9px) 0 0 / 9px 9px;
+    mask-image: radial-gradient(ellipse at 18% 0%, #000, transparent 56%);
+  }
+
+  .source-link:hover {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    background-color: color-mix(in srgb, var(--primary) 4%, var(--card));
+  }
+
+  .source-link :global(.source-arrow) {
+    position: absolute;
+    top: 1.4rem;
+    right: 1.4rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    color: var(--muted-foreground);
+  }
+
+  .source-link:hover :global(.source-arrow) { color: var(--console-accent); }
+
+  .source-title {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: 1rem;
+  }
+
+  h3 {
+    font-size: 1.3rem;
+    font-weight: 560;
+    letter-spacing: -.025em;
+  }
+
+  .source-title span {
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+    padding: 0 .45rem;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background-color: var(--secondary);
+  }
+
+  .source-link p { color: var(--muted-foreground); margin-top: .35rem; }
+
+  .compact .sources { gap: 0; border-block: 1px solid var(--border); padding-block: 1.25rem; }
+  .compact .source:not(:first-child) { border-left: 1px solid var(--border); }
+  .compact .source-title { margin: 0; }
+  .compact h3 { font-size: 1.1rem; }
+  .compact .source-link { border: 0; background: none; padding: 1rem 2rem; }
+  .compact .source-link:hover { color: var(--console-accent); }
+  .compact .source-link::before { content: none; }
+  .compact .source-link :global(.source-arrow) { top: 50%; transform: translateY(-50%); right: 2rem; }
+  .atlas .sources { gap: 2.5rem; }
+  .atlas .source-link { height: auto; margin-bottom: .6rem; }
+  .atlas .source-link :global(.source-art) { width: 3.75rem; }
+
+  @media (max-width: 900px) {
+    .source-link { padding: 1.15rem; }
+    .sources { gap: .8rem; }
+    .compact .source-link { padding: .8rem; }
+    .compact .source-link :global(.source-arrow) { right: 1rem; }
+    .compact .source-title { gap: .4rem; }
+  }
+
+  @media (max-width: 720px) {
+    .sources { grid-template-columns: minmax(0, 1fr); }
+    .reference:not(.compact) .source-link { padding: 1rem 2.4rem 1rem 5.85rem; }
+    .source-link :global(.source-art) { position: absolute; width: 3.5rem; top: 50%; left: 1.1rem; transform: translateY(-50%); }
+    .source-title { margin: 0; }
+    h3 { font-size: 1.1rem; }
+    .source-link p { margin-top: .16rem; font-size: .875rem; }
+    .source-link :global(.source-arrow) { top: 1.1rem; right: 1rem; }
+    .compact .source:not(:first-child) { border-left: 0; border-top: 1px solid var(--border); }
+    .compact .sources { padding: 0; }
+    .atlas .source-title { min-height: 3rem; }
+  }
+</style>
