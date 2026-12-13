@@ -212,7 +212,10 @@ const jsonLd = buildArticleJsonLd(page, {
     </Panel>
   ))}
 
-  <ReferencesPanel references={event.maps.flatMap((map) => map.references)} />
+  <ReferencesPanel references={[
+    ...(insight?.references ?? []),
+    ...event.maps.flatMap((map) => map.references),
+  ]} />
 
   {mapFieldCount > 0 && (
     <SourcePanel

@@ -1,5 +1,5 @@
 ---
-import { buildEventLogChooserDescription, buildEventLogChooserTitle } from "../../lib/referenceSeo";
+import { buildEventLogChooserCopy, eventMeaning } from "../../lib/referenceSeo";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import Panel from "../../components/ui/Panel.astro";
 import type { EventLogEvent } from "../../lib/eventlogs";
@@ -20,13 +20,12 @@ interface Props {
 
 const { eventId, events } = Astro.props;
 
-const seoTitle = buildEventLogChooserTitle(eventId, events.length);
-const seoDescription = buildEventLogChooserDescription(events);
+const { title, description, intro } = buildEventLogChooserCopy(eventId, events);
 ---
 
 <CatalogPage
-  title={seoTitle}
-  description={seoDescription}
+  title={title}
+  description={description}
   breadcrumbs={[
     { name: "Event logs", path: EVENTLOG_INDEX_PATH },
     { name: `Event ID ${eventId}`, label: String(eventId), path: eventLogPath(String(eventId)) },
@@ -43,8 +42,8 @@ const seoDescription = buildEventLogChooserDescription(events);
       </span>
       Event ID <span class="font-mono tabular-nums">{eventId}</span>
     </h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted-foreground">
-      {`${events.length} event logs use this ID, and it means a different thing in each one. Pick the log you have.`}
+    <p class="mt-4 max-w-2xl text-lg wrap-anywhere text-muted-foreground">
+      {intro}
     </p>
   </header>
 
@@ -56,13 +55,13 @@ const seoDescription = buildEventLogChooserDescription(events);
         <li>
           <a
             href={eventLogPath(event.slug)}
-            class="group flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted sm:flex-row sm:items-baseline sm:gap-4"
+            class="group grid grid-cols-1 gap-1 px-4 py-3 wrap-anywhere transition-colors hover:bg-muted lg:grid-cols-[1fr_1fr_1.4fr] lg:items-baseline lg:gap-4"
           >
-            <span class="shrink-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-72">
+            <span class="text-sm font-medium text-foreground group-hover:text-primary">
               {event.channel}
             </span>
-            <span class="min-w-0 flex-1 text-sm text-muted-foreground">{event.title}</span>
-            <span class="shrink-0 font-mono text-xs text-muted-foreground">{event.logFile}</span>
+            <span class="text-sm text-muted-foreground">{eventMeaning(event)}</span>
+            <span class="font-mono text-xs text-muted-foreground lg:text-right">{event.logFile}</span>
           </a>
         </li>
       ))}

@@ -37,6 +37,18 @@ describe("getEventFields", () => {
     ]);
   });
 
+  it("keeps the script block ID separate from truncated script text", () => {
+    const event = findEvent("powershellcore/4104");
+    const fields = getEventFields(event, getEventLogInsight(event.slug));
+    const id = fields.find((field) => field.name === "ScriptBlockId");
+    const text = fields.find((field) => field.name === "ScriptBlockText");
+    expect(id?.sample).toBeTruthy();
+    expect(text?.sample).not.toContain("ScriptBlockId");
+    expect(buildEventQueries(event, fields)[0].code).toContain(
+      "ScriptBlockId = $data['ScriptBlockId']"
+    );
+  });
+
   it("decodes XML entities in sample values", () => {
     const samples = events.flatMap((event) =>
       getEventFields(event).map((field) => field.sample)

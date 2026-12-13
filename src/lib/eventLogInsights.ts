@@ -1,11 +1,13 @@
 import { getEventBySlug, loadEventLogEvents } from "./eventlogs";
 import type { EventLogEvent } from "./eventlogs";
+import type { SourceReference } from "./referenceLinks";
 
 export interface EventLogInsight {
   answer: string;
   check: string[];
   attackerUse?: string;
   enable?: string;
+  references?: SourceReference[];
   related: string[];
 }
 
@@ -50,23 +52,48 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "powershell/4104": {
     answer:
-      "Event 4104 is PowerShell script block logging. It records the full text of each script block that PowerShell runs, after deobfuscation.",
+      "Windows PowerShell event ID 4104 records the text of a script block. If the text spans several events, use ScriptBlockId to find the other parts.",
     attackerUse:
       "Captures encoded commands, download cradles, AMSI bypasses and in-memory tools such as Mimikatz or PowerView. Warning level 4104 events mark blocks that Windows flagged as suspicious.",
     check: [
-      "ScriptBlockText: the decoded script content. Search for IEX, FromBase64String, DownloadString and Net.WebClient.",
-      "ScriptBlockId: large scripts are split across many events. Join all parts with the same ID, in MessageNumber order.",
+      "ScriptBlockText: the code PowerShell processed. The presence of a line in the script does not prove that the line ran.",
+      "ScriptBlockId: group events with the same ID on the same host. Sort by MessageNumber and check for missing parts against MessageTotal.",
       "Path: empty for interactive or encoded commands, a file path for .ps1 scripts.",
       "Level: Warning (3) means Windows found suspicious keywords in the block.",
     ],
     enable: SCRIPT_BLOCK_LOGGING,
+    references: [
+      {
+        label: "Windows PowerShell 5.1: Script block logging",
+        url: "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging?view=powershell-5.1",
+      },
+    ],
     related: [
+      "powershellcore/4104",
       "powershell/4103",
       "windows-powershell/400",
       "windows-powershell/403",
       "security/4688",
       "sysmon/1",
     ],
+  },
+  "powershellcore/4104": {
+    answer:
+      "PowerShell 7 logs script block text as event ID 4104 in PowerShellCore/Operational. Windows PowerShell uses a separate log, even on the same computer.",
+    check: [
+      "ScriptBlockText: read the code PowerShell processed. Check Path for the source file, if available.",
+      "MessageNumber and MessageTotal: if you have part 1 of 7, find the other six events with the same ScriptBlockId on that host before interpreting the code.",
+      "Channel: if both PowerShell editions are installed, check Microsoft-Windows-PowerShell/Operational for Windows PowerShell activity too.",
+    ],
+    enable:
+      "In Group Policy, go to Administrative Templates > PowerShell Core and enable Turn on PowerShell Script Block Logging. Start a new PowerShell session.",
+    references: [
+      {
+        label: "PowerShell 7: Logging on Windows",
+        url: "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging_windows?view=powershell-7.5",
+      },
+    ],
+    related: ["powershell/4104", "security/4688", "sysmon/1"],
   },
   "security/1102": {
     answer:
@@ -224,14 +251,14 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4698": {
     answer:
-      "Event 4698 shows that a scheduled task was created. It includes the full task XML: the command, triggers and the account that runs it.",
+      "Windows event ID 4698 records who created a scheduled task. To check whether an action started, look for Task Scheduler event 200 on the same host.",
     attackerUse:
       "Scheduled tasks are a common persistence and remote execution method (MITRE T1053.005). Impacket atexec and many malware families create them.",
     check: [
-      "TaskName: random names or names that copy Microsoft tasks.",
-      "TaskContent: the Exec Command and Arguments elements show what runs.",
-      "The Principal in TaskContent: tasks that run as SYSTEM or at logon.",
-      "SubjectUserName: the account that created the task.",
+      "TaskName: use the full path, including the folder. Two tasks can have the same name in different folders.",
+      "SubjectUserName: the account that registered the task. The Principal in TaskContent can specify a different account to run it.",
+      "TaskContent: check Triggers for the schedule. For an Exec action, read Command and Arguments together to see what the task would run.",
+      "Execution: find the same task path in Task Scheduler event 200. Match TaskInstanceId and ActionName to event 201 for the result of that action.",
     ],
     enable: AUDIT_OTHER_OBJECT_ACCESS,
     related: [
@@ -239,6 +266,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
       "security/4699",
       "taskscheduler/106",
       "taskscheduler/200",
+      "taskscheduler/201",
     ],
   },
   "security/4702": {
@@ -261,17 +289,24 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4720": {
     answer:
-      "Event 4720 shows that a user account was created. It records the new account and the account that created it.",
+      "Windows event ID 4720 records user account creation. SubjectUserName identifies the creator. TargetUserName identifies the new account.",
     attackerUse:
       "Attackers create local or domain accounts for persistence (MITRE T1136), then add them to Administrators or Remote Desktop Users.",
     check: [
-      "TargetUserName and TargetSid: the new account.",
-      "SubjectUserName: the account that created it.",
-      "Look for 4722 (enabled), 4724 (password set) and 4732 or 4728 (group add) just after.",
-      "Names that copy service or admin accounts with a small change.",
+      "TargetUserName and TargetDomainName: check whether the account belongs to the local computer or a domain.",
+      "SubjectUserName and SubjectUserSid: a SID of S-1-5-18 identifies LocalSystem. It does not identify a person at the keyboard.",
+      "SubjectLogonId: match it to TargetLogonId in event 4624 on the same computer during the same boot to find the creator's logon session.",
+      "TargetSid: follow the account even after a rename. Match this SID to MemberSid in events 4732 and 4728 to see which groups it joined.",
     ],
     enable: AUDIT_USER_ACCOUNT_MANAGEMENT,
+    references: [
+      {
+        label: "Windows security identifiers and well-known SIDs",
+        url: "https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/understand-security-identifiers",
+      },
+    ],
     related: [
+      "security/4624",
       "security/4722",
       "security/4724",
       "security/4738",
@@ -362,15 +397,14 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4738": {
     answer:
-      "Event 4738 shows that a user account was changed. Only the attributes that changed have a value, all others show a dash.",
+      "Windows event ID 4738 records a user account change. If every field under Changed Attributes shows a dash, the change may involve an unlisted attribute.",
     attackerUse:
       "Watch for 'Don't Require Preauth' in UserAccountControl (AS-REP roasting), 'Password not required', a new SidHistory or a changed ScriptPath.",
     check: [
-      "TargetUserName: the account that changed.",
-      "SubjectUserName: the account that made the change.",
-      "UserAccountControl: flag changes such as %%2082 'Don't Require Preauth' or %%2089 'Password Not Required'.",
-      "PasswordLastSet: a password reset also logs 4724.",
-      "SidHistory, ScriptPath, HomeDirectory and AllowedToDelegateTo.",
+      "TargetUserName identifies the account that changed. SubjectUserName identifies the account that requested the change.",
+      "Changed Attributes: a change to the account's permissions can leave a dash in every field. For local accounts, unchanged fields can still show their previous values.",
+      "OldUacValue and NewUacValue: compare the account flags before and after the change. UserAccountControl lists the flags that changed.",
+      "PasswordLastSet: the timestamp alone cannot tell you who changed the password. Check event 4723 for a change attempt or 4724 for a reset attempt.",
     ],
     enable: AUDIT_USER_ACCOUNT_MANAGEMENT,
     related: [
@@ -672,6 +706,40 @@ const INSIGHTS: Record<string, EventLogInsight> = {
     ],
     enable: SYSMON_CONFIG,
     related: ["sysmon/1", "sysmon/22", "security/5156"],
+  },
+  "sysmon/19": {
+    answer:
+      "Sysmon event ID 19 records a WMI event filter. Its query defines the condition that Windows monitors, such as a change to a system property.",
+    check: [
+      "EventNamespace and Query: identify which WMI objects the filter watches and the condition they must meet.",
+      "Operation, User and UtcTime: check who changed the filter and when.",
+      "Name: look for this name in the Filter path in Sysmon event 21 to see which consumer the filter connects to.",
+    ],
+    enable: SYSMON_CONFIG,
+    related: ["sysmon/21", "sysmon/20"],
+  },
+  "sysmon/20": {
+    answer:
+      "Sysmon event ID 20 records a WMI event consumer. It describes the action the consumer is set to take when it receives an event.",
+    check: [
+      "Type and Destination: identify the kind of consumer and its configured action. Registration alone does not show that the action ran.",
+      "Operation, User and UtcTime: check who changed the consumer and when.",
+      "Name: match it to the Consumer path in Sysmon event 21 on the same host. Follow the Filter path to event 19 to find the condition.",
+    ],
+    enable: SYSMON_CONFIG,
+    related: ["sysmon/21", "sysmon/19"],
+  },
+  "sysmon/21": {
+    answer:
+      "Sysmon event ID 21 records the link between a WMI event filter and a consumer. The filter defines when to act. The consumer defines what to do.",
+    check: [
+      "Operation, User and UtcTime: check whether the binding was created or removed, by whom and when.",
+      "Filter: match the name in this path to Sysmon event 19 on the same host to read the filter query.",
+      "Consumer: match the name in this path to Sysmon event 20 to find the configured action. The filter and consumer can have different names.",
+      "Execution: a binding does not prove that the condition occurred or the action ran. For a command-line consumer, check process creation events for the program named in event 20.",
+    ],
+    enable: SYSMON_CONFIG,
+    related: ["sysmon/19", "sysmon/20", "wmi-activity/5861", "sysmon/1"],
   },
   "sysmon/22": {
     answer:

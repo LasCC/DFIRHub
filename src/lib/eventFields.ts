@@ -16,8 +16,9 @@ export interface EventField {
 }
 
 // <Data Name="X">value</Data>, <Data Name="X"/> and the manifest form <data name="X" inType=.../>
+// Truncated samples can omit </Data> before the next field (PowerShellCore 4104).
 const NAMED_DATA_PATTERN =
-  /<data\s+name="(?<name>[^"]+)"[^>]*?(?:\/>|>(?<value>[\s\S]*?)<\/data>)/giu;
+  /<data\s+name="(?<name>[^"]+)"[^>]*?(?:\/>|>(?<value>[\s\S]*?)(?:<\/data>|(?=<data\s+name=")))/giu;
 const USER_DATA_PATTERN =
   /<UserData>\s*<(?<wrapper>[\w:.-]+)[^>]*>(?<body>[\s\S]*?)<\/\k<wrapper>>/u;
 const LEAF_ELEMENT_PATTERN =
@@ -36,7 +37,10 @@ const XML_ENTITIES: Record<string, string> = {
 const XML_ENTITY_PATTERN = /&(?:amp|apos|gt|lt|quot);/gu;
 
 const decodeOnce = (value: string): string =>
-  value.replaceAll(XML_ENTITY_PATTERN, (entity) => XML_ENTITIES[entity] ?? entity);
+  value.replaceAll(
+    XML_ENTITY_PATTERN,
+    (entity) => XML_ENTITIES[entity] ?? entity
+  );
 
 // Many map samples were pasted already escaped (USBSTOR\Disk&amp;amp;Ven_...), so decode twice.
 const decodeXml = (value: string): string =>

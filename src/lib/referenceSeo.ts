@@ -263,12 +263,18 @@ const SHORT_EVENT_TITLES: Record<string, string> = {
   "application/103": "F-Secure malware detection",
   "powershell/4104": "Script block logging",
   "powershellcore/4104": "Script block logging",
+  "security/4698": "Scheduled task created",
+  "security/4720": "User account created",
+  "security/4738": "User account changed",
   "security/5154": "Windows Filtering Platform allowed a listener",
   "security/5159": "Windows Filtering Platform blocked a port bind",
   "symantec-endpoint-protection-client/100": "Management server online",
   "symantec-endpoint-protection-client/101": "Management server unreachable",
   "symantec-endpoint-protection-client/129": "File reputation check timed out",
   "symantec-endpoint-protection-client/202": "Management server online",
+  "sysmon/19": "WMI event filter",
+  "sysmon/20": "WMI event consumer",
+  "sysmon/21": "WMI filter-consumer binding",
   "terminalservices-gateway/200": "Gateway access authorized",
   "terminalservices-gateway/300": "Resource access authorized",
   "windows-defender/1006": "Threat detected",
@@ -313,22 +319,38 @@ export function buildEventLogDescription(
   return describeWithContext([lead], contexts);
 }
 
-export function buildEventLogChooserTitle(
-  eventId: number,
-  channelCount: number
-): string {
-  return `Event ID ${eventId} in ${channelCount} Windows Event Logs`;
-}
+const EVENT_COMPARISONS: Partial<
+  Record<number, { title: string; description: string }>
+> = {
+  21: {
+    title: "Event ID 21: Sysmon, Remote Desktop and Symantec",
+    description:
+      "Event ID 21 can mean a WMI filter binding in Sysmon, a successful session logon in Remote Desktop Services, or a canceled scan in Symantec.",
+  },
+  4104: {
+    title: "Event ID 4104: PowerShell script block logging",
+    description:
+      "Event ID 4104 records script block text. Windows PowerShell uses Microsoft-Windows-PowerShell/Operational. PowerShell 7 uses PowerShellCore/Operational.",
+  },
+};
 
-export function buildEventLogChooserDescription(
+export function buildEventLogChooserCopy(
+  eventId: number,
   events: EventLogEvent[]
-): string {
-  const [first] = events;
+) {
+  const comparison = EVENT_COMPARISONS[eventId];
+  if (comparison) {
+    return { ...comparison, intro: comparison.description };
+  }
   const channels = events
-    .map((event) => `${event.channelLabel} (${event.title})`)
+    .map((event) => `${event.channelLabel} (${eventMeaning(event)})`)
     .join(", ");
-  return truncateAtWord(
-    `Windows event ID ${first?.eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and queries.`,
-    MAX_DESCRIPTION_LENGTH
-  );
+  return {
+    title: `Event ID ${eventId} in ${events.length} Windows Event Logs`,
+    description: truncateAtWord(
+      `Windows event ID ${eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and queries.`,
+      MAX_DESCRIPTION_LENGTH
+    ),
+    intro: `${events.length} logs use this event ID. Match the log name in Event Viewer to a channel below to see its fields and queries.`,
+  };
 }

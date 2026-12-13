@@ -6,12 +6,13 @@ import {
   MAPS_RELATIVE_DIR,
 } from "../eventlogs";
 import { fileDates, pageModified } from "../gitDates";
+import { buildEventLogTitle } from "../referenceSeo";
 import { eventLogOgImagePath, eventLogPath } from "../routes";
 
 export function eventLogPages() {
   const dates = fileDates(EVTX_REPO, MAPS_RELATIVE_DIR);
   return loadEventLogEvents().map((event) => {
-    const { slug, channelSlug, eventId, title, channelLabel } = event;
+    const { slug, channelSlug, eventId, title } = event;
     const insight = getEventLogInsight(slug);
     const page = {
       modified: pageModified(
@@ -26,7 +27,7 @@ export function eventLogPages() {
       ),
       imagePath: eventLogOgImagePath(slug),
       link: insight && {
-        name: `Event ID ${eventId}: ${title} (${channelLabel})`,
+        name: buildEventLogTitle(event),
         description: insight.answer || title,
       },
       noindex: isThinEventLogEvent(event),
