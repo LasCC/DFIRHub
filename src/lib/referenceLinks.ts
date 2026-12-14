@@ -6,6 +6,12 @@ export interface SourceReference {
 const URL_PATTERN = /https?:\/\/[^\s<>\]"]+/giu;
 const LABEL_SEPARATOR_PATTERN = /\s*(?:-|:|\()\s*$/u;
 const DESCRIPTION_PREFIX = /^\s*(?:-|:)\s*/u;
+const MOVED_URLS = new Map([
+  [
+    "https://support.anydesk.com/Trace_Files",
+    "https://support.anydesk.com/docs/what-are-trace-files",
+  ],
+]);
 
 export function parseReferenceLine(text: string): SourceReference[] {
   const matches = [...text.matchAll(URL_PATTERN)];
@@ -18,6 +24,7 @@ export function parseReferenceLine(text: string): SourceReference[] {
     if (url.endsWith(")") && url.split(")").length > url.split("(").length) {
       url = url.slice(0, -1);
     }
+    url = MOVED_URLS.get(url) ?? url;
     const prefix =
       index === 0 ? before.replace(LABEL_SEPARATOR_PATTERN, "").trim() : "";
     const suffix =

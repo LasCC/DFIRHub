@@ -90,7 +90,8 @@ export interface ArtifactEvidence {
 }
 
 export function getArtifactEvidence(target: KapeTarget): ArtifactEvidence {
-  const entries = getResolvedEntries(target).filter(
+  // Keep shared targets such as ApplicationEvents out of product file locations.
+  const entries = target.entries.filter(
     (entry) => !LEGACY_PATH_PATTERN.test(entry.path)
   );
   const fileNames = entries.flatMap((entry) => {
@@ -102,7 +103,7 @@ export function getArtifactEvidence(target: KapeTarget): ArtifactEvidence {
     locations: uniqueCaseInsensitive(
       entries.map((entry) => limitPathDepth(shortenWindowsPath(entry.path)))
     ),
-    mentionsLogs: entries.some((entry) =>
+    mentionsLogs: getResolvedEntries(target).some((entry) =>
       LOG_ENTRY_NAME_PATTERN.test(entry.name)
     ),
   };

@@ -2,10 +2,12 @@ import { getResolvedEntries, loadAllTargets } from "./kapefiles";
 import type { KapeTarget } from "./kapefiles";
 import { loadAllModules } from "./kapeModules";
 import type { KapeModule } from "./kapeModules";
+import type { SourceReference } from "./referenceLinks";
 
 interface ArtifactInsight {
   proves: string;
   tip?: string;
+  references?: SourceReference[];
   parserModules: string[];
 }
 
@@ -38,8 +40,9 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
   },
   anydesk: {
     parserModules: [],
-    proves: `${REMOTE_ACCESS_LOGS} ad.trace also logs the public IP of the connecting client.`,
-    tip: 'Search ad.trace for "Logged in from" and connection_trace.txt for incoming session IDs.',
+    proves:
+      "AnyDesk logs incoming requests in connection_trace.txt. Each entry shows who sent the request, when it arrived and whether it was accepted or rejected.",
+    tip: "Match the request time to entries in %AppData%\\AnyDesk\\ad.trace. If AnyDesk is installed, also check %ProgramData%\\AnyDesk\\ad_svc.trace.",
   },
   appcompatpca: {
     parserModules: [],
@@ -207,6 +210,22 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves:
       "Scheduled tasks used for persistence: the command each task runs, its trigger and the account it runs as.",
   },
+  screenconnect: {
+    parserModules: [],
+    proves:
+      "ScreenConnect (ConnectWise Control) records connections in the Windows Application log. Self-hosted servers store session history in App_Data\\Session.db.",
+    tip: 'Look for a provider name that starts with "ScreenConnect Client". A server address in user.config alone does not confirm a connection.',
+    references: [
+      {
+        label: "ScreenConnect client events in the Windows Application log",
+        url: "https://www.huntandhackett.com/blog/revil-the-usage-of-legitimate-remote-admin-tooling",
+      },
+      {
+        label: "Investigating session history on ScreenConnect servers",
+        url: "https://www.huntress.com/blog/fake-crypto-exchange-sessions-screenconnect",
+      },
+    ],
+  },
   splashtop: {
     parserModules: [],
     proves: REMOTE_ACCESS_LOGS,
@@ -222,6 +241,12 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves:
       "On Windows Server: which users and client IP addresses accessed server roles such as file shares and RDP, by day.",
   },
+  supremoremotedesktop: {
+    parserModules: [],
+    proves:
+      "Supremo Remote Desktop logs incoming sessions in Supremo.00.Incoming.log. Check Supremo.00.FileTransfer.log for files sent or received.",
+    tip: "Check the transfer log even if the Inbox folder is empty. Users can transfer files to other folders on the remote computer.",
+  },
   teamviewerlogs: {
     parserModules: [],
     proves: `${REMOTE_ACCESS_LOGS} connections_incoming.txt lists partner IDs and session start and end times.`,
@@ -230,6 +255,18 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     parserModules: ["ThumbCacheViewer"],
     proves:
       "Thumbnails of pictures, videos and documents viewed in Explorer, often still present after the original file is deleted.",
+  },
+  uems: {
+    parserModules: [],
+    proves:
+      "ManageEngine Endpoint Central stores Windows agent logs in C:\\Program Files (x86)\\ManageEngine\\UEMS_Agent\\logs, grouped by component.",
+    tip: "Check the configuration and patch logs separately. If a log is missing, check the VirtualStore path for each user.",
+    references: [
+      {
+        label: "Endpoint Central agent logs and troubleshooting tools",
+        url: "https://www.manageengine.com/products/desktop-central/help/device-onboarding/agent-troubleshooting-tool.html",
+      },
+    ],
   },
   ultraviewer: {
     parserModules: [],

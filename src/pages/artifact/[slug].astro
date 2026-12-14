@@ -71,7 +71,7 @@ for (const entry of docNotes) {
 }
 
 const evidence = getArtifactEvidence(target);
-const facts = target.isCompound ? [] : [
+const facts = [
   { label: "File", values: evidence.keyFiles },
   { label: "Location", values: evidence.locations },
 ].filter(({ values }) => values.length > 0);
@@ -138,7 +138,7 @@ const jsonLd = buildArticleJsonLd(page, {
     category: target.category,
     paths: pathCount,
     kapeName: target.kapeName,
-    location: target.isCompound ? undefined : describeTargetLocation(target),
+    location: describeTargetLocation(target),
   }}
   current={target.name}
   breadcrumbs={[
@@ -263,7 +263,10 @@ const jsonLd = buildArticleJsonLd(page, {
     </Panel>
   )}
 
-  <ReferencesPanel references={docReferences.flatMap(parseReferenceLine)} />
+  <ReferencesPanel references={[
+    ...(insight?.references ?? []),
+    ...docReferences.flatMap(parseReferenceLine),
+  ]} />
 
   {relatedArtifacts.length > 0 ? (
     <Panel headingId="related-heading">

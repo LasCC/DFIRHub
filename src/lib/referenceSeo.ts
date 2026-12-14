@@ -20,7 +20,8 @@ const SENTENCE_BREAK_PATTERN = /(?<=[.!?])\s+/u;
 
 function countCollectablePaths(target: KapeTarget): string {
   if (target.isCompound) {
-    return `${target.referencedTargets.length} targets`;
+    const count = target.referencedTargets.length;
+    return `${count} ${count === 1 ? "target" : "targets"}`;
   }
   const count = target.entries.length;
   return `${count} ${count === 1 ? "path" : "paths"}`;
@@ -34,7 +35,7 @@ export function buildArtifactTitle(
   target: KapeTarget,
   { mentionsLogs }: ArtifactEvidence
 ): string {
-  if (target.isCompound) {
+  if (target.isCompound && target.entries.length === 0) {
     const title = `${target.name} KAPE Collection`;
     return fitsTitleWithBrand(title) ? title : target.name;
   }
@@ -56,10 +57,8 @@ function describeCollectionContext(target: KapeTarget, pathCount: string) {
 const GENERIC_DESCRIPTION_PATTERN = /^(?:a )?target (?:to|that) collects?\b/iu;
 const NON_ALPHANUMERIC_PATTERN = /[^a-z0-9]/gu;
 
-function isNameOnlySummary(summary: string, name: string): boolean {
-  const normalize = (text: string) =>
-    text.toLowerCase().replaceAll(NON_ALPHANUMERIC_PATTERN, "");
-  return normalize(summary) === normalize(name);
+function normalizeName(text: string): string {
+  return text.toLowerCase().replaceAll(NON_ALPHANUMERIC_PATTERN, "");
 }
 
 function buildMeaningfulSummary(target: KapeTarget): string {
@@ -69,7 +68,7 @@ function buildMeaningfulSummary(target: KapeTarget): string {
   );
   const isUninformative =
     !summary ||
-    isNameOnlySummary(summary, target.name) ||
+    normalizeName(summary) === normalizeName(target.name) ||
     GENERIC_DESCRIPTION_PATTERN.test(summary);
   return isUninformative ? "" : summary;
 }
@@ -87,9 +86,9 @@ function buildInsightDescriptionCandidates(
   if (!proves) {
     return [];
   }
-  const provesStartsWithName = proves
-    .toLowerCase()
-    .startsWith(target.name.toLowerCase());
+  const provesStartsWithName = normalizeName(proves).startsWith(
+    normalizeName(target.name)
+  );
   const leads = provesStartsWithName
     ? [proves]
     : [`${target.name}: ${proves}`, proves];
@@ -149,7 +148,7 @@ export function buildArtifactDescription(
 ): string {
   const pathCount = countCollectablePaths(target);
 
-  if (!target.isCompound) {
+  if (target.entries.length > 0) {
     const fitting = buildEvidenceDescriptionCandidates(
       target,
       evidence,
