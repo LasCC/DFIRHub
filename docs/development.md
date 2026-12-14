@@ -34,9 +34,10 @@ Keep search input and clipboard contents out of events. Use `ph-no-capture` on n
 
 ## Data updates
 
-Both GitHub Actions workflows commit changes and trigger a [Netlify](https://netlify.com) build only when the data changes.
+[Dependabot](../.github/dependabot.yml) checks KapeFiles, RECmd and evtx on Mondays at 00:00 UTC. It groups submodule updates in one pull request. After review and merge into `master`, the [build workflow](../.github/workflows/update-kapefiles.yml) asks Netlify to build the committed revisions.
 
-- [KapeFiles, RECmd and evtx](../.github/workflows/update-kapefiles.yml): update the Git submodules on Mondays at 00:00 UTC.
-- [Sigma rules](../.github/workflows/update-sigma-rules.yml): rebuild the index from the latest compatible SigmaHQ release on the first of each month at 02:00 UTC.
+To check for updates manually, go to **Insights → Dependency graph → Dependabot** on GitHub. Select **Recent update jobs** for `.gitmodules`, then **Check for updates**.
 
-To run these workflows on a fork, create a build hook in Netlify and store its URL in the GitHub repository secret `NETLIFY_BUILD_HOOK`. You can start either workflow manually with `workflow_dispatch`.
+The [Sigma rules workflow](../.github/workflows/update-sigma-rules.yml) rebuilds the index from the latest compatible SigmaHQ release on the first of each month at 02:00 UTC. You can also start it with `workflow_dispatch`.
+
+To trigger builds on a fork, create a [Netlify](https://netlify.com) build hook for `master` and store its URL in the GitHub repository secret `NETLIFY_BUILD_HOOK`.
