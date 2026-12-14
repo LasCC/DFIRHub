@@ -18,7 +18,6 @@ interface NavItem {
   href: string;
   label: string;
   shortcut: string;
-  footerLabel?: string;
   quickLabel?: string;
 }
 
@@ -31,7 +30,6 @@ export interface NavShortcut extends Pick<NavItem, "key" | "label" | "href"> {
 
 export const NAV_ITEMS: NavItem[] = [
   {
-    footerLabel: "All Artifacts",
     href: ARTIFACTS_PATH,
     key: "artifacts",
     label: "Artifacts",
@@ -45,7 +43,6 @@ export const NAV_ITEMS: NavItem[] = [
     shortcut: "c",
   },
   {
-    footerLabel: "Registry Artifacts",
     href: REGISTRY_INDEX_PATH,
     key: "registry",
     label: "Registry",
@@ -53,14 +50,12 @@ export const NAV_ITEMS: NavItem[] = [
     quickLabel: "Registry artifacts",
   },
   {
-    footerLabel: "Event Logs",
     href: EVENTLOG_INDEX_PATH,
     key: "eventlogs",
     label: "Event logs",
     shortcut: "e",
   },
   {
-    footerLabel: "Sigma Converter",
     href: CONVERTER_PATH,
     key: "converter",
     label: "Converter",

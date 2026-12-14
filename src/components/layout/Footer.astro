@@ -1,109 +1,85 @@
 ---
+import { ArrowUp, ArrowUpRight, HatGlasses } from "lucide-react";
+import { EVENTLOG_MAPS_URL } from "../../lib/eventlogs";
 import { NAV_ITEMS } from "../../lib/navigation";
 import { HOME_PATH } from "../../lib/routes";
-import { GITHUB_URL, KAPEFILES_REPO_URL } from "../../lib/site";
+import { GITHUB_URL, KAPEFILES_REPO_URL, SITE_NAME } from "../../lib/site";
+
+interface Props {
+  canonicalUrl: string;
+}
 
 const currentYear = new Date().getFullYear();
+const reportUrl = new URL(`${GITHUB_URL}/issues/new`);
+reportUrl.searchParams.set(
+  "body",
+  `Page: ${Astro.props.canonicalUrl}\n\nWhat needs to be corrected?\n\n`
+);
+
+const projectLinks = [
+  { label: "GitHub", href: GITHUB_URL },
+  { label: "Report an error", href: reportUrl.href },
+];
+const sources = [
+  { label: "KapeFiles", href: KAPEFILES_REPO_URL },
+  { label: "EvtxECmd", href: EVENTLOG_MAPS_URL },
+  { label: "RECmd", href: "https://github.com/EricZimmerman/RECmd" },
+  { label: "SigmaHQ", href: "https://github.com/SigmaHQ/sigma" },
+];
+const linkClass =
+  "focus-ring flex min-h-9 w-fit items-center gap-1 rounded-sm transition-colors hover:text-console-accent sm:min-h-7";
 ---
 
-<footer aria-label="Site footer" class="mt-auto border-t">
-  <div class="mx-auto max-w-6xl px-4 py-10">
-    <div class="mb-8 grid grid-cols-1 gap-8 sm:grid-cols-3">
-      <!-- Brand Column -->
-      <div>
-        <a class="mb-3 inline-block font-semibold text-base" href={HOME_PATH}>
-          DFIRHub
+<footer aria-label="Site footer" class="mt-auto border-t text-sm text-muted-foreground">
+  <div class="mx-auto max-w-6xl px-4 pt-9 pb-5">
+    <div class="grid grid-cols-2 gap-6 sm:grid-cols-[1.5fr_1fr_1fr] sm:gap-8">
+      <div class="col-span-2 sm:col-span-1">
+        <a
+          aria-label="DFIRHub home"
+          class="focus-ring flex w-fit items-center gap-2 rounded-sm text-lg font-semibold tracking-tight text-foreground"
+          href={HOME_PATH}
+        >
+          <HatGlasses aria-hidden="true" className="size-6 text-primary" />
+          {SITE_NAME}
         </a>
-        <p class="max-w-md text-muted-foreground text-sm">
-          A free, open-source reference for digital forensics and incident
-          response on Windows.
+        <p class="mt-2 max-w-xs leading-relaxed text-pretty">
+          A free, open-source reference for Windows forensics and incident response.
         </p>
-      </div>
-
-      <!-- Navigation Column -->
-      <div>
-        <h3 class="mb-3 font-medium text-foreground text-sm">Navigate</h3>
-        <nav aria-label="Footer navigation" class="space-y-2">
-          {NAV_ITEMS.map((item) => (
-            <a
-              class="block text-muted-foreground text-sm transition-colors hover:text-foreground"
-              href={item.href}
-            >
-              {item.footerLabel ?? item.label}
+        <div class="mt-3 flex flex-wrap gap-x-5 sm:flex-col">
+          {projectLinks.map(({ label, href }) => (
+            <a class={linkClass} href={href} rel="noopener noreferrer" target="_blank">
+              {label}
+              <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              <span class="sr-only">(opens in new tab)</span>
             </a>
           ))}
-        </nav>
+        </div>
       </div>
 
-      <!-- Resources Column -->
-      <div>
-        <h3 class="mb-3 font-medium text-foreground text-sm">Resources</h3>
-        <nav aria-label="External resources" class="space-y-2">
-          <a
-            class="block text-muted-foreground text-sm transition-colors hover:text-foreground"
-            href={GITHUB_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            GitHub<span class="sr-only">(opens in new tab)</span>
+      <nav aria-label="Footer navigation">
+        <h2 class="mb-2 leading-7 font-semibold text-foreground">Navigate</h2>
+        {NAV_ITEMS.map(({ href, label }) => (
+          <a class={linkClass} href={href}>{label}</a>
+        ))}
+      </nav>
+
+      <nav aria-label="Data sources">
+        <h2 class="mb-2 leading-7 font-semibold text-foreground">Data sources</h2>
+        {sources.map(({ label, href }) => (
+          <a class={linkClass} href={href} rel="noopener noreferrer" target="_blank">
+            {label}
+            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+            <span class="sr-only">(opens in new tab)</span>
           </a>
-          <a
-            class="block text-muted-foreground text-sm transition-colors hover:text-foreground"
-            href={KAPEFILES_REPO_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            KapeFiles<span class="sr-only">(opens in new tab)</span>
-          </a>
-          <a
-            class="block text-muted-foreground text-sm transition-colors hover:text-foreground"
-            href="https://ericzimmerman.github.io/KapeDocs/"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            KAPE Documentation<span class="sr-only">(opens in new tab)</span>
-          </a>
-          <a
-            class="block text-muted-foreground text-sm transition-colors hover:text-foreground"
-            href="https://www.sans.org/tools/kape/"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            SANS KAPE<span class="sr-only">(opens in new tab)</span>
-          </a>
-        </nav>
-      </div>
+        ))}
+      </nav>
     </div>
 
-    <!-- Bottom Bar -->
-    <div class="border-t pt-6">
-      <p class="text-muted-foreground text-xs">
-        &copy; {currentYear} DFIRHub. Data sourced from{" "}
-        <a
-          class="text-primary underline underline-offset-2 hover:decoration-2"
-          href={KAPEFILES_REPO_URL}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          KapeFiles
-        </a>,{" "}
-        <a
-          class="text-primary underline underline-offset-2 hover:decoration-2"
-          href="https://github.com/EricZimmerman/evtx"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          EvtxECmd
-        </a>{" "}and{" "}
-        <a
-          class="text-primary underline underline-offset-2 hover:decoration-2"
-          href="https://github.com/EricZimmerman/RECmd"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          RECmd
-        </a>
-      </p>
+    <div class="mt-7 flex items-center justify-between gap-4 border-t pt-4">
+      <p class="text-xs">&copy; {currentYear} {SITE_NAME}</p>
+      <a class={linkClass} href="#top">
+        Back to top <ArrowUp aria-hidden="true" className="size-3.5" />
+      </a>
     </div>
   </div>
 </footer>

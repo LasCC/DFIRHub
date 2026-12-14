@@ -205,6 +205,7 @@ const fullTitle =
     <ClientRouter />
   </head>
   <body
+    id="top"
     class="min-h-screen bg-background text-foreground antialiased scrollbar-thin overflow-x-hidden"
   >
     <!-- Skip Link for Accessibility -->
@@ -221,7 +222,7 @@ const fullTitle =
     <div class="relative isolate flex min-h-screen flex-col">
       <Header client:load currentPath={Astro.url.pathname} />
       <slot />
-      <Footer />
+      <Footer canonicalUrl={canonicalUrl} />
     </div>
 
     <!-- Keyboard Shortcuts Help Modal -->
