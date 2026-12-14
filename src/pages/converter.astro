@@ -1,6 +1,5 @@
 ---
 import { ConverterLayout } from "../components/converter/ConverterLayout";
-import TraceSignal from "../components/reference/TraceSignal.astro";
 import ToolLayout from "../layouts/ToolLayout.astro";
 import { CONVERTER_PATH } from "../lib/routes";
 import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
@@ -23,7 +22,6 @@ const seoDescription =
 >
   <link slot="head" rel="preconnect" href={new URL(PYODIDE_CDN_BASE).origin} crossorigin="anonymous" />
   <header slot="heading" class="converter-heading">
-    <TraceSignal identifier={CONVERTER_PATH} />
     <h1>{heading}</h1>
     <p>Convert Sigma rules to Splunk, KQL, Elastic and other queries. Your rule stays in your browser.</p>
   </header>

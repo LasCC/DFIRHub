@@ -12,7 +12,8 @@
   display: flex;
   align-items: center;
   gap: 0.9rem;
-  padding: 1.25rem 1.5rem 1.25rem 0;
+  height: 100%;
+  padding: 1.25rem 0;
   font-size: 1.3rem;
   line-height: 1.2;
   letter-spacing: -0.025em;
@@ -24,8 +25,31 @@
   flex: none;
 }
 
-.catalog-grid .trace-count {
-  line-height: 1.5;
+.category-action {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  color: var(--console-accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.category-title:is(:hover, :focus-visible) .category-action {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The card opens the category, except where a preview links to its own entry. */
+.category-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.catalog-grid .catalog-link {
+  position: relative;
 }
 
 .catalog-grid li {
@@ -149,6 +173,15 @@
   .catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* Align previews when a category name wraps onto a second line. */
+  .catalog-grid .trace-card:not(:has([data-category="compound"])) {
+    display: grid;
+    grid-row: span 2;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -181,7 +214,6 @@
   }
 
   .catalog-grid .trace-card:has([data-category="compound"]) .category-title {
-    position: relative;
     flex-direction: column;
     align-items: start;
     gap: 0.5rem;

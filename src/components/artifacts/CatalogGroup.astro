@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ARTIFACTS_PATH, categoryPath, filteredListPath } from "../../lib/routes";
 import TraceArt from "../ui/TraceArt.astro";
 import type { CatalogSection } from "./catalog";
@@ -7,22 +7,25 @@ import type { CatalogSection } from "./catalog";
 interface Props {
   basePath: string;
   group: CatalogSection;
-  noun: string;
+  itemName: string;
 }
 
-const { basePath, group: { id, label, items }, noun } = Astro.props;
+const { basePath, group: { id, label, items }, itemName } = Astro.props;
 const isArtifacts = basePath === ARTIFACTS_PATH;
 const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
 ---
 
 <section class="trace-card" aria-labelledby={`category-${id}`}>
-  <h2 id={`category-${id}`}>
-    <a class="category-title group" href={href} aria-label={`View all ${items.length} ${label} ${noun}`}>
+  <h2>
+    <a class="category-title" href={href}>
       <TraceArt source={id} />
-      <span class="flex items-center gap-2.5 text-balance">
-        {label}<span class="trace-count">{items.length}</span>
+      <span>
+        <span id={`category-${id}`} class="text-balance">{label}</span>
+        <span class="category-action">
+          {items.length === 1 ? `View 1 ${itemName}` : `View all ${items.length} ${itemName}s`}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </span>
       </span>
-      <ArrowUpRight aria-hidden="true" className="absolute top-5 right-5 size-4.5 text-muted-foreground group-hover:text-console-accent" />
     </a>
   </h2>
   <ul data-category={id}>

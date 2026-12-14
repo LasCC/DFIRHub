@@ -18,6 +18,7 @@ interface Props {
 const { id, basePath, groups, label, placeholder, noun } = Astro.props;
 const prefix = id === "artifacts" ? "" : `${id}-`;
 const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
+const itemName = id === "eventlogs" ? "event" : "artifact";
 ---
 
 <div
@@ -58,7 +59,11 @@ const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
   <div id={`${prefix}default-view`} data-default>
     <div class="catalog-grid">
       {groups.map((group) => (
-        <CatalogGroup basePath={basePath} group={group} noun={noun} />
+        <CatalogGroup
+          basePath={basePath}
+          group={group}
+          itemName={group.id === "compound" ? "target" : itemName}
+        />
       ))}
     </div>
   </div>

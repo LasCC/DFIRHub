@@ -1,5 +1,4 @@
 .converter-heading {
-  position: relative;
   padding-block: 0.6rem 1.8rem;
 }
 
@@ -16,12 +15,6 @@
   font-size: 1rem;
   line-height: 1.55;
   text-wrap: pretty;
-}
-
-@media (min-width: 761px) {
-  .converter-heading p {
-    max-width: 69%;
-  }
 }
 
 .converter-placeholder {
