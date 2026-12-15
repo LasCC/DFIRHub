@@ -87,9 +87,15 @@
 
 .landing .scan {
   position: absolute;
-  right: -2%;
-  width: 49%;
+  right: 1rem;
+  width: 47%;
   pointer-events: none;
+}
+
+@media (min-width: 761px) and (max-width: 1120px) {
+  .landing .scan {
+    width: calc(44% - 2rem);
+  }
 }
 
 @media (max-width: 960px) {

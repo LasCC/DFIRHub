@@ -1,6 +1,6 @@
 ---
 import { ArrowUpRight, Layers } from "lucide-react";
-import Fingerprint from "../components/home/Fingerprint.astro";
+import HeroArt from "../components/home/illustrations/HeroArt.astro";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ReferenceIndex from "../components/home/ReferenceIndex.astro";
 import ShaderBackground from "../components/layout/ShaderBackground.astro";
@@ -38,7 +38,7 @@ const tools = [
             {popular.map((item) => <a href={item.href}>{item.name}</a>)}
           </div>
         </div>
-        <div class="scan"><Fingerprint /></div>
+        <HeroArt />
       </div>
     </section>
 

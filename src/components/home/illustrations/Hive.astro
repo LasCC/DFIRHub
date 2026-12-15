@@ -1,0 +1,79 @@
+---
+const axis = [0, 1, 2];
+const blocks = axis.flatMap((level) =>
+  axis.flatMap((i) =>
+    axis.map((j) => ({
+      x: 270 + (i - j) * 60,
+      y: 203 + (i + j) * 30 - level * 60,
+      exposed: level === 2 || i === 2 || j === 2,
+      selected: i === 2 && j === 0 && level === 2,
+      chip: (level + i + j) % 3 === 1,
+    }))
+  )
+);
+const fixedBlocks = blocks.filter((block) => block.exposed && !block.selected);
+---
+
+<defs>
+  <g id="hive-block">
+    <path d="M-54 0 0-27 54 0V54L0 81-54 54Z" fill="var(--ink)" />
+    <path d="M-54 0 0-27 54 0 0 27Z" fill="url(#hero-glass)" />
+    <path d="M-54 0 0 27V81L-54 54Z" fill="url(#hero-face)" />
+    <path d="M0 27 54 0V54L0 81Z" fill="url(#hero-stipple)" fill-opacity=".4" />
+    <path d="M-45 0 0-22.5 45 0 0 22.5Z" opacity=".4" stroke-width="1" />
+  </g>
+</defs>
+
+<path d="M270 236 474 338 270 440 66 338Z" fill="url(#hero-light)" stroke="var(--etch)" stroke-dasharray="3 5" />
+<path d="M53 324l217 109 217-109" opacity=".48" />
+<g stroke-width="1.25">
+  <path d="M252 135l-120-60H50M196 207 92 155H29M159 253l-82-41H29M310 302l112-56h95" opacity=".55" />
+  <path d="M50 75h82l120 60M29 212h48l82 41M517 246h-95l-112 56" class="signal" />
+  <path d="M92 155l-16 8m16-8-16-8m346 99 24 12h50M77 212l-30 15" opacity=".5" />
+  <path d="M46 71h8v8h-8zM25 151h8v8h-8zM25 208h8v8h-8zM513 242h8v8h-8z" fill="currentColor" />
+</g>
+
+{fixedBlocks.map(({ x, y, chip }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <use href="#hive-block" />
+    {chip && (
+      <g>
+        <path d="M-44 37l10 5m5 2.5 13 6.5M13 57l11-5.5m5-2.5 5-2.5m4-2 5-2.5" stroke-width="3" />
+        <path d="M-18 0 0-9 18 0 0 9Z" />
+      </g>
+    )}
+  </g>
+))}
+
+<g transform="translate(390 143)">
+  <path d="M-54 0 0-27 54 0V54L0 81-54 54ZM-54 0 0 27 54 0M0 27V81" stroke-dasharray="3 4" opacity=".6" />
+  <path class="guides" d="M-54 0l44-82M54 0l44-82M0 81l44-82" stroke-dasharray="3 5" opacity=".7" />
+  <g class="extract">
+    <circle cy="23" r="95" fill="url(#hero-light)" stroke="none" opacity=".65" />
+    <path d="M-54 0 0-27 54 0V54L0 81-54 54Z" fill="var(--lit)" stroke="var(--glint)" stroke-width="2.25" />
+    <path d="M-54 0 0-27 54 0 0 27Z" fill="url(#hero-signal)" stroke="var(--glint)" />
+    <path d="M-54 0 0 27V81L-54 54Z" fill="currentColor" fill-opacity=".45" stroke="var(--glint)" />
+    <g transform="matrix(1 -.5 0 1 27 41)" stroke="var(--glint)" stroke-width="3.5">
+      <circle cx="7" cy="-7" r="8" />
+      <path d="M2-1l-16 16m6-6 5 5m-8-1 3 3" />
+    </g>
+    <use href="#hero-node" x="-54" class="pulse" />
+    <use href="#hero-node" y="81" />
+  </g>
+</g>
+
+<style>
+  .extract { transform: translate(44px, -82px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .extract { animation: extract 7s cubic-bezier(.5,0,.2,1) infinite; }
+    .guides { animation: guide 7s ease-in-out infinite; }
+  }
+  @keyframes guide {
+    0%, 25%, 100% { opacity: .7; }
+    37%, 87% { opacity: 0; }
+  }
+  @keyframes extract {
+    0%, 25%, 100% { transform: translate(44px, -82px); }
+    57%, 72% { transform: translate(0, 0); }
+  }
+</style>

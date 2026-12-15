@@ -1,0 +1,124 @@
+---
+const routes = [
+  "M131 214 66 182V128",
+  "M373 118l39-19 47 23v26",
+  "M208 359l-57 29-93-46v-39",
+];
+const blocks = [[66, 82], [46, 92], [86, 92], [66, 102], [66, 60], [46, 70], [86, 70], [66, 80]];
+---
+
+<defs>
+  <linearGradient id="screen-sweep" x2="0" y2="1">
+    <stop stop-color="currentColor" stop-opacity="0" />
+    <stop offset="1" stop-color="var(--glint)" stop-opacity=".32" />
+  </linearGradient>
+</defs>
+
+<ellipse cx="288" cy="301" rx="217" ry="113" fill="url(#hero-light)" stroke="none" opacity=".58" />
+<path d="M92 336 252 416 516 284M96 354l156 78 261-130" stroke-dasharray="2 6" opacity=".58" />
+{routes.map((d, i) => (
+  <g>
+    <path d={d} />
+    <path d={d} class="transfer" pathLength="100" style={`animation-delay:${i * 2 - 6}s`} />
+  </g>
+))}
+
+<g transform="translate(8 0)">
+  <path d="M116 309v13l132 66 242-109v-13" fill="var(--ink)" stroke="url(#hero-rim)" stroke-width="2" />
+  <path d="M116 309v13l132 66v-13Z" fill="url(#hero-glass)" />
+  <path d="M135 325l15 7.5m7 3.5 15 7.5M335 342l45-20" stroke-width="3" />
+  <g transform="matrix(1 -.45 1 .5 116 309)">
+    <rect width="242" height="132" fill="url(#hero-face)" stroke="url(#hero-rim)" stroke-width="2" />
+    <rect x="15" y="12" width="212" height="74" rx="5" fill="var(--ink)" stroke="var(--etch)" />
+    {[0, 1, 2, 3, 4].map((row) => (
+      <g transform={`translate(${22 + (row % 2) * 4} ${18 + row * 14})`}>
+        {Array.from({ length: 14 }, (_, i) => (
+          (row !== 4 || i < 4 || i > 9) && <rect x={i * 14} width="10" height="8" rx="1" fill="var(--lit)" stroke-width=".8" />
+        ))}
+        {row === 4 && <rect x="56" width="80" height="8" rx="1" fill="var(--lit)" stroke-width=".8" />}
+      </g>
+    ))}
+    <rect x="81" y="94" width="80" height="32" rx="3" fill="url(#hero-glass)" />
+    <path d="M26 112h19m4 0h8M198 112h17" opacity=".65" />
+  </g>
+
+  <path d="M116 309l-10-5 12-155 242-109 10 5-11 156Z" fill="url(#hero-face)" stroke-width="2" />
+  <path d="M118 149l10 5" />
+  <g transform="matrix(1 -.45 -.077 1 128 154)">
+    <rect width="242" height="155" fill="var(--ink)" stroke="url(#hero-rim)" stroke-width="2.5" />
+    <rect x="9" y="10" width="224" height="134" fill="url(#hero-face)" stroke="var(--etch)" />
+    <rect x="9" y="10" width="224" height="134" fill="url(#hero-stipple)" stroke="none" opacity=".7" />
+    <circle cx="121" cy="5" r="1" />
+    <g transform="translate(121 77)">
+      <circle r="71" fill="url(#hero-light)" class="pulse" stroke="none" />
+      {[-33, 3].map((x) => [-33, 3].map((y) => (
+        <rect x={x} y={y} width="30" height="30" fill="url(#hero-signal)" stroke="var(--glint)" />
+      )))}
+      <path d="M-45-36v-9h9m72 0h9v9m0 72v9h-9m-72 0h-9v-9" />
+    </g>
+    <path d="M15 77h31l13-13h12m103 26h12l13-13h28M121 126v13" stroke-dasharray="3 4" />
+    <path d="M20 24h21m5 0h8m138 106h5m5 0h19" stroke-width="3" opacity=".7" />
+    <g class="read">
+      <path d="M67 11h108v23H67z" fill="url(#screen-sweep)" stroke="none" />
+      <path d="M64 34h114" stroke="var(--glint)" />
+    </g>
+  </g>
+  <use href="#hero-node" x="123" y="214" />
+  <use href="#hero-node" x="365" y="118" />
+  <use href="#hero-node" x="200" y="359" />
+</g>
+
+<g class="source" style="animation-delay:-4.8s">
+  {blocks.map(([x, y]) => (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M0 0l17 8.5v17L0 34l-17-8.5v-17Z" fill="var(--ink)" />
+      <path d="M0 0l17 8.5L0 17l-17-8.5ZM0 17v17l-17-8.5v-17Z" fill="url(#hero-glass)" />
+    </g>
+  ))}
+</g>
+<g class="source" style="animation-delay:-2.8s">
+  {[0, 1, 2].map((level) => (
+    <g transform={`translate(${410 + level * 11} ${158 + level * 5.5})`}>
+      <path d="M0 0l60-30v49L0 49Z" fill="var(--ink)" />
+      <path d="M0 0l60-30v49L0 49Z" fill="url(#hero-glass)" />
+      <path d="M8 9l4-2m6-3 31-15.5M8 20l4-2m6-3 22-11M8 31l4-2m6-3 31-15.5" stroke-width="2.5" />
+    </g>
+  ))}
+</g>
+<g class="source" style="animation-delay:-.8s">
+  {[0, 1, 2].map((level) => (
+    <g transform={`translate(58 ${305 - 14 * level})`}>
+      <path d="M0-21 42 0v6L0 27-42 6V0Z" fill="var(--ink)" />
+      <path d="M0-21 42 0 0 21-42 0Z" fill="url(#hero-glass)" />
+    </g>
+  ))}
+  <path d="M41 275l16-8m-8 12 16-8m-8 12 16-8" stroke-width="2.5" />
+</g>
+
+<style>
+  .read { opacity: 0; }
+  .transfer {
+    stroke: var(--glint);
+    stroke-width: 3;
+    stroke-dasharray: 14 120;
+    stroke-dashoffset: 14;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .read { animation: read 6s ease-in-out infinite; }
+    .transfer { animation: transfer 6s linear infinite; }
+    .source { animation: receive 6s ease-in-out infinite; }
+  }
+  @keyframes read {
+    0% { opacity: 0; transform: translateY(0); }
+    15%, 40% { opacity: .8; }
+    56%, 100% { opacity: 0; transform: translateY(99px); }
+  }
+  @keyframes transfer {
+    0% { stroke-dashoffset: 14; }
+    25%, 100% { stroke-dashoffset: -100; }
+  }
+  @keyframes receive {
+    0%, 33%, 100% { transform: translateY(0); }
+    12% { transform: translateY(-9px); stroke: var(--glint); }
+  }
+</style>

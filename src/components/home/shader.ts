@@ -158,9 +158,15 @@ export function startShaderBackground(container: HTMLElement) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
+  const canAnimate = () =>
+    isVisible &&
+    !document.hidden &&
+    !reducedMotionQuery.matches &&
+    !container.hasAttribute("data-paused");
+
   function tick(now: number) {
     frameHandle = 0;
-    if (!isVisible || document.hidden || reducedMotionQuery.matches) {
+    if (!canAnimate()) {
       return;
     }
     if (lastFrameAt === 0) {
@@ -181,7 +187,7 @@ export function startShaderBackground(container: HTMLElement) {
     }
     lastFrameAt = 0;
     draw();
-    if (isVisible && !document.hidden && !reducedMotionQuery.matches) {
+    if (canAnimate()) {
       frameHandle = requestAnimationFrame(tick);
     }
   }
@@ -195,14 +201,15 @@ export function startShaderBackground(container: HTMLElement) {
   });
   size.observe(container);
 
-  const theme = new MutationObserver(() => {
+  const appearance = new MutationObserver(() => {
     applyTheme();
-    draw();
+    schedule();
   });
-  theme.observe(document.documentElement, {
+  appearance.observe(document.documentElement, {
     attributeFilter: ["class"],
     attributes: true,
   });
+  appearance.observe(container, { attributeFilter: ["data-paused"] });
 
   const visibility = new IntersectionObserver(([entry]) => {
     isVisible = entry.isIntersecting;
@@ -218,7 +225,7 @@ export function startShaderBackground(container: HTMLElement) {
   return () => {
     cancelAnimationFrame(frameHandle);
     size.disconnect();
-    theme.disconnect();
+    appearance.disconnect();
     visibility.disconnect();
     document.removeEventListener("visibilitychange", schedule);
     reducedMotionQuery.removeEventListener("change", schedule);

@@ -1,0 +1,68 @@
+---
+const events = [
+  { id: "4624", title: "Logon", delay: "0s", ticks: [3, 5, 16, 8, 24, 6, 12, 4, 8, 16, 7, 3] },
+  { id: "4688", title: "Process created", delay: "2.5s", ticks: [5, 12, 22, 7, 12, 6, 24, 12, 20, 7, 12, 5] },
+  { id: "4634", title: "Logoff", delay: "5s", ticks: [5, 8, 3, 16, 7, 22, 10, 4, 16, 5, 7, 4] },
+];
+---
+
+<g transform="matrix(.96 -.23 0 .93 85 159)">
+  <path d="M0-52V292M-23-24h11m-11 48h11m-11 48h11m-11 48h11m-11 48h11m-11 48h11m-11 48h11" opacity=".6" />
+  <path d="M-21-46V286" stroke-width="5" stroke-dasharray="1 6" opacity=".55" />
+  <path d="M0-52V292" stroke-dasharray="9 335" stroke-width="3" stroke="var(--glint)" class="tick" />
+  <path d="M80-61h284l21 21M80 304h278l27-27" opacity=".53" stroke-dasharray="4 5" />
+  {events.map(({ id, title, delay, ticks }, index) => (
+    <g transform={`translate(0 ${index * 120})`}>
+      <path d="M0 0h98M347 0h76" stroke-dasharray="5 6" />
+      <circle r="11" fill="var(--ink)" />
+      <circle r="4" fill="currentColor" />
+      <g transform="translate(46 0)">
+        <path d="M-7 43-19 32V-36l18-18H291l12 11-2 76Z" fill="url(#hero-face)" stroke="var(--etch)" />
+        <path d="M-19-36l12 11M-1-54l12 11" stroke="var(--etch)" />
+        <path d="M-7-25 11-43H303L321-25V43H-7Z" fill="var(--ink)" stroke="url(#hero-rim)" stroke-width="2" />
+        <path d="M-7-25 11-43H303L321-25V43H-7Z" fill="url(#hero-glass)" stroke="none" opacity=".47" />
+        <path d="M59-43v86m249-9h-31" opacity=".6" />
+        <g transform="translate(27 0)" stroke-width="2.4" stroke-linecap="round" stroke="var(--bright)">
+          {index === 1 ? (
+            <path d="M-16-13h32v26h-32ZM-16-6h32M-9-1l5 4-5 4m10 0h7" />
+          ) : (
+            <g>
+              <path d="M0-16h13v32H0" />
+              <path d="M-16 0H4M-2-6l6 6-6 6" transform={index === 2 ? "rotate(180 -6 0)" : undefined} />
+            </g>
+          )}
+        </g>
+        <text x="77" y="-2" font-size="32" font-weight="700" style="fill:var(--glint)">{id}</text>
+        <text x="78" y="24" font-size="18" style="fill:var(--bright);font-family:var(--font-sans)">{title}</text>
+        <g transform="translate(233 -4)">
+          {ticks.map((height, i) => (
+            <path d={`M${i * 6} ${-height / 2}v${height}`} stroke-width="3" opacity=".64" />
+          ))}
+        </g>
+      </g>
+      <g class="event" style={`animation-delay:${delay}`}>
+        <path d="M39-25 57-43H349L367-25V43H39Z" fill="url(#hero-glass)" fill-opacity=".55" stroke="var(--glint)" stroke-width="2" />
+        <path d="M0 0h38" stroke-width="2.5" />
+        <circle r="36" fill="url(#hero-light)" stroke="none" />
+        <use href="#hero-node" />
+        <use href="#hero-node" x="367" y="43" />
+      </g>
+    </g>
+  ))}
+</g>
+
+<style>
+  .event { opacity: .14; }
+  @media (prefers-reduced-motion: no-preference) {
+    .event { animation: select-record 7.5s ease-in-out infinite; }
+    .tick { animation: read-events 7.5s linear infinite; }
+  }
+  @keyframes select-record {
+    0%, 33%, 100% { opacity: .14; }
+    7%, 25% { opacity: 1; }
+  }
+  @keyframes read-events {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -344; }
+  }
+</style>
