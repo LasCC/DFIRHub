@@ -1,3 +1,4 @@
+import { ARTIFACT_DESCRIPTIONS } from "./artifactDescriptions";
 import type { ArtifactEvidence } from "./artifactEvidence";
 import type { EventLogInsight } from "./eventLogInsights";
 import type { EventLogEvent } from "./eventlogs";
@@ -146,6 +147,10 @@ export function buildArtifactDescription(
   evidence: ArtifactEvidence,
   proves?: string
 ): string {
+  const descriptionOverride = ARTIFACT_DESCRIPTIONS[target.slug];
+  if (descriptionOverride) {
+    return descriptionOverride;
+  }
   const pathCount = countCollectablePaths(target);
 
   if (target.entries.length > 0) {
@@ -175,9 +180,13 @@ export function buildArtifactDescription(
   const room = MAX_DESCRIPTION_LENGTH - context.length - 2;
   const lead = truncateAtWord(summary, room);
   const description = `${lead}${lead.endsWith("…") ? "" : "."} ${context}`;
-  return description.length < MIN_DESCRIPTION_LENGTH
-    ? `${description} ${SHORT_DESCRIPTION_EXTENSION}`
-    : description;
+  if (description.length >= MIN_DESCRIPTION_LENGTH) {
+    return description;
+  }
+  const detail = target.isCompound
+    ? "Review the file paths and copy the collection command."
+    : SHORT_DESCRIPTION_EXTENSION;
+  return `${description} ${detail}`;
 }
 
 function shortenAtClause(text: string, maxLength: number): string {

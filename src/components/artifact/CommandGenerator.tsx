@@ -8,11 +8,12 @@ import {
   generatePowerShell,
   generateWsl,
 } from "../../lib/generators";
-import type { ScriptTarget } from "../../lib/generators";
 import {
   ARTIFACT_COMMAND_DEFAULTS,
   formatArtifactCommand,
 } from "../../lib/kapeCommand";
+import type { PackedScriptEntry } from "../../lib/kapeEntries";
+import { unpackScriptEntry } from "../../lib/kapeEntries";
 import { CodeBlock } from "../ui/CodeBlock";
 import { Panel } from "../ui/Panel";
 
@@ -31,7 +32,7 @@ const OUTPUT_DETAILS = {
 } as const;
 
 interface CommandGeneratorProps {
-  target: ScriptTarget & { kapeName: string };
+  target: { name: string; kapeName: string; entries: PackedScriptEntry[] };
   referencedTargetCount: number;
 }
 
@@ -109,7 +110,10 @@ export const CommandGenerator = ({
         vss: useVss,
       });
     }
-    return OUTPUT_DETAILS[format].generate(target, { destination, source });
+    return OUTPUT_DETAILS[format].generate(
+      { name: target.name, entries: target.entries.map(unpackScriptEntry) },
+      { destination, source }
+    );
   }, [format, target, destination, source, useVss, useVhdx]);
 
   const handleCopy = async () => {

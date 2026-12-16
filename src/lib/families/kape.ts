@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { ARTIFACT_DESCRIPTIONS } from "../artifactDescriptions";
 import { getArtifactInsight, isThinArtifact } from "../artifactInsights";
 import { fileDates, pageModified } from "../gitDates";
 import { loadAllTargets, TARGETS_FOLDER, targetSourcePath } from "../kapefiles";
@@ -15,6 +16,9 @@ export function artifactPages() {
       modified: pageModified(
         [
           "src/pages/artifact/[slug].astro",
+          ...(ARTIFACT_DESCRIPTIONS[slug]
+            ? ["src/lib/artifactDescriptions.ts"]
+            : []),
           ...(insight ? ["src/lib/artifactInsights.ts"] : []),
         ],
         [dates.get(targetSourcePath(target))]
