@@ -19,8 +19,6 @@
 
 .converter-placeholder {
   min-height: 36rem;
-  border-top: 1px solid var(--border);
-  padding-block: 1.5rem;
   color: var(--muted-foreground);
 }
 
@@ -28,8 +26,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
-  padding-block: 1.25rem 1.5rem;
-  border-top: 1px solid var(--border);
+  padding-bottom: 1.5rem;
 }
 
 .converter-controls,
@@ -279,10 +276,6 @@
 
   .converter-heading p {
     font-size: 0.9375rem;
-  }
-
-  .converter {
-    padding-top: 1rem;
   }
 
   .converter-controls {
