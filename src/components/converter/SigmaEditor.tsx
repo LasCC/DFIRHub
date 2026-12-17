@@ -294,7 +294,6 @@ export const SigmaEditor = ({
         <textarea
           aria-label="Sigma rule YAML"
           className="absolute inset-0 h-full w-full resize-none bg-white p-4 font-mono text-[13px] leading-5 text-foreground dark:bg-sunken"
-          data-converter-field=""
           onBlur={() => setEditingPlainText(false)}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setEditingPlainText(true)}

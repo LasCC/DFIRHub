@@ -20,7 +20,7 @@ bun run dev
 
 Open [localhost:4321](http://localhost:4321). Press `?` for keyboard shortcuts.
 
-Run `bun run test` to check your changes. See [development notes](docs/development.md) for builds and data updates.
+Run `bun run test` to check your changes.
 
 ## Sources
 

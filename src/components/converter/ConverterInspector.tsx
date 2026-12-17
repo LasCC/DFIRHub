@@ -170,7 +170,7 @@ export const ConverterInspector = ({
               ? "Rule check details"
               : "Telemetry requirements"
           }
-          className="ph-sensitive border-overlay/[0.06] border-t bg-background px-4 py-3"
+          className="border-overlay/[0.06] border-t bg-background px-4 py-3"
           id="converter-inspector-body"
         >
           {activePanel === "checks" &&

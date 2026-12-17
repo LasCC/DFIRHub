@@ -115,7 +115,6 @@ export const PipelineSelector = ({
             <textarea
               aria-label="Custom pipeline YAML"
               className="mt-2 w-full rounded-md border border-overlay/[0.06] bg-overlay/[0.02] p-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/40"
-              data-converter-field=""
               onChange={(e) => onCustomPipelineChange(e.target.value)}
               placeholder={
                 "name: Custom Pipeline\npriority: 10\ntransformations:\n  - id: field_mapping\n    type: field_name_mapping\n    mapping:\n      EventID: event_id"

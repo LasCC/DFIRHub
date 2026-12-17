@@ -7,7 +7,7 @@ import "../components/converter/converter.css";
 
 const heading = "Sigma rule converter";
 const seoDescription =
-  "Free Sigma rule converter. Convert Sigma detection rules to Splunk, Kusto, Lucene and other SIEM queries in your browser. Your rules never leave your device.";
+  "Free Sigma rule converter. Convert Sigma detection rules to Splunk, Kusto, Lucene and other SIEM queries in your browser.";
 ---
 
 <ToolLayout
@@ -23,7 +23,7 @@ const seoDescription =
   <link slot="head" rel="preconnect" href={new URL(PYODIDE_CDN_BASE).origin} crossorigin="anonymous" />
   <header slot="heading" class="converter-heading">
     <h1>{heading}</h1>
-    <p>Convert Sigma rules to Splunk, KQL, Elastic and other queries. Your rule stays in your browser.</p>
+    <p>Convert Sigma rules to Splunk, KQL, Elastic and other queries in your browser.</p>
   </header>
   <ConverterLayout client:only="react">
     <div slot="fallback" class="converter-placeholder" role="status">Loading editor…</div>
