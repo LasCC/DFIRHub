@@ -34,7 +34,7 @@ export const backends: BackendConfig[] = [
     name: "Elastic Lucene",
     category: "siem",
     package: "pySigma-backend-elasticsearch",
-    extension: "json",
+    extension: "txt",
     highlightLanguage: "lucene",
   },
   {
@@ -58,7 +58,7 @@ export const backends: BackendConfig[] = [
     name: "OpenSearch Lucene",
     category: "siem",
     package: "pySigma-backend-opensearch",
-    extension: "json",
+    extension: "txt",
     highlightLanguage: "lucene",
   },
   {

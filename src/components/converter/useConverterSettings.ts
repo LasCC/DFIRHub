@@ -63,13 +63,18 @@ function initialSession() {
   if (!shared) {
     return { rule: sigmaExamples[0].yaml, settings, shared: false };
   }
+  const targets = Array.isArray(shared.targets)
+    ? [...new Set(shared.targets.filter((id) => getBackend(id)))]
+    : null;
   return {
     rule: shared.rule,
     settings: {
       ...settings,
+      multiMode: Boolean(targets?.length),
+      selectedMulti: targets?.length ? targets : settings.selectedMulti,
       selectedBackend: toAvailableBackendId(shared.backend),
-      selectedPipeline: shared.pipeline || settings.selectedPipeline,
-      customPipelineYaml: shared.customPipeline || settings.customPipelineYaml,
+      selectedPipeline: shared.pipeline ?? "",
+      customPipelineYaml: shared.customPipeline ?? "",
     },
     shared: true,
   };
@@ -110,6 +115,7 @@ export function useConverterSettings() {
   function shareUrl() {
     const encoded = encodeShareState({
       backend: settings.selectedBackend,
+      targets: settings.multiMode ? settings.selectedMulti : undefined,
       customPipeline: settings.customPipelineYaml || undefined,
       pipeline: settings.selectedPipeline || undefined,
       rule,

@@ -6,9 +6,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import type { RuleTelemetry } from "@/lib/sigma/logsource-requirements";
 import type { PipelineInfo } from "@/lib/sigma/types";
 
+import { LoggingRequirements } from "./LoggingRequirements";
+
 interface PipelineSelectorProps {
+  telemetry: RuleTelemetry | null;
   selectedPipeline: string;
   onPipelineChange: (pipeline: string) => void;
   customPipelineYaml: string;
@@ -22,6 +26,7 @@ export const PipelineSelector = ({
   customPipelineYaml,
   onCustomPipelineChange,
   availablePipelines,
+  telemetry,
 }: PipelineSelectorProps) => {
   const [showCustom, setShowCustom] = useState(false);
 
@@ -46,7 +51,10 @@ export const PipelineSelector = ({
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 max-w-[calc(100vw-2rem)]">
+      <PopoverContent
+        collisionPadding={{ top: 64, bottom: 12, left: 12, right: 12 }}
+        className="scrollbar-thin max-h-[var(--radix-popover-content-available-height)] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto"
+      >
         <div className="mb-1 flex items-center justify-between px-2 pt-2">
           <span className="text-xs font-medium text-muted-foreground">
             Processing pipeline
@@ -124,6 +132,22 @@ export const PipelineSelector = ({
             />
           )}
         </div>
+        {telemetry && telemetry.sources.length > 0 && (
+          <details className="group/help border-t border-border px-1 pb-1">
+            <summary className="focus-ring flex cursor-pointer list-none items-center justify-between px-2 py-2 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+              Log sources for this rule
+              <ChevronDown
+                aria-hidden="true"
+                size={14}
+                className="group-open/help:rotate-180"
+              />
+            </summary>
+            <LoggingRequirements
+              selectedPipeline={selectedPipeline}
+              telemetry={telemetry}
+            />
+          </details>
+        )}
       </PopoverContent>
     </Popover>
   );

@@ -180,7 +180,7 @@ export const LoggingRequirements = ({
         </code>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 wrap-anywhere">
         {sources.map((source) => (
           <SourceCard
             copiedCommand={copiedCommand}
@@ -204,6 +204,8 @@ export const LoggingRequirements = ({
                 className="flex items-center gap-1.5 rounded-md border border-overlay/[0.06] bg-overlay/[0.02] px-2.5 py-1 text-muted-foreground text-xs transition-colors hover:border-primary/30 hover:text-foreground"
                 href={`/artifact/${target.slug}`}
                 key={`${target.slug}-${target.name}`}
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 {target.name}
                 <ExternalLink aria-hidden="true" className="h-3 w-3" />

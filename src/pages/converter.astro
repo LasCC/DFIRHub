@@ -1,8 +1,11 @@
 ---
+import { MonitorCheck } from "lucide-react";
+
 import { ConverterLayout } from "../components/converter/ConverterLayout";
 import ToolLayout from "../layouts/ToolLayout.astro";
 import { CONVERTER_PATH } from "../lib/routes";
 import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
+
 import "../components/converter/converter.css";
 
 const heading = "Sigma rule converter";
@@ -20,28 +23,23 @@ const seoDescription =
   label="Converter"
   heading={heading}
 >
-  <link slot="head" rel="preconnect" href={new URL(PYODIDE_CDN_BASE).origin} crossorigin="anonymous" />
+  <link
+    slot="head"
+    rel="preconnect"
+    href={new URL(PYODIDE_CDN_BASE).origin}
+    crossorigin="anonymous"
+  />
   <header slot="heading" class="converter-heading">
     <h1>{heading}</h1>
-    <p>Convert Sigma rules to Splunk, KQL, Elastic and other queries in your browser.</p>
+    <p>
+      <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
+    </p>
   </header>
   <ConverterLayout client:only="react">
-    <div slot="fallback" class="converter-placeholder" role="status">Loading editor…</div>
+    <div slot="fallback" class="converter-placeholder" role="status">
+      Loading editor…
+    </div>
   </ConverterLayout>
-  <details class="max-w-2xl text-sm leading-6 text-muted-foreground">
-    <summary class="focus-ring cursor-pointer font-medium text-foreground">How to convert a Sigma rule</summary>
-    <p class="mt-2">
-      Paste a YAML rule or choose one from SigmaHQ. Select a backend such as
-      Splunk, Elastic ES|QL or KQL (Kusto). Choose the pipeline that matches your
-      log source, then select Convert.
-    </p>
-    <p class="mt-2">
-      For example, the Windows audit pipeline maps a process creation rule to
-      <a class="text-console-accent hover:underline" href="/eventlogs/security/4688">Security event 4688</a>.
-      Check the field names against your logs before you copy the query.
-      Use Compare to see the same rule in multiple query languages.
-    </p>
-  </details>
   <script is:inline slot="scripts">
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {

@@ -1,4 +1,12 @@
-import { ArrowRight, Check, Columns, Search } from "lucide-react";
+import {
+  Check,
+  Columns,
+  FileCode2,
+  Maximize2,
+  Minimize2,
+  Search,
+  Settings2,
+} from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -14,13 +22,13 @@ import { useIsMac } from "@/hooks/useIsMac";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
   trackConverterInputRejected,
-  trackConverterShareLink,
   trackSigmaRuleImported,
 } from "@/lib/analytics";
 import { getBackend } from "@/lib/sigma/backends";
 import { readCorrelations } from "@/lib/sigma/correlation";
 import { detectRuleInput } from "@/lib/sigma/input-kind";
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
+import { describeRuleTelemetry } from "@/lib/sigma/logsource-requirements";
 import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
 
@@ -28,8 +36,8 @@ import { AdvancedOptions } from "./AdvancedOptions";
 import { ConverterInspector } from "./ConverterInspector";
 import { DiffView } from "./DiffView";
 import { EngineStatus } from "./EngineStatus";
+import { ExportDialog } from "./ExportDialog";
 import { InputGuide } from "./InputGuide";
-import { MoreActionsMenu } from "./MoreActionsMenu";
 import { OutputPanel } from "./OutputPanel";
 import { PipelineSelector } from "./PipelineSelector";
 import { RuleImportMenu } from "./RuleImportMenu";
@@ -43,9 +51,6 @@ import { useSigmaEngine } from "./useSigmaEngine";
 
 const SigmaSearchDialog = lazy(() =>
   import("./SigmaSearchDialog").then((m) => ({ default: m.SigmaSearchDialog }))
-);
-const ExportDialog = lazy(() =>
-  import("./ExportDialog").then((m) => ({ default: m.ExportDialog }))
 );
 
 const INPUT_REJECTED_TRACK_DELAY_MS = 1500;
@@ -82,13 +87,10 @@ export const ConverterLayout = () => {
     useSigmaEngine();
   const isReady = Boolean(converter);
 
-  const [showExport, setShowExport] = useState(false);
   const [showSigmaSearch, setShowSigmaSearch] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [shareCopied, triggerShareCopied] = useCopyFeedback();
+  const [expanded, setExpanded] = useState(false);
   const isMac = useIsMac();
-  // A manual convert often gives the same query (auto-convert already ran),
-  // so confirm it ran; else the button looks dead and users click it again.
   const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
   const [lineToReveal, setLineToReveal] = useState<LineRevealRequest | null>(
     null
@@ -96,6 +98,7 @@ export const ConverterLayout = () => {
   const outputRef = useRef<HTMLDivElement>(null);
 
   const parsed = useMemo(() => parseRule(rule), [rule]);
+  const telemetry = useMemo(() => describeRuleTelemetry(parsed), [parsed]);
   const ruleInput = useMemo(() => detectRuleInput(parsed), [parsed]);
   const isSigmaInput = ruleInput.kind === "sigma";
   const correlations = useMemo(
@@ -140,14 +143,10 @@ export const ConverterLayout = () => {
     }));
   }, []);
 
-  const handleManualConvert = useCallback(async () => {
+  const handleConvertClick = useCallback(async () => {
     if (await convert()) {
       triggerJustConverted();
     }
-  }, [convert, triggerJustConverted]);
-
-  const handleConvertClick = useCallback(async () => {
-    await handleManualConvert();
     if (window.matchMedia("(min-width: 1024px)").matches) {
       return;
     }
@@ -158,58 +157,49 @@ export const ConverterLayout = () => {
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [handleManualConvert]);
+  }, [convert, triggerJustConverted]);
 
   function importRule(yaml: string, source: "example" | "sigmahq") {
     setRule(yaml);
     trackSigmaRuleImported(source);
   }
 
-  async function handleShare() {
-    await navigator.clipboard.writeText(shareUrl());
-    trackConverterShareLink();
-    triggerShareCopied();
+  function toggleMultiMode() {
+    if (multiMode) {
+      updateSettings({ multiMode: false });
+      return;
+    }
+    updateSettings({
+      multiMode: true,
+      selectedMulti: [
+        selectedBackend,
+        ...selectedMulti.filter((id) => id !== selectedBackend),
+      ],
+    });
   }
-
-  const toggleMultiMode = () => updateSettings({ multiMode: !multiMode });
-  const toggleAutoConvert = () => updateSettings({ autoConvert: !autoConvert });
-  const menu = {
-    canExport: exportConversions.size > 0,
-    canShare: rule.trim().length > 0,
-    onExport: () => setShowExport(true),
-    onShare: handleShare,
-    onToggleAdvanced: () => setShowAdvanced((prev) => !prev),
-    shareCopied,
-    showAdvanced,
-  };
 
   const backendConfig = getBackend(selectedBackend);
   const targetName = multiMode
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
   const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
-  const convertLabel = isReady || error ? "Convert" : "Starting…";
-  let convertButtonContent = (
-    <>
-      {convertLabel}
-      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-    </>
-  );
-  if (isConverting) {
-    convertButtonContent = <>Converting…</>;
-  } else if (justConverted && hasTargets && results.size > 0) {
-    convertButtonContent = (
-      <>
-        Converted
-        <Check aria-hidden="true" className="h-3.5 w-3.5" />
-      </>
-    );
-  }
+  const hasQueries =
+    results.size > 0 && results.size === exportConversions.size;
+  const converted = justConverted && hasQueries;
+  const expandLabel = expanded ? "Restore workspace" : "Expand workspace";
   const convertTitle = isSigmaInput
     ? hasTargets
       ? `Convert the Sigma rule to ${targetName} (${isMac ? "⌘↵" : "Ctrl+Enter"})`
       : "Select at least one target to compare outputs"
     : "Paste a Sigma rule (YAML) to convert it";
+
+  const exportMenu = (
+    <ExportDialog
+      conversions={exportConversions}
+      rule={parsed}
+      shareUrl={shareUrl}
+    />
+  );
 
   const renderOutput = () => {
     if (ruleInput.kind !== "sigma") {
@@ -223,22 +213,29 @@ export const ConverterLayout = () => {
         />
       );
     }
-    if (!isReady) {
+    const engineStatus = isReady ? null : (
+      <EngineStatus
+        error={error}
+        onRetry={retry}
+        progress={progress}
+        stage={stage}
+      />
+    );
+    if (multiMode) {
       return (
-        <EngineStatus
-          error={error}
-          onRetry={retry}
-          progress={progress}
-          stage={stage}
-          targetName={multiMode ? targetName : `${targetName} query`}
+        <DiffView
+          engineStatus={engineStatus}
+          exportMenu={exportMenu}
+          targets={selectedMulti}
+          isLoading={isConverting}
+          results={results}
         />
       );
     }
-    if (multiMode) {
-      return <DiffView isLoading={isConverting} results={results} />;
-    }
     return (
       <OutputPanel
+        engineStatus={engineStatus}
+        exportMenu={exportMenu}
         backendId={selectedBackend}
         result={results.get(selectedBackend)}
         isLoading={isConverting}
@@ -247,7 +244,7 @@ export const ConverterLayout = () => {
   };
 
   return (
-    <div className="converter">
+    <div className="converter" data-expanded={expanded}>
       <div className="converter-controls">
         <div className="converter-settings">
           <TargetSelector
@@ -263,6 +260,7 @@ export const ConverterLayout = () => {
           />
           <PipelineSelector
             availablePipelines={pipelines}
+            telemetry={isSigmaInput ? telemetry : null}
             customPipelineYaml={customPipelineYaml}
             onCustomPipelineChange={(yaml) =>
               updateSettings({ customPipelineYaml: yaml })
@@ -272,13 +270,23 @@ export const ConverterLayout = () => {
             }
             selectedPipeline={selectedPipeline}
           />
+          <button
+            aria-expanded={showAdvanced}
+            aria-label="Advanced options"
+            className="converter-icon inline-flex"
+            onClick={() => setShowAdvanced((prev) => !prev)}
+            title="Advanced options"
+            type="button"
+          >
+            <Settings2 aria-hidden="true" size={17} />
+          </button>
         </div>
 
         <div className="converter-actions">
           <button
             aria-label="Compare backends"
             aria-pressed={multiMode}
-            className="converter-mode hidden md:inline-flex"
+            className="converter-mode"
             onClick={toggleMultiMode}
             title="Compare queries for several targets"
             type="button"
@@ -286,11 +294,34 @@ export const ConverterLayout = () => {
             <Columns aria-hidden="true" size={15} />
             Compare
           </button>
+          {!autoConvert && (
+            <button
+              className="converter-submit"
+              data-current={hasQueries}
+              disabled={!canConvert}
+              onClick={handleConvertClick}
+              title={convertTitle}
+              type="button"
+            >
+              {isConverting
+                ? "Converting…"
+                : converted
+                  ? "Converted"
+                  : "Convert"}
+              {converted ? (
+                <Check aria-hidden="true" size={15} />
+              ) : (
+                <kbd className="hidden text-xs lg:inline">
+                  {isMac ? "⌘↵" : "Ctrl+↵"}
+                </kbd>
+              )}
+            </button>
+          )}
           <button
             aria-label="Auto-convert while typing"
             aria-pressed={autoConvert}
-            className="converter-mode hidden md:inline-flex"
-            onClick={toggleAutoConvert}
+            className="converter-mode"
+            onClick={() => updateSettings({ autoConvert: !autoConvert })}
             title="Convert automatically after every edit"
             type="button"
           >
@@ -298,28 +329,18 @@ export const ConverterLayout = () => {
             Auto-convert
           </button>
           <button
-            className="converter-submit"
-            disabled={!canConvert}
-            onClick={handleConvertClick}
-            title={convertTitle}
+            aria-label={expandLabel}
+            className="converter-icon hidden lg:inline-flex"
+            onClick={() => setExpanded((prev) => !prev)}
+            title={expandLabel}
             type="button"
           >
-            {convertButtonContent}
+            {expanded ? (
+              <Minimize2 aria-hidden="true" size={16} />
+            ) : (
+              <Maximize2 aria-hidden="true" size={16} />
+            )}
           </button>
-          <div className="hidden md:block">
-            <MoreActionsMenu {...menu} />
-          </div>
-          <div className="md:hidden">
-            <MoreActionsMenu
-              {...menu}
-              modes={{
-                autoConvert,
-                multiMode,
-                toggleAutoConvert,
-                toggleMultiMode,
-              }}
-            />
-          </div>
         </div>
       </div>
       {showAdvanced && (
@@ -345,7 +366,10 @@ export const ConverterLayout = () => {
             className="converter-input"
           >
             <div className="converter-pane-heading">
-              <h2 id="converter-heading">Sigma rule</h2>
+              <h2 id="converter-heading">
+                <FileCode2 aria-hidden="true" size={17} />
+                Sigma rule
+              </h2>
               <div className="flex items-center gap-1">
                 <button
                   aria-keyshortcuts="Control+Shift+K Meta+Shift+K"
@@ -369,32 +393,26 @@ export const ConverterLayout = () => {
               engineDiagnostics={engineDiagnostics}
               lineToReveal={lineToReveal}
               onChange={setRule}
-              onConvert={handleManualConvert}
+              onConvert={handleConvertClick}
+              rule={parsed}
+            />
+            <ConverterInspector
+              checks={checks}
+              isChecking={isChecking}
+              engineState={isReady ? "ready" : error ? "failed" : "loading"}
+              onRevealLine={handleRevealLine}
               rule={parsed}
             />
           </section>
           <div className="converter-output scroll-mt-20" ref={outputRef}>
-            {renderOutput()}
+            <div className="converter-results scrollbar-thin">
+              {renderOutput()}
+            </div>
           </div>
         </div>
-        <ConverterInspector
-          checks={checks}
-          isChecking={isChecking}
-          isEngineReady={isReady}
-          onRevealLine={handleRevealLine}
-          rule={parsed}
-          selectedPipeline={selectedPipeline}
-        />
       </div>
 
       <Suspense fallback={null}>
-        {showExport && (
-          <ExportDialog
-            conversions={exportConversions}
-            onClose={() => setShowExport(false)}
-            rule={parsed}
-          />
-        )}
         {showSigmaSearch && (
           <SigmaSearchDialog
             onOpenChange={setShowSigmaSearch}

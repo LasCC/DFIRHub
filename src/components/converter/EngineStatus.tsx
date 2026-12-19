@@ -1,43 +1,40 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 
+import { ConverterIcon } from "@/components/ui/ConverterIcon";
+
 interface EngineStatusProps {
   progress: number;
   stage: string;
-  targetName: string;
   error?: string;
   onRetry: () => void;
 }
 
-/**
- * Shown in the output pane while the in-browser Python engine loads.
- * The editor stays usable, so people can paste or load a rule meanwhile.
- */
 export const EngineStatus = ({
   progress,
   stage,
-  targetName,
   error,
   onRetry,
 }: EngineStatusProps) => {
   if (error) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+      <div className="converter-engine">
         <AlertTriangle
           aria-hidden="true"
-          className="h-5 w-5 text-destructive"
+          size={24}
+          className="mb-3 text-destructive"
         />
         <div role="alert">
-          <p className="font-medium text-foreground text-sm">
-            The converter engine did not start
+          <p className="font-medium">pySigma could not start</p>
+          <p className="mt-1.5 max-w-sm text-muted-foreground text-sm">
+            {error}
           </p>
-          <p className="mt-1 max-w-sm text-muted-foreground text-xs">{error}</p>
         </div>
         <button
-          className="panel-action focus-ring active:scale-[0.98]"
+          className="panel-action focus-ring mt-4 active:scale-[0.98]"
           onClick={onRetry}
           type="button"
         >
-          <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
+          <RotateCw aria-hidden="true" size={14} />
           Retry
         </button>
       </div>
@@ -45,21 +42,34 @@ export const EngineStatus = ({
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="converter-pane-heading">
-        <h2>{targetName}</h2>
+    <div className="converter-engine">
+      <div className="converter-engine-mark" aria-hidden="true">
+        <svg viewBox="0 0 72 72" fill="none" strokeWidth="2.5">
+          <circle cx="36" cy="36" r="32" stroke="var(--border)" />
+          <circle
+            className="converter-engine-progress"
+            cx="36"
+            cy="36"
+            r="32"
+            stroke="currentColor"
+            strokeLinecap="round"
+            pathLength="1"
+            strokeDasharray="1"
+            strokeDashoffset={1 - progress}
+            transform="rotate(-90 36 36)"
+          />
+        </svg>
+        <ConverterIcon className="converter-engine-logo w-8" />
       </div>
-      <div className="px-5 py-5">
-        <output className="mb-3 block text-foreground text-sm">{stage}…</output>
-        <progress
-          aria-label="Converter engine loading"
-          className="block h-1 w-full max-w-xs overflow-hidden rounded-full accent-primary"
-          value={progress}
-        />
-        <p className="mt-3 text-muted-foreground text-sm">
-          You can edit or import a rule while the converter starts.
-        </p>
-      </div>
+      <progress
+        className="sr-only"
+        aria-label="pySigma startup"
+        value={progress}
+      />
+      <output className="font-medium text-lg tracking-tight">{stage}…</output>
+      <p className="mt-1 text-balance text-muted-foreground text-sm">
+        You can edit your rule while pySigma starts.
+      </p>
     </div>
   );
 };

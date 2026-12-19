@@ -23,6 +23,7 @@ interface Conversion {
 }
 
 const EMPTY_RESULTS = new Map<string, ConversionResult>();
+const AUTO_CONVERT_DELAY_MS = 350;
 
 export function useConversion(
   converter: SigmaConverter | null,
@@ -106,7 +107,10 @@ export function useConversion(
       }
       setConversion({ request, results });
       trackConverterConvert(request, multiMode, trigger, results);
-      return true;
+      return (
+        results.size > 0 &&
+        [...results.values()].every((result) => result.success && result.query)
+      );
     },
     [converter, request, multiMode]
   );
@@ -121,23 +125,23 @@ export function useConversion(
     [request]
   );
 
-  // Auto-convert on first load (one-shot: run immediately when Pyodide is ready)
+  const current = conversion?.request === request ? conversion : null;
+
+  // Run once when Pyodide is ready, then wait for a pause in typing.
   useEffect(() => {
-    if (!request || (hasAutoConverted.current && !autoConvert)) {
+    if (!request || current || (hasAutoConverted.current && !autoConvert)) {
       return;
     }
-    // Auto-convert with debounce (when toggle is on)
     const timeout = setTimeout(
       () => {
         convert(hasAutoConverted.current ? "automatic" : "initial");
       },
-      hasAutoConverted.current ? 500 : 0
+      hasAutoConverted.current ? AUTO_CONVERT_DELAY_MS : 0
     );
     timer.current = timeout;
     return () => clearTimeout(timeout);
-  }, [request, autoConvert, convert]);
+  }, [request, autoConvert, convert, current]);
 
-  const current = conversion?.request === request ? conversion : null;
   const results = current?.results ?? EMPTY_RESULTS;
   // Gather all successful conversions for export
   const exportConversions = useMemo(() => {
@@ -154,6 +158,8 @@ export function useConversion(
     convert,
     results,
     exportConversions,
-    isConverting: Boolean(current && !current.results),
+    isConverting: Boolean(
+      request && !current?.results && (current || autoConvert)
+    ),
   };
 }

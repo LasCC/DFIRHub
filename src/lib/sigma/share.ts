@@ -3,6 +3,7 @@ import LZString from "lz-string";
 export interface ShareState {
   rule: string;
   backend: string;
+  targets?: string[];
   pipeline?: string;
   customPipeline?: string;
 }

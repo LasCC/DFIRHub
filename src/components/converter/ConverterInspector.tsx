@@ -3,34 +3,36 @@ import {
   ChevronDown,
   CircleCheck,
   LoaderCircle,
-  ScrollText,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-import { describeRuleTelemetry } from "@/lib/sigma/logsource-requirements";
 import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { LocatedRuleCheck } from "@/lib/sigma/rule-checks";
 
-import { LoggingRequirements } from "./LoggingRequirements";
 import { RuleChecks } from "./RuleChecks";
-
-type InspectorPanel = "checks" | "telemetry";
 
 interface ConverterInspectorProps {
   checks: LocatedRuleCheck[] | null;
   isChecking: boolean;
-  isEngineReady: boolean;
+  engineState: "loading" | "ready" | "failed";
   onRevealLine: (line: number) => void;
   rule: ParsedRule;
-  selectedPipeline: string;
 }
 
 function checkStatus(
   checks: LocatedRuleCheck[] | null,
   isChecking: boolean,
-  isEngineReady: boolean
+  engineState: ConverterInspectorProps["engineState"]
 ) {
-  if (!isEngineReady) {
+  if (engineState === "failed") {
+    return {
+      Icon: AlertTriangle,
+      label: "Unavailable",
+      spin: false,
+      tone: "text-destructive",
+    };
+  }
+  if (engineState === "loading") {
     return {
       Icon: LoaderCircle,
       label: "Engine starting",
@@ -81,33 +83,25 @@ function checkStatus(
 export const ConverterInspector = ({
   checks,
   isChecking,
-  isEngineReady,
+  engineState,
   onRevealLine,
   rule,
-  selectedPipeline,
 }: ConverterInspectorProps) => {
-  const [openPanel, setOpenPanel] = useState<InspectorPanel | null>(null);
-  const telemetry = useMemo(() => describeRuleTelemetry(rule), [rule]);
-  const sourceCount = telemetry?.sources.length ?? 0;
-  const activePanel =
-    openPanel === "telemetry" && sourceCount === 0 ? null : openPanel;
-  const status = checkStatus(checks, isChecking, isEngineReady);
+  const [open, setOpen] = useState(false);
+  const lineCount = rule.text.split("\n").length;
+  const status = checkStatus(checks, isChecking, engineState);
   const StatusIcon = status.Icon;
 
-  const toggle = (panel: InspectorPanel) => {
-    setOpenPanel((current) => (current === panel ? null : panel));
-  };
-
   return (
-    <div className="border-overlay/[0.06] border-t bg-overlay/[0.015]">
-      <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
+    <div className="converter-checks">
+      <div className="converter-footer justify-between">
         <button
           aria-controls="converter-inspector-body"
-          aria-expanded={activePanel === "checks"}
+          aria-expanded={open}
           className={`focus-ring flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs transition-colors hover:bg-overlay/[0.05] ${
-            activePanel === "checks" ? "bg-overlay/[0.05]" : ""
+            open ? "bg-overlay/[0.05]" : ""
           }`}
-          onClick={() => toggle("checks")}
+          onClick={() => setOpen((prev) => !prev)}
           type="button"
         >
           <span className="font-medium text-foreground">Rule checks</span>
@@ -124,98 +118,56 @@ export const ConverterInspector = ({
           <ChevronDown
             aria-hidden="true"
             className={`h-3 w-3 text-muted-foreground transition-transform ${
-              activePanel === "checks" ? "rotate-180" : ""
+              open ? "rotate-180" : ""
             }`}
           />
         </button>
 
-        {sourceCount > 0 && (
-          <>
-            <span
-              aria-hidden="true"
-              className="hidden h-4 w-px bg-border sm:block"
-            />
-            <button
-              aria-controls="converter-inspector-body"
-              aria-expanded={activePanel === "telemetry"}
-              className={`focus-ring flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs transition-colors hover:bg-overlay/[0.05] ${
-                activePanel === "telemetry" ? "bg-overlay/[0.05]" : ""
-              }`}
-              onClick={() => toggle("telemetry")}
-              type="button"
-            >
-              <ScrollText
-                aria-hidden="true"
-                className="h-3.5 w-3.5 text-muted-foreground"
-              />
-              <span className="font-medium text-foreground">Telemetry</span>
-              <span className="text-muted-foreground">
-                {sourceCount} {sourceCount === 1 ? "source" : "sources"}
-              </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`h-3 w-3 text-muted-foreground transition-transform ${
-                  activePanel === "telemetry" ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-          </>
-        )}
+        <span className="pr-2 text-muted-foreground text-xs">
+          YAML · {lineCount} {lineCount === 1 ? "line" : "lines"}
+        </span>
       </div>
-
-      {activePanel && (
+      {open && (
         <section
-          aria-label={
-            activePanel === "checks"
-              ? "Rule check details"
-              : "Telemetry requirements"
-          }
-          className="border-overlay/[0.06] border-t bg-background px-4 py-3"
+          aria-label="Rule check details"
+          className="scrollbar-thin overflow-y-auto border-border border-t bg-background p-3"
           id="converter-inspector-body"
         >
-          {activePanel === "checks" &&
-            (() => {
-              if (!isEngineReady) {
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    Checks start with the conversion engine.
-                  </p>
-                );
-              }
-              if (isChecking) {
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    Checking rule…
-                  </p>
-                );
-              }
-              if (!checks) {
-                return (
-                  <p className="text-muted-foreground text-sm">
-                    Paste a rule to check it.
-                  </p>
-                );
-              }
-              if (checks.length === 0) {
-                return (
-                  <p className="flex items-center gap-2 text-muted-foreground text-sm">
-                    <CircleCheck
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 text-primary"
-                    />
-                    No issues found.
-                  </p>
-                );
-              }
-              return <RuleChecks checks={checks} onRevealLine={onRevealLine} />;
-            })()}
-
-          {activePanel === "telemetry" && telemetry && (
-            <LoggingRequirements
-              selectedPipeline={selectedPipeline}
-              telemetry={telemetry}
-            />
-          )}
+          {(() => {
+            if (engineState !== "ready") {
+              return (
+                <p className="text-muted-foreground text-sm">
+                  {engineState === "failed"
+                    ? "Retry pySigma to check the rule."
+                    : "Checks start when pySigma is ready."}
+                </p>
+              );
+            }
+            if (isChecking) {
+              return (
+                <p className="text-muted-foreground text-sm">Checking rule…</p>
+              );
+            }
+            if (!checks) {
+              return (
+                <p className="text-muted-foreground text-sm">
+                  Paste a rule to check it.
+                </p>
+              );
+            }
+            if (checks.length === 0) {
+              return (
+                <p className="flex items-center gap-2 text-muted-foreground text-sm">
+                  <CircleCheck
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-primary"
+                  />
+                  No issues found.
+                </p>
+              );
+            }
+            return <RuleChecks checks={checks} onRevealLine={onRevealLine} />;
+          })()}
         </section>
       )}
     </div>

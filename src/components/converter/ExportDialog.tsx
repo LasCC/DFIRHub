@@ -1,105 +1,190 @@
-import { Download, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  FileArchive,
+  FileCode2,
+  Link,
+  SquareTerminal,
+} from "lucide-react";
 import { useState } from "react";
 
-import { useModalDialog } from "@/hooks/useModalDialog";
-import { trackConverterExport } from "@/lib/analytics";
-import { queryFileName } from "@/lib/sigma/backends";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
+import { trackConverterExport, trackConverterShareLink } from "@/lib/analytics";
+import { getBackend, queryFileName } from "@/lib/sigma/backends";
 import { DetectionPackageExporter } from "@/lib/sigma/export";
 import type { ParsedRule } from "@/lib/sigma/parse-rule";
 
 interface ExportDialogProps {
   rule: ParsedRule;
   conversions: Map<string, string>;
-  onClose: () => void;
+  shareUrl: () => string;
+}
+
+const itemClass =
+  "focus-ring flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm hover:bg-overlay/[0.05] disabled:opacity-50 [&>svg]:shrink-0 [&>svg]:text-muted-foreground";
+
+function downloadFile(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export const ExportDialog = ({
   rule,
   conversions,
-  onClose,
+  shareUrl,
 }: ExportDialogProps) => {
+  const [open, setOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, triggerCopied] = useCopyFeedback();
 
-  const dialogRef = useModalDialog(onClose);
+  function saveFile(filename: string, text: string, format: "query" | "yaml") {
+    downloadFile(
+      filename,
+      new Blob([text], { type: "text/plain;charset=utf-8" })
+    );
+    setOpen(false);
+    trackConverterExport(format, format === "yaml" ? 0 : 1);
+  }
 
-  const handleExport = async () => {
+  async function savePackage() {
     setExporting(true);
+    setError("");
     try {
       const { blob, filename } =
         await new DetectionPackageExporter().buildDownload(rule, conversions);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadFile(filename, blob);
+      setOpen(false);
       trackConverterExport("zip", conversions.size);
-      onClose();
-    } catch (error) {
-      setExporting(false);
-      throw error;
+    } catch {
+      setError("Could not create the ZIP file. Try again.");
     }
-  };
+    setExporting(false);
+  }
+
+  async function copyLink() {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(shareUrl());
+    } catch {
+      setError("Could not copy the link. Check clipboard access.");
+      return;
+    }
+    triggerCopied();
+    trackConverterShareLink();
+  }
+
+  const queryFiles = [...conversions].map(([id, query]) => (
+    <button
+      key={id}
+      className={itemClass}
+      onClick={() => saveFile(queryFileName(id), query, "query")}
+      type="button"
+    >
+      <SquareTerminal aria-hidden="true" size={16} />
+      {getBackend(id)?.name ?? id} query
+      <span className="ml-auto font-mono text-muted-foreground text-xs">
+        .{getBackend(id)?.extension ?? "txt"}
+      </span>
+    </button>
+  ));
 
   return (
-    <dialog
-      aria-labelledby="export-dialog-title"
-      className="w-[calc(100%-2rem)] max-w-md rounded-lg border border-overlay/[0.06] bg-popover p-6 text-foreground shadow-xl backdrop:bg-black/60"
-      closedby="any"
-      ref={dialogRef}
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setError("");
+        setOpen(next);
+      }}
     >
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="font-semibold text-lg" id="export-dialog-title">
-          Export detection package
-        </h1>
+      <PopoverTrigger asChild>
         <button
-          aria-label="Close"
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-          onClick={onClose}
+          type="button"
+          className="converter-utility"
+          aria-label="Export"
+          title="Export"
+        >
+          <Download aria-hidden="true" size={15} />
+          <span className="hidden sm:inline">Export</span>
+          <ChevronDown
+            aria-hidden="true"
+            className="hidden sm:inline"
+            size={13}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        collisionPadding={{ top: 64, bottom: 12, left: 12, right: 12 }}
+        aria-label="Export rule and queries"
+        className="scrollbar-thin max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5"
+      >
+        {conversions.size === 1 && queryFiles}
+        {conversions.size > 0 && (
+          <button
+            className={itemClass}
+            disabled={exporting}
+            onClick={savePackage}
+            type="button"
+          >
+            <FileArchive aria-hidden="true" size={16} />
+            <span>
+              {exporting ? "Creating ZIP…" : "Detection package"}
+              <span className="mt-0.5 block text-muted-foreground text-xs">
+                Rule, {conversions.size}{" "}
+                {conversions.size === 1 ? "query" : "queries"}, README and test
+                template
+              </span>
+            </span>
+            <span className="ml-auto font-mono text-muted-foreground text-xs">
+              .zip
+            </span>
+          </button>
+        )}
+        <button
+          className={itemClass}
+          onClick={() => saveFile("rule.yml", rule.text, "yaml")}
           type="button"
         >
-          <X aria-hidden="true" className="h-5 w-5" />
+          <FileCode2 aria-hidden="true" size={16} />
+          Sigma rule
+          <span className="ml-auto font-mono text-muted-foreground text-xs">
+            .yml
+          </span>
         </button>
-      </div>
-
-      <p className="mb-4 text-muted-foreground text-sm">
-        Download a ZIP package containing the original Sigma rule, converted
-        queries ({conversions.size} backend{conversions.size === 1 ? "" : "s"}
-        ), README with metadata, and test case template.
-      </p>
-
-      <div className="mb-4 rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
-        <div className="text-muted-foreground text-xs">Package contents:</div>
-        <ul className="mt-2 space-y-1 font-mono text-sm">
-          <li className="text-foreground/80">rule.yml</li>
-          {[...conversions.keys()].map((backend) => (
-            <li className="text-foreground/80" key={backend}>
-              {queryFileName(backend)}
-            </li>
-          ))}
-          <li className="text-foreground/80">README.md</li>
-          <li className="text-foreground/80">test-cases.md</li>
-        </ul>
-      </div>
-
-      <button
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-background text-sm transition-all hover:bg-primary/90 disabled:opacity-50"
-        disabled={exporting}
-        onClick={handleExport}
-        type="button"
-      >
-        {exporting ? (
-          <>
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
-            Generating…
-          </>
-        ) : (
-          <>
-            <Download aria-hidden="true" className="h-4 w-4" />
-            Download Package
-          </>
+        {conversions.size > 1 && queryFiles}
+        <hr className="mx-2 my-1 border-border" />
+        <button
+          className={itemClass}
+          onClick={copyLink}
+          type="button"
+          title="Include the rule, target and pipeline in a link"
+        >
+          {copied ? (
+            <Check aria-hidden="true" size={16} />
+          ) : (
+            <Link aria-hidden="true" size={16} />
+          )}
+          <span aria-live="polite">
+            {copied ? "Link copied" : "Copy rule link"}
+          </span>
+        </button>
+        {error && (
+          <p className="px-3 py-2 text-destructive text-xs" role="alert">
+            {error}
+          </p>
         )}
-      </button>
-    </dialog>
+      </PopoverContent>
+    </Popover>
   );
 };
