@@ -112,6 +112,12 @@ const fullTitle =
           }
         };
         const apply = () => applyTo(document);
+        const syncTheme = (preference = read()) => {
+          apply();
+          window.dispatchEvent(
+            new CustomEvent(THEME_EVENT, { detail: preference })
+          );
+        };
         apply();
         window.__dfirTheme = {
           get: read,
@@ -121,10 +127,7 @@ const fullTitle =
             } catch {
               // ignore persistence failures
             }
-            apply();
-            window.dispatchEvent(
-              new CustomEvent(THEME_EVENT, { detail: t })
-            );
+            syncTheme(t);
           },
         };
         if (!window.__dfirThemeBound) {
@@ -132,14 +135,15 @@ const fullTitle =
           if (window.matchMedia) {
             window
               .matchMedia("(prefers-color-scheme: dark)")
-              .addEventListener("change", apply);
+              .addEventListener("change", () => {
+                if (read() === "auto") {
+                  syncTheme();
+                }
+              });
           }
           window.addEventListener("storage", (e) => {
             if (e.key === KEY) {
-              apply();
-              window.dispatchEvent(
-                new CustomEvent(THEME_EVENT, { detail: read() })
-              );
+              syncTheme();
             }
           });
           // Re-apply after client-side navigations (ClientRouter swaps <html>)

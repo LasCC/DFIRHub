@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { trackSigmaRuleImported } from "@/lib/analytics";
+import { readBackendOptions } from "@/lib/sigma/backend-options";
+import type { BackendOption } from "@/lib/sigma/backend-options";
 import {
   DEFAULT_BACKEND_ID,
   getBackend,
@@ -20,12 +22,12 @@ export interface ConverterSettings {
   autoConvert: boolean;
   filterYml: string;
   correlationMethod: string;
-  backendOptions: Record<string, string>;
+  backendOptions: BackendOption[];
 }
 
 const DEFAULT_SETTINGS: ConverterSettings = {
   autoConvert: true,
-  backendOptions: {},
+  backendOptions: [],
   correlationMethod: "",
   customPipelineYaml: "",
   filterYml: "",
@@ -45,6 +47,7 @@ function loadSettings(): ConverterSettings {
       };
       return {
         ...settings,
+        backendOptions: readBackendOptions(settings.backendOptions),
         selectedBackend: toAvailableBackendId(settings.selectedBackend),
         selectedMulti: settings.selectedMulti.filter((id) => getBackend(id)),
       };
@@ -66,12 +69,15 @@ function initialSession() {
   const targets = Array.isArray(shared.targets)
     ? [...new Set(shared.targets.filter((id) => getBackend(id)))]
     : null;
+  // An empty selection is intentional. Keep the fallback for unknown targets.
+  const compare =
+    targets !== null && (targets.length > 0 || shared.targets?.length === 0);
   return {
     rule: shared.rule,
     settings: {
       ...settings,
-      multiMode: Boolean(targets?.length),
-      selectedMulti: targets?.length ? targets : settings.selectedMulti,
+      multiMode: compare,
+      selectedMulti: compare ? targets : settings.selectedMulti,
       selectedBackend: toAvailableBackendId(shared.backend),
       selectedPipeline: shared.pipeline ?? "",
       customPipelineYaml: shared.customPipeline ?? "",

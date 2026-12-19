@@ -1,6 +1,6 @@
 import { Minus, Plus } from "lucide-react";
-import { useCallback } from "react";
 
+import type { BackendOption } from "@/lib/sigma/backend-options";
 import type { BackendConfig } from "@/lib/sigma/types";
 
 interface AdvancedOptionsProps {
@@ -9,8 +9,8 @@ interface AdvancedOptionsProps {
   onFilterChange: (val: string) => void;
   correlationMethod: string;
   onCorrelationMethodChange: (val: string) => void;
-  backendOptions: Record<string, string>;
-  onBackendOptionsChange: (opts: Record<string, string>) => void;
+  backendOptions: BackendOption[];
+  onBackendOptionsChange: (opts: BackendOption[]) => void;
 }
 
 const DOCS = {
@@ -29,40 +29,21 @@ export const AdvancedOptions = ({
   backendOptions,
   onBackendOptionsChange,
 }: AdvancedOptionsProps) => {
-  const optionEntries = Object.entries(backendOptions);
   const correlationMethods = backend?.correlationMethods ?? [];
 
-  const handleAddOption = useCallback(() => {
-    onBackendOptionsChange({ ...backendOptions, "": "" });
-  }, [backendOptions, onBackendOptionsChange]);
+  function handleAddOption() {
+    onBackendOptionsChange([...backendOptions, ["", ""]]);
+  }
 
-  const handleRemoveOption = useCallback(
-    (key: string) => {
-      const next = { ...backendOptions };
-      delete next[key];
-      onBackendOptionsChange(next);
-    },
-    [backendOptions, onBackendOptionsChange]
-  );
+  function handleRemoveOption(index: number) {
+    onBackendOptionsChange(backendOptions.filter((_, i) => i !== index));
+  }
 
-  const handleOptionKeyChange = useCallback(
-    (oldKey: string, newKey: string) => {
-      const entries = Object.entries(backendOptions);
-      const next: Record<string, string> = {};
-      for (const [k, v] of entries) {
-        next[k === oldKey ? newKey : k] = v;
-      }
-      onBackendOptionsChange(next);
-    },
-    [backendOptions, onBackendOptionsChange]
-  );
-
-  const handleOptionValueChange = useCallback(
-    (key: string, value: string) => {
-      onBackendOptionsChange({ ...backendOptions, [key]: value });
-    },
-    [backendOptions, onBackendOptionsChange]
-  );
+  function handleOptionChange(index: number, option: BackendOption) {
+    onBackendOptionsChange(
+      backendOptions.map((row, i) => (i === index ? option : row))
+    );
+  }
 
   return (
     <div className="rounded-lg border border-overlay/[0.06] bg-overlay/[0.02] p-3">
@@ -167,7 +148,7 @@ export const AdvancedOptions = ({
                 Add
               </button>
             </div>
-            {optionEntries.length === 0 ? (
+            {backendOptions.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">
                 Passed as{" "}
                 <code className="rounded bg-overlay/[0.04] px-1 py-0.5">
@@ -177,14 +158,14 @@ export const AdvancedOptions = ({
               </p>
             ) : (
               <div className="space-y-1.5">
-                {optionEntries.map(([key, val], idx) => (
+                {backendOptions.map(([key, val], idx) => (
                   <div className="flex items-center gap-1.5" key={idx}>
                     <input
                       aria-label={`Backend option key ${idx + 1}`}
                       className="w-1/2 rounded-md border border-overlay/[0.06] bg-secondary px-2 py-1 font-mono text-foreground text-xs placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none"
                       name={`backend-key-${idx}`}
                       onChange={(e) =>
-                        handleOptionKeyChange(key, e.target.value)
+                        handleOptionChange(idx, [e.target.value, val])
                       }
                       placeholder="key"
                       value={key}
@@ -194,7 +175,7 @@ export const AdvancedOptions = ({
                       className="w-1/2 rounded-md border border-overlay/[0.06] bg-secondary px-2 py-1 font-mono text-foreground text-xs placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none"
                       name={`backend-val-${idx}`}
                       onChange={(e) =>
-                        handleOptionValueChange(key, e.target.value)
+                        handleOptionChange(idx, [key, e.target.value])
                       }
                       placeholder="value"
                       value={val}
@@ -202,7 +183,7 @@ export const AdvancedOptions = ({
                     <button
                       aria-label={`Remove option ${key || idx + 1}`}
                       className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive"
-                      onClick={() => handleRemoveOption(key)}
+                      onClick={() => handleRemoveOption(idx)}
                       title="Remove option"
                       type="button"
                     >

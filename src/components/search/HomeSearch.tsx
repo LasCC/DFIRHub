@@ -11,11 +11,11 @@ const MAX_SUGGESTIONS = 8;
 const DEBOUNCE_MS = 80;
 const INDEX_URL = "/home-search.json";
 
-let indexPromise: Promise<HomeSearchItem[]> | null = null;
+let indexPromise: Promise<HomeSearchItem[] | null> | null = null;
 
 // Built at build time by src/pages/home-search.json.ts. Fetched once, on the
 // first focus, so the page HTML stays small.
-function loadIndex(): Promise<HomeSearchItem[]> {
+function loadIndex(): Promise<HomeSearchItem[] | null> {
   indexPromise ??= fetch(INDEX_URL)
     .then((response) => {
       if (!response.ok) {
@@ -26,7 +26,7 @@ function loadIndex(): Promise<HomeSearchItem[]> {
     .catch(() => {
       indexPromise = null;
       trackSearchUnavailable("home");
-      return [];
+      return null;
     });
   return indexPromise;
 }
@@ -69,43 +69,52 @@ function search(index: HomeSearchItem[], needle: string): HomeSearchItem[] {
 export const HomeSearch = () => {
   const tracking = useMemo(() => createSearchTracker("home"), []);
   const [query, setQuery] = useState("");
+  const [request, setRequest] = useState(indexPromise);
   const [matches, setMatches] = useState<{
     needle: string;
-    results: HomeSearchItem[];
+    results: HomeSearchItem[] | null;
   } | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const needle = query.trim().toLowerCase();
   const current = matches?.needle === needle;
-  const results = current ? matches.results : [];
+  const results = current ? (matches.results ?? []) : [];
   const showList = open && current && needle.length > 0;
 
   useEffect(() => {
-    if (!needle) {
+    if (!needle || !request) {
       return;
     }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const index = await loadIndex();
-      if (!cancelled) {
-        const found = search(index, needle);
-        setMatches({ needle, results: found.slice(0, MAX_SUGGESTIONS) });
-        if (index.length) {
-          tracking.schedule(needle, found.length);
-        }
+      const index = await request;
+      if (cancelled) {
+        return;
       }
+      if (!index) {
+        setMatches({ needle, results: null });
+        return;
+      }
+      const found = search(index, needle);
+      setMatches({ needle, results: found.slice(0, MAX_SUGGESTIONS) });
+      tracking.schedule(needle, found.length);
     }, DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
       tracking.cancel();
     };
-  }, [needle, tracking]);
+  }, [needle, request, tracking]);
+
+  const openSearch = () => {
+    setOpen(true);
+    setRequest(loadIndex());
+  };
 
   const handleChange = (value: string) => {
     setQuery(value);
-    setOpen(true);
+    openSearch();
     setActiveIndex(-1);
   };
 
@@ -168,10 +177,7 @@ export const HomeSearch = () => {
             className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground max-sm:placeholder:text-sm"
             onBlur={() => setOpen(false)}
             onChange={(event) => handleChange(event.target.value)}
-            onFocus={() => {
-              loadIndex();
-              setOpen(true);
-            }}
+            onFocus={openSearch}
             onKeyDown={handleKeyDown}
             value={query}
           />
@@ -185,7 +191,11 @@ export const HomeSearch = () => {
             id="home-search-results"
             className="glass-strong animate-slide-down absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
           >
-            {results.length === 0 ? (
+            {matches.results === null ? (
+              <output className="block px-4 py-5 text-sm text-muted-foreground">
+                Suggestions are unavailable. Press Enter to search artifacts.
+              </output>
+            ) : results.length === 0 ? (
               <p className="px-4 py-5 text-sm text-muted-foreground">
                 Nothing matches “{query.trim()}”. Try a file name like amcache,
                 a key like UserAssist, or an event ID like 4624.

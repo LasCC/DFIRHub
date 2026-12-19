@@ -189,7 +189,7 @@ export class SigmaConverter {
     }
     try {
       const result = await workerValidate(rule);
-      return result.success ? (result.checks ?? []) : null;
+      return result.success && result.checks ? result.checks : null;
     } catch {
       return null;
     }

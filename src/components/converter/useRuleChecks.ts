@@ -18,9 +18,11 @@ export function useRuleChecks(
   rule: ParsedRule | null
 ) {
   const [validation, setValidation] = useState<Validation | null>(null);
+  const current =
+    validation?.converter === converter && validation.rule === rule;
 
   useEffect(() => {
-    if (!converter || !rule) {
+    if (!converter || !rule || current) {
       return;
     }
     let active = true;
@@ -38,10 +40,8 @@ export function useRuleChecks(
       active = false;
       clearTimeout(timer);
     };
-  }, [converter, rule]);
+  }, [converter, rule, current]);
 
-  const current =
-    validation?.converter === converter && validation.rule === rule;
   const checks = current ? validation.checks : null;
   const engineDiagnostics = useMemo(
     () => checks && toEditorDiagnostics(checks),
@@ -51,5 +51,6 @@ export function useRuleChecks(
     checks,
     engineDiagnostics,
     isChecking: Boolean(converter && rule && !current),
+    retryChecks: current && !checks ? () => setValidation(null) : undefined,
   };
 }

@@ -92,8 +92,7 @@ type Engine = Awaited<ReturnType<typeof initPyodide>>;
 // One promise per package: a backend change can start two converts at once
 // (picker plus auto-convert), and both must wait for the same install and
 // plugin discovery. Else the second converts against the old backend list.
-const backendInstalls = new Map<string, Promise<void>>();
-let sigmahqValidatorsPromise: Promise<unknown> | null = null;
+const packageInstalls = new Map<string, Promise<void>>();
 
 async function fetchSigmahqValidatorData(): Promise<Record<string, string>> {
   const entries = await Promise.all(
@@ -112,42 +111,45 @@ async function fetchSigmahqValidatorData(): Promise<Record<string, string>> {
   return Object.fromEntries(entries);
 }
 
-async function installSigmahqValidators(engine: Engine): Promise<void> {
-  const [validatorData] = await Promise.all([
-    fetchSigmahqValidatorData(),
-    engine.pyodide.loadPackage(VALIDATOR_PACKAGE, {
-      messageCallback: ignoreMessage,
-    }),
-  ]);
-  engine.loadValidatorData(JSON.stringify(validatorData));
-}
-
-async function loadBackendPackage(
-  engine: Engine,
-  packageName: string
-): Promise<void> {
-  const lockPackageName = toLockPackageName(packageName);
-  if (!(lockPackageName in engine.pyodide.lockfile.packages)) {
+async function loadPackage(engine: Engine, packageName: string): Promise<void> {
+  const { pyodide } = engine;
+  const { packages } = pyodide.lockfile;
+  const entry = packages[packageName];
+  if (!entry) {
     throw new Error(
       `${packageName} does not work with pySigma ${PYSIGMA_VERSION} in the browser`
     );
   }
-  await engine.pyodide.loadPackage(lockPackageName, {
-    messageCallback: ignoreMessage,
-  });
-  engine.refreshPlugins();
+
+  // Pyodide can resolve after a failed download. Request dependencies
+  // explicitly so a retry also repairs a partially installed package.
+  const required = [packageName, ...entry.depends];
+  const [validatorData] = await Promise.all([
+    packageName === VALIDATOR_PACKAGE ? fetchSigmahqValidatorData() : null,
+    pyodide.loadPackage(required, { messageCallback: ignoreMessage }),
+  ]);
+  for (const key of required) {
+    const { name } = packages[key];
+    if (!Object.hasOwn(pyodide.loadedPackages, name)) {
+      throw new Error(
+        `Could not load ${name}. Check your connection and try again.`
+      );
+    }
+  }
+  if (validatorData) {
+    engine.loadValidatorData(JSON.stringify(validatorData));
+  } else {
+    engine.refreshPlugins();
+  }
 }
 
-function installBackendPackage(
-  engine: Engine,
-  packageName: string
-): Promise<void> {
-  let install = backendInstalls.get(packageName);
+function installPackage(engine: Engine, packageName: string): Promise<void> {
+  const key = toLockPackageName(packageName);
+  let install = packageInstalls.get(key);
   if (!install) {
-    install = loadBackendPackage(engine, packageName);
-    backendInstalls.set(packageName, install);
-    // Let a failed install run again on the next convert.
-    install.catch(() => backendInstalls.delete(packageName));
+    install = loadPackage(engine, key);
+    packageInstalls.set(key, install);
+    install.catch(() => packageInstalls.delete(key));
   }
   return install;
 }
@@ -165,7 +167,7 @@ registerPromiseWorker<
   switch (msg.type) {
     case "convert": {
       try {
-        await installBackendPackage(engine, msg.payload.packageName);
+        await installPackage(engine, msg.payload.packageName);
       } catch (error) {
         return {
           success: false,
@@ -178,10 +180,14 @@ registerPromiseWorker<
       ) as ConvertResult;
     }
     case "validate": {
-      sigmahqValidatorsPromise ??= installSigmahqValidators(engine).catch(
-        () => null
-      );
-      await sigmahqValidatorsPromise;
+      try {
+        await installPackage(engine, VALIDATOR_PACKAGE);
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
       return JSON.parse(
         engine.validate(msg.payload.ruleYaml)
       ) as ValidateResult;

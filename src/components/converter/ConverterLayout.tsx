@@ -105,14 +105,20 @@ export const ConverterLayout = () => {
     () => (isSigmaInput ? readCorrelations(parsed) : null),
     [isSigmaInput, parsed]
   );
-  const { convert, isConverting, results, exportConversions, hasTargets } =
-    useConversion(
-      isSigmaInput ? converter : null,
-      rule,
-      correlations,
-      settings
-    );
-  const { checks, engineDiagnostics, isChecking } = useRuleChecks(
+  const {
+    convert,
+    isConverting,
+    results,
+    exportConversions,
+    hasTargets,
+    backendOptionsError,
+  } = useConversion(
+    isSigmaInput ? converter : null,
+    rule,
+    correlations,
+    settings
+  );
+  const { checks, engineDiagnostics, isChecking, retryChecks } = useRuleChecks(
     converter,
     isSigmaInput ? parsed : null
   );
@@ -182,7 +188,12 @@ export const ConverterLayout = () => {
   const targetName = multiMode
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
-  const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
+  const canConvert =
+    isReady &&
+    !isConverting &&
+    isSigmaInput &&
+    hasTargets &&
+    !backendOptionsError;
   const hasQueries =
     results.size > 0 && results.size === exportConversions.size;
   const converted = justConverted && hasQueries;
@@ -213,14 +224,32 @@ export const ConverterLayout = () => {
         />
       );
     }
-    const engineStatus = isReady ? null : (
-      <EngineStatus
-        error={error}
-        onRetry={retry}
-        progress={progress}
-        stage={stage}
-      />
-    );
+    let engineStatus = null;
+    if (!isReady) {
+      engineStatus = (
+        <EngineStatus
+          error={error}
+          onRetry={retry}
+          progress={progress}
+          stage={stage}
+        />
+      );
+    } else if (backendOptionsError) {
+      engineStatus = (
+        <p className="p-5 text-destructive text-sm" role="alert">
+          {backendOptionsError}{" "}
+          {!showAdvanced && (
+            <button
+              className="underline"
+              onClick={() => setShowAdvanced(true)}
+              type="button"
+            >
+              Edit backend options
+            </button>
+          )}
+        </p>
+      );
+    }
     if (multiMode) {
       return (
         <DiffView
@@ -300,7 +329,7 @@ export const ConverterLayout = () => {
               data-current={hasQueries}
               disabled={!canConvert}
               onClick={handleConvertClick}
-              title={convertTitle}
+              title={backendOptionsError ?? convertTitle}
               type="button"
             >
               {isConverting
@@ -400,6 +429,7 @@ export const ConverterLayout = () => {
               checks={checks}
               isChecking={isChecking}
               engineState={isReady ? "ready" : error ? "failed" : "loading"}
+              onRetryChecks={retryChecks}
               onRevealLine={handleRevealLine}
               rule={parsed}
             />

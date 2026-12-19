@@ -15,6 +15,7 @@ interface ConverterInspectorProps {
   checks: LocatedRuleCheck[] | null;
   isChecking: boolean;
   engineState: "loading" | "ready" | "failed";
+  onRetryChecks?: () => void;
   onRevealLine: (line: number) => void;
   rule: ParsedRule;
 }
@@ -22,9 +23,10 @@ interface ConverterInspectorProps {
 function checkStatus(
   checks: LocatedRuleCheck[] | null,
   isChecking: boolean,
-  engineState: ConverterInspectorProps["engineState"]
+  engineState: ConverterInspectorProps["engineState"],
+  canRetry: boolean
 ) {
-  if (engineState === "failed") {
+  if (engineState === "failed" || canRetry) {
     return {
       Icon: AlertTriangle,
       label: "Unavailable",
@@ -84,12 +86,18 @@ export const ConverterInspector = ({
   checks,
   isChecking,
   engineState,
+  onRetryChecks,
   onRevealLine,
   rule,
 }: ConverterInspectorProps) => {
   const [open, setOpen] = useState(false);
   const lineCount = rule.text.split("\n").length;
-  const status = checkStatus(checks, isChecking, engineState);
+  const status = checkStatus(
+    checks,
+    isChecking,
+    engineState,
+    Boolean(onRetryChecks)
+  );
   const StatusIcon = status.Icon;
 
   return (
@@ -146,6 +154,22 @@ export const ConverterInspector = ({
             if (isChecking) {
               return (
                 <p className="text-muted-foreground text-sm">Checking rule…</p>
+              );
+            }
+            if (onRetryChecks) {
+              return (
+                <div className="flex items-center gap-2">
+                  <p className="text-muted-foreground text-sm">
+                    Could not check the rule.
+                  </p>
+                  <button
+                    className="panel-action focus-ring shrink-0"
+                    onClick={onRetryChecks}
+                    type="button"
+                  >
+                    Retry checks
+                  </button>
+                </div>
               );
             }
             if (!checks) {

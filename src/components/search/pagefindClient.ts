@@ -36,7 +36,6 @@ interface PagefindResponse {
 }
 
 interface PagefindSearchOptions {
-  debounceTimeoutMs?: number;
   filters?: { category: string };
 }
 
@@ -44,7 +43,8 @@ interface PagefindApi {
   filters: () => Promise<unknown>;
   debouncedSearch: (
     query: string,
-    options?: PagefindSearchOptions
+    options?: PagefindSearchOptions,
+    debounceTimeoutMs?: number
   ) => Promise<PagefindResponse | null>;
 }
 
@@ -125,10 +125,11 @@ export const runPagefindSearch = async (
   pagefind: PagefindApi,
   { category, debounceTimeoutMs, limit, query }: PagefindSearchRequest
 ): Promise<SearchOutcome | null> => {
-  const response = await pagefind.debouncedSearch(query, {
-    debounceTimeoutMs,
-    ...(category && { filters: { category } }),
-  });
+  const response = await pagefind.debouncedSearch(
+    query,
+    category ? { filters: { category } } : {},
+    debounceTimeoutMs
+  );
   if (!response) {
     return null;
   }

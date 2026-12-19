@@ -1,3 +1,4 @@
+import { isMapping } from "./parse-rule";
 import type { ParsedRule } from "./parse-rule";
 
 export interface SigmaDiagnostic {
@@ -74,7 +75,7 @@ export function validateYamlSyntax({
       ),
     ];
   }
-  return documents.every((doc) => doc && typeof doc === "object")
+  return documents.every(isMapping)
     ? []
     : [diagnostic("Document must be a YAML mapping", "error")];
 }
