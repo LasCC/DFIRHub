@@ -8,7 +8,7 @@
 
 ## Run locally
 
-Use Node 24 and Bun 1.4. The Git submodules contain the reference data.
+Use Node 26 and Bun 1.4.3. The Git submodules contain the reference data.
 
 ```bash
 git clone https://github.com/LasCC/DFIRHub.git

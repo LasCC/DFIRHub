@@ -1,0 +1,49 @@
+name: Verify build runtime
+
+on:
+  push:
+    paths:
+      - .github/workflows/verify-runtime.yml
+      - .nvmrc
+      - astro.config.mjs
+      - bun.lock
+      - netlify.toml
+      - netlify/plugins/**
+      - package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Check Netlify runtime versions
+        run: |
+          node --version
+          bun --version
+          netlify_node=$(bun -p 'require("./netlify.toml").build.environment.NODE_VERSION')
+          netlify_bun=$(bun -p 'require("./netlify.toml").build.environment.BUN_VERSION')
+          test "$(node -p 'process.versions.node.split(".")[0]')" = "$netlify_node"
+          test "$(bun --version)" = "$netlify_bun"
+
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bun run tsc --noEmit

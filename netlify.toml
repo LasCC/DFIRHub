@@ -6,8 +6,8 @@ publish = "dist"
 package = "/netlify/plugins/indexnow"
 
 [build.environment]
-# Astro 7 requires Node >= 22.12
-NODE_VERSION = "24"
+# Keep this version in sync with .nvmrc.
+NODE_VERSION = "26"
 BUN_VERSION = "1.4.3"
 
 # Note on trailing slashes: do NOT add `from = "/foo/"` rules here.
