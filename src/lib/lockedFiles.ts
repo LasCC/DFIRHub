@@ -20,13 +20,17 @@ function isSystemHiveEntry(entry: ScriptEntry): boolean {
   return SYSTEM_HIVE_NAME.test(entry.fileMask);
 }
 
+export function isNtfsMetadata(entry: ScriptEntry): boolean {
+  return NTFS_METAFILE.test(joinPathAndMask(entry.path, entry.fileMask));
+}
+
 export function isLockedOnLiveSystem(entry: ScriptEntry): boolean {
   const combined = joinPathAndMask(
     stripTrailingBackslashes(entry.path),
     entry.fileMask
   );
   return (
-    NTFS_METAFILE.test(combined) ||
+    isNtfsMetadata(entry) ||
     ALWAYS_LOCKED_FILE.test(combined) ||
     LOCKED_DIRECTORY.test(entry.path) ||
     isSystemHiveEntry(entry)

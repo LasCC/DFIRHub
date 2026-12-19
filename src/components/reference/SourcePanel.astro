@@ -7,10 +7,10 @@ import CodeBlock from "../ui/CodeBlock.astro";
 interface Props {
   title: string;
   subtitle: string;
-  commands: { code: string; label: string }[];
+  commands?: { code: string; label: string }[];
 }
 
-const { title, subtitle, commands } = Astro.props;
+const { title, subtitle, commands = [] } = Astro.props;
 ---
 
 <details class="group panel" data-pagefind-ignore>
@@ -24,7 +24,7 @@ const { title, subtitle, commands } = Astro.props;
       className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
     />
   </summary>
-  <div class="panel-card">
+  <div class:list={[commands.length > 0 && "panel-card"]}>
     <slot />
     {commands.map((command) => (
       <div class="border-t border-border">

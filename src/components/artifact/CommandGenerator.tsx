@@ -34,6 +34,7 @@ const OUTPUT_DETAILS = {
 interface CommandGeneratorProps {
   target: { name: string; kapeName: string; entries: PackedScriptEntry[] };
   referencedTargetCount: number;
+  kapeOnly?: boolean;
 }
 
 const inputClassName =
@@ -59,10 +60,8 @@ const FormatHint = ({ format }: { format: CommandFormat }) => {
     case "powershell": {
       return (
         <span>
-          Save as .ps1 and run as Administrator. Use:{" "}
-          <code className="text-primary">
-            powershell -ExecutionPolicy Bypass -File script.ps1
-          </code>
+          Review the script before you run it. Save it as a .ps1 file and run it
+          in an administrator PowerShell window.
         </span>
       );
     }
@@ -88,7 +87,11 @@ const FormatHint = ({ format }: { format: CommandFormat }) => {
 export const CommandGenerator = ({
   target,
   referencedTargetCount,
+  kapeOnly,
 }: CommandGeneratorProps) => {
+  const formats: readonly CommandFormat[] = kapeOnly
+    ? ["kape"]
+    : COMMAND_FORMATS;
   const [format, setFormat] = useState<CommandFormat>("kape");
   const [source, setSource] = useState<string>(
     ARTIFACT_COMMAND_DEFAULTS.source
@@ -151,7 +154,7 @@ export const CommandGenerator = ({
         className="detail-formats"
         role="tablist"
       >
-        {COMMAND_FORMATS.map((id, index) => (
+        {formats.map((id, index) => (
           <button
             aria-controls="command-output"
             aria-selected={format === id}
@@ -159,7 +162,7 @@ export const CommandGenerator = ({
             key={id}
             onClick={() => setFormat(id)}
             onKeyDown={(event) => {
-              const count = COMMAND_FORMATS.length;
+              const count = formats.length;
               const next = {
                 ArrowLeft: (index + count - 1) % count,
                 ArrowRight: (index + 1) % count,
@@ -168,11 +171,9 @@ export const CommandGenerator = ({
               }[event.key];
               if (next !== undefined) {
                 event.preventDefault();
-                setFormat(COMMAND_FORMATS[next]);
+                setFormat(formats[next]);
                 document
-                  .querySelector<HTMLButtonElement>(
-                    `#format-${COMMAND_FORMATS[next]}`
-                  )
+                  .querySelector<HTMLButtonElement>(`#format-${formats[next]}`)
                   ?.focus();
               }
             }}

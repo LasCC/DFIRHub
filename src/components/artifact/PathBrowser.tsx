@@ -5,7 +5,11 @@ import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyPath } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
 import type { KapeTargetEntry } from "../../lib/kapeEntries";
-import { joinPathAndMask, pathParts } from "../../lib/kapeEntries";
+import {
+  isPerUserEntry,
+  joinPathAndMask,
+  pathParts,
+} from "../../lib/kapeEntries";
 import { artifactPath } from "../../lib/routes";
 import { Panel } from "../ui/Panel";
 
@@ -214,7 +218,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
   };
 
   const showFilter = pathEntries.length > 5;
-  const hasEnvironmentVariables = pathEntries.some((e) => e.path.includes("%"));
+  const hasProfilePaths = pathEntries.some(isPerUserEntry);
   const visibleCount = filteredGroups.reduce(
     (count, group) => count + group.entries.length,
     0
@@ -243,8 +247,10 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
         </button>
       }
       footer={
-        hasEnvironmentVariables ? (
-          <span>Paths use Windows environment variable syntax</span>
+        hasProfilePaths ? (
+          <span>
+            Replace %user% with the name of the user’s profile folder.
+          </span>
         ) : undefined
       }
       headingId="paths-heading"

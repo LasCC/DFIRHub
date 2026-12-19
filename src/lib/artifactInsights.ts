@@ -7,6 +7,7 @@ import type { SourceReference } from "./referenceLinks";
 interface ArtifactInsight {
   proves: string;
   tip?: string;
+  related?: string[];
   references?: SourceReference[];
   parserModules: string[];
 }
@@ -26,6 +27,19 @@ const REMOTE_ACCESS_LOGS =
   "Remote access sessions: when they started and ended, the remote ID or IP address that connected, and files transferred during the session.";
 
 const INSIGHTS: Record<string, ArtifactInsight> = {
+  "1password": {
+    parserModules: [],
+    proves:
+      "The 1Password diagnostic logs can help you place app activity on a timeline. A log entry alone cannot show that someone viewed a password.",
+    tip: "Check the installed version. The database name 1Password10.sqlite comes from the KAPE target and can differ between versions.",
+    related: ["prefetch", "amcache"],
+    references: [
+      {
+        label: "Windows log location and retention",
+        url: "https://support.1password.com/diagnostics-privacy/",
+      },
+    ],
+  },
   activedirectoryntds: {
     parserModules: [],
     proves:
