@@ -29,7 +29,8 @@ export const Header = ({ currentPath }: HeaderProps) => {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
 
-  const pagePath = stripHtmlExtension(currentPath);
+  const pagePath =
+    currentPath === "/index.html" ? HOME_PATH : stripHtmlExtension(currentPath);
   const isActive = (href: string) =>
     pagePath === href || pagePath.startsWith(`${href}/`);
 
@@ -142,7 +143,7 @@ export const Header = ({ currentPath }: HeaderProps) => {
             <GitHubMark className="h-4.5 w-4.5" />
           </a>
 
-          <Search />
+          <Search currentPath={pagePath} />
 
           <ThemeToggle />
 

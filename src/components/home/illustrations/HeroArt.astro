@@ -4,6 +4,7 @@ import Disk from "./Disk.astro";
 import Folder from "./Folder.astro";
 import Hive from "./Hive.astro";
 import Layers from "./Layers.astro";
+import { isometric } from "./projection";
 import Timeline from "./Timeline.astro";
 ---
 
@@ -44,11 +45,11 @@ import Timeline from "./Timeline.astro";
       </g>
     </defs>
 
-    <g class="scene current"><Disk /></g>
+    <g class="scene current" transform={isometric(270, 230, .88)}><Disk /></g>
     <g class="scene"><Folder /></g>
-    <g class="scene"><Hive /></g>
-    <g class="scene"><Timeline /></g>
-    <g class="scene"><Layers /></g>
+    <g class="scene" transform={isometric(270, 230, 1.04)}><Hive /></g>
+    <g class="scene" transform={isometric(270, 230, .84)}><Timeline /></g>
+    <g class="scene" transform={isometric(270, 230, 1.1)}><Layers /></g>
   </svg>
 
   <button type="button" aria-label="Pause animation" title="Pause animation">

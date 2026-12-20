@@ -1,7 +1,7 @@
 import type { DialogProps } from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive, useCommandState } from "cmdk";
-import { Search } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { ArrowUpLeft, Loader2, Search, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
@@ -13,18 +13,41 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+// On phones the keyboard can cover part of the layout viewport.
+function fitKeyboard(dialog: HTMLDivElement | null) {
+  const viewport = window.visualViewport;
+  if (!dialog || !viewport) {
+    return;
+  }
+  const resize = () => {
+    const inset =
+      viewport.scale === 1 && viewport.height < window.innerHeight - 1;
+    dialog.style.top = inset ? `calc(${viewport.offsetTop}px + 0.75rem)` : "";
+    dialog.style.maxHeight = inset ? `calc(${viewport.height}px - 1.5rem)` : "";
+  };
+  resize();
+  viewport.addEventListener("resize", resize);
+  viewport.addEventListener("scroll", resize);
+  return () => {
+    viewport.removeEventListener("resize", resize);
+    viewport.removeEventListener("scroll", resize);
+  };
+}
+
 interface CommandDialogProps extends Pick<
   DialogProps,
   "open" | "onOpenChange" | "children"
 > {
   label: string;
-  onSelectionChange?: (value: string) => void;
-  selectedValue?: string;
+  className?: string;
+  onSelectionChange: (value: string) => void;
+  selectedValue: string;
   trigger?: ReactElement;
 }
 
 const CommandDialog = ({
   children,
+  className,
   label,
   onSelectionChange,
   selectedValue,
@@ -32,11 +55,23 @@ const CommandDialog = ({
   ...props
 }: CommandDialogProps) => {
   const previousFocus = useRef<HTMLElement | null>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const cancelHover = useCallback(
+    () => window.clearTimeout(hoverTimer.current),
+    []
+  );
+  useEffect(() => cancelHover, [cancelHover]);
+
   return (
     <Dialog {...props}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         aria-describedby={undefined}
+        ref={fitKeyboard}
+        className={cn(
+          "max-w-[40rem] rounded-xl bg-popover sm:top-[min(14dvh,8rem)] sm:max-h-[80dvh]",
+          className
+        )}
         onOpenAutoFocus={() => {
           const active = document.activeElement;
           previousFocus.current =
@@ -54,13 +89,39 @@ const CommandDialog = ({
         <DialogTitle className="sr-only">{label}</DialogTitle>
         <CommandPrimitive
           className="flex min-h-0 flex-col"
+          disablePointerSelection
           label={label}
-          onKeyDownCapture={(event) => {
-            // Let Enter activate a focused control instead of the selected result.
+          loop
+          onPointerMove={(event) => {
+            // Crossing the list to reach a footer action must not change its target.
+            cancelHover();
             if (
-              event.key === "Enter" &&
-              event.target instanceof HTMLElement &&
-              event.target.closest("button, a")
+              event.pointerType !== "mouse" ||
+              !(event.target instanceof Element)
+            ) {
+              return;
+            }
+            const item = event.target.closest<HTMLElement>(
+              '[cmdk-item]:not([aria-disabled="true"])'
+            );
+            const value = item?.dataset.value;
+            if (item && value && value !== selectedValue) {
+              hoverTimer.current = window.setTimeout(() => {
+                if (item.isConnected && item.matches(":hover")) {
+                  onSelectionChange(value);
+                }
+              }, 90);
+            }
+          }}
+          onPointerLeave={cancelHover}
+          onPointerDownCapture={cancelHover}
+          onKeyDownCapture={(event) => {
+            cancelHover();
+            // Let controls and scrollable details handle their own keys.
+            if (
+              event.key !== "Tab" &&
+              event.key !== "Escape" &&
+              !(event.target instanceof HTMLInputElement)
             ) {
               event.stopPropagation();
             }
@@ -76,32 +137,41 @@ const CommandDialog = ({
   );
 };
 
-interface CommandInputProps extends ComponentProps<
-  typeof CommandPrimitive.Input
-> {
-  trailing?: ReactNode;
-}
-
-const CommandInput = ({ className, trailing, ...props }: CommandInputProps) => (
+const CommandInput = ({
+  onValueChange,
+  value,
+  ...props
+}: ComponentProps<typeof CommandPrimitive.Input>) => (
   <div
-    className="flex shrink-0 items-center gap-2.5 border-border border-b px-3 has-[input:focus-visible]:border-primary/50 sm:gap-3.5 sm:px-5"
+    className="flex shrink-0 items-center gap-2.5 border-b border-overlay/10 px-3.5 sm:gap-3 sm:px-4"
     cmdk-input-wrapper=""
   >
     <Search
       aria-hidden="true"
-      className="size-5 shrink-0 text-console-accent sm:size-5.5"
+      className="size-5 shrink-0 text-muted-foreground"
     />
     <CommandPrimitive.Input
-      className={cn(
-        "h-14 min-w-0 flex-1 bg-transparent text-base tracking-tight caret-console-accent outline-none! placeholder:text-muted-foreground max-[360px]:placeholder:text-sm sm:h-16 sm:text-lg",
-        className
-      )}
+      autoCapitalize="none"
+      className="h-14 min-w-0 flex-1 bg-transparent text-base caret-console-accent outline-none! placeholder:text-muted-foreground"
+      enterKeyHint="go"
+      onValueChange={onValueChange}
+      value={value}
       {...props}
     />
-    {trailing}
+    {value && (
+      <button
+        aria-label="Clear search"
+        className="focus-ring -mx-1.5 grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-overlay/5 hover:text-foreground"
+        onClick={() => onValueChange?.("")}
+        onMouseDown={(event) => event.preventDefault()}
+        type="button"
+      >
+        <X aria-hidden="true" className="size-4" />
+      </button>
+    )}
     <DialogClose
       aria-label="Close search"
-      className="focus-ring flex h-10 shrink-0 items-center justify-center rounded-md text-sm text-console-accent transition-colors hover:text-foreground sm:h-6 sm:border sm:bg-muted sm:px-2 sm:font-mono sm:text-muted-foreground sm:text-xs sm:hover:border-primary"
+      className="focus-ring h-10 shrink-0 rounded-sm text-console-accent text-sm hover:text-foreground sm:h-6 sm:border sm:border-overlay/10 sm:px-1.5 sm:text-muted-foreground sm:text-xs sm:hover:bg-overlay/5"
     >
       <span className="hidden sm:inline">Esc</span>
       <span className="sm:hidden">Cancel</span>
@@ -115,6 +185,8 @@ const CommandList = ({
 }: ComponentProps<typeof CommandPrimitive.List>) => {
   const listRef = useRef<HTMLDivElement>(null);
   const selection = useCommandState((state) => state.value);
+  const query = useCommandState((state) => state.search);
+  const previousQuery = useRef(query);
 
   // cmdk sets the active descendant on arrow moves, but misses the first
   // selected option when a new set of results mounts.
@@ -124,6 +196,10 @@ const CommandList = ({
     if (!list || !input) {
       return;
     }
+    if (previousQuery.current !== query) {
+      previousQuery.current = query;
+      list.scrollTop = 0;
+    }
     const selected = selection && list.querySelector('[aria-selected="true"]');
     for (const element of [list, input]) {
       if (selected) {
@@ -132,21 +208,19 @@ const CommandList = ({
         element.removeAttribute("aria-activedescendant");
       }
     }
-  }, [selection]);
+  }, [query, selection]);
 
   return (
     <CommandPrimitive.List
       ref={listRef}
       className={cn(
-        "scrollbar-thin min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pb-2",
+        "scrollbar-thin fade-y fade-size-y-[1rem] min-h-0 max-h-[min(28rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2",
         className
       )}
       {...props}
     />
   );
 };
-
-const CommandEmpty = CommandPrimitive.Empty;
 
 const CommandGroup = (
   props: Pick<
@@ -155,7 +229,7 @@ const CommandGroup = (
   >
 ) => (
   <CommandPrimitive.Group
-    className="px-2 pt-3 sm:px-2.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:text-muted-foreground"
+    className="[&+[cmdk-group]]:mt-2 [&+[cmdk-group]]:border-overlay/10 [&+[cmdk-group]]:border-t [&+[cmdk-group]]:pt-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:text-xs"
     {...props}
   />
 );
@@ -166,11 +240,33 @@ const CommandItem = ({
 }: ComponentProps<typeof CommandPrimitive.Item>) => (
   <CommandPrimitive.Item
     className={cn(
-      "group relative flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-lg px-2.5 py-2.5 text-[0.95rem] outline-none before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:rounded-full data-[disabled=true]:pointer-events-none data-[selected=true]:bg-primary/10 data-[disabled=true]:opacity-50 data-[selected=true]:before:bg-primary",
+      "group flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-md px-2.5 py-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-overlay/[0.075] sm:min-h-10",
       className
     )}
     {...props}
   />
+);
+
+const CommandLoading = ({ label = "Searching…" }: { label?: string }) => (
+  <output className="flex h-[min(24rem,54dvh)] items-center justify-center gap-2 text-muted-foreground text-sm">
+    <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+    {label}
+  </output>
+);
+
+const CommandEmpty = ({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) => (
+  <div className="space-y-1 px-2.5 py-5 text-muted-foreground text-sm">
+    <output className="block wrap-anywhere font-medium text-foreground">
+      {title}
+    </output>
+    {children}
+  </div>
 );
 
 const CommandSuggestions = ({
@@ -180,23 +276,18 @@ const CommandSuggestions = ({
   onSelect: (query: string) => void;
   suggestions: readonly string[];
 }) => (
-  <fieldset
-    className="flex min-w-0 flex-wrap items-center gap-1.5 px-4 pt-4 pb-1.5 sm:px-5"
-    aria-label="Popular searches"
-  >
-    <span className="mr-1.5 text-[13px] text-muted-foreground">Popular</span>
+  <CommandGroup heading="Suggested searches">
     {suggestions.map((query) => (
-      <button
-        className="focus-ring rounded-md border border-border bg-background px-2.5 py-1 text-[13px] text-foreground/90 transition-colors hover:border-primary hover:text-console-accent"
-        key={query}
-        onClick={() => onSelect(query)}
-        onMouseDown={(event) => event.preventDefault()}
-        type="button"
-      >
+      <CommandItem key={query} onSelect={() => onSelect(query)} value={query}>
+        <Search aria-hidden="true" className="size-4 text-muted-foreground" />
         {query}
-      </button>
+        <ArrowUpLeft
+          aria-hidden="true"
+          className="ml-auto size-4 text-muted-foreground"
+        />
+      </CommandItem>
     ))}
-  </fieldset>
+  </CommandGroup>
 );
 
 export {
@@ -206,5 +297,6 @@ export {
   CommandEmpty,
   CommandGroup,
   CommandItem,
+  CommandLoading,
   CommandSuggestions,
 };

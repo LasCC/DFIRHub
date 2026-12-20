@@ -48,8 +48,9 @@ export function usePagefindSearch() {
         return null;
       }
 
+      // Keep the list in place while Pagefind debounces the next keystroke.
       setState((previous) => ({
-        ...EMPTY_STATE,
+        ...previous,
         ...request,
         categoryCounts:
           previous.query.trim() === trimmedQuery ? previous.categoryCounts : {},

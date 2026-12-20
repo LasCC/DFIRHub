@@ -7,7 +7,6 @@ import { loadSigmaIndex, RESULT_LIMIT } from "../lib/sigma/sigma-search";
 export function useSigmaSearch(enabled: boolean) {
   const tracking = useMemo(() => createSearchTracker("sigmahq"), []);
   const [query, setQuery] = useState("");
-  const [term, setTerm] = useState("");
   const [loaded, setLoaded] = useState<SigmaIndex | "failed" | null>(null);
   const index = loaded === "failed" ? null : loaded;
   const searchTerm = query.trim();
@@ -32,22 +31,13 @@ export function useSigmaSearch(enabled: boolean) {
     };
   }, [enabled, loaded]);
 
-  useEffect(() => {
-    if (!enabled || !index || !searchTerm) {
-      return;
-    }
-    const timer = setTimeout(() => setTerm(searchTerm), 150);
-    return () => clearTimeout(timer);
-  }, [enabled, searchTerm, index]);
-
-  const pending = Boolean(index && searchTerm && searchTerm !== term);
   const results = useMemo(
-    () => (index && searchTerm && !pending ? index.search(searchTerm) : []),
-    [index, searchTerm, pending]
+    () => (index && searchTerm ? index.search(searchTerm) : []),
+    [index, searchTerm]
   );
 
   useEffect(() => {
-    if (enabled && index && searchTerm && !pending) {
+    if (enabled && index && searchTerm) {
       tracking.schedule(
         searchTerm,
         results.length,
@@ -55,7 +45,7 @@ export function useSigmaSearch(enabled: boolean) {
       );
     }
     return tracking.cancel;
-  }, [enabled, index, searchTerm, pending, results, tracking]);
+  }, [enabled, index, searchTerm, results, tracking]);
 
   return {
     flushSearch: tracking.flush,
@@ -63,7 +53,6 @@ export function useSigmaSearch(enabled: boolean) {
     setQuery,
     results,
     index,
-    pending,
     hasQuery: Boolean(searchTerm),
     failed: loaded === "failed",
     retry: () => setLoaded(null),

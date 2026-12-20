@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { HighlightedText } from "@/components/search/HighlightedText";
 import { SearchFooter } from "@/components/search/SearchFooter";
 import {
   CommandDialog,
@@ -9,11 +10,12 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
 import { useSigmaSearch } from "@/hooks/useSigmaSearch";
 import { techniqueTags, techniqueId } from "@/lib/sigma/metadata";
-import { loadSigmaRule } from "@/lib/sigma/sigma-search";
+import { loadSigmaRule, RESULT_LIMIT } from "@/lib/sigma/sigma-search";
 import type { SigmaRuleEntry } from "@/lib/sigma/types";
 
 interface SigmaSearchDialogProps {
@@ -23,119 +25,146 @@ interface SigmaSearchDialogProps {
 }
 
 const LEVEL_COLORS: Record<string, string> = {
-  critical: "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400",
-  high: "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-400",
-  informational:
-    "border-overlay/[0.12] bg-overlay/[0.06] text-muted-foreground",
-  low: "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400",
-  medium:
-    "border-yellow-500/40 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
+  critical: "bg-red-500",
+  high: "bg-orange-500",
+  medium: "bg-amber-500",
+  low: "bg-blue-500",
 };
 
-const LevelBadge = ({ level }: { level: string }) => {
-  const colors = LEVEL_COLORS[level] ?? LEVEL_COLORS.informational;
-  return (
-    <span
-      className={`rounded border px-1.5 py-0.5 text-xs leading-none ${colors}`}
-    >
-      {level}
-    </span>
-  );
-};
+const SUGGESTED_QUERIES = ["PowerShell", "LSASS", "T1059.001"];
 
-const LogsourceBadge = ({
-  logsource,
-}: {
-  logsource: SigmaRuleEntry["logsource"];
-}) => {
-  const parts = [
-    logsource.category,
-    logsource.product,
-    logsource.service,
-  ].filter(Boolean);
-  if (parts.length === 0) {
-    return null;
-  }
-
-  return (
-    <span className="rounded border border-overlay/[0.08] bg-overlay/[0.04] px-1.5 py-0.5 text-muted-foreground text-xs leading-none">
-      {parts.join("/")}
-    </span>
-  );
-};
-
-const MitreTags = ({ tags }: { tags: string[] }) => {
-  const mitre = techniqueTags(tags).slice(0, 3).map(techniqueId);
-
-  if (mitre.length === 0) {
-    return null;
-  }
-
-  return (
-    <>
-      {mitre.map((tag) => (
-        <span
-          className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-purple-700 text-xs leading-none dark:text-purple-400"
-          key={tag}
-        >
-          {tag}
-        </span>
-      ))}
-    </>
-  );
-};
-
-// Common hunts, so an empty search still gives a place to start.
-const POPULAR_SEARCHES = [
-  "Mimikatz",
-  "LSASS",
-  "PowerShell",
-  "Ransomware",
-  "Cobalt Strike",
-  "T1059.001",
-];
+function ruleSource(entry: SigmaRuleEntry) {
+  const { product, category, service } = entry.logsource;
+  return [product, category, service].filter(Boolean).join(" / ");
+}
 
 const RuleItem = ({
   entry,
   isLoading,
   onSelect,
-  showDate = false,
+  query,
 }: {
   entry: SigmaRuleEntry;
   isLoading: boolean;
   onSelect: (entry: SigmaRuleEntry) => void;
-  showDate?: boolean;
-}) => (
-  <CommandItem
-    className="text-sm"
-    onSelect={() => onSelect(entry)}
-    value={entry.id}
-  >
-    <div className="flex w-full flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        {isLoading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-        ) : null}
-        <span className="flex-1 font-medium">{entry.title}</span>
-        {showDate && entry.date && (
-          <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-            {entry.date}
+  query: string;
+}) => {
+  const source = ruleSource(entry);
+  const techniques = techniqueTags(entry.tags).map(techniqueId);
+  const match = techniques.find(
+    (id) => id.toLowerCase() === query.toLowerCase()
+  );
+
+  return (
+    <CommandItem onSelect={() => onSelect(entry)} value={entry.id}>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex items-center gap-2">
+          {isLoading && (
+            <Loader2
+              aria-label="Importing rule"
+              className="size-4 shrink-0 text-console-accent motion-safe:animate-spin"
+            />
+          )}
+          <span
+            className="line-clamp-2 min-w-0 flex-1 wrap-anywhere font-medium"
+            title={entry.title}
+          >
+            <HighlightedText query={query} text={entry.title} />
           </span>
-        )}
-      </div>
-      {entry.description && (
-        <p className="line-clamp-1 text-muted-foreground text-xs">
+          {!query && entry.date && (
+            <time
+              className="hidden shrink-0 text-muted-foreground text-xs tabular-nums sm:block lg:hidden"
+              dateTime={entry.date}
+            >
+              {entry.date}
+            </time>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-muted-foreground text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1.5 capitalize">
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full ${LEVEL_COLORS[entry.level] ?? "bg-muted-foreground"}`}
+            />
+            {entry.level}
+          </span>
+          {source && (
+            <span className="truncate" title={source}>
+              <span aria-hidden="true" className="mr-2">
+                ·
+              </span>
+              <HighlightedText query={query} text={source} />
+            </span>
+          )}
+          {techniques.length > 0 && (
+            <span
+              className="shrink-0 font-mono font-normal"
+              title={techniques.join(", ")}
+            >
+              <span aria-hidden="true" className="mr-2">
+                ·
+              </span>
+              {match ? (
+                <mark className="bg-transparent text-console-accent">
+                  {match}
+                </mark>
+              ) : (
+                techniques[0]
+              )}
+            </span>
+          )}
+        </div>
+        <p className="line-clamp-2 text-[13px] text-muted-foreground lg:hidden">
           {entry.description}
         </p>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <LevelBadge level={entry.level} />
-        <LogsourceBadge logsource={entry.logsource} />
-        <MitreTags tags={entry.tags} />
       </div>
-    </div>
-  </CommandItem>
-);
+    </CommandItem>
+  );
+};
+
+const RuleDetails = ({
+  entry,
+  query,
+}: {
+  entry: SigmaRuleEntry;
+  query: string;
+}) => {
+  const techniques = techniqueTags(entry.tags).map(techniqueId);
+  const fields = [
+    ["Log source", ruleSource(entry)],
+    ["ATT&CK", techniques.join(", ")],
+    ["Status", entry.status],
+    ["Created", entry.date],
+    ["Author", entry.author],
+  ];
+
+  return (
+    <section
+      aria-label="Rule details"
+      className="focus-ring scrollbar-thin fade-y fade-size-y-[1rem] hidden min-h-0 overflow-y-auto overscroll-contain border-overlay/10 border-l bg-overlay/[0.02] p-5 focus-visible:-outline-offset-2 lg:block"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long descriptions.
+      tabIndex={0}
+    >
+      <h3 className="wrap-anywhere font-semibold text-base leading-snug">
+        {entry.title}
+      </h3>
+      <p className="mt-2 wrap-anywhere text-foreground/75 text-sm leading-normal">
+        <HighlightedText query={query} text={entry.description} />
+      </p>
+      <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-overlay/10 border-t pt-4 text-[13px]">
+        {fields.map(
+          ([label, value]) =>
+            value && (
+              <div className="contents" key={label}>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="wrap-anywhere">{value}</dd>
+              </div>
+            )
+        )}
+      </dl>
+    </section>
+  );
+};
 
 export const SigmaSearchDialog = ({
   open,
@@ -147,12 +176,12 @@ export const SigmaSearchDialog = ({
     setQuery,
     results,
     index,
-    pending,
     hasQuery,
     failed,
     retry,
     flushSearch,
   } = useSigmaSearch(open);
+  const [activeId, setActiveId] = useState("");
   const [selection, setSelection] = useState<{
     entry: SigmaRuleEntry;
     status: "loading" | "failed";
@@ -176,10 +205,11 @@ export const SigmaSearchDialog = ({
   function changeQuery(value: string) {
     searchInputRef.current?.focus();
     cancelSelection();
+    setActiveId("");
     setQuery(value);
   }
 
-  const handleSelect = async (entry: SigmaRuleEntry) => {
+  async function handleSelect(entry: SigmaRuleEntry) {
     flushSearch();
     request.current?.abort();
     const owner = new AbortController();
@@ -195,43 +225,49 @@ export const SigmaSearchDialog = ({
     }
     setSelection(null);
     onSelect(yaml);
-  };
+  }
 
   const loadingId = selection?.status === "loading" ? selection.entry.id : null;
-  const placeholder = index
-    ? `Search ${index.ruleCount.toLocaleString()} Sigma rules...`
-    : failed
-      ? "Sigma index unavailable"
-      : "Loading Sigma index…";
+  const entries = index && !hasQuery ? index.newestRules : results;
+  const activeRule =
+    entries.find((entry) => entry.id === activeId) ?? entries[0];
+  const noResults = index && hasQuery && !entries.length;
+  const count =
+    results.length === RESULT_LIMIT
+      ? `Top ${RESULT_LIMIT} rules`
+      : `${results.length} ${results.length === 1 ? "rule" : "rules"}`;
+  const heading = hasQuery ? count : "Newest rules";
 
   return (
     <CommandDialog
+      className="lg:max-w-[56rem]"
       label="Search SigmaHQ rules"
+      onSelectionChange={setActiveId}
+      selectedValue={activeRule?.id ?? activeId}
       onOpenChange={changeOpen}
       open={open}
     >
       <CommandInput
-        readOnly={!index}
         ref={searchInputRef}
         onValueChange={changeQuery}
-        placeholder={placeholder}
+        placeholder="Search SigmaHQ rules…"
         value={query}
       />
-
       {(failed || selection?.status === "failed") && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"
+          className="flex items-center justify-between gap-3 border-b border-overlay/10 px-4 py-3 text-sm"
         >
-          <span>
+          <span className="line-clamp-2 wrap-anywhere">
             {failed
               ? "Could not load the Sigma index."
-              : `Could not load "${selection?.entry.title}".`}
+              : `Could not load “${selection?.entry.title}”.`}
           </span>
           <button
             type="button"
-            className="panel-action focus-ring shrink-0"
+            className="focus-ring shrink-0 rounded-sm text-console-accent hover:underline"
             onClick={() => {
+              searchInputRef.current?.focus();
               if (failed) {
                 retry();
               } else if (selection) {
@@ -244,77 +280,76 @@ export const SigmaSearchDialog = ({
         </div>
       )}
 
-      {index && !hasQuery && (
-        <CommandSuggestions
-          onSelect={changeQuery}
-          suggestions={POPULAR_SEARCHES}
-        />
-      )}
-
-      <CommandList
-        aria-busy={(!index && !failed) || pending}
-        className="max-h-[400px]"
-        label="SigmaHQ rules"
+      <div
+        className={
+          activeRule
+            ? "grid min-h-0 lg:h-[31rem] lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[minmax(0,1fr)]"
+            : "grid min-h-0"
+        }
       >
-        {((!index && !failed) || pending) && (
-          <div className="py-8 text-center text-muted-foreground text-sm">
-            <output className="inline-flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              {pending ? "Searching…" : "Loading Sigma index…"}
-            </output>
-          </div>
-        )}
-
-        {index && hasQuery && !pending && results.length === 0 && (
-          <CommandEmpty className="flex flex-col items-center gap-2 px-5 py-10 text-center wrap-anywhere">
-            <output className="font-medium">
-              No rules for &ldquo;{query}&rdquo;
-            </output>
-            <p className="text-muted-foreground text-sm">
-              Try a rule name or a MITRE technique ID.
-            </p>
-          </CommandEmpty>
-        )}
-
-        {index && !hasQuery && index.newestRules.length > 0 && (
-          <CommandGroup heading="Newest in SigmaHQ">
-            {index.newestRules.map((entry) => (
-              <RuleItem
-                entry={entry}
-                isLoading={loadingId === entry.id}
-                key={entry.id}
-                onSelect={handleSelect}
-                showDate
+        <CommandList
+          aria-busy={!index && !failed}
+          className="lg:max-h-none"
+          label="SigmaHQ rules"
+        >
+          {!index && !failed && (
+            <CommandLoading label="Loading SigmaHQ rules…" />
+          )}
+          {noResults && (
+            <>
+              <CommandEmpty title={`No rules for “${query.trim()}”`}>
+                <p>Try a rule name, log source or MITRE technique ID.</p>
+              </CommandEmpty>
+              <CommandSuggestions
+                onSelect={changeQuery}
+                suggestions={SUGGESTED_QUERIES}
               />
-            ))}
-          </CommandGroup>
-        )}
+            </>
+          )}
 
-        {results.length > 0 && (
-          <CommandGroup
-            heading={
-              <span className="flex items-center gap-2 text-xs">
-                <span>Results</span>
-                <span className="font-medium text-primary">
-                  ({results.length})
+          {index && entries.length > 0 && (
+            <CommandGroup
+              heading={
+                <span className="flex items-center justify-between">
+                  <span>{heading}</span>
+                  {!hasQuery && (
+                    <span className="font-normal tabular-nums">
+                      {index.ruleCount.toLocaleString()} rules
+                    </span>
+                  )}
                 </span>
-              </span>
-            }
-          >
-            {results.map((entry) => (
-              <RuleItem
-                entry={entry}
-                isLoading={loadingId === entry.id}
-                key={entry.id}
-                onSelect={handleSelect}
-              />
-            ))}
-          </CommandGroup>
+              }
+            >
+              {entries.map((entry) => (
+                <RuleItem
+                  entry={entry}
+                  isLoading={loadingId === entry.id}
+                  key={entry.id}
+                  onSelect={handleSelect}
+                  query={query.trim()}
+                />
+              ))}
+            </CommandGroup>
+          )}
+        </CommandList>
+        {activeRule && (
+          <RuleDetails
+            entry={activeRule}
+            key={activeRule.id}
+            query={query.trim()}
+          />
         )}
-      </CommandList>
-
-      {index && (hasQuery ? results : index.newestRules).length > 0 && (
-        <SearchFooter primaryActionLabel="Import rule" />
+      </div>
+      <output className="sr-only">{activeRule ? heading : ""}</output>
+      {!failed && (
+        <SearchFooter
+          primaryActionLabel={
+            noResults ? "Search" : activeRule ? "Import rule" : ""
+          }
+          onAction={() =>
+            activeRule ? handleSelect(activeRule) : changeQuery(activeId)
+          }
+        />
       )}
     </CommandDialog>
   );

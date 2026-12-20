@@ -55,9 +55,12 @@ const cells = [[16, 144], [32, 112], [64, 128], [112, 160], [144, 80], [128, 96]
   </g>
 </g>
 
-<path d="M92 227v69m178 20v69m178-158v69" stroke-dasharray="3 5" opacity=".7" />
 <g class="directory">
   <g transform="translate(0 227)">
+    <g stroke-dasharray="3 5" opacity=".7">
+      <path class="posts" d="M92 0v69M448 0v69" />
+      <g transform="translate(0 89)"><path class="posts" d="M270 0v69" /></g>
+    </g>
     <use href="#layer-board" />
     <g transform="matrix(1 .5 -1 .5 270 -89)">
       {[0, 1, 2, 3].map((row) => (
@@ -68,7 +71,7 @@ const cells = [[16, 144], [32, 112], [64, 128], [112, 160], [144, 80], [128, 96]
       <path d="M16 143h146v15H16z" fill="currentColor" fill-opacity=".09" />
       <path d="M26 151h12m10 0h59m10 0h14" stroke-width="4" stroke="var(--glint)" />
     </g>
-    <path d="M282 89l49-24m6-3 6-3" stroke="var(--glint)" stroke-width="2.5" />
+    <path d="M282 89l48-24m6-3 6-3" stroke="var(--glint)" stroke-width="2.5" />
     <use href="#hero-node" x="92" class="pulse" />
     <use href="#hero-node" x="448" class="pulse" />
   </g>
@@ -76,7 +79,10 @@ const cells = [[16, 144], [32, 112], [64, 128], [112, 160], [144, 80], [128, 96]
 
 <g class="window">
   <g transform="translate(0 146)">
-    <path d="M92 0v81m178 8v81m178-170v81" stroke-dasharray="3 5" opacity=".7" />
+    <g stroke-dasharray="3 5" opacity=".7">
+      <path class="posts" d="M92 0v81M448 0v81" />
+      <g transform="translate(0 89)"><path class="posts" d="M270 0v81" /></g>
+    </g>
     <use href="#layer-board" />
     <path d="M92 0l178-89L448 0 270 89Z" fill="url(#hero-glass)" stroke="url(#hero-rim)" stroke-width="2" />
     <path d="M107 0l163-81.5L433 0 270 81.5Z" fill="url(#hero-stipple)" stroke-width=".8" />
@@ -87,7 +93,7 @@ const cells = [[16, 144], [32, 112], [64, 128], [112, 160], [144, 80], [128, 96]
       <use href="#layer-pane" y="63" />
       <use href="#layer-pane" x="63" y="63" />
     </g>
-    <path d="M77 10 57 0l20-10M463 10l20-10-20-10M249-94l21-10 21 10" opacity=".75" />
+    <path d="M77 10 57 0l20-10M463 10l20-10-20-10M249-94l21-10.5 21 10.5" opacity=".75" />
     <path d="M92 0l178 89 178-89" class="signal" stroke-width="2" />
     <use href="#hero-node" x="270" y="89" />
   </g>
@@ -95,11 +101,13 @@ const cells = [[16, 144], [32, 112], [64, 128], [112, 160], [144, 80], [128, 96]
 
 <style>
   @media (prefers-reduced-motion: no-preference) {
-    .window { animation: separate 7s ease-in-out infinite; }
-    .directory { animation: separate 7s ease-in-out infinite; --lift: 23px; }
+    .window, .directory, .posts { animation: separate 7s ease-in-out infinite; }
+    .window { --compressed: translateY(50px); }
+    .directory { --compressed: translateY(23px); }
+    .posts { --compressed: scaleY(calc(2 / 3)); }
   }
   @keyframes separate {
-    0%, 15%, 100% { transform: translateY(0); }
-    48%, 61% { transform: translateY(var(--lift, 48px)); }
+    0%, 15%, 100% { transform: none; }
+    48%, 61% { transform: var(--compressed); }
   }
 </style>

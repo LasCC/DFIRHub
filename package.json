@@ -10,6 +10,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "test": "vitest run",
+    "test:e2e": "bun run build:fast && playwright test",
     "test:watch": "vitest",
     "sigma:index": "bun scripts/build-sigma-index.ts",
     "sigma:packages": "bun scripts/build-sigma-packages.ts",
@@ -53,6 +54,7 @@
   },
   "devDependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@playwright/test": "1.65.2",
     "fake-indexeddb": "^6.2.9",
     "fontkitten": "^1.0.3",
     "oxfmt": "^0.83.0",

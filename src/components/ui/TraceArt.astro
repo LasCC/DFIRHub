@@ -1,5 +1,6 @@
 ---
 import { getCategoryIcon } from "../../lib/categoryIcons";
+import { isometric } from "../home/illustrations/projection";
 
 interface Props {
   source: string;
@@ -26,6 +27,7 @@ const shapes: Record<string, string> = {
 };
 const shape = shapes[source] ?? source;
 const Glyph = getCategoryIcon(source);
+const projection = isometric(48, 43, 1.08);
 ---
 
 <svg aria-hidden="true" viewBox="0 -4 96 94" class="source-art" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25">
@@ -36,20 +38,20 @@ const Glyph = getCategoryIcon(source);
     </linearGradient>
   </defs>
   {shape === "artifacts" && (
-    <g>
+    <g transform={projection}>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(0 ${-level * 12})`} opacity={0.45 + level * 0.275}>
-          <path fill="var(--card)" d="M7 54l41 -21 41 21v5L48 80 7 59z" />
-          <path fill={stroke} d="M7 54l41 -21 41 21-41 21zM7 54v5l41 21v-5z" />
-          <path d="M89 54v5L48 80" />
+          <path fill="var(--card)" d="M7 54l41-20.5 41 20.5v5L48 79.5 7 59z" />
+          <path fill={stroke} d="M7 54l41-20.5 41 20.5-41 20.5zM7 54v5l41 20.5v-5z" />
+          <path d="M89 54v5L48 79.5" />
         </g>
       ))}
-      <path d="M32 29l13-7m-6 10 20-10m-13 13 20-10" />
+      <path d="M32 29l14-7m-6 10 20-10m-13 13 20-10" />
     </g>
   )}
   {shape === "registry" && (
-    <g>
-      {[[47, 27], [26, 38], [68, 38], [47, 49], [47, 5], [26, 16], [68, 16], [47, 27], [15, 1], [82, 6]].map(([x,y], i) => (
+    <g transform={projection}>
+      {[[47, 27], [26, 37.5], [68, 37.5], [47, 48], [47, 6], [26, 16.5], [68, 16.5], [47, 27], [15, 1], [82, 6]].map(([x,y], i) => (
         <g transform={`translate(${x} ${y}) scale(${i > 7 ? 0.4 : 1})`} opacity={i === 6 ? .42 : 1}>
           <path fill="var(--card)" d="M0 0l18 9v18L0 36l-18-9V9Z" />
           <path fill={stroke} d="M0 0l18 9L0 18l-18-9zM0 18v18l-18-9V9z" />
@@ -59,7 +61,7 @@ const Glyph = getCategoryIcon(source);
     </g>
   )}
   {(shape === "eventlogs" || shape === "logs") && (
-    <g>
+    <g transform={projection}>
       {[0, 1, 2].map((level) => (
         <g transform={`translate(${level * 11} ${level * 5.5})`}>
           <path d="M11 29 63 3v42L11 71z" fill="var(--card)" stroke="none" />

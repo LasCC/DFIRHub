@@ -1,15 +1,17 @@
 import { navigate } from "astro:transitions/client";
-import { ArrowRight, Search as SearchIcon, X } from "lucide-react";
+import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
 import { NAV_ICONS } from "@/components/layout/navigationIcons";
 import {
   CommandDialog,
+  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
+  CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
@@ -22,17 +24,15 @@ import {
   trackSearchUnavailable,
 } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
-import { NAV_SHORTCUTS } from "@/lib/navigation";
-import { SITE_URL } from "@/lib/site";
-import { traceMarks } from "@/lib/traceMarks";
-import { cn } from "@/lib/utils";
 
-import { CategoryChips } from "./CategoryChips";
+import { CategoryFilter } from "./CategoryFilter";
 import {
   BROWSE_ALL_VALUE,
   SUGGESTED_QUERIES,
+  SUGGESTED_REFERENCES,
   copyKapeCommand,
   getBrowseAction,
+  matchingDestinations,
 } from "./searchActions";
 import { SearchFooter } from "./SearchFooter";
 import { categoryLabel, RESULT_KINDS } from "./searchResult";
@@ -42,36 +42,6 @@ import { usePagefindSearch } from "./usePagefindSearch";
 import { useRecentArtifacts } from "./useRecentArtifacts";
 
 const COPIED_FEEDBACK_MS = 1500;
-const SKELETON_ROW_COUNT = 3;
-
-const SearchSkeleton = () => (
-  <div
-    aria-hidden="true"
-    className="animate-pulse space-y-6 p-5 motion-reduce:animate-none"
-  >
-    {Array.from({ length: SKELETON_ROW_COUNT }, (_, row) => (
-      <div className="space-y-2.5" key={row}>
-        <div className="h-3 w-1/3 rounded bg-overlay/[0.08]" />
-        <div className="h-2.5 w-4/5 rounded bg-overlay/[0.05]" />
-      </div>
-    ))}
-  </div>
-);
-
-const SelectionSignal = ({ value }: { value: string }) => (
-  <svg
-    aria-hidden="true"
-    className="pointer-events-none hidden w-36 shrink-0 text-primary opacity-50 [mask-image:radial-gradient(ellipse,#000_5%,transparent_72%)] sm:block"
-    fill="none"
-    viewBox="0 0 420 104"
-  >
-    <path
-      d={traceMarks(SITE_URL + value)}
-      stroke="currentColor"
-      strokeWidth="4"
-    />
-  </svg>
-);
 
 const SearchTrigger = (props: ComponentProps<"button">) => {
   const isMac = useIsMac();
@@ -93,7 +63,7 @@ const SearchTrigger = (props: ComponentProps<"button">) => {
   );
 };
 
-export const Search = () => {
+export const Search = ({ currentPath }: { currentPath: string }) => {
   const tracking = useMemo(() => createSearchTracker("global"), []);
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
@@ -116,8 +86,14 @@ export const Search = () => {
   const hasQuery = trimmedQuery.length > 0;
   const isLoading = status === "loading";
   const hasHits = hits.length > 0;
-  const showSkeleton = hasQuery && isLoading;
-  const showNoResults = hasQuery && status === "ready" && !hasHits;
+  const destinations = category
+    ? []
+    : matchingDestinations(trimmedQuery).filter(
+        (link) => hasQuery || link.href !== currentPath
+      );
+  const references = recent.length ? recent : SUGGESTED_REFERENCES;
+  const showNoResults =
+    hasQuery && status === "ready" && !hasHits && !destinations.length;
   const showUnavailable = hasQuery && status === "unavailable";
   useEffect(() => {
     if (showUnavailable) {
@@ -125,34 +101,26 @@ export const Search = () => {
     }
     return tracking.cancel;
   }, [showUnavailable, tracking]);
-  const showChips = hasQuery && status !== "unavailable";
-  const showBrowseAll = hasQuery && hasHits && total > hits.length;
+  const showBrowseAll = status === "ready" && total > hits.length;
+  const count = total + destinations.length;
   const resultsHeading =
     total > hits.length
-      ? `Top ${hits.length} of ${total} results`
-      : `${total} ${total === 1 ? "result" : "results"}`;
+      ? `Top ${hits.length + destinations.length} of ${count} results`
+      : `${count} ${count === 1 ? "result" : "results"}`;
   const browse = getBrowseAction(trimmedQuery, hits[0]?.kind);
 
-  const selectedArtifact = (hasQuery ? hits : recent).find(
-    (artifact) => artifact.url === selectedValue
-  );
+  const selectedArtifact = isLoading
+    ? undefined
+    : (hasQuery ? hits : references).find(
+        (artifact) => artifact.url === selectedValue
+      );
   const kapeName =
     selectedArtifact && RESULT_KINDS[selectedArtifact.kind].canCopy
       ? selectedArtifact.kapeName
       : undefined;
-  const selectedQuickLink = NAV_SHORTCUTS.find(
+  const selectedQuickLink = destinations.find(
     (link) => link.href === selectedValue
   );
-
-  const getPrimaryActionLabel = (): string => {
-    if (selectedValue === BROWSE_ALL_VALUE) {
-      return "Open catalog";
-    }
-    if (selectedArtifact) {
-      return RESULT_KINDS[selectedArtifact.kind].action;
-    }
-    return selectedQuickLink ? `Go to ${selectedQuickLink.label}` : "";
-  };
 
   const changeOpen = useCallback(
     (nextOpen: boolean) => {
@@ -229,11 +197,11 @@ export const Search = () => {
       if (outcome === null) {
         return;
       }
-      setSelectedValue(outcome.hits[0]?.url ?? "");
+      // Preserve a page selected with the arrow keys while the index loaded.
+      setSelectedValue((value) => value || outcome.hits[0]?.url || "");
       if (!filtering) {
         tracking.schedule(nextQuery, outcome.total);
       }
-      announce(`${outcome.total} results found`);
     },
     [search, tracking]
   );
@@ -252,13 +220,6 @@ export const Search = () => {
     [runSearch, query]
   );
 
-  const handleClearQuery = useCallback(() => {
-    tracking.cancel();
-    reset();
-    setSelectedValue("");
-    searchInputRef.current?.focus();
-  }, [reset, tracking]);
-
   const handleSelect = (selection: SearchSummary | string) => {
     const url = typeof selection === "string" ? selection : selection.url;
     if (hasQuery) {
@@ -270,6 +231,31 @@ export const Search = () => {
     setOpen(false);
     announce("Navigating to result");
     navigate(url);
+  };
+
+  const primaryAction = () => {
+    if (selectedArtifact) {
+      return {
+        primaryActionLabel: RESULT_KINDS[selectedArtifact.kind].action,
+        onAction: () => handleSelect(selectedArtifact),
+      };
+    }
+    if (selectedQuickLink) {
+      return {
+        primaryActionLabel: "Open page",
+        onAction: () => handleSelect(selectedQuickLink.href),
+      };
+    }
+    if (selectedValue === BROWSE_ALL_VALUE) {
+      return {
+        primaryActionLabel: "Open catalog",
+        onAction: () => handleSelect(browse.href),
+      };
+    }
+    return {
+      primaryActionLabel: showNoResults && !category ? "Search" : "",
+      onAction: () => handleQueryChange(selectedValue),
+    };
   };
 
   return (
@@ -285,99 +271,34 @@ export const Search = () => {
         aria-describedby="search-instructions"
         data-search-input
         onValueChange={handleQueryChange}
-        placeholder="Artifacts, keys, or event IDs"
+        placeholder="Search DFIRHub…"
         ref={searchInputRef}
-        trailing={
-          query ? (
-            <button
-              aria-label="Clear search"
-              className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              onClick={handleClearQuery}
-              onMouseDown={(event) => event.preventDefault()}
-              type="button"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          ) : (
-            <SelectionSignal value={selectedValue} />
-          )
-        }
         value={query}
       />
-
-      <div
-        aria-hidden="true"
-        className={cn(
-          "-mt-px h-px origin-left bg-primary/60 transition-opacity duration-200",
-          isLoading ? "animate-pulse opacity-100" : "opacity-0"
-        )}
-      />
-
-      {showChips && (
-        <CategoryChips
-          activeCategory={category}
-          counts={categoryCounts}
-          onChange={handleCategoryChange}
-        />
-      )}
-
       <div className="sr-only" id="search-instructions">
-        Search artifacts, collections, registry keys and event IDs. Use the
-        arrow keys to navigate and Enter to open a result.
+        Search artifacts, collections, registry keys, event IDs and pages. Use
+        the arrow keys to select a result. Press Enter to open it.
       </div>
 
-      {!hasQuery && (
-        <CommandSuggestions
-          onSelect={handleQueryChange}
-          suggestions={SUGGESTED_QUERIES}
-        />
-      )}
-
-      <CommandList
-        aria-busy={isLoading}
-        label="Search results"
-        className="max-h-[min(32rem,68dvh)]"
-      >
-        {showSkeleton && <SearchSkeleton />}
-
-        {showNoResults && (
-          <div className="flex flex-col items-center gap-2 px-5 py-10 text-center wrap-anywhere">
-            <output className="block font-medium text-foreground">
-              No results for &ldquo;{trimmedQuery}&rdquo;
-              {category && ` in ${categoryLabel(category)}`}
-            </output>
-            <p className="text-muted-foreground text-sm">
-              Try a file name, part of a path or an event ID.
-            </p>
-            {category && (
-              <button
-                className="focus-ring rounded-sm text-console-accent text-sm hover:underline"
-                onClick={() => handleCategoryChange(null)}
-                type="button"
-              >
-                Search all categories
-              </button>
-            )}
+      {hasQuery &&
+        !showUnavailable &&
+        (hasHits || category || destinations.length > 0) && (
+          <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 px-[1.125rem] pt-1 font-medium text-muted-foreground text-xs">
+            <span aria-live="polite" className="shrink-0 tabular-nums">
+              {isLoading ? "Searching…" : resultsHeading}
+            </span>
+            <CategoryFilter
+              activeCategory={category}
+              counts={categoryCounts}
+              onChange={handleCategoryChange}
+            />
           </div>
         )}
 
-        {showUnavailable && (
-          <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-            <output className="block text-muted-foreground text-sm">
-              The search index is not available right now.
-            </output>
-            <a
-              className="focus-ring rounded-sm text-console-accent text-sm hover:underline"
-              href={browse.href}
-            >
-              {browse.label}
-            </a>
-          </div>
-        )}
-
-        {!hasQuery && recent.length > 0 && (
-          <CommandGroup heading="Recent">
-            {recent.map((artifact) => (
+      <CommandList aria-busy={isLoading} label="Search results">
+        {!hasQuery && (
+          <CommandGroup heading={recent.length ? "Recent" : "Suggested"}>
+            {references.map((artifact) => (
               <SearchResultItem
                 hit={artifact}
                 key={artifact.url}
@@ -387,9 +308,9 @@ export const Search = () => {
           </CommandGroup>
         )}
 
-        {!hasQuery && (
-          <CommandGroup heading="Quick navigation">
-            {NAV_SHORTCUTS.map(({ href, key, label, keys }) => {
+        {destinations.length > 0 && (
+          <CommandGroup heading={hasQuery ? undefined : "Go to"}>
+            {destinations.map(({ href, key, label, keys }) => {
               const Icon = NAV_ICONS[key];
               return (
                 <CommandItem
@@ -401,7 +322,7 @@ export const Search = () => {
                     aria-hidden="true"
                     className="text-muted-foreground group-data-[selected=true]:text-console-accent"
                   >
-                    <Icon className="size-4.5" />
+                    <Icon className="size-4" />
                   </span>
                   <span className="font-medium">{label}</span>
                   <span
@@ -411,7 +332,7 @@ export const Search = () => {
                     {keys.map((shortcut) => (
                       <kbd
                         key={shortcut}
-                        className="kbd group-data-[selected=true]:border-primary/25 group-data-[selected=true]:text-console-accent"
+                        className="kbd h-5 min-w-5 border-overlay/10 bg-transparent px-1 uppercase"
                       >
                         {shortcut}
                       </kbd>
@@ -419,7 +340,7 @@ export const Search = () => {
                   </span>
                   <ArrowRight
                     aria-hidden="true"
-                    className="ml-auto size-4 text-muted-foreground group-data-[selected=true]:text-console-accent sm:hidden"
+                    className="ml-auto size-4 text-muted-foreground sm:hidden"
                   />
                 </CommandItem>
               );
@@ -427,10 +348,57 @@ export const Search = () => {
           </CommandGroup>
         )}
 
+        {isLoading && !hasHits && !destinations.length && <CommandLoading />}
+
+        {showNoResults && (
+          <>
+            <CommandEmpty
+              title={`No results for “${trimmedQuery}”${category ? ` in ${categoryLabel(category)}` : ""}`}
+            >
+              {category ? (
+                <button
+                  className="focus-ring rounded-sm text-console-accent hover:underline"
+                  onClick={() => handleCategoryChange(null)}
+                  type="button"
+                >
+                  Search all categories
+                </button>
+              ) : (
+                <p>Try a file name, part of a path or an event ID.</p>
+              )}
+            </CommandEmpty>
+            {!category && (
+              <CommandSuggestions
+                onSelect={handleQueryChange}
+                suggestions={SUGGESTED_QUERIES}
+              />
+            )}
+          </>
+        )}
+
+        {showUnavailable && (
+          <CommandEmpty title="The search index is unavailable.">
+            <button
+              className="focus-ring mr-4 rounded-sm text-console-accent hover:underline"
+              onClick={() => runSearch(query, category)}
+              type="button"
+            >
+              Retry
+            </button>
+            <a
+              className="focus-ring rounded-sm hover:underline"
+              href={browse.href}
+            >
+              {browse.label}
+            </a>
+          </CommandEmpty>
+        )}
+
         {hasQuery && hasHits && (
-          <CommandGroup heading={resultsHeading}>
+          <CommandGroup>
             {hits.map((hit) => (
               <SearchResultItem
+                disabled={isLoading}
                 hit={hit}
                 key={hit.id}
                 onSelect={() => handleSelect(hit)}
@@ -454,13 +422,14 @@ export const Search = () => {
         )}
       </CommandList>
 
-      {!(showNoResults || showUnavailable) && (
-        <SearchFooter
-          copied={copied === kapeName}
-          onCopy={kapeName ? () => copySelectedCommand(kapeName) : undefined}
-          primaryActionLabel={getPrimaryActionLabel()}
-        />
-      )}
+      {!(showNoResults && category) &&
+        (!showUnavailable || destinations.length > 0) && (
+          <SearchFooter
+            copied={copied === kapeName}
+            onCopy={kapeName ? () => copySelectedCommand(kapeName) : undefined}
+            {...primaryAction()}
+          />
+        )}
     </CommandDialog>
   );
 };
