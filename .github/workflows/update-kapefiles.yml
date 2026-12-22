@@ -1,31 +1,39 @@
-name: Build KapeFiles, RECmd and evtx on Netlify
+name: Update KapeFiles, RECmd and evtx
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - src/content/kapefiles
-      - src/content/recmd
-      - src/content/evtx
+  schedule:
+    - cron: "0 0 * * 1" # Monday at 00:00 UTC
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: write
 
 concurrency:
   group: content-update-master
   cancel-in-progress: false
 
 jobs:
-  build-reference-data:
+  update-reference-data:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Netlify Build
-        env:
-          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Update reference data on master
         run: |
-          if [ -z "$NETLIFY_BUILD_HOOK" ]; then
-            echo "::error::NETLIFY_BUILD_HOOK secret is not set"
-            exit 1
+          paths=(src/content/kapefiles src/content/recmd src/content/evtx)
+          git submodule update --init --remote -- "${paths[@]}"
+          git add -- "${paths[@]}"
+          if git diff --cached --quiet; then
+            echo "Reference data is up to date."
+            exit 0
           fi
 
-          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -X POST -d '{}' "$NETLIFY_BUILD_HOOK"
-          echo "Netlify build triggered for KapeFiles, RECmd and evtx changes."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update KapeFiles, RECmd and evtx submodules"
+          git pull --rebase origin master
+          git push origin HEAD:master

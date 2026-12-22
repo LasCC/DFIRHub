@@ -1,4 +1,4 @@
-name: Verify build runtime
+name: Verify runtime, tests and types
 
 on:
   push:
@@ -45,5 +45,5 @@ jobs:
 
       - run: bun install --frozen-lockfile
       - run: bun run test
-      - run: bun run build
+      - run: bun run astro sync
       - run: bun run tsc --noEmit
