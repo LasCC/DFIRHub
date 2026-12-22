@@ -5,7 +5,6 @@ export interface ShareState {
   backend: string;
   targets?: string[];
   pipeline?: string;
-  customPipeline?: string;
 }
 
 export function encodeShareState(state: ShareState): string {

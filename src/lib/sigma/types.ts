@@ -1,5 +1,3 @@
-import type { Logsource } from "./sigma-mapping";
-
 export interface ConversionResult extends ConvertResult {
   backend: string;
 }
@@ -36,8 +34,6 @@ export interface BackendConfig {
     | "json";
   // Correlation rule types the backend converts, checked against pySigma 1.3.3.
   correlationTypes?: CorrelationType[];
-  // Values for the backend's correlation_method argument; the first is the default.
-  correlationMethods?: string[];
 }
 
 export type CorrelationType =
@@ -64,7 +60,11 @@ export interface SigmaRuleEntry {
   description: string;
   level: string;
   status: string;
-  logsource: Logsource;
+  logsource: {
+    category?: string;
+    product?: string;
+    service?: string;
+  };
   tags: string[];
   author: string;
   date: string;
@@ -82,11 +82,7 @@ export interface ConvertParams {
   target: string;
   packageName: string;
   pipelineNames?: string[];
-  pipelineYmls?: string[];
-  filterYml?: string;
   outputFormat?: string;
-  correlationMethod?: string;
-  backendOptions?: Record<string, unknown>;
 }
 
 export interface ConvertResult {

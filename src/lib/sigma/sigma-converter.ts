@@ -18,10 +18,6 @@ import {
 } from "./worker/workerApi";
 
 type ProgressCallback = (progress: number, stage: string) => void;
-type ConversionOptions = Pick<
-  ConvertParams,
-  "filterYml" | "correlationMethod" | "backendOptions"
->;
 
 export interface ConversionRequest {
   targets: string[];
@@ -109,19 +105,11 @@ export class SigmaConverter {
       };
     }
 
-    // A method picked for another target would make pySigma fail.
-    const correlationMethod = config.correlationMethods?.includes(
-      params.correlationMethod ?? ""
-    )
-      ? params.correlationMethod
-      : undefined;
-
     try {
       const result = await workerConvert({
         ...params,
         target: config.id,
         packageName: config.package,
-        correlationMethod,
       });
 
       return {
@@ -155,15 +143,13 @@ export class SigmaConverter {
   convert(
     rule: string,
     backend: string,
-    pipelineNames?: string[],
-    pipelineYmls?: string[],
-    options?: ConversionOptions
+    pipelineNames?: string[]
   ): Promise<ConversionResult> {
     return this.convertTarget(
       {
         targets: [backend],
         correlations: readCorrelations(rule),
-        params: { ruleYaml: rule, pipelineNames, pipelineYmls, ...options },
+        params: { ruleYaml: rule, pipelineNames },
       },
       backend
     );
@@ -172,14 +158,12 @@ export class SigmaConverter {
   convertMulti(
     rule: string,
     backendIds: string[],
-    pipelineNames?: string[],
-    pipelineYmls?: string[],
-    options?: ConversionOptions
+    pipelineNames?: string[]
   ): Promise<Map<string, ConversionResult>> {
     return this.convertTargets({
       targets: backendIds,
       correlations: readCorrelations(rule),
-      params: { ruleYaml: rule, pipelineNames, pipelineYmls, ...options },
+      params: { ruleYaml: rule, pipelineNames },
     });
   }
 

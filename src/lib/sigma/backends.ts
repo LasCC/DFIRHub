@@ -17,7 +17,6 @@ export const backends: BackendConfig[] = [
     extension: "spl",
     highlightLanguage: "kusto",
     correlationTypes: ["event_count", "value_count", "temporal"],
-    correlationMethods: ["stats"],
   },
   {
     id: "esql",
@@ -27,7 +26,6 @@ export const backends: BackendConfig[] = [
     extension: "esql",
     highlightLanguage: "sql",
     correlationTypes: ["event_count", "value_count", "temporal"],
-    correlationMethods: ["stats"],
   },
   {
     id: "lucene",
@@ -74,7 +72,6 @@ export const backends: BackendConfig[] = [
       "temporal",
       "temporal_ordered",
     ],
-    correlationMethods: ["default"],
   },
   {
     id: "secops",

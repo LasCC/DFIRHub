@@ -5,7 +5,6 @@ import {
   Maximize2,
   Minimize2,
   Search,
-  Settings2,
 } from "lucide-react";
 import {
   lazy,
@@ -28,11 +27,9 @@ import { getBackend } from "@/lib/sigma/backends";
 import { readCorrelations } from "@/lib/sigma/correlation";
 import { detectRuleInput } from "@/lib/sigma/input-kind";
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
-import { describeRuleTelemetry } from "@/lib/sigma/logsource-requirements";
 import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
 
-import { AdvancedOptions } from "./AdvancedOptions";
 import { ConverterInspector } from "./ConverterInspector";
 import { DiffView } from "./DiffView";
 import { EngineStatus } from "./EngineStatus";
@@ -75,20 +72,15 @@ export const ConverterLayout = () => {
   const {
     selectedBackend,
     selectedPipeline,
-    customPipelineYaml,
     selectedMulti,
     multiMode,
     autoConvert,
-    backendOptions,
-    correlationMethod,
-    filterYml,
   } = settings;
   const { converter, pipelines, progress, stage, error, retry } =
     useSigmaEngine();
   const isReady = Boolean(converter);
 
   const [showSigmaSearch, setShowSigmaSearch] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const isMac = useIsMac();
   const [justConverted, triggerJustConverted] = useCopyFeedback(1500);
@@ -98,26 +90,19 @@ export const ConverterLayout = () => {
   const outputRef = useRef<HTMLDivElement>(null);
 
   const parsed = useMemo(() => parseRule(rule), [rule]);
-  const telemetry = useMemo(() => describeRuleTelemetry(parsed), [parsed]);
   const ruleInput = useMemo(() => detectRuleInput(parsed), [parsed]);
   const isSigmaInput = ruleInput.kind === "sigma";
   const correlations = useMemo(
     () => (isSigmaInput ? readCorrelations(parsed) : null),
     [isSigmaInput, parsed]
   );
-  const {
-    convert,
-    isConverting,
-    results,
-    exportConversions,
-    hasTargets,
-    backendOptionsError,
-  } = useConversion(
-    isSigmaInput ? converter : null,
-    rule,
-    correlations,
-    settings
-  );
+  const { convert, isConverting, results, exportConversions, hasTargets } =
+    useConversion(
+      isSigmaInput ? converter : null,
+      rule,
+      correlations,
+      settings
+    );
   const { checks, engineDiagnostics, isChecking, retryChecks } = useRuleChecks(
     converter,
     isSigmaInput ? parsed : null
@@ -188,12 +173,7 @@ export const ConverterLayout = () => {
   const targetName = multiMode
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
-  const canConvert =
-    isReady &&
-    !isConverting &&
-    isSigmaInput &&
-    hasTargets &&
-    !backendOptionsError;
+  const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
   const hasQueries =
     results.size > 0 && results.size === exportConversions.size;
   const converted = justConverted && hasQueries;
@@ -233,21 +213,6 @@ export const ConverterLayout = () => {
           progress={progress}
           stage={stage}
         />
-      );
-    } else if (backendOptionsError) {
-      engineStatus = (
-        <p className="p-5 text-destructive text-sm" role="alert">
-          {backendOptionsError}{" "}
-          {!showAdvanced && (
-            <button
-              className="underline"
-              onClick={() => setShowAdvanced(true)}
-              type="button"
-            >
-              Edit backend options
-            </button>
-          )}
-        </p>
       );
     }
     if (multiMode) {
@@ -289,26 +254,11 @@ export const ConverterLayout = () => {
           />
           <PipelineSelector
             availablePipelines={pipelines}
-            telemetry={isSigmaInput ? telemetry : null}
-            customPipelineYaml={customPipelineYaml}
-            onCustomPipelineChange={(yaml) =>
-              updateSettings({ customPipelineYaml: yaml })
-            }
             onPipelineChange={(name) =>
               updateSettings({ selectedPipeline: name })
             }
             selectedPipeline={selectedPipeline}
           />
-          <button
-            aria-expanded={showAdvanced}
-            aria-label="Advanced options"
-            className="converter-icon inline-flex"
-            onClick={() => setShowAdvanced((prev) => !prev)}
-            title="Advanced options"
-            type="button"
-          >
-            <Settings2 aria-hidden="true" size={17} />
-          </button>
         </div>
 
         <div className="converter-actions">
@@ -329,7 +279,7 @@ export const ConverterLayout = () => {
               data-current={hasQueries}
               disabled={!canConvert}
               onClick={handleConvertClick}
-              title={backendOptionsError ?? convertTitle}
+              title={convertTitle}
               type="button"
             >
               {isConverting
@@ -372,21 +322,6 @@ export const ConverterLayout = () => {
           </button>
         </div>
       </div>
-      {showAdvanced && (
-        <AdvancedOptions
-          backend={backendConfig}
-          backendOptions={backendOptions}
-          correlationMethod={correlationMethod}
-          filterYml={filterYml}
-          onBackendOptionsChange={(options) =>
-            updateSettings({ backendOptions: options })
-          }
-          onCorrelationMethodChange={(method) =>
-            updateSettings({ correlationMethod: method })
-          }
-          onFilterChange={(yaml) => updateSettings({ filterYml: yaml })}
-        />
-      )}
 
       <div className="converter-workspace">
         <div className="converter-panes">

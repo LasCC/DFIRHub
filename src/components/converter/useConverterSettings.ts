@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { trackSigmaRuleImported } from "@/lib/analytics";
-import { readBackendOptions } from "@/lib/sigma/backend-options";
-import type { BackendOption } from "@/lib/sigma/backend-options";
 import {
   DEFAULT_BACKEND_ID,
   getBackend,
@@ -16,21 +14,13 @@ const STORAGE_KEY = "dfirhub-converter-settings";
 export interface ConverterSettings {
   selectedBackend: string;
   selectedPipeline: string;
-  customPipelineYaml: string;
   multiMode: boolean;
   selectedMulti: string[];
   autoConvert: boolean;
-  filterYml: string;
-  correlationMethod: string;
-  backendOptions: BackendOption[];
 }
 
 const DEFAULT_SETTINGS: ConverterSettings = {
   autoConvert: true,
-  backendOptions: [],
-  correlationMethod: "",
-  customPipelineYaml: "",
-  filterYml: "",
   multiMode: false,
   selectedBackend: DEFAULT_BACKEND_ID,
   selectedMulti: [DEFAULT_BACKEND_ID, "kusto"],
@@ -41,15 +31,19 @@ function loadSettings(): ConverterSettings {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      const settings: ConverterSettings = {
-        ...DEFAULT_SETTINGS,
-        ...JSON.parse(stored),
-      };
+      // Only restore settings that still have a control in the converter.
+      const saved: Partial<ConverterSettings> = JSON.parse(stored);
       return {
-        ...settings,
-        backendOptions: readBackendOptions(settings.backendOptions),
-        selectedBackend: toAvailableBackendId(settings.selectedBackend),
-        selectedMulti: settings.selectedMulti.filter((id) => getBackend(id)),
+        autoConvert: saved.autoConvert ?? DEFAULT_SETTINGS.autoConvert,
+        multiMode: saved.multiMode ?? DEFAULT_SETTINGS.multiMode,
+        selectedBackend: toAvailableBackendId(saved.selectedBackend ?? ""),
+        selectedMulti: Array.isArray(saved.selectedMulti)
+          ? saved.selectedMulti.filter((id) => getBackend(id))
+          : DEFAULT_SETTINGS.selectedMulti,
+        selectedPipeline:
+          typeof saved.selectedPipeline === "string"
+            ? saved.selectedPipeline
+            : DEFAULT_SETTINGS.selectedPipeline,
       };
     }
   } catch {
@@ -79,8 +73,8 @@ function initialSession() {
       multiMode: compare,
       selectedMulti: compare ? targets : settings.selectedMulti,
       selectedBackend: toAvailableBackendId(shared.backend),
-      selectedPipeline: shared.pipeline ?? "",
-      customPipelineYaml: shared.customPipeline ?? "",
+      selectedPipeline:
+        typeof shared.pipeline === "string" ? shared.pipeline : "",
     },
     shared: true,
   };
@@ -122,7 +116,6 @@ export function useConverterSettings() {
     const encoded = encodeShareState({
       backend: settings.selectedBackend,
       targets: settings.multiMode ? settings.selectedMulti : undefined,
-      customPipeline: settings.customPipelineYaml || undefined,
       pipeline: settings.selectedPipeline || undefined,
       rule,
     });

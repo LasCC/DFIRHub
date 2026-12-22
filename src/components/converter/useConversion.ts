@@ -8,7 +8,6 @@ import {
 } from "react";
 
 import { trackConverterConvert } from "@/lib/analytics";
-import { parseBackendOptions } from "@/lib/sigma/backend-options";
 import type { CorrelationSummary } from "@/lib/sigma/correlation";
 import type {
   ConversionRequest,
@@ -37,33 +36,19 @@ export function useConversion(
     selectedMulti,
     multiMode,
     selectedPipeline,
-    customPipelineYaml,
-    backendOptions,
-    correlationMethod,
-    filterYml,
     autoConvert,
   } = settings;
 
   const hasTargets = !multiMode || selectedMulti.length > 0;
-  const { options, error: backendOptionsError } = useMemo(
-    () => parseBackendOptions(backendOptions),
-    [backendOptions]
-  );
   const request = useMemo<ConversionRequest | null>(
     () =>
-      converter && hasTargets && !backendOptionsError
+      converter && hasTargets
         ? {
             targets: multiMode ? selectedMulti : [selectedBackend],
             correlations,
             params: {
               ruleYaml: rule,
               pipelineNames: selectedPipeline ? [selectedPipeline] : undefined,
-              pipelineYmls: customPipelineYaml.trim()
-                ? [customPipelineYaml]
-                : undefined,
-              backendOptions: options,
-              correlationMethod: correlationMethod || undefined,
-              filterYml: filterYml.trim() || undefined,
             },
           }
         : null,
@@ -75,11 +60,6 @@ export function useConversion(
       selectedMulti,
       multiMode,
       selectedPipeline,
-      customPipelineYaml,
-      options,
-      backendOptionsError,
-      correlationMethod,
-      filterYml,
       correlations,
     ]
   );
@@ -159,7 +139,6 @@ export function useConversion(
   }, [results]);
   return {
     hasTargets,
-    backendOptionsError,
     convert,
     results,
     exportConversions,

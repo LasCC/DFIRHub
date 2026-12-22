@@ -98,24 +98,18 @@ describe("sigmaConverter", () => {
       expect(result.backend).toBe("splunk");
     });
 
-    it("should pass pipeline params to worker", async () => {
+    it("passes the selected built-in pipeline to the worker", async () => {
       mockConvert.mockResolvedValue({ success: true, query: "test output" });
 
       const converter = new SigmaConverter();
       await converter.initialize();
-      await converter.convert(
-        VALID_SIGMA_RULE,
-        "splunk",
-        ["windows_sysmon"],
-        ["custom: yaml"]
-      );
-
-      expect(mockConvert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          pipelineNames: ["windows_sysmon"],
-          pipelineYmls: ["custom: yaml"],
-        })
-      );
+      await converter.convert(VALID_SIGMA_RULE, "splunk", ["sysmon"]);
+      expect(mockConvert).toHaveBeenCalledWith({
+        packageName: "pySigma-backend-splunk",
+        pipelineNames: ["sysmon"],
+        ruleYaml: VALID_SIGMA_RULE,
+        target: "splunk",
+      });
     });
 
     it("should return error for unknown backend", async () => {

@@ -1,25 +1,19 @@
-import { Check, ChevronDown, ExternalLink } from "lucide-react";
-import { useId, useState } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Columns, ExternalLink } from "lucide-react";
 
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   trackConverterBackendChanged,
   trackConverterBackendRequest,
 } from "@/lib/analytics";
-import {
-  backends as allBackends,
-  getBackendsByCategory,
-} from "@/lib/sigma/backends";
+import { backends, getBackendsByCategory } from "@/lib/sigma/backends";
 import {
   describeCorrelationLimit,
   supportsCorrelations,
 } from "@/lib/sigma/correlation";
-import type { BackendConfig } from "@/lib/sigma/types";
 import { GITHUB_URL } from "@/lib/site";
+
+import { ConverterPicker, PickerChoice } from "./ConverterPicker";
+import { TargetIcon } from "./TargetIcon";
 
 const BACKEND_REQUEST_URL = `${GITHUB_URL}/issues/new?${new URLSearchParams({
   title: "Converter: add the <name> backend",
@@ -41,146 +35,26 @@ interface TargetSelectorProps {
   multiSelect: boolean;
   selectedMulti: string[];
   onMultiSelect: (backendIds: string[]) => void;
-  // Correlation types in the rule; targets that cannot convert them are marked.
   correlationTypes: string[];
 }
 
-const BackendButton = ({
-  backend,
-  isSelected,
-  onClick,
-  isCheckbox,
-  unsupportedReason,
-}: {
-  backend: BackendConfig;
-  isSelected: boolean;
-  onClick: () => void;
-  isCheckbox?: boolean;
-  // Why the target cannot convert the rule; set only when it cannot.
-  unsupportedReason?: string;
-}) => {
-  const tooltipId = useId();
-  const disabled = Boolean(unsupportedReason) && !(isCheckbox && isSelected);
-  let stateClass =
-    "border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground hover:border-overlay/[0.1] hover:text-foreground";
-  if (isSelected) {
-    stateClass = "border-primary/40 bg-primary/10 text-foreground";
-  } else if (unsupportedReason) {
-    stateClass =
-      "cursor-not-allowed border-overlay/[0.06] bg-overlay/[0.02] text-muted-foreground";
-  }
-  return (
-    <span className="group/target relative inline-flex">
-      <button
-        aria-describedby={unsupportedReason ? tooltipId : undefined}
-        aria-disabled={disabled || undefined}
-        aria-pressed={isSelected}
-        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${stateClass}`}
-        onClick={disabled ? undefined : onClick}
-        type="button"
-      >
-        {isCheckbox && (
-          <span
-            aria-hidden="true"
-            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-              isSelected
-                ? "border-primary bg-primary text-background"
-                : "border-overlay/20"
-            }`}
-          >
-            {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
-          </span>
-        )}
-        <span
-          className={`font-medium ${unsupportedReason ? "opacity-50" : ""}`}
-        >
-          {backend.name}
-        </span>
-      </button>
-      {unsupportedReason && (
-        <span
-          className="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-1.5 w-max max-w-56 rounded-md border border-border bg-popover px-2 py-1 text-popover-foreground text-xs opacity-0 shadow-md transition-opacity group-focus-within/target:visible group-focus-within/target:opacity-100 group-hover/target:visible group-hover/target:opacity-100"
-          id={tooltipId}
-          role="tooltip"
-        >
-          {unsupportedReason}
-        </span>
-      )}
-    </span>
-  );
-};
-
-const BackendGroup = ({
-  label,
-  backends,
-  isSelected,
-  onSelect,
-  multiSelect,
-  correlationTypes,
-}: {
-  label: string;
-  backends: BackendConfig[];
-  isSelected: (id: string) => boolean;
-  onSelect: (id: string) => void;
-  multiSelect: boolean;
-  correlationTypes: string[];
-}) => {
-  if (backends.length === 0) {
-    return null;
-  }
-  return (
-    <div>
-      <h3 className="mb-2 text-xs font-medium text-muted-foreground">
-        {label}
-      </h3>
-      <div
-        aria-label={`${label} backends`}
-        className="flex flex-wrap gap-2"
-        role={multiSelect ? "group" : "radiogroup"}
-      >
-        {backends.map((b) => (
-          <BackendButton
-            backend={b}
-            isCheckbox={multiSelect}
-            isSelected={isSelected(b.id)}
-            unsupportedReason={
-              correlationTypes.length > 0 &&
-              !supportsCorrelations(b, correlationTypes)
-                ? describeCorrelationLimit(b, correlationTypes)
-                : undefined
-            }
-            key={b.id}
-            onClick={() => onSelect(b.id)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-// A correlation rule puts the targets that can convert it first, so the
-// picker does not need a label on each target that cannot.
-function groupBackends(
-  correlationTypes: string[]
-): { label: string; backends: BackendConfig[] }[] {
-  if (correlationTypes.length === 0) {
+function groupBackends(types: string[]) {
+  if (!types.length) {
     return [
-      { backends: getBackendsByCategory("siem"), label: "SIEM" },
-      { backends: getBackendsByCategory("edr"), label: "EDR" },
+      { label: "SIEM", items: getBackendsByCategory("siem"), disabled: false },
+      { label: "EDR", items: getBackendsByCategory("edr"), disabled: false },
     ];
   }
   return [
     {
-      backends: allBackends.filter((b) =>
-        supportsCorrelations(b, correlationTypes)
-      ),
-      label: "Converts this correlation",
+      label: "Supports this correlation",
+      items: backends.filter((b) => supportsCorrelations(b, types)),
+      disabled: false,
     },
     {
-      backends: allBackends.filter(
-        (b) => !supportsCorrelations(b, correlationTypes)
-      ),
-      label: "Other targets",
+      label: "Unsupported for this rule",
+      items: backends.filter((b) => !supportsCorrelations(b, types)),
+      disabled: true,
     },
   ];
 }
@@ -194,72 +68,97 @@ export const TargetSelector = ({
   onMultiSelect,
   correlationTypes,
 }: TargetSelectorProps) => {
-  const groups = groupBackends(correlationTypes);
-  const [open, setOpen] = useState(false);
-
-  const handleClick = (backendId: string) => {
-    if (multiSelect) {
-      const removing = selectedMulti.includes(backendId);
-      const newSelection = removing
-        ? selectedMulti.filter((id) => id !== backendId)
-        : [...selectedMulti, backendId];
-      onMultiSelect(newSelection);
-      trackConverterBackendChanged(backendId, removing ? "remove" : "add");
-    } else {
-      onSelect(backendId);
-      if (backendId !== selected) {
-        trackConverterBackendChanged(backendId, "select");
-      }
-      // One target: the choice is made, so close like a select does.
-      setOpen(false);
+  function choose(id: string) {
+    if (id !== selected) {
+      onSelect(id);
+      trackConverterBackendChanged(id, "select");
     }
-  };
+  }
 
-  const isSelected = (id: string) =>
-    multiSelect ? selectedMulti.includes(id) : selected === id;
+  function toggle(id: string, checked: boolean) {
+    onMultiSelect(
+      checked
+        ? [...selectedMulti, id]
+        : selectedMulti.filter((value) => value !== id)
+    );
+    trackConverterBackendChanged(id, checked ? "add" : "remove");
+  }
+
+  const groups = groupBackends(correlationTypes).map(
+    ({ label, items, disabled }) =>
+      items.length > 0 ? (
+        <Menu.Group aria-label={label} className="picker-group" key={label}>
+          <Menu.Label className="picker-label">{label}</Menu.Label>
+          {items.map((backend) => {
+            const { id, name } = backend;
+            const choice = (
+              <PickerChoice icon={<TargetIcon id={id} />} name={name} />
+            );
+            const reason = disabled
+              ? describeCorrelationLimit(backend, correlationTypes)
+              : undefined;
+            if (multiSelect) {
+              const checked = selectedMulti.includes(id);
+              return (
+                <Menu.CheckboxItem
+                  checked={checked}
+                  disabled={disabled && !checked}
+                  key={id}
+                  onCheckedChange={(next) => toggle(id, next)}
+                  onSelect={(event) => event.preventDefault()}
+                  title={reason}
+                >
+                  {choice}
+                </Menu.CheckboxItem>
+              );
+            }
+            return (
+              <Menu.RadioItem
+                disabled={disabled}
+                key={id}
+                title={reason}
+                value={id}
+              >
+                {choice}
+              </Menu.RadioItem>
+            );
+          })}
+        </Menu.Group>
+      ) : null
+  );
 
   return (
-    <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger asChild>
-        <button
-          aria-label={`Convert to: ${targetName}`}
-          className="converter-select"
-          title="Choose the SIEM or EDR to write the query for"
-          type="button"
+    <ConverterPicker
+      icon={
+        multiSelect ? (
+          <Columns aria-hidden="true" size={16} />
+        ) : (
+          <TargetIcon id={selected} />
+        )
+      }
+      label="Target"
+      value={targetName}
+    >
+      {multiSelect ? (
+        groups
+      ) : (
+        <Menu.RadioGroup onValueChange={choose} value={selected}>
+          {groups}
+        </Menu.RadioGroup>
+      )}
+      <Menu.Separator className="picker-divider" />
+      <Menu.Item asChild>
+        <a
+          className="picker-request"
+          href={BACKEND_REQUEST_URL}
+          onClick={trackConverterBackendRequest}
+          rel="noopener noreferrer"
+          target="_blank"
         >
-          <span className="converter-label">Target</span>
-          <span className="truncate">{targetName}</span>
-          <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(540px,calc(100vw-2rem))] space-y-4 p-4">
-        <p className="text-muted-foreground text-xs">
-          Choose where the query will run.
-        </p>
-        {groups.map((group) => (
-          <BackendGroup
-            backends={group.backends}
-            correlationTypes={correlationTypes}
-            isSelected={isSelected}
-            key={group.label}
-            label={group.label}
-            multiSelect={multiSelect}
-            onSelect={handleClick}
-          />
-        ))}
-        <div className="border-border border-t pt-3">
-          <a
-            className="inline-flex items-center gap-1.5 text-muted-foreground text-xs transition-colors hover:text-primary"
-            href={BACKEND_REQUEST_URL}
-            onClick={trackConverterBackendRequest}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Need another SIEM or EDR? Request it on GitHub
-            <ExternalLink aria-hidden="true" className="h-3 w-3" />
-          </a>
-        </div>
-      </PopoverContent>
-    </Popover>
+          Request a target
+          <ExternalLink aria-hidden="true" size={13} />
+        </a>
+      </Menu.Item>
+    </ConverterPicker>
   );
 };
