@@ -9,7 +9,7 @@ import sharp from "sharp";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
 import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
-import type { Artwork } from "./ogArtwork";
+import type { Artwork, ArtworkDetail } from "./ogArtwork";
 import { artifactCaption, eventCaption, registryCaption } from "./ogCaptions";
 import type { SectionCard } from "./ogSections";
 import type { RegistryArtifact } from "./registry";
@@ -134,8 +134,12 @@ function line(text: string, style: typeof title, color: string) {
   );
 }
 
-async function renderCard(art: Artwork, body: ReactNode, category?: string) {
-  const bg = await artwork(art, category);
+async function renderCard(
+  art: Artwork,
+  body: ReactNode,
+  detail?: ArtworkDetail
+) {
+  const bg = await artwork(art, detail);
   const svg = await satori(
     <div
       style={{
@@ -192,7 +196,7 @@ function referenceCard(
   labelText: string,
   name: string,
   detail: string,
-  category?: string
+  image?: ArtworkDetail
 ) {
   const event = art === "eventlogs";
   return renderCard(
@@ -211,7 +215,7 @@ function referenceCard(
       </div>
       {line(detail, event ? meaning : caption, CAPTION)}
     </>,
-    category
+    image
   );
 }
 
@@ -221,7 +225,7 @@ export function renderArtifactCard(target: KapeTarget) {
     target.isCompound ? "Artifact collection" : "Windows artifact",
     target.name,
     artifactCaption(target),
-    target.category
+    { category: target.category, slug: target.slug }
   );
 }
 
@@ -319,13 +323,9 @@ export function renderSectionCard({
   caption: subtitle,
   category,
 }: SectionCard) {
-  return referenceCard(
-    source,
-    "Windows forensics",
-    heading,
-    subtitle,
-    category
-  );
+  return referenceCard(source, "Windows forensics", heading, subtitle, {
+    category,
+  });
 }
 
 export async function pngResponse(

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 
 import { categoryImage } from "../components/artifacts/catalog";
+import { applicationIcon } from "./applicationIcons";
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
@@ -27,7 +28,18 @@ type Layer = [
   angle?: number,
 ];
 
-function layers(art: Artwork, category?: string): Layer[] {
+export interface ArtworkDetail {
+  category?: string;
+  slug?: string;
+}
+
+function layers(art: Artwork, category?: string, icon?: string): Layer[] {
+  if (icon) {
+    return [
+      [icon, 916, 290, 309, -7],
+      ["loupe", 1042, 418, 213, -8],
+    ];
+  }
   const image = category && categoryImage(category.toLowerCase());
   if (image) {
     return [
@@ -76,13 +88,37 @@ function layers(art: Artwork, category?: string): Layer[] {
   }
 }
 
+// Render the local vendor mark at a modest size inside the same light
+// tile the artifact page uses. The lens sits clear of the center.
+function applicationTile(path: string) {
+  const png = readFileSync(path).toString("base64");
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="300" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="face" x1="0" x2=".35" y2="1">
+        <stop stop-color="#fff"/><stop offset="1" stop-color="#ece7e6"/>
+      </linearGradient>
+      <linearGradient id="edge">
+        <stop stop-color="#ffefe2"/><stop offset=".18" stop-color="#ae9184"/>
+        <stop offset=".68" stop-color="#e2ccc4"/><stop offset="1" stop-color="#b49787"/>
+      </linearGradient>
+      <clipPath id="icon"><rect x="60" y="52" width="180" height="180" rx="38"/></clipPath>
+    </defs>
+    <rect x="15" y="23" width="270" height="270" rx="72" fill="url(#edge)"/>
+    <rect x="15" y="7" width="270" height="270" rx="72" fill="url(#face)" stroke="#fff" stroke-width="4"/>
+    <image clip-path="url(#icon)" x="60" y="52" width="180" height="180" xlink:href="data:image/png;base64,${png}"/>
+  </svg>`);
+}
+
 // Reuse the app's original SVGs. Rasterize each stack once, even when
 // hundreds of records use the same category art.
 async function layer([name, x, y, size, angle = 0]: Layer) {
   const path = name.startsWith("/")
     ? `public${name}`
     : `public/sources/${name}.svg`;
-  const { data, info } = await sharp(readFileSync(path), { density: 600 })
+  const source = name.startsWith("/apps/")
+    ? applicationTile(path)
+    : readFileSync(path);
+  const { data, info } = await sharp(source, { density: 600 })
     .resize(size)
     .rotate(angle, { background: "#0000" })
     .png()
@@ -94,7 +130,7 @@ async function layer([name, x, y, size, angle = 0]: Layer) {
   };
 }
 
-async function backdrop(art: Artwork, category?: string) {
+async function backdrop(art: Artwork, category?: string, icon?: string) {
   const color = accent(art);
   const scene =
     Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
@@ -122,7 +158,7 @@ async function backdrop(art: Artwork, category?: string) {
     </g>
     <rect x="18" y="18" width="1164" height="594" rx="40" stroke="#ffffff" stroke-opacity=".15" stroke-width="2" fill="none"/>
   </svg>`);
-  const artLayers = await Promise.all(layers(art, category).map(layer));
+  const artLayers = await Promise.all(layers(art, category, icon).map(layer));
   return sharp(scene)
     .composite([
       {
@@ -137,11 +173,12 @@ async function backdrop(art: Artwork, category?: string) {
 }
 
 const cache = new Map<string, Promise<Buffer>>();
-export function artwork(art: Artwork, category?: string) {
-  const key = `${art}:${category ?? ""}`;
+export function artwork(art: Artwork, { category, slug }: ArtworkDetail = {}) {
+  const icon = slug && applicationIcon(slug);
+  const key = `${art}:${icon ?? category ?? ""}`;
   let image = cache.get(key);
   if (!image) {
-    image = backdrop(art, category);
+    image = backdrop(art, category, icon);
     cache.set(key, image);
   }
   return image;

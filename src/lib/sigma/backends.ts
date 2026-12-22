@@ -15,7 +15,7 @@ export const backends: BackendConfig[] = [
     category: "siem",
     package: "pySigma-backend-splunk",
     extension: "spl",
-    highlightLanguage: "kusto",
+    highlightLanguage: "splunk",
     correlationTypes: ["event_count", "value_count", "temporal"],
   },
   {

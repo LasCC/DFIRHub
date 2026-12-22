@@ -8,6 +8,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
+import { referenceImage } from "@/lib/applicationIcons";
 import type { Reference } from "@/lib/dashboard";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
@@ -87,7 +88,12 @@ function Editor({
       <ol>
         {draft.map(({ href, source, name }, index) => (
           <li key={href}>
-            <img src={`/sources/${source}.svg`} alt="" width="26" height="26" />
+            <img
+              src={referenceImage(href, source)}
+              alt=""
+              width="26"
+              height="26"
+            />
             <div className="directory-picker">
               <select
                 aria-label={`Shortcut ${index + 1}`}

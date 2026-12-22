@@ -1,4 +1,11 @@
-import { Check, ChevronRight, Copy, ListFilter, Search } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  ListFilter,
+  Rows3,
+  Search,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
@@ -110,9 +117,16 @@ interface PathEntryProps {
   copiedPath: string | null;
   onCopy: (path: string) => void;
   showName: boolean;
+  compact: boolean;
 }
 
-const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
+const PathEntry = ({
+  entry,
+  copiedPath,
+  onCopy,
+  showName,
+  compact,
+}: PathEntryProps) => {
   const fullPath = joinPathAndMask(entry.path, entry.fileMask);
   const isCopied = copiedPath === fullPath;
   const segments = useMemo(
@@ -122,7 +136,7 @@ const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
 
   return (
     <button
-      className="group relative flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left transition-colors hover:z-10 hover:bg-primary/5"
+      className="path-entry group relative flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left transition-colors hover:z-10 hover:bg-primary/5"
       onClick={() => onCopy(fullPath)}
       type="button"
     >
@@ -148,7 +162,7 @@ const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
             </span>
           ))}
         </code>
-        {entry.comment && (
+        {!compact && entry.comment && (
           <p className="mt-1 text-muted-foreground text-xs">{entry.comment}</p>
         )}
       </div>
@@ -180,6 +194,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     () => new Set(target.isCompound && groups[0] ? [groups[0].slug] : [])
   );
   const [filter, setFilter] = useState("");
+  const [compact, setCompact] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
     () => new Set()
@@ -291,13 +306,15 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
         </button>
       }
       footer={
-        hasProfilePaths ? (
-          <span>
-            Replace %user% with the name of the user’s profile folder.
-          </span>
-        ) : undefined
+        hasProfilePaths
+          ? "Replace %user% with the name of the user’s profile folder."
+          : undefined
       }
       headingId="paths-heading"
+      hint={{
+        label: "About path patterns",
+        text: "An asterisk (*) matches any sequence of characters. Select a row to copy its path, including wildcards. When you filter the list, Copy all includes only matches.",
+      }}
       title={
         <>
           <img width="22" height="22" src="/sources/artifacts.svg" alt="" />
@@ -325,6 +342,17 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                 value={filter}
               />
             </div>
+            <button
+              type="button"
+              className="panel-action"
+              aria-pressed={compact}
+              aria-label="Compact paths"
+              title="Compact paths"
+              onClick={() => setCompact(!compact)}
+            >
+              <Rows3 aria-hidden="true" size={14} />
+              <span className="max-sm:sr-only">Compact</span>
+            </button>
             {uniqueCategories.length > 1 && (
               <button
                 aria-controls="path-types"
@@ -395,7 +423,8 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                   entry={entry}
                   key={index}
                   onCopy={handleCopyPath}
-                  showName={isDistinctName(entry.name, group.name)}
+                  showName={!compact && isDistinctName(entry.name, group.name)}
+                  compact={compact}
                 />
               ));
             // Flat list for individual targets

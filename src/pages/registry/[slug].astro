@@ -159,7 +159,14 @@ const jsonLd = buildArticleJsonLd(page, {
     </div>
   </Fragment>
 
-  <Panel slot="evidence" headingId="keys-heading">
+  <Panel
+    slot="evidence"
+    headingId="keys-heading"
+    hint={{
+      label: "About registry keys",
+      text: "Each key belongs to a hive. A value is an entry stored under that key. Copy all copies the key paths without the individual values.",
+    }}
+  >
     <Fragment slot="title">
       <KeyRound size={16} aria-hidden="true" />Keys and values{" "}
       <span class="trace-count">{keyCount}</span>
@@ -248,7 +255,12 @@ const jsonLd = buildArticleJsonLd(page, {
     </ul>
   </SourcePanel>
 
-  <QueryPanel slot="tool" title="Registry query" queries={queries}>
+  <QueryPanel
+    slot="tool"
+    title="Registry query"
+    queries={queries}
+    help="Use Offline for a collected hive. The live commands, when available, look up keys on the running system. Copy uses the selected method."
+  >
     {regeditPaths.length > 0 && (
       <details class="border-t border-border">
         <summary class="cursor-pointer px-4 py-3 text-sm text-console-accent">

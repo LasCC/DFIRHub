@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { referenceImage } from "@/lib/applicationIcons";
 import { NAV_ITEMS } from "@/lib/navigation";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
@@ -82,7 +83,7 @@ export function AccessCards({
               <img
                 alt=""
                 className="source-icon"
-                src={`/sources/${source}.svg`}
+                src={referenceImage(href, source)}
                 width="104"
                 height="104"
               />

@@ -7,6 +7,7 @@ interface Props {
     label: string;
     eventId?: number;
     channel?: string;
+    icon?: string;
   }[];
   class?: string;
   continuation?: boolean;
@@ -29,6 +30,16 @@ const remaining = links.slice(visible.length);
     {visible.map((link) => (
       <li>
         <a href={link.href} data-artifact-link>
+          {link.icon && (
+            <img
+              src={link.icon}
+              width="16"
+              height="16"
+              loading="lazy"
+              alt=""
+              class="mr-1.5 shrink-0"
+            />
+          )}
           {link.eventId !== undefined && (
             <span class="font-mono text-xs text-(--eventlogs) tabular-nums">
               {link.eventId}

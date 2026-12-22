@@ -28,6 +28,7 @@ export interface BackendConfig {
   highlightLanguage:
     | "lucene"
     | "kusto"
+    | "splunk"
     | "sql"
     | "python"
     | "javascript"

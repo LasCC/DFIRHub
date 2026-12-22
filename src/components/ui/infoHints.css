@@ -1,0 +1,69 @@
+.info-hint {
+  display: inline-flex;
+  position: relative;
+  vertical-align: middle;
+  color: var(--muted-foreground);
+}
+.info-hint button {
+  display: grid;
+  place-items: center;
+  cursor: help;
+  border-radius: 50%;
+  width: 1.65rem;
+  height: 1.65rem;
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+.info-hint button:is(:hover, :focus-visible, :has(+ :popover-open)) {
+  background: color-mix(
+    in srgb,
+    var(--detail-color, var(--converter)) 12%,
+    transparent
+  );
+  color: var(--detail-color, var(--converter));
+}
+.info-hint [role="tooltip"] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  width: max-content;
+  max-width: min(17rem, 100vw - 20px);
+  border-radius: 12px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.8rem;
+  font-weight: 450;
+  letter-spacing: 0;
+  line-height: 1.5;
+  border: 1px solid color-mix(in srgb, var(--overlay) 16%, transparent);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1px var(--hairline);
+  text-align: left;
+  text-wrap: pretty;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .info-hint :popover-open {
+    animation: hint-in 150ms ease-out;
+  }
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(2px);
+  }
+}
+@media (pointer: coarse) {
+  .info-hint button {
+    width: 2rem;
+    height: 2rem;
+    cursor: pointer;
+  }
+}
+@media (scripting: none), print {
+  .info-hint {
+    display: none;
+  }
+}

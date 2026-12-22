@@ -2,6 +2,7 @@
 import { MonitorCheck } from "lucide-react";
 
 import { ConverterLayout } from "../components/converter/ConverterLayout";
+import { InfoHint } from "../components/ui/InfoHint";
 import SourceIcon from "../components/ui/SourceIcon.astro";
 import ToolLayout from "../layouts/ToolLayout.astro";
 import { CONVERTER_PATH } from "../lib/routes";
@@ -33,7 +34,14 @@ const seoDescription =
   <header slot="heading" class="converter-heading">
     <SourceIcon source="converter" size={44} />
     <div>
-      <h1>{heading}</h1>
+      <div class="flex items-center gap-1">
+        <h1>{heading}</h1>
+        <InfoHint
+          id="sigma-settings-hint"
+          label="About targets and pipelines"
+          text="Target sets the output language. A pipeline adapts the rule to a log source such as Sysmon. Choose None to skip that step, or Compare to see several outputs."
+        />
+      </div>
       <p>
         Translate a Sigma rule into queries for {backends.length} SIEM and EDR
         targets.
@@ -48,6 +56,9 @@ const seoDescription =
       Loading editor…
     </div>
   </ConverterLayout>
+  <script>
+    import "../components/ui/infoHints";
+  </script>
   <script is:inline slot="scripts">
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {

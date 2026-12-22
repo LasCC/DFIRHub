@@ -2,6 +2,14 @@
 import {
   ArrowRight,
   Boxes,
+  ChevronDown,
+  FileCode2,
+  FileText,
+  FolderSearch,
+  Info,
+  Layers,
+  Terminal,
+  UserRound,
   FolderOpen,
   Network,
   PanelsTopLeft,
@@ -20,6 +28,7 @@ import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
+import { applicationIcon } from "../../lib/applicationIcons";
 import { getArtifactEvidence } from "../../lib/artifactEvidence";
 import {
   getArtifactInsight,
@@ -116,8 +125,8 @@ for (const entry of docNotes) {
 
 const evidence = getArtifactEvidence(target);
 const facts = [
-  { label: "File", values: evidence.keyFiles },
-  { label: "Location", values: evidence.locations },
+  { label: "File", values: evidence.keyFiles, Icon: FileText },
+  { label: "Location", values: evidence.locations, Icon: FolderOpen },
 ].filter(({ values }) => values.length > 0);
 const categoryHref = categoryPath(target.category);
 const sourceUrl = `${KAPEFILES_REPO_URL}/blob/master/${targetSourcePath(target)}`;
@@ -139,6 +148,7 @@ const showDescription =
   target.description.trim().toLowerCase() !== target.name.toLowerCase();
 
 const pathCount = resolvedEntries.length;
+const hasScripts = guide && !guide.ntfsMetadata && pathCount > 0;
 const searchKind = target.isCompound ? "Collection" : "Artifact";
 const hasPerUserData = resolvedEntries.some(isPerUserEntry);
 
@@ -197,6 +207,7 @@ const jsonLd = buildArticleJsonLd(page, {
     location: describeTargetLocation(target),
   }}
   current={target.name}
+  appIcon={applicationIcon(target.slug)}
   breadcrumbs={[
     { name: "Artifacts", path: ARTIFACTS_PATH },
     { name: target.category, path: categoryHref },
@@ -215,10 +226,36 @@ const jsonLd = buildArticleJsonLd(page, {
       </Fragment>
     ))}
   </Fragment>
+  <Fragment slot="shortcuts">
+    <a href="#paths-heading">
+      <FolderSearch size={15} aria-hidden="true" />
+      Paths
+    </a>
+    {guide && (
+      <a href="#query-heading">
+        <Terminal size={15} aria-hidden="true" />
+        Query
+      </a>
+    )}
+    {hasScripts ? (
+      <a href="#source-heading">
+        <FileCode2 size={15} aria-hidden="true" />
+        Scripts
+      </a>
+    ) : (
+      !guide && (
+        <a href="#commands-heading">
+          <Terminal size={15} aria-hidden="true" />
+          Scripts
+        </a>
+      )
+    )}
+  </Fragment>
   <Fragment slot="metadata">
-    {facts.map(({ label, values }) => (
+    {facts.map(({ label, values, Icon }) => (
       <div>
         <dt>
+          <Icon size={15} aria-hidden="true" />
           {label}
           {values.length > 1 && "s"}
         </dt>
@@ -253,13 +290,19 @@ const jsonLd = buildArticleJsonLd(page, {
     ))}
     {hasPerUserData && (
       <div data-pagefind-ignore>
-        <dt>Scope</dt>
+        <dt>
+          <UserRound size={15} aria-hidden="true" />
+          Scope
+        </dt>
         <dd>Per user</dd>
       </div>
     )}
     {target.isCompound && (
       <div data-pagefind-ignore>
-        <dt>Collection</dt>
+        <dt>
+          <Layers size={15} aria-hidden="true" />
+          Collection
+        </dt>
         <dd>
           {target.referencedTargets.length}{" "}
           {target.referencedTargets.length === 1 ? "artifact" : "artifacts"}
@@ -280,16 +323,34 @@ const jsonLd = buildArticleJsonLd(page, {
         groups={pathGroups}
       />
     </div>
-    {insight?.tip && <p class="detail-note">{insight.tip}</p>}
+    {insight?.tip && (
+      <p class="detail-note">
+        <Info size={16} aria-hidden="true" />
+        {insight.tip}
+      </p>
+    )}
   </Fragment>
 
   <Fragment slot="tool">
     {guide ? (
-      <QueryPanel title="Artifact query" queries={guide.queries}>
+      <QueryPanel
+        title="Artifact query"
+        queries={guide.queries}
+        help={
+          guide.ntfsMetadata
+            ? "This query works on an exported metadata file. Copy places the command on your clipboard."
+            : "Each example uses one location. Offline works with a mounted image. Verify compares a source file with its copy. Select a method before copying."
+        }
+      >
         {!guide.ntfsMetadata && (
           <details class="border-t border-border">
-            <summary class="cursor-pointer px-4 py-3 text-sm text-console-accent">
+            <summary class="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-[13px] font-medium text-console-accent [&::-webkit-details-marker]:hidden">
               Collect from a disk image
+              <ChevronDown
+                size={15}
+                aria-hidden="true"
+                className="transition-transform in-open:rotate-180"
+              />
             </summary>
             <ol class="list-decimal space-y-2 pr-4 pb-4 pl-8 text-xs leading-relaxed text-muted-foreground">
               <li>
@@ -321,7 +382,7 @@ const jsonLd = buildArticleJsonLd(page, {
     )}
   </Fragment>
 
-  {guide && !guide.ntfsMetadata && pathCount > 0 && (
+  {hasScripts && (
     <SourcePanel
       title="Collection scripts"
       subtitle="Set the source and destination for PowerShell, batch or WSL"
@@ -399,7 +460,7 @@ const jsonLd = buildArticleJsonLd(page, {
           ) : (
             <pre
               tabindex="0"
-              class="scrollbar-thin overflow-x-auto rounded-lg border border-overlay/[0.06] bg-sunken px-3 py-2.5 text-xs leading-5 text-foreground/80"
+              class="scrollbar-thin overflow-x-auto rounded-lg border border-border bg-(--editor) px-3 py-2.5 text-xs leading-5 text-(--editor-foreground)"
             ><code class="font-mono">{block.lines.join("\n")}</code></pre>
           )
         )}
@@ -445,6 +506,7 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={relatedArtifacts.map((related) => ({
             href: artifactPath(related.slug),
+            icon: applicationIcon(related.slug),
             label: related.name,
           }))}
         />
@@ -460,6 +522,7 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={moreArtifacts.map((other) => ({
             href: artifactPath(other.slug),
+            icon: applicationIcon(other.slug),
             label: other.name,
           }))}
         />
@@ -473,6 +536,7 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={includedInCollections.map((collection) => ({
             href: artifactPath(collection.slug),
+            icon: applicationIcon(collection.slug),
             label: collection.name,
           }))}
         />

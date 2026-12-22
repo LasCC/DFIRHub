@@ -130,6 +130,10 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
       }
       footer={<FormatHint format={format} />}
       headingId="commands-heading"
+      hint={{
+        label: "About collection scripts",
+        text: "Source is the drive or folder to read. Destination is where the copies go. Changing these paths updates the script preview. Copy places the script on your clipboard.",
+      }}
       title={
         <>
           <img width="23" height="23" src="/sources/terminal.svg" alt="" />

@@ -230,7 +230,14 @@ const jsonLd = buildArticleJsonLd(page, {
   )}
 
   {fieldCount > 0 && (
-    <Panel headingId="fields-heading" class={!insight ? "-order-2" : undefined}>
+    <Panel
+      headingId="fields-heading"
+      hint={{
+        label: "About event fields",
+        text: "Examples come from a sample event. Select a field name to copy it for a query. Some fields vary by event version.",
+      }}
+      class={!insight ? "-order-2" : undefined}
+    >
       <Fragment slot="title">
         <Braces size={16} aria-hidden="true" />Event fields{" "}
         <span class="trace-count">{fieldCount}</span>
@@ -302,7 +309,7 @@ const jsonLd = buildArticleJsonLd(page, {
           aria-label={`Sample event XML from ${map.provider}`}
           tabindex="0"
         >
-          <CodeBlock code={map.sampleXml} language="xml" />
+          <CodeBlock code={map.sampleXml} language="xml" scrollableParent />
         </div>
       </Panel>
     ))}
@@ -344,7 +351,12 @@ const jsonLd = buildArticleJsonLd(page, {
     </SourcePanel>
   )}
 
-  <QueryPanel slot="tool" title="Event query" queries={queries} />
+  <QueryPanel
+    slot="tool"
+    title="Event query"
+    queries={queries}
+    help="Live searches the current machine. Offline reads a saved event log. Choose Event Viewer to copy the XML filter for a custom view."
+  />
 
   <Fragment slot="sidebar">
     {eventLogsTarget && (
@@ -433,7 +445,7 @@ const jsonLd = buildArticleJsonLd(page, {
   .event-xml {
     overflow: auto;
     max-height: 24rem;
-    background: var(--sunken);
+    background: var(--editor);
   }
   .event-xml:focus-visible {
     outline-offset: -2px;

@@ -642,3 +642,18 @@ html:has(.nav-drawer[open]) {
     gap: 6px;
   }
 }
+
+/* Normalize the mix of square app tiles and transparent vendor marks. */
+img[src^="/apps/"] {
+  border-radius: 20%;
+  object-fit: contain;
+}
+img[src="/apps/screenconnect.png"] {
+  background: #f7f7f9;
+  padding: 2px;
+}
+.access-art .source-icon[src^="/apps/"] {
+  background: linear-gradient(145deg, #fff, #eeebeb);
+  border-radius: 24%;
+  padding: 10%;
+}

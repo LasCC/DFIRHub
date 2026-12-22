@@ -1,6 +1,7 @@
 ---
 import { ArrowUpRight } from "lucide-react";
 
+import { applicationIcon } from "../../lib/applicationIcons";
 import {
   ARTIFACTS_PATH,
   categoryPath,
@@ -47,51 +48,65 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
       </span>
     </a>
   </h2>
-  <ul data-category={id}>
-    {items.map((item) => (
-      <li
-        data-order={item.order}
-        data-event-id={item.eventId}
-        data-slug={isArtifacts ? item.slug : undefined}
-        data-search={item.search}
-      >
-        <a
-          class="catalog-link"
-          href={item.href}
-          data-artifact-link
-          title={item.description || item.name}
+  <ul
+    data-category={id}
+    data-apps={
+      (isArtifacts && (id === "apps" || id === "browsers")) || undefined
+    }
+  >
+    {items.map((item) => {
+      const icon = isArtifacts ? (applicationIcon(item.slug) ?? image) : image;
+      return (
+        <li
+          data-order={item.order}
+          data-event-id={item.eventId}
+          data-slug={isArtifacts ? item.slug : undefined}
+          data-search={item.search}
         >
-          {item.eventId !== undefined && (
-            <span class="event-id">{item.eventId}</span>
-          )}
-          {item.caption && <span class="caption">{item.caption}</span>}
-          <span class="entry-name">
-            {item.eventId === undefined &&
-              (image ? (
-                <img src={image} alt="" width="20" height="20" loading="lazy" />
-              ) : (
-                <svg aria-hidden="true" width="16" height="16">
-                  <use href={`#glyph-${id}`} />
-                </svg>
-              ))}
-            {item.name}
-          </span>
-          {item.description !== undefined && (
-            <span
-              class:list={[
-                "entry-summary",
-                isArtifacts && !item.isCollection && "font-mono",
-              ]}
-            >
-              {item.description}
+          <a
+            class="catalog-link"
+            href={item.href}
+            data-artifact-link
+            title={item.description || item.name}
+          >
+            {item.eventId !== undefined && (
+              <span class="event-id">{item.eventId}</span>
+            )}
+            {item.caption && <span class="caption">{item.caption}</span>}
+            <span class="entry-name">
+              {item.eventId === undefined &&
+                (icon ? (
+                  <img
+                    src={icon}
+                    alt=""
+                    width="20"
+                    height="20"
+                    loading="lazy"
+                  />
+                ) : (
+                  <svg aria-hidden="true" width="16" height="16">
+                    <use href={`#glyph-${id}`} />
+                  </svg>
+                ))}
+              {item.name}
             </span>
-          )}
-          <span class="entry-detail" title={item.detail}>
-            {item.detail}
-          </span>
-          {item.count && <span class="entry-count">{item.count}</span>}
-        </a>
-      </li>
-    ))}
+            {item.description !== undefined && (
+              <span
+                class:list={[
+                  "entry-summary",
+                  isArtifacts && !item.isCollection && "font-mono",
+                ]}
+              >
+                {item.description}
+              </span>
+            )}
+            <span class="entry-detail" title={item.detail}>
+              {item.detail}
+            </span>
+            {item.count && <span class="entry-count">{item.count}</span>}
+          </a>
+        </li>
+      );
+    })}
   </ul>
 </section>

@@ -101,8 +101,10 @@
   --sunken: #121213;
   /* Stacked card shell (header strip around an inset card) */
   --panel: var(--surface-1);
-  /* Code editor (Monaco) surface — stays dark in both themes */
-  --editor: #121213;
+  /* Match the Monaco and Shiki surfaces in highlightPalette.ts. */
+  --editor: #161516;
+  --editor-foreground: #e1ddda;
+  --editor-selection: #442f24;
   /* Base color painted on <html> behind everything */
   --app-base: #101011;
 
@@ -162,7 +164,9 @@
   --overlay: #18181b;
   --sunken: #f0f0f2;
   --panel: #f6f6f7;
-  /* --editor intentionally inherits the dark value (code editor stays dark) */
+  --editor: #faf8f6;
+  --editor-foreground: #343136;
+  --editor-selection: #f6e5d9;
   --app-base: #ffffff;
 
   --console: #f6f6f7;
@@ -227,20 +231,21 @@
    Base Styles & Resets
    ═══════════════════════════════════════════════════════════════════════════ */
 @layer base {
-  /* OpenMono reads best in bold. Code blocks are 13px; inline mono text
-     keeps the size of the text around it (an event ID in a heading, a file
-     name in a sentence). Utilities such as text-xs and font-medium still
-     win, as they are in a later layer. */
+  /* Inline identifiers stay distinct from nearby prose. Multi-line samples
+     use regular weight for easier scanning. */
   code,
   kbd,
-  pre,
   samp,
   .font-mono {
     font-weight: 700;
   }
 
   pre {
-    font-size: 13px;
+    font: 400 0.8125rem / 1.65 var(--font-mono);
+  }
+
+  pre code {
+    font: inherit;
   }
 
   *,
@@ -638,17 +643,31 @@
   }
 }
 
-/* Shiki dual-theme output: tokens carry --shiki-light/--shiki-dark vars,
-   switched by the site theme class on <html>. */
-.shiki,
-.shiki span {
-  /* The light code surface is gray. Darken tokens for AA contrast. */
-  color: color-mix(in srgb, var(--shiki-light) 90%, black);
+/* Use the same ink while scripts load, for long plain-text samples, and
+   for styled code. Each Shiki span carries both theme colors. */
+:where(.reference-detail, .converter, .shiki-wrapper) pre {
+  color: var(--editor-foreground);
+  background: var(--editor);
 }
 
-.dark .shiki,
-.dark .shiki span {
+:where(.reference-detail, .converter, .shiki-wrapper) pre code {
+  font-weight: 400;
+}
+
+.converter-plain::selection,
+:where(.reference-detail, .converter, .shiki-wrapper) pre ::selection {
+  background: var(--editor-selection);
+  color: var(--editor-foreground);
+}
+
+.shiki,
+.shiki span {
   color: var(--shiki-dark);
+}
+
+.light .shiki,
+.light .shiki span {
+  color: var(--shiki-light);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -711,10 +730,6 @@
   padding: 1rem;
   overflow-x: auto;
   max-height: 24rem;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.6;
-  background: var(--console) !important;
   border: 0;
   border-radius: 0;
 }
@@ -722,7 +737,6 @@
   font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
-  background: transparent !important;
 }
 
 /* Copy buttons on Astro pages (src/components/copy). */

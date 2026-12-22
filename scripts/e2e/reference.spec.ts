@@ -183,3 +183,96 @@ for (const [url, pattern] of [
     );
   });
 }
+
+test("query hints stay readable on hover, focus and Escape", async ({
+  page,
+}) => {
+  await page.goto("/artifact/prefetch");
+  const help = page.getByRole("button", { name: "About query methods" });
+  const tooltip = page.getByRole("tooltip");
+  await help.hover();
+  await expect(tooltip).toContainText("Offline");
+  await tooltip.hover();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Tab");
+  await help.focus();
+  await expect(tooltip).toBeVisible();
+  await expect(help).toHaveAccessibleDescription(/Offline/u);
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await expect(help).toBeFocused();
+});
+
+test("compact mode keeps matching paths, copy and wrapping independent", async ({
+  page,
+}) => {
+  await page.goto("/artifact/anydesk");
+  const paths = page.locator("astro-island:not([ssr])").getByRole("region", {
+    name: /Paths on disk/u,
+  });
+  await paths.getByRole("searchbox").fill(".trace");
+  const rows = page.getByRole("button", { name: /^Copy path:/u });
+  const first = rows.first();
+  const values = await rows.locator("code").allTextContents();
+  await expect(first.locator("p")).toBeVisible();
+  const compact = paths.getByRole("button", { name: "Compact paths" });
+  await compact.click();
+  await expect(compact).toHaveAttribute("aria-pressed", "true");
+  await expect(first.locator("p")).toBeHidden();
+  await expect(rows.locator("code")).toHaveText(values);
+  await first.click();
+  await expect.poll(() => clipboard(page)).toBe(values[0]);
+
+  const result = page.locator(".query-result:visible");
+  const code = result.locator("pre code");
+  const original = await code.textContent();
+  await result.getByRole("checkbox", { name: "Wrap query lines" }).uncheck();
+  await expect(code).toHaveCSS("white-space", "pre");
+  await result
+    .getByRole("button", { name: "Copy command to clipboard" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe(original);
+});
+
+test.describe("touch references", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("app artwork, help and shortcuts work from the catalog", async ({
+    page,
+  }) => {
+    await page.goto("/artifacts");
+    const app = page.locator('.catalog-group a[href="/artifact/anydesk"]');
+    await expect(app.locator("img")).toHaveAttribute(
+      "src",
+      "/apps/anydesk.png"
+    );
+    await app.tap();
+    await expect(page.locator(".detail-art img")).toHaveAttribute(
+      "src",
+      "/apps/anydesk.png"
+    );
+    const shortcuts = page.getByRole("navigation", { name: "Quick access" });
+    await shortcuts.getByRole("link", { name: "Query" }).tap();
+    await expect(page.locator("#query-heading")).toBeInViewport();
+    const help = page.getByRole("button", { name: "About query methods" });
+    await help.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await help.tap();
+    await expect(tip).toBeHidden();
+    await help.tap();
+    await page.getByRole("radio", { name: "Offline" }).tap();
+    await expect(tip).toBeHidden();
+    await expect(page.locator(".query-result:visible")).toContainText(
+      "read-only image"
+    );
+    await shortcuts.getByRole("link", { name: "Scripts" }).tap();
+    await expect(page.locator("#source-input")).toBeInViewport();
+    await shortcuts.getByRole("link", { name: "Paths" }).tap();
+    await expect(page.locator("#paths-heading")).toBeInViewport();
+  });
+});

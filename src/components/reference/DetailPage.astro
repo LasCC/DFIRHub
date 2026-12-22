@@ -36,6 +36,7 @@ interface Props {
   current: string;
   breadcrumbs: { name: string; path: string }[];
   summary?: string;
+  appIcon?: string;
   sidebarLabel: string;
   stickySidebar?: boolean;
 }
@@ -47,6 +48,7 @@ const {
   page,
   breadcrumbs,
   summary,
+  appIcon,
   sidebarLabel,
   stickySidebar,
   ...layout
@@ -174,15 +176,17 @@ const crumb =
         class="detail-heading"
         style={art ? `--art-color: ${categoryTint(category)}` : undefined}
       >
-        <div class="detail-title">
-          <div class="detail-art" aria-hidden="true">
+        <div class="detail-profile">
+          <div
+            class:list={["detail-art", appIcon && "detail-app"]}
+            aria-hidden="true"
+          >
             <img
-              width="112"
-              height="112"
-              src={art ?? `/sources/${source}.svg`}
+              width="80"
+              height="80"
+              src={appIcon ?? art ?? `/sources/${source}.svg`}
               alt=""
             />
-            <img width="80" height="80" src="/sources/loupe.svg" alt="" />
           </div>
           <h1
             id="artifact-title"
@@ -190,18 +194,27 @@ const crumb =
           >
             <slot name="heading" />
           </h1>
+          {summary && (
+            <p
+              id={isArtifact ? "insight-heading" : undefined}
+              class="detail-summary"
+            >
+              {summary}
+            </p>
+          )}
         </div>
-        {summary && (
-          <p
-            id={isArtifact ? "insight-heading" : undefined}
-            class="detail-summary"
-          >
-            {summary}
-          </p>
-        )}
         <dl class="detail-facts">
           <slot name="metadata" />
         </dl>
+        {Astro.slots.has("shortcuts") && (
+          <nav
+            class="detail-shortcuts"
+            aria-label="Quick access"
+            data-pagefind-ignore
+          >
+            <slot name="shortcuts" />
+          </nav>
+        )}
       </header>
 
       <div class="detail-grid">
@@ -233,6 +246,7 @@ const crumb =
 
 <script>
   import "../copy/copy";
+  import "../ui/infoHints";
 
   // Build from the sections present on this record. The article, heading IDs
   // and ordinary deep links all work independently of the popover.
@@ -259,7 +273,7 @@ const crumb =
       if (!links.length) return;
       event.preventDefault();
       if (event.target === trigger && !outline.matches(":popover-open"))
-        trigger.click();
+        trigger?.click();
       const index = links.findIndex((link) => link === event.target);
       const next =
         event.key === "ArrowDown" ? index + 1 : (index < 0 ? 0 : index) - 1;
@@ -289,12 +303,16 @@ const crumb =
         title.textContent?.trim() ??
         "";
       link.href = `#${heading.id}`;
-      link.addEventListener("click", () => {
-        outline.hidePopover();
+      const reveal = () => {
+        if (outline.matches(":popover-open")) outline.hidePopover();
         if (disclosure) disclosure.open = true;
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
-      });
+      };
+      link.addEventListener("click", reveal);
+      document
+        .querySelector(`.detail-shortcuts a[href="#${heading.id}"]`)
+        ?.addEventListener("click", reveal);
       item.append(link);
       list.append(item);
     }

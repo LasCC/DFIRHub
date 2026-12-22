@@ -1,5 +1,5 @@
 ---
-import { Copy } from "lucide-react";
+import { Copy, WrapText } from "lucide-react";
 
 import type { ReferenceQuery } from "../../lib/commandText";
 import CopyButton from "../copy/CopyButton.astro";
@@ -9,9 +9,10 @@ import Panel from "../ui/Panel.astro";
 interface Props {
   title: string;
   queries: ReferenceQuery[];
+  help: string;
 }
 
-const { title, queries } = Astro.props;
+const { title, queries, help } = Astro.props;
 const labels: Record<string, string> = {
   live: "Live",
   powershell: "PowerShell",
@@ -23,7 +24,11 @@ const labels: Record<string, string> = {
 };
 ---
 
-<Panel headingId="query-heading" class="query-panel">
+<Panel
+  headingId="query-heading"
+  class="query-panel"
+  hint={{ label: "About query methods", text: help }}
+>
   <Fragment slot="title">
     <img width="23" height="23" src="/sources/terminal.svg" alt="" />
     {title}
@@ -32,14 +37,15 @@ const labels: Record<string, string> = {
     class="detail-formats query-formats"
     role="radiogroup"
     aria-label="Query method"
+    style={`--methods: ${queries.length}`}
   >
     {queries.map((query, index) => (
       <>
-        <label>
+        <label style={`grid-column: ${index + 1}`}>
           <input
             type="radio"
             name="query-method"
-            class="sr-only"
+            class="query-toggle"
             checked={index === 0}
             value={query.id}
           />
@@ -56,8 +62,22 @@ const labels: Record<string, string> = {
           >
             <Copy size={13} aria-hidden="true" />Copy
           </CopyButton>
-          <p class="query-label">{query.label}</p>
-          <CodeBlock code={query.code} language={query.language} />
+          <div class="query-editor">
+            <div class="query-label">
+              <p>{query.label}</p>
+              <label class="wrap-query">
+                <input
+                  type="checkbox"
+                  checked
+                  class="query-toggle"
+                  aria-label="Wrap query lines"
+                />
+                <WrapText size={14} aria-hidden="true" />
+                Wrap
+              </label>
+            </div>
+            <CodeBlock code={query.code} language={query.language} />
+          </div>
           {query.note && <p class="panel-footer">{query.note}</p>}
         </div>
       </>
@@ -73,22 +93,127 @@ const labels: Record<string, string> = {
   .query-panel :global(.panel-header) {
     padding-right: 6rem;
   }
+  /* Keep the native radio group. The first grid row is the track and
+     the selected method's example occupies the full row underneath. */
+  .query-panel .query-formats {
+    display: grid;
+    grid-template-columns: repeat(var(--methods), minmax(0, 1fr));
+    gap: 0;
+    padding-inline: 1rem;
+    isolation: isolate;
+  }
+  .query-formats::before,
+  .query-formats::after {
+    content: "";
+    grid-row: 1;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .query-formats::before {
+    grid-column: 1 / -1;
+    margin: -3px;
+    background: var(--sunken);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .query-formats::after {
+    grid-column: 1;
+    border-radius: var(--radius-inner);
+    background: var(--control);
+    box-shadow:
+      var(--control-shadow),
+      inset 0 0 0 1px var(--border);
+    transition: transform 230ms cubic-bezier(0.18, 0.82, 0.28, 1);
+  }
+  .query-formats:has(> label:nth-of-type(2) :checked)::after {
+    transform: translateX(100%);
+  }
+  .query-formats:has(> label:nth-of-type(3) :checked)::after {
+    transform: translateX(200%);
+  }
+  .query-formats:has(> label:nth-of-type(4) :checked)::after {
+    transform: translateX(300%);
+  }
+  .query-formats > label {
+    position: relative;
+    grid-row: 1;
+    padding: 0.3rem 0.05rem;
+    text-align: center;
+  }
+  .query-formats > label:has(:checked) {
+    background: none;
+    box-shadow: none;
+  }
   .query-result {
     order: 1;
     min-width: 0;
-    flex: 0 0 calc(100% + 1.5rem);
-    margin: 0.55rem -0.75rem 0;
-    border-top: 1px solid var(--border);
+    grid-column: 1 / -1;
+    margin: 0.9rem -1rem 0;
+  }
+  .query-editor {
+    background: var(--editor);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    margin: 0 0.7rem 0.7rem;
+    overflow: clip;
+  }
+  .query-label,
+  .wrap-query {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .query-label {
-    padding: 0.8rem 1rem 0;
-    background: var(--sunken);
+    padding: 0.44rem 0.55rem 0.44rem 0.85rem;
+    background: color-mix(in srgb, var(--overlay) 2%, var(--editor));
+    border-bottom: 1px solid var(--border);
     color: var(--muted-foreground);
     font-size: 0.78rem;
     font-weight: 500;
   }
-  .query-result :global(.shiki-wrapper pre) {
-    padding-top: 0.5rem;
+  .query-toggle {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .wrap-query {
+    position: relative;
+    margin-left: auto;
+    border-radius: 7px;
+    font-size: 0.74rem;
+    padding: 0.3rem 0.5rem;
+    cursor: pointer;
+  }
+  .wrap-query:has(:checked) {
+    color: var(--foreground);
+    background: var(--secondary);
+  }
+  .wrap-query:hover {
+    color: var(--foreground);
+  }
+  .query-editor :global(.shiki-wrapper pre) {
+    padding: 0.78rem 0.85rem;
+  }
+  .query-editor:has(.wrap-query input:not(:checked))
+    :global(.shiki-wrapper pre code) {
+    white-space: pre;
+  }
+  @container reference (max-width: 23rem) {
+    .query-formats > label {
+      font-size: 0.74rem;
+    }
+    .query-panel :global(.panel-header) {
+      padding-left: 0.8rem;
+    }
+  }
+  @media (pointer: coarse) {
+    .query-formats > label,
+    .wrap-query {
+      min-height: 2.25rem;
+    }
   }
   .query-result :global(.copy-action) {
     position: absolute;

@@ -27,6 +27,12 @@ The [Bklit recipes](https://bklit.com/recipes) and [React Bits halftone wave](ht
 
 The distinct shapes and highlights in [Kevin Rach’s app icons](https://dribbble.com/shots/27162465-3D-App-Icons-Set-Magical-Canvas-Motion-Generation-Theme-Lib) influenced the custom source and category artwork. Each reference reuses its catalog artwork and keeps its file, hive or event metadata beside the summary. Social images reuse the same symbols, palette and typography.
 
+The [Dribbble developer platform](https://dribbble.com/shots/27447632-Developer-Platform-UI-API-Webhook-Dashboard) and the [React Bits inset browser](https://pro.reactbits.dev/docs/components/browser-window) inspired the query panel. The method selector moves between examples and the code sits inside its own rounded frame. On phones, shortcuts jump past long lists to the query and collection scripts. Compact view hides repeated notes while retaining every matching path and its copy action.
+
+The small information buttons explain path patterns, query methods, registry keys and event fields. Following [W3C guidance on hover and focus](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html), readers can move the pointer over a hint and dismiss it with Escape. Touch users can tap again or tap elsewhere.
+
+App icons use exact artifact IDs. The source list in `src/lib/applicationIcons.ts` pairs each ID with its publisher. The site serves these small PNGs locally and reuses them on the social cards. Unrecognized apps keep the category image. No external icon service sees which references someone opens.
+
 Commands open on PowerShell or a built-in Windows tool where available. KapeFiles remains credited for the underlying path definitions and collections. Copying a location returns the path, registry key or log file. Collections without an individual location use a link.
 
 ## Brand assets

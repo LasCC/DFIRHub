@@ -111,12 +111,12 @@ export const OutputPanel = ({
               data-wrap={wrap}
             >
               {highlightedHtml ? (
-                <div
-                  className="[&_pre]:bg-transparent! [&_code]:bg-transparent!"
-                  dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-                />
+                <div dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
               ) : (
-                <pre>{query}</pre>
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll unwrapped queries while Shiki loads.
+                <pre tabIndex={0}>
+                  <code>{query}</code>
+                </pre>
               )}
             </div>
           )}

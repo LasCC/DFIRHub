@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
+import { referenceImage } from "@/lib/applicationIcons";
 import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
 import { DASHBOARD_PATH, HOME_PATH } from "@/lib/routes";
 import { GITHUB_URL } from "@/lib/site";
@@ -176,7 +177,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
               <a key={url} href={url} title={title} onClick={onNavigate}>
                 <img
                   alt=""
-                  src={`/sources/${RESULT_KINDS[kind].nav}.svg`}
+                  src={referenceImage(url, RESULT_KINDS[kind].nav)}
                   width="16"
                   height="16"
                 />

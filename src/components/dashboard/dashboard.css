@@ -424,8 +424,12 @@
   }
 }
 @container (max-width:900px) {
+  /* Keep the same five columns as the preview's colspan. Removing cells
+     would give empty columns a share of the table's available width. */
   .directory-list .col-category {
-    display: none;
+    visibility: hidden;
+    width: 0;
+    padding: 0;
   }
   .directory-list .col-name {
     width: 37%;
@@ -464,10 +468,14 @@
   .directory-input input::placeholder {
     font-size: 14px;
   }
-  .directory-input .kbd,
+  .directory-input .kbd {
+    display: none;
+  }
   .directory-list .col-kind,
   .directory-list .col-location {
-    display: none;
+    visibility: hidden;
+    width: 0;
+    padding: 0;
   }
   .directory-list .col-name {
     width: auto;

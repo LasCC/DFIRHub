@@ -82,6 +82,49 @@ test("paths are previewable, and search, sort and pagination survive navigation"
   await expect(page).toHaveURL("/dashboard");
 });
 
+test("expanded previews keep names visible and actions at the table edge across widths", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dashboard(page);
+  const table = page.locator(".directory-list table");
+  await table.getByRole("button", { name: "Preview Amcache" }).click();
+  await expect(table.getByRole("link", { name: "Open Amcache" })).toBeVisible();
+
+  const checkTableAtWidth = async (width: number, columns: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(table.getByRole("columnheader")).toHaveCount(columns);
+    const layout = await table.evaluate((element) => {
+      const right = element.getBoundingClientRect().right;
+      const names = element.querySelectorAll(".col-name a > span");
+      const ends = element.querySelectorAll("tr > :last-child");
+      return {
+        namesVisible:
+          names.length > 0 && [...names].every((name) => name.clientWidth > 0),
+        rowsFullWidth: [...ends].every(
+          (cell) => Math.abs(cell.getBoundingClientRect().right - right) < 1
+        ),
+      };
+    });
+    expect(layout, `Expanded reference table at ${width}px`).toEqual({
+      namesVisible: true,
+      rowsFullWidth: true,
+    });
+  };
+  await checkTableAtWidth(390, 2);
+  await checkTableAtWidth(320, 2);
+  await checkTableAtWidth(480, 2);
+  await checkTableAtWidth(800, 4);
+  await checkTableAtWidth(1280, 5);
+  await checkTableAtWidth(390, 2);
+  await table.getByRole("button", { name: "Save Amcache" }).click();
+  await expect(
+    table.getByRole("button", { name: "Remove bookmark Amcache" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await table.locator(".directory-row a[title=Amcache]").press("ArrowLeft");
+  await expect(table.locator(".directory-preview")).toHaveCount(0);
+});
+
 test("bookmark and pin a reference, open it from Saved and clear history independently", async ({
   page,
 }) => {

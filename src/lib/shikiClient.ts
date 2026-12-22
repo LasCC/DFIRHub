@@ -2,11 +2,7 @@ import type { HighlighterCore, LanguageInput } from "shiki/core";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-import {
-  codeTransformers,
-  SHIKI_THEMES,
-  shikiLanguage,
-} from "./highlightShared";
+import { SHIKI_THEMES, shikiLanguage } from "./highlightShared";
 import { luceneGrammar } from "./sigma/luceneGrammar";
 
 // The full "shiki" bundle loads a 600 KB WebAssembly regex engine and a chunk
@@ -21,6 +17,7 @@ const LANGUAGES: Partial<Record<string, () => LanguageInput>> = {
   lucene: () => luceneGrammar,
   powershell: () => import("@shikijs/langs/powershell"),
   python: () => import("@shikijs/langs/python"),
+  splunk: () => import("@shikijs/langs/splunk"),
   sql: () => import("@shikijs/langs/sql"),
   xml: () => import("@shikijs/langs/xml"),
   yaml: () => import("@shikijs/langs/yaml"),
@@ -32,10 +29,7 @@ function getHighlighter(): Promise<HighlighterCore> {
   highlighterPromise ??= createHighlighterCore({
     engine: createJavaScriptRegexEngine(),
     langs: [],
-    themes: [
-      import("@shikijs/themes/vesper"),
-      import("@shikijs/themes/github-light"),
-    ],
+    themes: Object.values(SHIKI_THEMES),
   });
   return highlighterPromise;
 }
@@ -56,6 +50,5 @@ export async function highlightOnClient(
     defaultColor: false,
     lang,
     themes: SHIKI_THEMES,
-    transformers: codeTransformers(lang),
   });
 }

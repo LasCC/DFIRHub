@@ -6,11 +6,12 @@ export const CodeBlock = ({ code, language }: CodeBlockProps) => {
 
   if (!highlightedHtml) {
     return (
-      <pre className="overflow-x-auto bg-console p-4 text-xs">
-        <code className="whitespace-pre-wrap font-mono text-console-foreground">
-          {code}
-        </code>
-      </pre>
+      <div className="shiki-wrapper">
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Match Shiki's keyboard-scrollable script. */}
+        <pre tabIndex={0}>
+          <code>{code}</code>
+        </pre>
+      </div>
     );
   }
 

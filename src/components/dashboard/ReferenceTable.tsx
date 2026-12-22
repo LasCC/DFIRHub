@@ -20,6 +20,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { announce } from "@/lib/announce";
+import { referenceImage } from "@/lib/applicationIcons";
 import type { Reference } from "@/lib/dashboard";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
@@ -413,7 +414,7 @@ export function ReferenceTable({
                           >
                             <img
                               alt=""
-                              src={`/sources/${icon}.svg`}
+                              src={referenceImage(url, icon)}
                               width="23"
                               height="23"
                             />

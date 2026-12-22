@@ -15,17 +15,20 @@ import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { SigmaDiagnostic } from "@/lib/sigma/validate";
 import { validateSigmaRule, validateYamlSyntax } from "@/lib/sigma/validate";
 
+import { registerEditorThemes } from "./editorTheme";
+
 const EDITOR_OPTIONS = {
   automaticLayout: true,
   ariaLabel: "Sigma rule YAML",
   fontFamily: "'OpenMono', monospace",
   fontSize: 13,
-  lineHeight: 20,
+  lineHeight: 21,
   lineNumbers: "on" as const,
   lineNumbersMinChars: 3,
   minimap: { enabled: false },
   padding: { bottom: 16, top: 16 },
-  renderLineHighlight: "none" as const,
+  renderLineHighlight: "line" as const,
+  renderLineHighlightOnlyWhenFocus: true,
   scrollBeyondLastLine: false,
   tabSize: 2,
   wordWrap: "on" as const,
@@ -222,46 +225,6 @@ export const SigmaEditor = ({
     [onChange]
   );
 
-  const handleBeforeMount = useCallback((monaco: Monaco) => {
-    monaco.editor.defineTheme("vesper", {
-      base: "vs-dark",
-      colors: {
-        "editor.background": "#121213",
-        "editor.foreground": "#e4e4e7",
-        "editor.selectionBackground": "#ff8a5438",
-        "editorCursor.foreground": "#ff985b",
-        "editorLineNumber.activeForeground": "#e4e4e7",
-        "editorLineNumber.foreground": "#898991",
-      },
-      inherit: true,
-      rules: [
-        { background: "121213", foreground: "e4e4e7", token: "" },
-        { foreground: "99FFE4", token: "string" },
-        { foreground: "99FFE4", token: "string.yaml" },
-        { foreground: "FFC799", token: "keyword" },
-        { foreground: "FFC799", token: "number" },
-        { foreground: "98989f", token: "comment" },
-        { foreground: "FFC799", token: "type" },
-        { foreground: "FFC799", token: "tag" },
-      ],
-    });
-    monaco.editor.defineTheme("trace-light", {
-      base: "vs",
-      colors: {
-        "editor.background": "#ffffff",
-        "editor.selectionBackground": "#f2763c30",
-        "editorCursor.foreground": "#b3450c",
-      },
-      inherit: true,
-      rules: [
-        { foreground: "047857", token: "string" },
-        { foreground: "047857", token: "string.yaml" },
-        { foreground: "8a460c", token: "type" },
-        { foreground: "8a460c", token: "tag" },
-      ],
-    });
-  }, []);
-
   const handleEditorMount: OnMount = (editor, monaco) => {
     // Monaco adds an unlabeled touch keyboard control on iOS. Initialize
     // its lazy contribution now so we can name the native focus target.
@@ -289,21 +252,21 @@ export const SigmaEditor = ({
         </div>
       )}
       <Editor
-        beforeMount={handleBeforeMount}
+        beforeMount={registerEditorThemes}
         defaultLanguage="yaml"
         height="100%"
         loading={null}
         onChange={(val) => onChange(val ?? "")}
         onMount={handleEditorMount}
         options={EDITOR_OPTIONS}
-        theme={theme === "light" ? "trace-light" : "vesper"}
+        theme={`dfirhub-${theme}`}
         value={rule.text}
       />
       {/* Accept input immediately. Don't replace a focused editor mid-paste. */}
       {(!instance || editingPlainText) && (
         <textarea
           aria-label="Sigma rule YAML"
-          className="absolute inset-0 h-full w-full resize-none bg-white p-4 font-mono text-[13px] leading-5 text-foreground dark:bg-sunken"
+          className="converter-plain absolute inset-0 h-full w-full resize-none p-4"
           onBlur={() => setEditingPlainText(false)}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setEditingPlainText(true)}

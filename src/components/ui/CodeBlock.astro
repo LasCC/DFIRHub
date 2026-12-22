@@ -2,10 +2,13 @@
 // Build-time twin of CodeBlock.tsx for code that is known when the page is
 // built. It ships highlighted HTML and no JavaScript.
 import { highlightCodeToHtml } from "../../lib/highlight";
-import type { CodeBlockProps as Props } from "../../lib/highlightShared";
+import type { CodeBlockProps } from "../../lib/highlightShared";
 
-const { code, language } = Astro.props;
-const html = await highlightCodeToHtml(code, language);
+interface Props extends CodeBlockProps {
+  scrollableParent?: boolean;
+}
+const { code, language, scrollableParent } = Astro.props;
+const html = await highlightCodeToHtml(code, language, scrollableParent);
 ---
 
 <div class="shiki-wrapper" set:html={html} />
