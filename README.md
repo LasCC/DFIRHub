@@ -1,4 +1,4 @@
-[![DFIRHub: Windows forensics reference](docs/dfirhub.svg)](https://dfirhub.com)
+[![DFIRHub — Windows forensics reference](docs/dfirhub.svg)](https://dfirhub.com)
 
 [**Open dashboard**](https://dfirhub.com/dashboard) · [Artifacts](https://dfirhub.com/artifacts) · [Registry](https://dfirhub.com/registry) · [Event&nbsp;logs](https://dfirhub.com/eventlogs) · [Collections](https://dfirhub.com/collections) · [Sigma&nbsp;converter](https://dfirhub.com/converter)
 

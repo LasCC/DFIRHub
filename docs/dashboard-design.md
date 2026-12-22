@@ -45,7 +45,7 @@ Commands open on PowerShell or a built-in Windows tool where available. KapeFile
 
 ## Brand assets
 
-The amber lens frames a fingerprint on dark glass. The handle and rim form a single silhouette that also works as a browser tab icon. Edit `public/favicon.svg` and run `bun scripts/build-icons.ts` to regenerate the app icons. The maskable version keeps space around the handle.
+Inspector keeps DFIRHub’s original fedora and round glasses. The orange brim and dark lenses match the dashboard’s illustrated icons. Edit [the source SVG](../public/favicon.svg) and run `bun scripts/build-icons.ts` to regenerate the browser and installed-app icons and the [README banner](dfirhub.svg). The maskable icon leaves room around the brim and both lenses.
 
 The full build produces 1200 × 630 PNG images. The homepage, converter and reference images keep their URLs. Dashboard, catalog and category pages get their own cards under `/og/pages/`. The generator reuses the app’s vector artwork, measures titles with the actual fonts and caches each background for the build.
 
