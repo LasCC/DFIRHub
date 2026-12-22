@@ -99,9 +99,9 @@
         >
           <title id="build-pipeline-title">DFIRHub build pipeline</title>
           <desc id="build-pipeline-desc">
-            Architecture diagram showing KapeFiles and SigmaHQ data reaching a
-            Netlify build of Astro and Pagefind, with GitHub Actions refreshing
-            the data and triggering the build.
+            GitHub Actions pushes updated reference data and Sigma rules to
+            master. Netlify builds the site with Astro and Pagefind and
+            publishes the result.
           </desc>
           <defs>
             <marker
@@ -233,9 +233,9 @@
             y1="316"
             x2="396"
             y2="188"
-            stroke="#2e5aa8"
+            stroke="#52525b"
             stroke-width="1.2"
-            marker-end="url(#arrow-link)"
+            marker-end="url(#arrow)"
           />
           <path
             d="M 484,356 H 640 Q 648,356 648,348 V 156"
@@ -305,17 +305,17 @@
           >
             FETCH
           </text>
-          <rect x="404" y="246" width="64" height="12" rx="2" fill="#f6f6f7" />
+          <rect x="404" y="246" width="84" height="12" rx="2" fill="#f6f6f7" />
           <text
-            x="436"
+            x="446"
             y="255"
-            fill="#2e5aa8"
+            fill="#63636d"
             font-size="8"
             font-family="'Berkeley Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
             text-anchor="middle"
             letter-spacing="0.06em"
           >
-            BUILD HOOK
+            PUSH TO MASTER
           </text>
           <rect x="530" y="338" width="64" height="12" rx="2" fill="#f6f6f7" />
           <text
@@ -760,7 +760,7 @@
             font-family="'Berkeley Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
             text-anchor="middle"
           >
-            Mon: KapeFiles bump
+            Mondays · Submodules
           </text>
           <text
             x="396"
@@ -770,7 +770,7 @@
             font-family="'Berkeley Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
             text-anchor="middle"
           >
-            1st: bun run sigma:index
+            1st · bun run sigma:index
           </text>
 
           <text
@@ -781,7 +781,7 @@
             font-style="italic"
             font-family="'Instrument Serif', serif"
           >
-            build:fast skips OG cards: about 6s, not 90s
+            Netlify builds once per production push
           </text>
           <path
             d="M 812 290 Q 804 214 716 156"
