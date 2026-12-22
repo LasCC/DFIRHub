@@ -2,8 +2,10 @@
 import { MonitorCheck } from "lucide-react";
 
 import { ConverterLayout } from "../components/converter/ConverterLayout";
+import SourceIcon from "../components/ui/SourceIcon.astro";
 import ToolLayout from "../layouts/ToolLayout.astro";
 import { CONVERTER_PATH } from "../lib/routes";
+import { backends } from "../lib/sigma/backends";
 import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
 
 import "../components/converter/converter.css";
@@ -20,7 +22,6 @@ const seoDescription =
   imageAlt="Sigma rule converter with Splunk, KQL, Elastic and more"
   path={CONVERTER_PATH}
   breadcrumb="Sigma Converter"
-  label="Converter"
   heading={heading}
 >
   <link
@@ -30,10 +31,17 @@ const seoDescription =
     crossorigin="anonymous"
   />
   <header slot="heading" class="converter-heading">
-    <h1>{heading}</h1>
-    <p>
+    <SourceIcon source="converter" size={44} />
+    <div>
+      <h1>{heading}</h1>
+      <p>
+        Translate a Sigma rule into queries for {backends.length} SIEM and EDR
+        targets.
+      </p>
+    </div>
+    <span>
       <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
-    </p>
+    </span>
   </header>
   <ConverterLayout client:only="react">
     <div slot="fallback" class="converter-placeholder" role="status">

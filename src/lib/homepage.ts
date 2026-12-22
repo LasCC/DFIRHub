@@ -32,11 +32,13 @@ type QuestionSource =
   | { event: string; label: string };
 
 const POPULAR_SOURCES: QuestionSource[] = [
+  { artifact: "prefetch" },
+  { registry: "userassist" },
+  { event: "security/4624", label: "Event 4624" },
+  { artifact: "amcache" },
   { artifact: "anydesk" },
   { artifact: "screenconnect" },
   { artifact: "teamviewerlogs" },
-  { artifact: "prefetch" },
-  { artifact: "amcache" },
   { artifact: "chrome" },
   { artifact: "srum" },
   { artifact: "eventlogs" },

@@ -1,0 +1,18 @@
+---
+interface Props {
+  source: string;
+  size?: number;
+}
+
+const { source, size = 32 } = Astro.props;
+const icon = source === "compound" ? "collections" : source;
+---
+
+<img
+  aria-hidden="true"
+  class="source-icon"
+  alt=""
+  width={size}
+  height={size}
+  src={`/sources/${icon}.svg`}
+/>

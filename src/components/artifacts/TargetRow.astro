@@ -1,40 +1,46 @@
 ---
-import { shortenWindowsPath } from "../../lib/artifactEvidence";
-import { describeTargetLocation } from "../../lib/homeSearch";
-import { joinPathAndMask } from "../../lib/kapeEntries";
+import { getCategoryIcon } from "../../lib/categoryIcons";
 import type { KapeTarget } from "../../lib/kapefiles";
-import { artifactPath } from "../../lib/routes";
-import { collectionRow } from "./collectionRow";
-import { targetRow } from "./targetRow";
+import { catalogTarget, categoryImage } from "./catalog";
 
 interface Props {
   target: KapeTarget;
 }
 
 const { target } = Astro.props;
-const row = targetRow(target);
-// Some collections live in Apps or Antivirus, and SQLiteDatabases lists paths directly.
-const collection = target.isCompound || row.category === "Compound" ? collectionRow(target) : null;
-const location = describeTargetLocation(target);
-const shortPath = shortenWindowsPath(location);
-const preview = collection?.examples ?? shortPath;
-const search = [
-  row.name,
-  row.slug,
-  row.description,
-  shortPath,
-  collection?.search,
-  ...target.entries.map(({ path, fileMask }) => joinPathAndMask(path, fileMask)),
-].join(" ").toLowerCase();
+const row = catalogTarget(target);
+const icon = row.isCollection ? "compound" : row.category.toLowerCase();
+const image = categoryImage(icon);
+const Icon = getCategoryIcon(icon);
+const search = [row.name, row.slug, row.description, row.keywords]
+  .join(" ")
+  .toLowerCase();
 ---
 
 <li data-search={search}>
-  <a class="catalog-link" data-artifact-link href={artifactPath(row.slug)} title={row.description}>
-    <span class="entry-name">{row.name}</span>
+  <a
+    class="catalog-link"
+    data-artifact-link
+    href={row.href}
+    title={target.description}
+  >
+    <span class="entry-name">
+      {image ? (
+        <img src={image} alt="" width="20" height="20" loading="lazy" />
+      ) : (
+        <Icon aria-hidden="true" />
+      )}
+      {row.name}
+    </span>
     <span
-      class:list={["entry-detail", !collection && "font-mono font-normal"]}
-      title={collection ? preview : location}
-    >{preview}</span>
+      class:list={[
+        "entry-detail",
+        !row.isCollection && "font-mono font-normal",
+      ]}
+      title={row.location}
+    >
+      {row.description}
+    </span>
     <span class="entry-count">{row.count}</span>
   </a>
 </li>

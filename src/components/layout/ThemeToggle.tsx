@@ -1,6 +1,8 @@
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useId } from "react";
 
-import { type ThemePreference, useTheme } from "@/hooks/useTheme";
+import { useTheme } from "@/hooks/useTheme";
+import type { ThemePreference } from "@/hooks/useTheme";
 
 interface ThemeOption {
   value: ThemePreference;
@@ -16,6 +18,7 @@ const THEME_OPTIONS: ThemeOption[] = [
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const name = useId();
 
   return (
     <div
@@ -26,22 +29,26 @@ export function ThemeToggle() {
       {THEME_OPTIONS.map(({ value, label, Icon }) => {
         const isActive = theme === value;
         return (
-          <button
-            aria-checked={isActive}
-            aria-label={label}
-            className={`focus-ring flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-200 ${
+          <label
+            className={`theme-option relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors duration-200 ${
               isActive
                 ? "bg-overlay/[0.1] text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
             key={value}
-            onClick={() => setTheme(value)}
-            role="radio"
             title={label}
-            type="button"
           >
+            <input
+              aria-label={label}
+              checked={isActive}
+              className="absolute inset-0 cursor-pointer opacity-0"
+              name={name}
+              onChange={() => setTheme(value)}
+              type="radio"
+              value={value}
+            />
             <Icon aria-hidden="true" className="h-4 w-4" />
-          </button>
+          </label>
         );
       })}
     </div>

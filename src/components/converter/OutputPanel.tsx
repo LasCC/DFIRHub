@@ -1,4 +1,5 @@
-import { AlertTriangle, Check, Copy, SquareTerminal } from "lucide-react";
+import { AlertTriangle, Check, Copy, WrapText } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
@@ -6,6 +7,8 @@ import { useHighlightedCode } from "@/hooks/useHighlightedCode";
 import { trackConverterQueryCopied } from "@/lib/analytics";
 import { getBackend } from "@/lib/sigma/backends";
 import type { ConversionResult } from "@/lib/sigma/types";
+
+import { TargetIcon } from "./TargetIcon";
 
 interface OutputPanelProps {
   backendId: string;
@@ -28,6 +31,7 @@ export const OutputPanel = ({
   const backend = config?.name ?? backendId;
   const language = config?.highlightLanguage ?? "text";
   const query = result?.success ? (result.query ?? "") : "";
+  const [wrap, setWrap] = useState(true);
   const error = result?.error;
   const [feedback, showFeedback] = useCopyFeedbackKeyed<{
     query: string;
@@ -51,13 +55,13 @@ export const OutputPanel = ({
     <section className="converter-query">
       <div className="converter-pane-heading">
         <h2>
-          <SquareTerminal aria-hidden="true" size={17} />
+          <TargetIcon id={backendId} />
           <span>
             {backend}
-            <span className="max-sm:sr-only"> query</span>
+            <span className="converter-action-label"> query</span>
           </span>
         </h2>
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           {exportMenu}
           <button
             aria-label={copied ? "Copied" : `Copy query for ${backend}`}
@@ -76,7 +80,7 @@ export const OutputPanel = ({
         </div>
       </div>
       {engineStatus ?? (
-        <div className="p-4 wrap-anywhere sm:px-5">
+        <div className="min-w-0 flex-1 p-4 wrap-anywhere">
           {isLoading && !multiMode && (
             <output className="converter-converting text-sm font-medium">
               Converting rule…
@@ -102,7 +106,10 @@ export const OutputPanel = ({
             </p>
           )}
           {query && (
-            <div className="converter-query-code">
+            <div
+              className="converter-query-code scrollbar-thin"
+              data-wrap={wrap}
+            >
               {highlightedHtml ? (
                 <div
                   className="[&_pre]:bg-transparent! [&_code]:bg-transparent!"
@@ -120,6 +127,25 @@ export const OutputPanel = ({
                 : "Select Convert to update the query."}
             </output>
           )}
+        </div>
+      )}
+      {!multiMode && query && (
+        <div className="converter-footer justify-between">
+          <span className="pl-2 text-muted-foreground text-xs tabular-nums">
+            {config?.extension && (
+              <span className="uppercase">{config.extension} · </span>
+            )}
+            {query.length.toLocaleString()} characters
+          </span>
+          <button
+            type="button"
+            className="converter-utility"
+            aria-pressed={wrap}
+            onClick={() => setWrap((value) => !value)}
+          >
+            <WrapText aria-hidden="true" size={15} />
+            Wrap lines
+          </button>
         </div>
       )}
     </section>

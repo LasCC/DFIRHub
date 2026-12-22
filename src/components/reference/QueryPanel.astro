@@ -1,4 +1,6 @@
 ---
+import { Copy } from "lucide-react";
+
 import type { ReferenceQuery } from "../../lib/commandText";
 import CopyButton from "../copy/CopyButton.astro";
 import CodeBlock from "../ui/CodeBlock.astro";
@@ -22,17 +24,39 @@ const labels: Record<string, string> = {
 ---
 
 <Panel headingId="query-heading" class="query-panel">
-  <Fragment slot="title">{title}</Fragment>
-  <div class="detail-formats query-formats" role="radiogroup" aria-label="Query method">
+  <Fragment slot="title">
+    <img width="23" height="23" src="/sources/terminal.svg" alt="" />
+    {title}
+  </Fragment>
+  <div
+    class="detail-formats query-formats"
+    role="radiogroup"
+    aria-label="Query method"
+  >
     {queries.map((query, index) => (
       <>
         <label>
-          <input type="radio" name="query-method" class="sr-only" checked={index === 0} value={query.id} />
-          {query.id === "live" && query.language === "batch" ? "reg query" : labels[query.id]}
+          <input
+            type="radio"
+            name="query-method"
+            class="sr-only"
+            checked={index === 0}
+            value={query.id}
+          />
+          {query.id === "live" && query.language === "batch"
+            ? "reg query"
+            : labels[query.id]}
         </label>
         <div class="query-result">
-          <CopyButton label="Command" format={query.id} text={query.code} variant="action">Copy</CopyButton>
-          <p class="px-4 pt-4 text-sm font-medium">{query.label}</p>
+          <CopyButton
+            label="Command"
+            format={query.id}
+            text={query.code}
+            variant="action"
+          >
+            <Copy size={13} aria-hidden="true" />Copy
+          </CopyButton>
+          <p class="query-label">{query.label}</p>
           <CodeBlock code={query.code} language={query.language} />
           {query.note && <p class="panel-footer">{query.note}</p>}
         </div>
@@ -43,39 +67,43 @@ const labels: Record<string, string> = {
 </Panel>
 
 <style>
-  .query-panel { position: relative; }
-  .query-panel :global(.panel-header) { min-height: 3.875rem; padding-right: 5.5rem; }
-  .query-formats {
-    flex-wrap: wrap;
-    row-gap: 0;
-    padding: 0;
-    border-bottom: none;
+  .query-panel {
+    position: relative;
   }
-
-  .query-formats label:first-child { margin-left: 1.2rem; }
+  .query-panel :global(.panel-header) {
+    padding-right: 6rem;
+  }
   .query-result {
     order: 1;
-    width: 100%;
+    min-width: 0;
+    flex: 0 0 calc(100% + 1.5rem);
+    margin: 0.55rem -0.75rem 0;
     border-top: 1px solid var(--border);
   }
-  .query-result > p:first-of-type {
-    padding-inline: 1.2rem;
+  .query-label {
+    padding: 0.8rem 1rem 0;
     background: var(--sunken);
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+    font-weight: 500;
   }
-  .query-result :global(.shiki-wrapper pre) { padding-top: .65rem; }
+  .query-result :global(.shiki-wrapper pre) {
+    padding-top: 0.5rem;
+  }
   .query-result :global(.copy-action) {
     position: absolute;
-    top: 1rem;
-    right: 1.2rem;
+    top: 0.625rem;
+    right: 0.75rem;
   }
-  label:not(:has(:checked)) + .query-result { display: none; }
-  @media (max-width: 420px) {
-    .query-result > p:first-of-type { padding-inline: .9rem; }
-    .query-formats label:first-child { margin-left: .9rem; }
-    .query-result :global(.copy-action) { right: .9rem; }
+  label:not(:has(:checked)) + .query-result {
+    display: none;
   }
   @media print {
-    label:not(:has(:checked)) + .query-result { display: block; }
-    .query-result :global(.copy-action) { display: none; }
+    label:not(:has(:checked)) + .query-result {
+      display: block;
+    }
+    .query-result :global(.copy-action) {
+      display: none;
+    }
   }
 </style>

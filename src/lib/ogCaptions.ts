@@ -67,7 +67,7 @@ export function artifactCaption(target: KapeTarget): string {
     const topic = collectionTopic(target);
     return topic && fits(topic, target.name)
       ? topic
-      : count(target.referencedTargets.length, "KAPE target");
+      : count(target.referencedTargets.length, "artifact");
   }
 
   const { category, entries } = target;

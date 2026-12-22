@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BookOpen } from "lucide-react";
 
 import { parseReferenceLink, uniqueReferences } from "../../lib/referenceLinks";
 import type { SourceReference } from "../../lib/referenceLinks";
@@ -9,12 +9,17 @@ interface Props {
   references: SourceReference[];
 }
 
-const links = uniqueReferences(Astro.props.references).map(({ url, label }) => parseReferenceLink(url, label));
+const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
+  parseReferenceLink(url, label)
+);
 ---
 
 {links.length > 0 && (
   <Panel headingId="references-heading">
-    <Fragment slot="title">References <span class="trace-count">{links.length}</span></Fragment>
+    <Fragment slot="title">
+      <BookOpen size={16} aria-hidden="true" />References{" "}
+      <span class="trace-count">{links.length}</span>
+    </Fragment>
     <ul class="divide-y divide-border">
       {links.map((reference) => (
         <li>
@@ -23,9 +28,10 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) => p
             target="_blank"
             rel="noopener noreferrer"
             class="group focus-ring flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
+            title={reference.detail}
           >
             <span
-              class="min-w-0 truncate text-sm font-medium text-foreground group-hover:text-primary sm:w-48 sm:shrink-0"
+              class="min-w-0 truncate text-[13px] font-medium text-foreground group-hover:text-primary sm:w-2/5 sm:max-w-52 sm:shrink-0"
               title={reference.host}
             >
               {reference.host}
@@ -37,7 +43,9 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) => p
               aria-hidden="true"
               className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
             />
-            <span class="sr-only" data-pagefind-ignore>(opens in new tab)</span>
+            <span class="sr-only" data-pagefind-ignore>
+              (opens in new tab)
+            </span>
           </a>
         </li>
       ))}

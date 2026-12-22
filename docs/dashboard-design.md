@@ -1,0 +1,42 @@
+# DFIRHub dashboard
+
+An analyst who knows an event ID should be able to open it without choosing a catalog first. Someone exploring a machine should be able to scan related artifacts, check paths and keep their place. Those two tasks shaped the dashboard.
+
+## Entry points
+
+The public homepage at `/` keeps its own title, canonical URL, introduction, search and investigation links. The Dashboard links lead to a separate static page at `/dashboard`. This preserves a distinct destination for each task. Google documents how [permanent redirects signal a canonical change](https://developers.google.com/search/docs/crawling-indexing/301-redirects) and how it [discovers ordinary links](https://developers.google.com/search/docs/crawling-indexing/links-crawlable).
+
+An installed app opens at `/dashboard`. Its [manifest ID](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id) stays at the previous start URL, `/`. Saved and Recent are also available as app shortcuts. Each browser stores its own bookmarks, five most recent references, sidebar choice and quick access order. A copied dashboard URL carries the current view, filters, sort and page. Opening a Saved link on another device shows that device’s bookmarks.
+
+## What shaped the interface
+
+| Reference | Application in DFIRHub |
+| --- | --- |
+| The supplied file manager, [Dribbble dashboards](https://dribbble.com/search/dashboard), [Outcrowd’s dark layout](https://dribbble.com/shots/27447553-Dark-Dashboard-UI) and [task manager](https://dribbble.com/shots/27301400-Task-Manager-Dashboard-UI) | The inset sidebar has 24 px corners. Panels use 20 px, with tighter curves on controls. Dark graphite separates navigation, content and controls. Instrument Sans carries labels and OpenMono keeps evidence easy to distinguish. |
+| [Collect UI](https://collectui.com/designs/dashboard-ui-design-inspiration) and [Elastic’s document explorer](https://www.elastic.co/docs/explore-analyze/discover/document-explorer) | The primary surface is a sortable table. A row opens a preview in place, with copy and bookmark actions always available. On narrow screens the source and category move under the name. |
+| [Bklit recipes](https://bklit.com/recipes) and [React Bits Fan Hover](https://pro.reactbits.dev/docs/components/fan-hover) | Five original SVGs identify sources and the converter. A dot pattern and fanning layers give the shortcuts depth. On hover or keyboard focus the card reveals its shortcut. The table stays still. |
+| [Linear’s redesign](https://linear.app/now/how-we-redesigned-the-linear-ui) and [favorites](https://linear.app/docs/favorites) | The same navigation follows a reference into the converter. Users can replace a shortcut with a saved page, reorder the five slots or collapse them to make room. |
+| [Raycast lists](https://developers.raycast.com/api-reference/user-interface/list) and [GitHub shortcuts](https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts) | Local search and global search have separate jobs. The palette shows source filters, recent results, destinations and actions for the highlighted result. The converter keeps its own SigmaHQ shortcut. |
+| [WAI disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) and [interaction animation guidance](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html) | Preview controls expose their open state. Keyboard navigation includes section links and an Escape path back to the trigger. Reduced motion removes the card fan and entrance motion. |
+
+## Homepage, reference pages and sharing
+
+[Collect UI’s landing pages](https://collectui.com/designs/landing-page-ui-design-inspiration), [Outcrowd’s centered layout](https://dribbble.com/shots/27880468-Payment-Platform-Landing-Page) and [Zajno’s dimensional illustrations](https://dribbble.com/shots/27848306-AI-Financial-Intelligence-Website) informed the large heading and hand-drawn objects on either side of the search field. The smaller mobile composition keeps search and suggestions in reach. Instrument Serif italic highlights one word. The earlier isometric diagrams remain beside the investigation tools.
+
+The [Bklit recipes](https://bklit.com/recipes) and [React Bits halftone wave](https://pro.reactbits.dev/docs/components/halftone-wave) suggested a way to connect the illustrations. The dot field settles after four seconds. The layered objects shift slightly under a pointer. Reduced motion starts on the last frame and disables movement. The separate diagram player pauses offscreen and has a pause control.
+
+The distinct shapes and highlights in [Kevin Rach’s app icons](https://dribbble.com/shots/27162465-3D-App-Icons-Set-Magical-Canvas-Motion-Generation-Theme-Lib) influenced the custom source and category artwork. Each reference reuses its catalog artwork and keeps its file, hive or event metadata beside the summary. Social images reuse the same symbols, palette and typography.
+
+Commands open on PowerShell or a built-in Windows tool where available. KapeFiles remains credited for the underlying path definitions and collections. Copying a location returns the path, registry key or log file. Collections without an individual location use a link.
+
+## Brand assets
+
+The amber lens frames a fingerprint on dark glass. The handle and rim form a single silhouette that also works as a browser tab icon. Edit `public/favicon.svg` and run `bun scripts/build-icons.ts` to regenerate the app icons. The maskable version keeps space around the handle.
+
+The full build produces 1200 × 630 PNG images. The homepage, converter and reference images keep their URLs. Dashboard, catalog and category pages get their own cards under `/og/pages/`. The generator reuses the app’s vector artwork, measures titles with the actual fonts and caches each background for the build.
+
+## Three flows to try
+
+1. Press `G` then `D`, type `/` and search for `4624`. Use the down arrow to focus the first match, the right arrow to preview it and Enter to open it. Back restores the filtered directory.
+2. Save Prefetch, choose **Customize** on the dashboard and assign it to the first slot. Clear Recent and check that the bookmark is still in Saved.
+3. Open search with `⌘ K` or `Ctrl K`. Find the converter, then press `⌘ Shift K` or `Ctrl Shift K` to browse SigmaHQ rules. The two editor panes resize independently of the sidebar.

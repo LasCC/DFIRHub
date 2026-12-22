@@ -1,0 +1,76 @@
+import type { SearchHitKind } from "@/components/search/searchResult";
+
+import { getArtifactInsight } from "./artifactInsights";
+import { getEventLogInsight } from "./eventLogInsights";
+import { loadEventLogEvents } from "./eventlogs";
+import { describeTargetLocation } from "./homeSearch";
+import { loadAllTargets, referenceName } from "./kapefiles";
+import { loadRegistryArtifacts } from "./registry";
+import { getRegistryInsight } from "./registryInsights";
+import { toLivePath } from "./registryQueries";
+import { artifactPath, eventLogPath, registryPath } from "./routes";
+
+export interface Reference {
+  url: string;
+  kind: SearchHitKind;
+  name: string;
+  category: string;
+  location: string;
+  description: string;
+}
+
+// Start with useful examples from all four sources. The rest of the
+// directory stays alphabetical and follows the project data automatically.
+const featured = [
+  artifactPath("prefetch"),
+  registryPath("userassist"),
+  eventLogPath("security/4624"),
+  artifactPath("amcache"),
+  artifactPath("kapetriage"),
+  eventLogPath("security/4688"),
+  artifactPath("jumplists"),
+  registryPath("usbstor"),
+  artifactPath("srum"),
+  artifactPath("chrome"),
+  eventLogPath("system/7045"),
+  registryPath("recentdocs"),
+];
+const priority = (row: Reference) => {
+  const index = featured.indexOf(row.url);
+  return index === -1 ? featured.length : index;
+};
+
+export function buildDirectory(): Reference[] {
+  const targets = loadAllTargets().map<Reference>((target) => ({
+    url: artifactPath(target.slug),
+    kind: target.isCompound ? "Collection" : "Artifact",
+    name: target.name,
+    category: target.category,
+    location: target.isCompound
+      ? target.referencedTargets.map(referenceName).join(", ")
+      : describeTargetLocation(target),
+    description: getArtifactInsight(target.slug)?.proves ?? target.description,
+  }));
+  const registry = loadRegistryArtifacts().map<Reference>((entry) => {
+    const first = entry.entries[0];
+    return {
+      url: registryPath(entry.slug),
+      kind: "Registry",
+      name: entry.name,
+      category: entry.category,
+      location: first ? (toLivePath(first) ?? first.keyPath) : "",
+      description: getRegistryInsight(entry.slug)?.answer ?? entry.summary,
+    };
+  });
+  const events = loadEventLogEvents().map<Reference>((event) => ({
+    url: eventLogPath(event.slug),
+    kind: "EventLog",
+    name: `${event.eventId} · ${event.title}`,
+    category: event.channelLabel,
+    location: event.logFile,
+    description: getEventLogInsight(event.slug)?.answer || event.summary,
+  }));
+  return [...targets, ...registry, ...events].toSorted(
+    (a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name, "en")
+  );
+}

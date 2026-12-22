@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="spine" x2="0" y2="1">
+      <stop stop-color="#ffac59"/><stop offset=".25" stop-color="#f45b13"/><stop offset="1" stop-color="#872400"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".16" y2="1">
+      <stop stop-color="#fffff6"/><stop offset=".7" stop-color="#ffbd84"/><stop offset="1" stop-color="#ea6115"/>
+    </linearGradient>
+    <linearGradient id="cover" x2=".23" y2="1">
+      <stop stop-color="#ffdd9a"/><stop offset=".14" stop-color="#ffb24c"/><stop offset=".57" stop-color="#ff7924"/><stop offset="1" stop-color="#fa4708"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".35" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".56" stop-color="#ffcb67"/><stop offset="1" stop-color="#ff7439"/>
+    </linearGradient>
+    <linearGradient id="shine">
+      <stop stop-color="#fff1d2" stop-opacity=".48"/><stop offset=".22" stop-color="white" stop-opacity="0"/>
+      <stop offset=".89" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#ffc294" stop-opacity=".36"/>
+    </linearGradient>
+    <path id="face" d="M5 53Q4 44 14 44H53Q59 44 63 40L68 36Q71 33 77 33H114Q124 33 123 43L118 98Q117 108 107 108H21Q11 108 10 98Z"/>
+  </defs>
+  <g transform="rotate(-6 64 64)">
+    <path d="M7 28Q7 17 18 17H45Q50 17 54 21L59 26H110Q121 26 121 37L118 101Q117 110 107 110H21Q10 110 10 100Z" fill="url(#spine)" stroke="#ffac64" stroke-width="1.5"/>
+    <rect x="14" y="31" width="97" height="52" rx="6" fill="#ad3c06" transform="rotate(-7 63 52)"/>
+    <rect x="14" y="29" width="97" height="52" rx="6" fill="url(#leaf)" transform="rotate(-7 63 52)"/>
+    <rect x="12" y="34" width="102" height="52" rx="5" fill="#b34700"/>
+    <rect x="12" y="32" width="102" height="52" rx="5" fill="url(#leaf)" stroke="white"/>
+    <path d="M19 38H48" stroke="#f8c198" stroke-width="2" stroke-linecap="round"/>
+    <use href="#face" y="2.5" fill="#a93809" stroke="#ff8136" stroke-width="1.5"/>
+    <use href="#face" fill="url(#cover)" stroke="url(#rim)" stroke-width="1.8"/>
+    <use href="#face" fill="url(#shine)"/>
+    <path d="M12 52Q12 48 16 48H51M111 104H22Q15 104 14 98" stroke="#fff4b1" stroke-opacity=".48" stroke-linecap="round"/>
+    <g stroke="#fff4d6" stroke-width="3" stroke-linecap="round">
+      <path d="M48 72a16 16 0 0 1 32-1M48 78l-1 5M80 77l-.4 3"/>
+      <path d="M52 87q2-6 2-15a10 10 0 0 1 20 0q0 11-2 17"/>
+      <path d="M57 90q3-8 3-18a4 4 0 0 1 8 0l-.2 6M67 83l-2 8"/>
+    </g>
+  </g>
+</svg>

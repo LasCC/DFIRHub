@@ -9,6 +9,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { useIsMac } from "../../hooks/useIsMac";
 import { useModalDialog } from "../../hooks/useModalDialog";
 import { NAV_SHORTCUTS } from "../../lib/navigation";
 import { plainShortcutKey } from "./keyboardNavigation";
@@ -48,6 +49,8 @@ const shortcutGroups: ShortcutGroup[] = [
     shortcuts: [
       { description: "Move down in list", keys: ["j"] },
       { description: "Move up in list", keys: ["k"] },
+      { description: "Preview dashboard row", keys: ["→"] },
+      { description: "Close preview", keys: ["←"] },
     ],
     title: "Lists",
   },
@@ -62,11 +65,12 @@ const shortcutGroups: ShortcutGroup[] = [
 
 const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   const dialogRef = useModalDialog(onClose);
+  const mac = useIsMac();
 
   return (
     <dialog
       aria-labelledby="keyboard-shortcuts-title"
-      className="w-[calc(100%-2rem)] max-w-lg animate-scale-in border border-border bg-card p-0 text-foreground shadow-2xl backdrop:animate-in backdrop:bg-background/80"
+      className="w-[calc(100%-2rem)] max-w-xl animate-scale-in rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:animate-in backdrop:bg-background/80"
       closedby="any"
       ref={dialogRef}
       style={{ animationDuration: "200ms" }}
@@ -74,7 +78,7 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
       {/* Header */}
       <div className="flex items-center justify-between border-border border-b px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="bg-primary/10 p-2 text-primary">
+          <div className="rounded-lg bg-primary/10 p-2 text-primary">
             <Keyboard aria-hidden="true" className="h-4 w-4" />
           </div>
           <h1 className="font-medium text-sm" id="keyboard-shortcuts-title">
@@ -93,13 +97,13 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
 
       {/* Content */}
       <div className="scrollbar-thin fade-y max-h-[60vh] overflow-y-auto p-5">
-        <div className="grid gap-6">
+        <div className="grid gap-6 sm:grid-cols-2">
           {shortcutGroups.map((group) => (
             <div key={group.title}>
               <h2 className="mb-3 font-medium text-muted-foreground text-xs">
                 {group.title}
               </h2>
-              <div className="space-y-2">
+              <div className="space-y-1">
                 {group.shortcuts.map((shortcut, index) => (
                   <div
                     className="flex items-center justify-between py-1.5"
@@ -110,7 +114,8 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
                     </span>
                     <div className="flex items-center gap-1">
                       {shortcut.keys.map((key, keyIndex) => {
-                        const KeyIcon = keyIcons[key];
+                        const label = key === "⌘" && !mac ? "Ctrl" : key;
+                        const KeyIcon = keyIcons[label];
                         return (
                           <span
                             className="flex items-center gap-1"
@@ -118,17 +123,21 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
                           >
                             {keyIndex > 0 && (
                               <span className="text-muted-foreground text-xs">
-                                +
+                                {group.title === "Navigation"
+                                  ? "then"
+                                  : key === "↓"
+                                    ? "or"
+                                    : "+"}
                               </span>
                             )}
                             <kbd className="kbd flex min-w-[24px] items-center justify-center text-center">
                               {KeyIcon ? (
                                 <KeyIcon
-                                  aria-hidden="true"
+                                  aria-label={label}
                                   className="h-3 w-3"
                                 />
                               ) : (
-                                key
+                                label
                               )}
                             </kbd>
                           </span>
@@ -158,14 +167,24 @@ export const KeyboardShortcuts = () => {
 
   useEffect(() => {
     const toggleOnQuestionMark = (e: KeyboardEvent) => {
-      if (plainShortcutKey(e) === "?") {
+      if (
+        plainShortcutKey(e) === "?" &&
+        !document.querySelector(
+          'dialog[open]:not([aria-labelledby="keyboard-shortcuts-title"]), [role="dialog"][data-state="open"]'
+        )
+      ) {
         e.preventDefault();
         setIsOpen((prev) => !prev);
       }
     };
 
+    const open = () => setIsOpen(true);
+    document.addEventListener("dfirhub:shortcuts", open);
     document.addEventListener("keydown", toggleOnQuestionMark);
-    return () => document.removeEventListener("keydown", toggleOnQuestionMark);
+    return () => {
+      document.removeEventListener("dfirhub:shortcuts", open);
+      document.removeEventListener("keydown", toggleOnQuestionMark);
+    };
   }, []);
 
   const close = useCallback(() => setIsOpen(false), []);

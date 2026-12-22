@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="back" x2=".8" y2=".85">
+      <stop stop-color="#c1fff2"/><stop offset=".4" stop-color="#51fac4"/><stop offset="1" stop-color="#027776"/>
+    </linearGradient>
+    <linearGradient id="key" x2=".3" y2="1">
+      <stop stop-color="#93fddd"/><stop offset=".33" stop-color="#32ddb0"/><stop offset=".8" stop-color="#00b693"/><stop offset="1" stop-color="#019281"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".25" y2="1">
+      <stop stop-color="#edfff7"/><stop offset=".54" stop-color="#87fdda"/><stop offset="1" stop-color="#1bdebc"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#65f5c3"/><stop offset=".08" stop-color="#0fa48a"/><stop offset=".73" stop-color="#014d48"/><stop offset="1" stop-color="#00be94"/>
+    </linearGradient>
+    <path id="sigma" fill-rule="evenodd" d="M65 39H96Q95 48 84 49H80A24 24 0 1 1 65 39ZM64 49A14 14 0 1 0 64.01 77 14 14 0 1 0 64 49Z"/>
+  </defs>
+  <rect x="25" y="14" width="87" height="94" rx="17" fill="url(#back)" stroke="#9afcda" stroke-width="1.5" transform="rotate(12 68 61)"/>
+  <g transform="rotate(-9 64 64)">
+    <rect x="13" y="18" width="98" height="99" rx="20" fill="url(#side)" stroke="#1ed29d" stroke-width="1.6"/>
+    <rect x="13" y="12" width="98" height="98" rx="20" fill="url(#key)" stroke="url(#rim)" stroke-width="2"/>
+    <rect x="18" y="17" width="88" height="88" rx="16" stroke="url(#rim)" stroke-opacity=".4"/>
+    <g transform="translate(-8 -4) skewX(-5) translate(12)">
+      <use href="#sigma" fill="#007562" stroke="#008b6d" stroke-width="2" y="2"/>
+      <use href="#sigma" fill="#edfff9" stroke="white" stroke-width="2"/>
+    </g>
+    <path d="M25 25H65M94 96H82" stroke="#e8fffe" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+  </g>
+</svg>

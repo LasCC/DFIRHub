@@ -1,8 +1,14 @@
 ---
-import { ArrowRight } from "lucide-react";
-import { ARTIFACTS_PATH, categoryPath, filteredListPath } from "../../lib/routes";
-import TraceArt from "../ui/TraceArt.astro";
+import { ArrowUpRight } from "lucide-react";
+
+import {
+  ARTIFACTS_PATH,
+  categoryPath,
+  filteredListPath,
+} from "../../lib/routes";
+import { categoryImage, categoryTint } from "./catalog";
 import type { CatalogSection } from "./catalog";
+import CategoryArt from "./CategoryArt.astro";
 
 interface Props {
   basePath: string;
@@ -10,21 +16,34 @@ interface Props {
   itemName: string;
 }
 
-const { basePath, group: { id, label, items }, itemName } = Astro.props;
+const {
+  basePath,
+  group: { id, label, items },
+  itemName,
+} = Astro.props;
 const isArtifacts = basePath === ARTIFACTS_PATH;
+const image = categoryImage(id);
 const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
 ---
 
-<section class="trace-card" aria-labelledby={`category-${id}`}>
+<section
+  class="catalog-group"
+  style={`--tint:${categoryTint(id)}`}
+  aria-labelledby={`category-${id}`}
+>
   <h2>
     <a class="category-title" href={href}>
-      <TraceArt source={id} />
-      <span>
-        <span id={`category-${id}`} class="text-balance">{label}</span>
-        <span class="category-action">
-          {items.length === 1 ? `View 1 ${itemName}` : `View all ${items.length} ${itemName}s`}
-          <ArrowRight aria-hidden="true" className="size-4" />
+      <CategoryArt source={id} />
+      <span class="category-label">
+        <span id={`category-${id}`}>{label}</span>
+        <span class="category-meta">
+          <span class="sr-only">View all </span>
+          {items.length} {itemName}
+          {items.length === 1 ? "" : "s"}
         </span>
+      </span>
+      <span class="category-open" aria-hidden="true">
+        <ArrowUpRight size={16} />
       </span>
     </a>
   </h2>
@@ -36,12 +55,40 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
         data-slug={isArtifacts ? item.slug : undefined}
         data-search={item.search}
       >
-        <a class="catalog-link" href={item.href} data-artifact-link title={item.description || item.name}>
-          {item.eventId !== undefined && <span class="event-id">{item.eventId}</span>}
+        <a
+          class="catalog-link"
+          href={item.href}
+          data-artifact-link
+          title={item.description || item.name}
+        >
+          {item.eventId !== undefined && (
+            <span class="event-id">{item.eventId}</span>
+          )}
           {item.caption && <span class="caption">{item.caption}</span>}
-          <span class="entry-name">{item.name}</span>
-          {item.description !== undefined && <span class="entry-summary">{item.description}</span>}
-          <span class="entry-detail">{item.detail}</span>
+          <span class="entry-name">
+            {item.eventId === undefined &&
+              (image ? (
+                <img src={image} alt="" width="20" height="20" loading="lazy" />
+              ) : (
+                <svg aria-hidden="true" width="16" height="16">
+                  <use href={`#glyph-${id}`} />
+                </svg>
+              ))}
+            {item.name}
+          </span>
+          {item.description !== undefined && (
+            <span
+              class:list={[
+                "entry-summary",
+                isArtifacts && !item.isCollection && "font-mono",
+              ]}
+            >
+              {item.description}
+            </span>
+          )}
+          <span class="entry-detail" title={item.detail}>
+            {item.detail}
+          </span>
           {item.count && <span class="entry-count">{item.count}</span>}
         </a>
       </li>

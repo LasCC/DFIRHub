@@ -52,7 +52,7 @@ export function buildArtifactTitle(
 function describeCollectionContext(target: KapeTarget, pathCount: string) {
   return target.isCompound
     ? `KAPE collection of ${pathCount} for forensic triage.`
-    : `Windows forensic artifact: ${pathCount} and the KAPE command to collect it.`;
+    : `Check ${pathCount} for this Windows artifact with PowerShell.`;
 }
 
 const GENERIC_DESCRIPTION_PATTERN = /^(?:a )?target (?:to|that) collects?\b/iu;
@@ -76,7 +76,7 @@ function buildMeaningfulSummary(target: KapeTarget): string {
 
 const MAX_DESCRIBED_FILES = 4;
 const MAX_DESCRIBED_LOCATIONS = 2;
-const KAPE_CLOSING = "With the KAPE command to collect it.";
+const QUERY_CLOSING = "Includes PowerShell examples.";
 
 function buildInsightDescriptionCandidates(
   target: KapeTarget,
@@ -134,7 +134,7 @@ function buildEvidenceDescriptionCandidates(
           : "";
       const locationPart = ` Stored in ${locations.slice(0, locationCount).join(" and ")}.`;
       candidates.push(
-        `${lead}${filePart}${locationPart} ${KAPE_CLOSING}`,
+        `${lead}${filePart}${locationPart} ${QUERY_CLOSING}`,
         `${lead}${filePart}${locationPart}`
       );
     }
@@ -173,7 +173,7 @@ export function buildArtifactDescription(
   );
 
   if (!summary) {
-    return `${target.name} Windows forensic artifact: where it lives on disk (${pathCount}) and the KAPE command to collect it for DFIR investigations.`;
+    return `Find ${target.name} on Windows, review ${pathCount} and inspect the evidence with PowerShell or built-in Windows tools.`;
   }
 
   const context = describeCollectionContext(target, pathCount);
@@ -184,7 +184,7 @@ export function buildArtifactDescription(
     return description;
   }
   const detail = target.isCompound
-    ? "Review the file paths and copy the collection command."
+    ? "Review the included artifacts and their locations."
     : SHORT_DESCRIPTION_EXTENSION;
   return `${description} ${detail}`;
 }

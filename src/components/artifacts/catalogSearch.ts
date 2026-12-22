@@ -2,16 +2,15 @@ import {
   createSearchTracker,
   trackCategoryFilterUsed,
 } from "../../lib/analytics";
+import { announce } from "../../lib/announce";
 import {
   ARTIFACTS_PATH,
   CATEGORY_QUERY_PARAM,
   SEARCH_QUERY_PARAM,
   searchListPath,
 } from "../../lib/routes";
+import { catalogMatches } from "./catalogMatches";
 import { scenarios } from "./scenarios";
-
-const EVENT_ID = /^\d+$/u;
-const WHITESPACE = /\s+/u;
 
 function find<T extends Element = HTMLElement>(
   root: ParentNode,
@@ -24,22 +23,112 @@ function find<T extends Element = HTMLElement>(
   return element;
 }
 
+function readRows(container: HTMLElement) {
+  return [...container.querySelectorAll<HTMLLIElement>("li[data-search]")].map(
+    (row) => ({
+      row,
+      category: row.parentElement?.dataset.category,
+      eventId: row.dataset.eventId,
+      name: find(row, ".entry-name").textContent.trim().toLowerCase(),
+      search: row.dataset.search ?? "",
+      slug: row.dataset.slug,
+    })
+  );
+}
+
+type Rows = ReturnType<typeof readRows>;
+
+// A sticky sort or filter control can be many screens below the first match.
+function revealStart(root: HTMLElement) {
+  if (find(root, "[data-catalog-toolbar]").offsetTop > 0) {
+    root.scrollIntoView({ behavior: "instant" });
+  }
+}
+
+function sortableResults(root: HTMLElement, results: HTMLElement) {
+  const list = find(results, "[data-catalog-rows]");
+  const buttons = results.querySelectorAll<HTMLButtonElement>("[data-sort]");
+  const collator = new Intl.Collator("en", {
+    numeric: true,
+    sensitivity: "base",
+  });
+  let rows: Rows = [];
+  let active: HTMLButtonElement | undefined;
+  let descending = false;
+
+  function render() {
+    const field = active?.dataset.sort;
+    if (!field) {
+      list.replaceChildren(...rows.map(({ row }) => row));
+      return;
+    }
+    const sorted = rows.map(({ row }) => ({
+      row,
+      value: find(row, `.${field}`).textContent.trim(),
+    }));
+    sorted.sort(
+      (a, b) => collator.compare(a.value, b.value) * (descending ? -1 : 1)
+    );
+    list.replaceChildren(...sorted.map(({ row }) => row));
+  }
+
+  function sort(button: HTMLButtonElement) {
+    if (button === active && descending) {
+      active = undefined;
+    } else {
+      descending = active === button;
+      active = button;
+    }
+    for (const control of buttons) {
+      delete control.dataset.direction;
+      control.removeAttribute("aria-description");
+    }
+    if (active) {
+      const direction = descending ? "descending" : "ascending";
+      active.dataset.direction = direction;
+      active.setAttribute("aria-description", direction);
+      announce(`${button.getAttribute("aria-label")}, ${direction}`);
+    } else {
+      announce("Default order restored");
+    }
+    render();
+    revealStart(root);
+  }
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => sort(button));
+  }
+
+  return (matches: Rows) => {
+    rows = matches;
+    render();
+  };
+}
+
 function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
   const groups = find(root, "[data-default]");
   const results = find(root, "[data-results]");
   const empty = find(root, "[data-empty]");
-  const list = find(results, "ul");
   const status = find(results, "[data-status]");
-  // Restore source order for search, independently of the card highlights.
-  const rows = [...groups.querySelectorAll<HTMLLIElement>("li[data-search]")];
-  rows.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
+  const views = root.querySelectorAll<HTMLButtonElement>("[data-view]");
+  const render = sortableResults(root, results);
+  // Move the existing links between their category and the unified table.
+  // Search uses source order, independent of the featured items in each card.
+  const sections = [
+    ...groups.querySelectorAll<HTMLElement>("[data-category]"),
+  ].map((section) => ({
+    section,
+    entries: readRows(section),
+  }));
+  const rows = sections.flatMap(({ entries }) => entries);
+  rows.sort(
+    (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
+  );
   groups.dataset.catalogReady = "";
 
   return (value: string, params: URLSearchParams) => {
     const query = value.trim();
-    const needle = query.toLowerCase();
-    const numeric = EVENT_ID.test(needle);
     select.value = (
       params.get(CATEGORY_QUERY_PARAM) ||
       (isArtifacts && params.get("filter")) ||
@@ -56,78 +145,67 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
         ? scenarios[scenarioId]
         : undefined;
     const filtering = Boolean(query || category || scenario);
-    const matches = filtering
-      ? rows.filter(({ dataset, parentElement }) => {
-          if (category && parentElement?.dataset.category !== category) {
-            return false;
-          }
-          if (numeric && dataset.eventId !== undefined) {
-            return dataset.eventId.startsWith(needle);
-          }
-          if (needle) {
-            return dataset.search?.includes(needle);
-          }
-          return !scenario || scenario.slugs.includes(dataset.slug ?? "");
-        })
-      : [];
+    const list = filtering || params.get("view") === "list";
+    root.toggleAttribute("data-filtering", filtering);
+    for (const button of views) {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.view === (list ? "list" : "grid"))
+      );
+    }
+    if (!list && groups.hidden) {
+      for (const { section, entries } of sections) {
+        section.replaceChildren(...entries.map(({ row }) => row));
+      }
+    }
+    groups.hidden = list;
+    const matches = list ? catalogMatches(rows, query, category, scenario) : [];
+    results.classList.toggle("hidden", !matches.length);
+    empty.classList.toggle("hidden", !list || Boolean(matches.length));
+    render(matches);
 
     const suffix = categoryLabel ? ` in ${categoryLabel}` : "";
-    groups.classList.toggle("hidden", filtering);
-    results.classList.toggle("hidden", matches.length === 0);
-    empty.classList.toggle("hidden", !filtering || matches.length > 0);
     find(empty, "[data-empty-query]").textContent = query;
     find(empty, "[data-empty-category]").textContent = suffix;
-    list.replaceChildren(...matches.map((row) => row.cloneNode(true)));
-    status.textContent = `${matches.length} of ${rows.length} ${root.dataset.noun}`;
+    status.textContent = filtering
+      ? `${matches.length} of ${rows.length} ${root.dataset.noun}`
+      : `${rows.length} ${root.dataset.noun}`;
     find(results, "[data-result-label]").textContent = query
-      ? `Results for "${query}"${suffix}`
-      : (categoryLabel ?? scenario?.label ?? "Results");
+      ? `Results for “${query}”${suffix}`
+      : (categoryLabel ?? scenario?.label ?? "All results");
     return matches.length;
   };
 }
 
 function listFilter(root: HTMLElement) {
-  const rows = root.querySelectorAll<HTMLLIElement>("li[data-search]");
-  const status = find(root, "[data-status]");
-  const initialStatus = status.textContent;
+  const rows = readRows(root);
   const results = find(root, "[data-results]");
+  const render = sortableResults(root, results);
+  const status = find(results, "[data-status]");
+  const initialStatus = status.textContent;
   const label = find(results, "[data-result-label]");
   const initialLabel = label.textContent;
-  const noun = root.dataset.listSearch;
-  const total = `${rows.length} ${noun}${rows.length === 1 ? "" : "s"}`;
-  const more = root.querySelector<HTMLDetailsElement>("details[data-more]");
-  const toggle = more && find(more, "summary");
-  let expanded = more?.open;
 
   return (value: string) => {
     const query = value.trim();
-    const terms = query.toLowerCase().split(WHITESPACE).filter(Boolean);
-    // Search the full list and restore the disclosure when the query clears.
-    if (more && toggle && toggle.hidden !== Boolean(query)) {
-      if (query) {
-        expanded = more.open;
-      }
-      more.open = Boolean(query || expanded);
-      toggle.hidden = Boolean(query);
-    }
-
-    let visible = 0;
-    for (const row of rows) {
-      row.hidden = !terms.every((term) => row.dataset.search?.includes(term));
-      if (!row.hidden) {
-        visible++;
-      }
-    }
-    find(root, "[data-empty]").classList.toggle("hidden", visible > 0);
+    root.toggleAttribute("data-filtering", Boolean(query));
+    const matches = catalogMatches(rows, query);
+    render(matches);
+    find(root, "[data-empty]").classList.toggle(
+      "hidden",
+      Boolean(matches.length)
+    );
     find(root, "[data-empty-query]").textContent = query;
     find<HTMLAnchorElement>(root, "[data-empty-link]").href = searchListPath(
       ARTIFACTS_PATH,
       query
     );
-    status.textContent = query ? `${visible} of ${total}` : initialStatus;
-    results.hidden = visible === 0;
-    label.textContent = query ? `Results for "${query}"` : initialLabel;
-    return visible;
+    status.textContent = query
+      ? `${matches.length} of ${initialStatus}`
+      : initialStatus;
+    results.hidden = !matches.length;
+    label.textContent = query ? `Results for “${query}”` : initialLabel;
+    return matches.length;
   };
 }
 
@@ -140,14 +218,14 @@ function bindSearch(root: HTMLElement) {
   const select = basePath
     ? find<HTMLSelectElement>(root, "[data-category-select]")
     : null;
-  const toolbar = root.querySelector<HTMLElement>("[data-catalog-toolbar]");
+  const toolbar = find(root, "[data-catalog-toolbar]");
   const apply = select ? catalogFilter(root, select) : listFilter(root);
   const tracking = createSearchTracker("catalog");
   let appliedQuery = "";
   let timer: number | undefined;
 
   // Keyboard shortcuts can move focus to search without a click outside the menu.
-  const trigger = toolbar?.querySelector<HTMLButtonElement>("[popovertarget]");
+  const trigger = toolbar.querySelector<HTMLButtonElement>("[popovertarget]");
   const menu = trigger?.popoverTargetElement;
   if (menu instanceof HTMLElement) {
     document.addEventListener(
@@ -166,7 +244,7 @@ function bindSearch(root: HTMLElement) {
   }
 
   function syncClear() {
-    clear.classList.toggle("hidden", !input.value.trim());
+    clear.classList.toggle("hidden", !input.value);
   }
 
   function refresh() {
@@ -180,13 +258,20 @@ function bindSearch(root: HTMLElement) {
     apply(query, params);
   }
 
-  function submit(changeCategory = false) {
+  function submit(changeCategory = false, view?: string) {
     window.clearTimeout(timer);
     const query = input.value.trim();
     const url = new URL(
       basePath ?? window.location.href,
       window.location.origin
     );
+    if (
+      basePath &&
+      (view ?? new URLSearchParams(window.location.search).get("view")) ===
+        "list"
+    ) {
+      url.searchParams.set("view", "list");
+    }
     if (select?.value) {
       url.searchParams.set(CATEGORY_QUERY_PARAM, select.value);
     }
@@ -200,10 +285,7 @@ function bindSearch(root: HTMLElement) {
     } else {
       history.replaceState(history.state, "", url);
     }
-    // Keep the first match visible when filtering from the sticky toolbar.
-    if (toolbar && toolbar.offsetTop > 0) {
-      root.scrollIntoView({ behavior: "instant" });
-    }
+    revealStart(root);
     const count = apply(query, url.searchParams);
     if (query !== appliedQuery) {
       tracking.schedule(query, count);
@@ -215,6 +297,7 @@ function bindSearch(root: HTMLElement) {
     input.value = "";
     syncClear();
     submit();
+    input.focus();
   }
 
   select?.addEventListener(
@@ -222,6 +305,27 @@ function bindSearch(root: HTMLElement) {
     () => {
       trackCategoryFilterUsed(select.value || "all", "catalog");
       submit(true);
+    },
+    { signal }
+  );
+  for (const button of toolbar.querySelectorAll<HTMLButtonElement>(
+    "[data-view]"
+  )) {
+    button.addEventListener(
+      "click",
+      () => {
+        submit(false, button.dataset.view);
+      },
+      { signal }
+    );
+  }
+  toolbar.querySelector("[data-reset]")?.addEventListener(
+    "click",
+    () => {
+      if (select) {
+        select.value = "";
+      }
+      reset();
     },
     { signal }
   );
@@ -244,41 +348,77 @@ function bindSearch(root: HTMLElement) {
       tracking.cancel();
       syncClear();
       window.clearTimeout(timer);
-      timer = window.setTimeout(submit, basePath ? 150 : 100);
+      timer = window.setTimeout(submit, 90);
     },
     { signal }
   );
   input.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape" && !basePath && input.value) {
+      if (
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      if (event.key === "Escape" && input.value) {
         event.preventDefault();
+        event.stopPropagation();
         reset();
       }
-      if (event.key === "Enter") {
-        submit();
-        tracking.flush();
-        if (!basePath) {
-          const first = root.querySelector<HTMLAnchorElement>(
-            "li[data-search]:not([hidden]) a"
-          );
-          if (first) {
-            event.preventDefault();
+      if (event.key === "Enter" || event.key === "ArrowDown") {
+        if (input.value.trim() !== appliedQuery) {
+          submit();
+        }
+        const first = root.querySelector<HTMLAnchorElement>(
+          "[data-results] [data-artifact-link], [data-default]:not([hidden]) [data-artifact-link]"
+        );
+        if (first && (input.value.trim() || event.key === "ArrowDown")) {
+          event.preventDefault();
+          if (event.key === "Enter") {
             first.click();
+          } else {
+            first.focus();
           }
         }
       }
     },
     { signal }
   );
-  clear.addEventListener(
-    "click",
-    () => {
-      reset();
-      input.focus();
+  root.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        !(event.target instanceof HTMLAnchorElement) ||
+        !event.target.matches("[data-artifact-link]") ||
+        (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+      ) {
+        return;
+      }
+      const links = [
+        ...root.querySelectorAll<HTMLAnchorElement>("[data-artifact-link]"),
+      ].filter((link) => link.checkVisibility());
+      const index = links.indexOf(event.target);
+      const next =
+        event.key === "ArrowUp"
+          ? (links[index - 1] ?? input)
+          : links[index + 1];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
     },
     { signal }
   );
+  clear.addEventListener("click", reset, { signal });
   window.addEventListener("popstate", refresh, { signal });
   document.addEventListener(
     "astro:before-swap",

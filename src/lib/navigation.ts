@@ -2,6 +2,7 @@ import {
   ARTIFACTS_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
+  DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   HOME_PATH,
   REGISTRY_INDEX_PATH,
@@ -9,6 +10,7 @@ import {
 
 interface NavItem {
   key:
+    | "dashboard"
     | "home"
     | "artifacts"
     | "collections"
@@ -37,12 +39,6 @@ export const NAV_ITEMS: NavItem[] = [
     quickLabel: "All artifacts",
   },
   {
-    href: COLLECTIONS_PATH,
-    key: "collections",
-    label: "Collections",
-    shortcut: "c",
-  },
-  {
     href: REGISTRY_INDEX_PATH,
     key: "registry",
     label: "Registry",
@@ -56,12 +52,25 @@ export const NAV_ITEMS: NavItem[] = [
     shortcut: "e",
   },
   {
+    href: COLLECTIONS_PATH,
+    key: "collections",
+    label: "Collections",
+    shortcut: "c",
+  },
+  {
     href: CONVERTER_PATH,
     key: "converter",
     label: "Converter",
     shortcut: "s",
   },
 ];
+
+export const DASHBOARD_ITEM: NavItem = {
+  href: DASHBOARD_PATH,
+  key: "dashboard",
+  label: "Dashboard",
+  shortcut: "d",
+};
 
 const HOME_ITEM: NavItem = {
   href: HOME_PATH,
@@ -70,12 +79,14 @@ const HOME_ITEM: NavItem = {
   shortcut: "h",
 };
 
-export const NAV_SHORTCUTS: NavShortcut[] = [HOME_ITEM, ...NAV_ITEMS].map(
-  ({ href, key, label, quickLabel = label, shortcut }) => ({
-    description: `Go to ${quickLabel.toLowerCase()}`,
-    href,
-    key,
-    keys: [NAV_PREFIX, shortcut],
-    label: quickLabel,
-  })
-);
+export const NAV_SHORTCUTS: NavShortcut[] = [
+  DASHBOARD_ITEM,
+  ...NAV_ITEMS,
+  HOME_ITEM,
+].map(({ href, key, label, quickLabel = label, shortcut }) => ({
+  description: `Go to ${quickLabel.toLowerCase()}`,
+  href,
+  key,
+  keys: [NAV_PREFIX, shortcut],
+  label: quickLabel,
+}));

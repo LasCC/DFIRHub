@@ -1,0 +1,557 @@
+.dashboard {
+  container-type: inline-size;
+}
+.quick-access {
+  margin-bottom: 30px;
+}
+.access-heading h2 button,
+.directory-tools h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  font-size: 19px;
+  font-weight: 580;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+.access-heading h2 button {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.access-heading h2 button > svg {
+  color: var(--muted-foreground);
+  transform: rotate(-90deg);
+  transition: transform 0.2s;
+}
+.access-heading h2 button[aria-expanded="true"] > svg {
+  transform: rotate(0);
+}
+.access-heading h2 button:hover > svg {
+  color: var(--foreground);
+}
+.quick-access .access-cards {
+  margin-top: 15px;
+}
+.section-symbol {
+  border-radius: var(--radius-control);
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--border), var(--overlay) 7%);
+  background:
+    linear-gradient(130deg, var(--hairline), transparent), var(--control);
+  box-shadow: var(--control-shadow);
+}
+.quick-access .section-symbol svg {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+.directory {
+  scroll-margin-top: calc(var(--bar-height) + 12px);
+}
+.directory-tools,
+.directory-controls,
+.directory-tools h2,
+.directory-picker,
+.directory-input {
+  display: flex;
+  align-items: center;
+}
+.directory-tools {
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.result-count {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.directory-controls {
+  gap: 10px;
+  margin-left: auto;
+}
+.directory-input,
+.directory-picker {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--muted-foreground);
+  height: 35px;
+  font-size: 13px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.directory-input {
+  background: var(--card);
+  padding: 0 7px 0 11px;
+  width: clamp(210px, 21vw, 320px);
+  gap: 9px;
+  box-shadow: inset 0 1px 2px #0001;
+}
+.directory-input input {
+  min-width: 0;
+  flex: 1;
+  color: var(--foreground);
+  height: 100%;
+}
+.directory-input input::-webkit-search-cancel-button {
+  display: none;
+}
+.directory-input input::placeholder {
+  color: var(--muted-foreground);
+}
+.directory-picker {
+  position: relative;
+  background: var(--control);
+  box-shadow: var(--control-shadow);
+  color: var(--foreground);
+  border-color: color-mix(in srgb, var(--overlay) 6%, var(--border));
+}
+.directory-picker > svg {
+  position: absolute;
+  pointer-events: none;
+  left: 10px;
+}
+.directory-picker > svg:last-child {
+  left: auto;
+  right: 9px;
+}
+.directory-picker select {
+  appearance: none;
+  padding-inline: 33px 28px;
+  height: 100%;
+  field-sizing: content;
+  font-weight: 500;
+  border-radius: inherit;
+}
+.directory-picker option {
+  background: var(--popover);
+  color: var(--foreground);
+}
+.directory-controls :is(input, select):focus-visible {
+  outline: none !important;
+}
+.directory-controls :is(.directory-input, .directory-picker):focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.directory-list {
+  border-radius: var(--radius-panel);
+  overflow: clip;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+}
+.directory-list table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.directory-list thead {
+  background: var(--sunken);
+  color: var(--muted-foreground);
+}
+.directory-list th {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 10px;
+  height: 38px;
+}
+.directory-list th button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+}
+.directory-list th button:hover {
+  color: var(--foreground);
+}
+.directory-list th svg {
+  opacity: 0.68;
+}
+.directory-list th[aria-sort] svg {
+  color: var(--console-accent);
+  opacity: 1;
+}
+.directory-list th:first-child {
+  padding-left: 45px;
+}
+.directory-list tbody tr {
+  border-top: 1px solid var(--hairline);
+}
+.directory-list td {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  padding: 6px 10px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  height: 48px;
+}
+.directory-row {
+  position: relative;
+  transition: background-color 0.15s;
+}
+.directory-row:is(:hover, :focus-within, [data-expanded="true"]) {
+  background-color: color-mix(in srgb, var(--overlay) 4%, transparent);
+}
+.directory-list .col-name {
+  width: 31%;
+  padding-left: 7px;
+}
+.directory-list .col-name div,
+.directory-list .col-name a,
+.directory-list td.col-kind span,
+.col-actions div {
+  display: flex;
+  align-items: center;
+}
+.directory-list td.col-name {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 510;
+}
+.directory-list .col-name a {
+  min-width: 0;
+  gap: 11px;
+  flex: 1;
+  padding-left: 4px;
+}
+.directory-list .col-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.directory-list .col-name a:hover {
+  color: var(--console-accent);
+}
+.directory-list .col-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.directory-list .col-name img {
+  flex: none;
+  filter: drop-shadow(0 1px 1.5px #0002);
+}
+.directory-list .col-name small {
+  display: none;
+}
+.directory-list td button,
+.directory-footer button,
+.directory-input button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 32px;
+  width: 32px;
+  color: var(--muted-foreground);
+  border-radius: 7px;
+  position: relative;
+  z-index: 1;
+  transition:
+    color 0.16s,
+    background-color 0.16s;
+}
+.directory-list td button:hover,
+.directory-input button:hover,
+.directory-footer button:enabled:hover {
+  background: var(--hairline);
+  color: var(--foreground);
+}
+.directory-list .expand-row svg {
+  transition: transform 0.18s ease-out;
+}
+.directory-list .expand-row[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.directory-list .col-kind {
+  width: 132px;
+}
+.directory-list .col-category {
+  width: 17%;
+}
+.directory-list td.col-kind span {
+  gap: 8px;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
+}
+.directory-list td.col-kind i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.directory-list .col-location code {
+  font-size: 12px;
+  font-weight: 400;
+}
+.directory-list .col-actions {
+  width: 91px;
+}
+.col-actions div {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.directory-list td button[aria-pressed="true"] {
+  color: var(--primary);
+}
+.directory-list .copied {
+  color: var(--converter);
+}
+.directory-list .directory-preview {
+  background: var(--sunken);
+}
+.directory-list .directory-preview td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 18px 24px 18px 46px;
+}
+.directory-preview p {
+  max-width: 84ch;
+  line-height: 1.65;
+}
+.directory-preview code {
+  display: block;
+  margin-block: 8px;
+  color: var(--foreground);
+  white-space: pre-wrap;
+  user-select: all;
+  font-size: 12px;
+}
+.directory-preview a,
+.directory-empty :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--console-accent);
+  font-weight: 520;
+}
+.directory-preview a:hover,
+.directory-empty :is(a, button):hover {
+  text-decoration: underline;
+}
+.directory-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  min-height: 50px;
+  background: var(--sunken);
+  border-top: 1px solid var(--hairline);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.directory-footer nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.directory-footer button {
+  height: 28px;
+  width: 30px;
+}
+.directory-footer button[aria-current] {
+  background: var(--control);
+  box-shadow: var(--control-shadow);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+.directory-footer button:disabled {
+  opacity: 0.36;
+}
+.directory-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.directory-error {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--console-accent);
+}
+.clear-history {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  padding: 4px;
+}
+.clear-history:hover {
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quick-access .access-card {
+    animation: page-enter 0.34s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .quick-access .access-card:nth-child(2) {
+    animation-delay: 0.035s;
+  }
+  .quick-access .access-card:nth-child(3) {
+    animation-delay: 0.07s;
+  }
+  .quick-access .access-card:nth-child(4) {
+    animation-delay: 0.105s;
+  }
+  .quick-access .access-card:nth-child(5) {
+    animation-delay: 0.14s;
+  }
+  .directory-preview td > div {
+    animation: slide-down 0.2s ease-out;
+  }
+  .directory-list button[aria-pressed="true"] svg,
+  .directory-list .copied {
+    animation: save 0.26s ease-out;
+  }
+  @keyframes save {
+    50% {
+      transform: scale(1.2) rotate(-8deg);
+    }
+  }
+}
+@container (max-width:900px) {
+  .directory-list .col-category {
+    display: none;
+  }
+  .directory-list .col-name {
+    width: 37%;
+  }
+}
+@container (max-width:710px) {
+  .directory-tools h2,
+  .access-heading h2 button {
+    font-size: 17px;
+  }
+  .quick-access {
+    margin-bottom: 19px;
+  }
+  .quick-access .access-cards {
+    margin-top: 8px;
+  }
+  .directory-tools {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .directory-controls {
+    width: 100%;
+    gap: 8px;
+  }
+  .directory-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .directory-input,
+  .directory-picker {
+    height: 39px;
+  }
+  .directory-input input {
+    font-size: 16px;
+  }
+  .directory-input input::placeholder {
+    font-size: 14px;
+  }
+  .directory-input .kbd,
+  .directory-list .col-kind,
+  .directory-list .col-location {
+    display: none;
+  }
+  .directory-list .col-name {
+    width: auto;
+    padding-inline: 0 4px;
+  }
+  .directory-list .col-name a {
+    gap: 8px;
+  }
+  .directory-list .col-name small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 430;
+  }
+  .directory-list .col-actions {
+    width: 80px;
+    padding-inline: 0 6px;
+  }
+  .directory-list td {
+    height: 60px;
+  }
+  .directory-list td button {
+    height: 36px;
+    width: 34px;
+  }
+  .directory-list th:first-child {
+    padding-left: 38px;
+  }
+  .directory-list .directory-preview td {
+    padding: 14px 18px;
+  }
+  .directory-footer {
+    padding-inline: 10px;
+    gap: 8px;
+  }
+  .directory-footer nav {
+    gap: 2px;
+  }
+  .directory-footer button {
+    width: 26px;
+    height: 32px;
+  }
+}
+@container (max-width:360px) {
+  .directory-footer > span {
+    width: 100%;
+    text-align: center;
+  }
+  .directory-footer nav {
+    margin: auto;
+  }
+  .directory-picker svg:first-child {
+    display: none;
+  }
+  .directory-picker select {
+    padding-left: 8px;
+  }
+}
+.shortcut-editor .directory-picker select {
+  padding-left: 10px;
+}
+.directory-row:has([data-artifact-link]:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.directory-row [data-artifact-link] {
+  scroll-margin-block: 72px;
+}
+@media (scripting: none) {
+  .directory-tools :is(.directory-controls, .clear-history),
+  .directory-list .col-actions,
+  .directory-list .expand-row,
+  .directory-footer,
+  .directory-list th svg {
+    display: none;
+  }
+  .directory-list th:first-child,
+  .directory-list td:first-child {
+    padding-left: 14px;
+  }
+  .directory-list th button,
+  .access-heading button {
+    pointer-events: none;
+  }
+}

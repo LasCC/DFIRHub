@@ -13,6 +13,22 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+import "@/components/search/palette.css";
+
+function getReturnFocus() {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body) {
+    return null;
+  }
+  // Moving focus to the palette closes the reference outline popover.
+  const popover = active.closest("[popover]")?.id;
+  return popover
+    ? document.querySelector<HTMLElement>(
+        `[popovertarget="${CSS.escape(popover)}"]`
+      )
+    : active;
+}
+
 // On phones the keyboard can cover part of the layout viewport.
 function fitKeyboard(dialog: HTMLDivElement | null) {
   const viewport = window.visualViewport;
@@ -24,6 +40,7 @@ function fitKeyboard(dialog: HTMLDivElement | null) {
       viewport.scale === 1 && viewport.height < window.innerHeight - 1;
     dialog.style.top = inset ? `calc(${viewport.offsetTop}px + 0.75rem)` : "";
     dialog.style.maxHeight = inset ? `calc(${viewport.height}px - 1.5rem)` : "";
+    dialog.toggleAttribute("data-compact", viewport.height < 270);
   };
   resize();
   viewport.addEventListener("resize", resize);
@@ -69,15 +86,11 @@ const CommandDialog = ({
         aria-describedby={undefined}
         ref={fitKeyboard}
         className={cn(
-          "max-w-[40rem] rounded-xl bg-popover sm:top-[min(14dvh,8rem)] sm:max-h-[80dvh]",
+          "palette-dialog max-w-[43rem] rounded-2xl bg-card sm:top-[min(12dvh,7rem)] sm:max-h-[82dvh]",
           className
         )}
         onOpenAutoFocus={() => {
-          const active = document.activeElement;
-          previousFocus.current =
-            active instanceof HTMLElement && active !== document.body
-              ? active
-              : null;
+          previousFocus.current = getReturnFocus();
         }}
         onCloseAutoFocus={(event) => {
           if (previousFocus.current?.isConnected) {
@@ -143,17 +156,18 @@ const CommandInput = ({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input>) => (
   <div
-    className="flex shrink-0 items-center gap-2.5 border-b border-overlay/10 px-3.5 sm:gap-3 sm:px-4"
+    className="flex shrink-0 items-center gap-2.5 border-b border-overlay/10 px-3.5 sm:gap-3 sm:px-5"
     cmdk-input-wrapper=""
   >
     <Search
       aria-hidden="true"
-      className="size-5 shrink-0 text-muted-foreground"
+      className="size-5 shrink-0 text-console-accent"
     />
     <CommandPrimitive.Input
       autoCapitalize="none"
-      className="h-14 min-w-0 flex-1 bg-transparent text-base caret-console-accent outline-none! placeholder:text-muted-foreground"
+      className="h-14 min-w-0 flex-1 bg-transparent text-base caret-console-accent outline-none! placeholder:text-muted-foreground sm:h-[60px]"
       enterKeyHint="go"
+      spellCheck={false}
       onValueChange={onValueChange}
       value={value}
       {...props}
@@ -170,11 +184,15 @@ const CommandInput = ({
       </button>
     )}
     <DialogClose
-      aria-label="Close search"
+      aria-keyshortcuts="Escape"
       className="focus-ring h-10 shrink-0 rounded-sm text-console-accent text-sm hover:text-foreground sm:h-6 sm:border sm:border-overlay/10 sm:px-1.5 sm:text-muted-foreground sm:text-xs sm:hover:bg-overlay/5"
     >
-      <span className="hidden sm:inline">Esc</span>
-      <span className="sm:hidden">Cancel</span>
+      <span className="hidden sm:inline">
+        Esc<span className="sr-only"> to close search</span>
+      </span>
+      <span className="sm:hidden">
+        Cancel<span className="sr-only"> search</span>
+      </span>
     </DialogClose>
   </div>
 );
@@ -214,7 +232,7 @@ const CommandList = ({
     <CommandPrimitive.List
       ref={listRef}
       className={cn(
-        "scrollbar-thin fade-y fade-size-y-[1rem] min-h-0 max-h-[min(28rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2",
+        "scrollbar-thin fade-y fade-size-y-[1rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2",
         className
       )}
       {...props}
@@ -240,7 +258,7 @@ const CommandItem = ({
 }: ComponentProps<typeof CommandPrimitive.Item>) => (
   <CommandPrimitive.Item
     className={cn(
-      "group flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-md px-2.5 py-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-overlay/[0.075] sm:min-h-10",
+      "group flex min-h-11 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 sm:min-h-10",
       className
     )}
     {...props}

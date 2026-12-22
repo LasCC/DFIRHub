@@ -52,6 +52,12 @@ export function installKeyboardNavigation() {
       return;
     }
 
+    if (
+      document.querySelector('dialog[open], [role="dialog"][data-state="open"]')
+    ) {
+      return;
+    }
+
     // "/" - Focus search
     if (key === "/") {
       e.preventDefault();

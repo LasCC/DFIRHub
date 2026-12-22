@@ -78,7 +78,7 @@ function collectTargets(
     if (!path) {
       continue;
     }
-    const recursive = entry.recursive || WILDCARD_SEGMENT.test(path);
+    const { recursive } = entry;
     const key = `${path}|${recursive}`;
     const target = targets.get(key) ?? {
       path,
@@ -102,13 +102,15 @@ function collectTargets(
 }
 
 function regQueryLine(target: QueryTarget): string {
-  const path = target.recursive ? withoutWildcards(target.path) : target.path;
+  // reg query needs a concrete key. Search from the last fixed segment
+  // when the source pattern spans multiple keys.
+  const path = withoutWildcards(target.path);
   const parts = [`reg query "${path}"`];
   // reg query takes one /v. For several values, list the whole key.
   if (target.valueNames.length === 1) {
     parts.push(`/v "${target.valueNames[0]}"`);
   }
-  if (target.recursive) {
+  if (target.recursive || path !== target.path) {
     parts.push("/s");
   }
   return parts.join(" ");
@@ -122,17 +124,24 @@ function toPowerShellPath(path: string): string {
   return path.replace("\\", ":\\");
 }
 
-function powerShellLine(target: QueryTarget): string {
+function powerShellBlock(target: QueryTarget): string {
   // The registry provider accepts wildcards in -Path.
   const path = quotePowerShell(toPowerShellPath(target.path));
   const name =
     target.valueNames.length > 0
       ? ` -Name ${target.valueNames.map(quotePowerShell).join(", ")}`
       : "";
-  if (target.recursive) {
-    return `Get-ChildItem -Path ${path} -Recurse | Get-ItemProperty${name} -ErrorAction SilentlyContinue`;
+  // Values belong to the key itself. Get-ChildItem only reads its subkeys.
+  const matched = `Get-ItemProperty -Path ${path}${name}`;
+  if (!target.recursive) {
+    return matched;
   }
-  return `Get-ItemProperty -Path ${path}${name}`;
+  // Resolve patterns first. Passing -Path straight to -Recurse can turn
+  // the final segment into a recursive name search.
+  const children = WILDCARD_SEGMENT.test(target.path)
+    ? `Get-Item -Path ${path} | Get-ChildItem -Recurse`
+    : `Get-ChildItem -LiteralPath ${path} -Recurse`;
+  return `${matched}\n${children} | Get-ItemProperty${name} -ErrorAction SilentlyContinue`;
 }
 
 function offlineMountName(hive: string): string {
@@ -166,17 +175,17 @@ export function buildRegistryQueries(
     liveTargets.length > 0
       ? [
           {
+            code: liveTargets.map(powerShellBlock).join("\n"),
+            id: "powershell",
+            label: "PowerShell on a live system",
+            language: "powershell",
+          },
+          {
             code: liveTargets.map(regQueryLine).join("\n"),
             id: "live",
             label: "reg query on a live system",
             language: "batch",
             note: "Built into Windows. Binary values print as hex.",
-          },
-          {
-            code: liveTargets.map(powerShellLine).join("\n"),
-            id: "powershell",
-            label: "PowerShell on a live system",
-            language: "powershell",
           },
         ]
       : [];

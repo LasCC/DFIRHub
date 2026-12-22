@@ -1,52 +1,90 @@
 ---
+import {
+  ArrowRight,
+  Boxes,
+  FolderOpen,
+  Network,
+  PanelsTopLeft,
+} from "lucide-react";
+
+import { CommandGenerator } from "../../components/artifact/CommandGenerator";
+import { CyberChefLinks } from "../../components/artifact/CyberChefLinks";
+import { PathBrowser } from "../../components/artifact/PathBrowser";
+import CopyRow from "../../components/copy/CopyRow.astro";
+import PathText from "../../components/copy/PathText.astro";
 import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
-import SourcePanel from "../../components/reference/SourcePanel.astro";
-import CopyRow from "../../components/copy/CopyRow.astro";
-import PathText from "../../components/copy/PathText.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
-import { ARTIFACTS_PATH, artifactPath, categoryPath, EVENTLOG_INDEX_PATH, eventLogPath, REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
-import { ArrowRight } from "lucide-react";
-import { CommandGenerator } from "../../components/artifact/CommandGenerator";
-import { CyberChefLinks } from "../../components/artifact/CyberChefLinks";
-import { PathBrowser } from "../../components/artifact/PathBrowser";
+import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
-import { findCollectionsContaining, findTargetByReference, getCollectionMembers, getResolvedEntries, getTargetBySlug, getTargetsByCategory, targetSourcePath } from '../../lib/kapefiles';
-import { KAPEFILES_REPO_URL } from "../../lib/site";
-import { isPerUserEntry, toScriptEntry } from '../../lib/kapeEntries';
-import { parseReferenceLine } from '../../lib/referenceLinks';
-import { getEventLogEventsForKapeTarget, registryForTarget, findRelatedArtifacts } from "../../lib/collectionLinks";
+import SourceIcon from "../../components/ui/SourceIcon.astro";
+import { getArtifactEvidence } from "../../lib/artifactEvidence";
+import {
+  getArtifactInsight,
+  getParserModules,
+} from "../../lib/artifactInsights";
 import { buildArtifactQueries } from "../../lib/artifactQueries";
-import { getArtifactEvidence } from '../../lib/artifactEvidence';
-import { getArtifactInsight, getParserModules } from '../../lib/artifactInsights';
+import {
+  getEventLogEventsForKapeTarget,
+  registryForTarget,
+  findRelatedArtifacts,
+} from "../../lib/collectionLinks";
 import { artifactPages } from "../../lib/families/kape";
-import { artifactCaption } from "../../lib/ogCaptions";
 import { describeTargetLocation } from "../../lib/homeSearch";
-import { buildArtifactDescription, buildArtifactTitle } from "../../lib/referenceSeo";
+import { isPerUserEntry, toScriptEntry } from "../../lib/kapeEntries";
+import {
+  findCollectionsContaining,
+  findTargetByReference,
+  getCollectionMembers,
+  getResolvedEntries,
+  getTargetBySlug,
+  getTargetsByCategory,
+  targetSourcePath,
+} from "../../lib/kapefiles";
+import { artifactCaption } from "../../lib/ogCaptions";
+import { parseReferenceLine } from "../../lib/referenceLinks";
+import {
+  buildArtifactDescription,
+  buildArtifactTitle,
+} from "../../lib/referenceSeo";
+import {
+  ARTIFACTS_PATH,
+  artifactPath,
+  categoryPath,
+  EVENTLOG_INDEX_PATH,
+  eventLogPath,
+  REGISTRY_INDEX_PATH,
+  registryPath,
+} from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
+import { KAPEFILES_REPO_URL } from "../../lib/site";
 
 export const getStaticPaths = artifactPages;
 type Props = ReturnType<typeof getStaticPaths>[number]["props"];
 
 const { target, page } = Astro.props;
 
-const pathGroups = getCollectionMembers(target).map(({ name, slug, entries }) => ({
-  name, slug, entries,
-}));
+const pathGroups = getCollectionMembers(target).map(
+  ({ name, slug, entries }) => ({
+    name,
+    slug,
+    entries,
+  })
+);
 const resolvedEntries = getResolvedEntries(target);
 const guide = buildArtifactQueries(target);
 const commandTarget = {
   entries: resolvedEntries.map(toScriptEntry),
-  kapeName: target.kapeName,
   name: target.name,
 };
 
 const includedInCollections = findCollectionsContaining(target.slug);
 
 const MAX_REGISTRY_LINKS = 16;
-const { artifacts: registryArtifacts, hives: registryHives } = registryForTarget(target.slug);
+const { artifacts: registryArtifacts, hives: registryHives } =
+  registryForTarget(target.slug);
 
 const MAX_EVENTLOG_LINKS = 24;
 const eventLogEvents = getEventLogEventsForKapeTarget(target.slug);
@@ -88,7 +126,10 @@ const relatedArtifacts = insight?.related
   ? insight.related.flatMap((slug) => getTargetBySlug(slug) ?? [])
   : findRelatedArtifacts(target);
 const MAX_CATEGORY_LINKS = 8;
-const relatedSlugs = new Set([target.slug, ...relatedArtifacts.map(({ slug }) => slug)]);
+const relatedSlugs = new Set([
+  target.slug,
+  ...relatedArtifacts.map(({ slug }) => slug),
+]);
 const moreArtifacts = getTargetsByCategory(target.category)
   .filter((other) => !other.isCompound && !relatedSlugs.has(other.slug))
   .slice(0, MAX_CATEGORY_LINKS);
@@ -118,8 +159,12 @@ const hiddenIncludedCount = Math.max(
 );
 
 const seoTitle = buildArtifactTitle(target, evidence);
-const seoDescription = buildArtifactDescription(target, evidence, insight?.proves);
-const socialImageAlt = `${target.isCompound ? "KAPE collection" : "Windows artifact"} ${target.name}: ${artifactCaption(target)}`;
+const seoDescription = buildArtifactDescription(
+  target,
+  evidence,
+  insight?.proves
+);
+const socialImageAlt = `${target.isCompound ? "Artifact collection" : "Windows artifact"} ${target.name}: ${artifactCaption(target)}`;
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows forensic artifact for incident response",
@@ -132,11 +177,10 @@ const jsonLd = buildArticleJsonLd(page, {
     "forensic artefact",
     "DFIR",
     target.category,
-    "KAPE",
+    "PowerShell",
     "Windows forensics",
   ],
 });
-
 ---
 
 <DetailPage
@@ -150,7 +194,6 @@ const jsonLd = buildArticleJsonLd(page, {
     kind: searchKind,
     category: target.category,
     paths: pathCount,
-    kapeName: target.kapeName,
     location: describeTargetLocation(target),
   }}
   current={target.name}
@@ -158,40 +201,69 @@ const jsonLd = buildArticleJsonLd(page, {
     { name: "Artifacts", path: ARTIFACTS_PATH },
     { name: target.category, path: categoryHref },
   ]}
-  summary={insight?.proves ?? (showDescription ? target.description : undefined)}
+  summary={
+    insight?.proves ?? (showDescription ? target.description : undefined)
+  }
   sidebarLabel="Collect and related information"
   stickySidebar={!guide}
 >
   <Fragment slot="heading">
-    {target.name.split(/(?<=[a-z])(?=[A-Z])/u).map((part, i) => <Fragment>{i > 0 && <wbr />}{part}</Fragment>)}
+    {target.name.split(/(?<=[a-z])(?=[A-Z])/u).map((part, i) => (
+      <Fragment>
+        {i > 0 && <wbr />}
+        {part}
+      </Fragment>
+    ))}
   </Fragment>
   <Fragment slot="metadata">
     {facts.map(({ label, values }) => (
       <div>
-        <dt>{label}{values.length > 1 && "s"}</dt>
+        <dt>
+          {label}
+          {values.length > 1 && "s"}
+        </dt>
         <dd>
-          {values.length === 1 ? <code>{values[0]}</code> : (
+          {values.length === 1 ? (
+            <code>{values[0]}</code>
+          ) : (
             <details class="group">
               <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                 <code>{values[0]}</code>
-                <span class="ml-2 whitespace-nowrap text-console-accent group-hover:underline" data-pagefind-ignore>
-                  <span class="group-open:hidden">+{values.length - 1} more</span>
+                <span
+                  class="ml-2 whitespace-nowrap text-console-accent group-hover:underline"
+                  data-pagefind-ignore
+                >
+                  <span class="group-open:hidden">
+                    +{values.length - 1} more
+                  </span>
                   <span class="hidden group-open:inline">Show less</span>
                 </span>
               </summary>
               <ul class="mt-1 max-h-52 overflow-y-auto pr-2 scrollbar-thin">
-                {values.slice(1).map((value) => <li><code>{value}</code></li>)}
+                {values.slice(1).map((value) => (
+                  <li>
+                    <code>{value}</code>
+                  </li>
+                ))}
               </ul>
             </details>
           )}
         </dd>
       </div>
     ))}
-    {hasPerUserData && <div data-pagefind-ignore><dt>Scope</dt><dd>Per user</dd></div>}
+    {hasPerUserData && (
+      <div data-pagefind-ignore>
+        <dt>Scope</dt>
+        <dd>Per user</dd>
+      </div>
+    )}
     {target.isCompound && (
       <div data-pagefind-ignore>
         <dt>Collection</dt>
-        <dd>{pathGroups.length} {pathGroups.length === 1 ? "artifact" : "artifacts"}</dd>
+        <dd>
+          {target.referencedTargets.length}{" "}
+          {target.referencedTargets.length === 1 ? "artifact" : "artifacts"}
+        </dd>
       </div>
     )}
   </Fragment>
@@ -200,7 +272,11 @@ const jsonLd = buildArticleJsonLd(page, {
     <div data-pagefind-ignore={target.isCompound ? "all" : undefined}>
       <PathBrowser
         client:idle
-        target={{ name: target.name, slug: target.slug, isCompound: target.isCompound }}
+        target={{
+          name: target.name,
+          slug: target.slug,
+          isCompound: target.isCompound,
+        }}
         groups={pathGroups}
       />
     </div>
@@ -212,32 +288,61 @@ const jsonLd = buildArticleJsonLd(page, {
       <QueryPanel title="Artifact query" queries={guide.queries}>
         {!guide.ntfsMetadata && (
           <details class="border-t border-border">
-            <summary class="cursor-pointer px-4 py-3 text-sm text-console-accent">Collect from a disk image</summary>
+            <summary class="cursor-pointer px-4 py-3 text-sm text-console-accent">
+              Collect from a disk image
+            </summary>
             <ol class="list-decimal space-y-2 pr-4 pb-4 pl-8 text-xs leading-relaxed text-muted-foreground">
-              <li>Mount the image read-only. In the Offline command, set the drive letter and check the folder.</li>
-              <li>Use the results to locate the files in File Explorer. The example covers one location. Check the other paths on this page.</li>
-              <li>Copy the files to a new folder on a separate drive. Keep their relative paths. Use Verify to compare each copy with its source.</li>
+              <li>
+                Mount the image read-only. In the Offline command, set the drive
+                letter and check the folder.
+              </li>
+              <li>
+                Use the results to locate the files in File Explorer. The
+                example covers one location. Check the other paths on this page.
+              </li>
+              <li>
+                Copy the files to a new folder on a separate drive. Keep their
+                relative paths. Use Verify to compare each copy with its source.
+              </li>
             </ol>
           </details>
         )}
       </QueryPanel>
+    ) : pathCount > 0 ? (
+      <CommandGenerator client:idle target={commandTarget} />
     ) : (
-      <CommandGenerator
-        client:idle
-        referencedTargetCount={target.referencedTargets.length}
-        target={commandTarget}
-      />
+      <Panel headingId="commands-heading">
+        <Fragment slot="title">Collection scripts</Fragment>
+        <p class="px-4 py-3 text-sm text-muted-foreground">
+          The source lists the included artifacts without file paths. No
+          collection script is available.
+        </p>
+      </Panel>
     )}
   </Fragment>
 
+  {guide && !guide.ntfsMetadata && pathCount > 0 && (
+    <SourcePanel
+      title="Collection scripts"
+      subtitle="Set the source and destination for PowerShell, batch or WSL"
+    >
+      <div class="detail-tool">
+        <CommandGenerator client:visible target={commandTarget} />
+      </div>
+    </SourcePanel>
+  )}
+
   {parserModules.length > 0 && (
     <Panel headingId="parsers-heading">
-      <Fragment slot="title">Parsing tools</Fragment>
+      <Fragment slot="title">
+        <Boxes size={16} aria-hidden="true" />Parsing tools</Fragment>
       <ul class="divide-y divide-border">
         {parserModules.map((module) => (
           <li class="px-4 py-3">
             <h3 class="font-mono text-sm text-foreground">{module.name}</h3>
-            <p class="mt-1 text-sm text-muted-foreground">{module.description}</p>
+            <p class="mt-1 text-sm text-muted-foreground">
+              {module.description}
+            </p>
           </li>
         ))}
       </ul>
@@ -246,7 +351,10 @@ const jsonLd = buildArticleJsonLd(page, {
 
   {target.isCompound && (
     <Panel headingId="includes-heading">
-      <Fragment slot="title">Included artifacts <span class="trace-count">{target.referencedTargets.length}</span></Fragment>
+      <Fragment slot="title">
+        <SourceIcon source="artifacts" size={20} />Included artifacts{" "}
+        <span class="trace-count">{target.referencedTargets.length}</span>
+      </Fragment>
       <ul class="divide-y divide-border">
         {includedArtifacts.map((included) => (
           <li>
@@ -256,8 +364,12 @@ const jsonLd = buildArticleJsonLd(page, {
                 class="group flex items-center justify-between px-4 py-2.5 transition-colors hover:bg-muted"
               >
                 <span class="text-sm">{included.name}</span>
-                <span data-pagefind-ignore class="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
-                  {included.pathCount} {included.pathCount === 1 ? "path" : "paths"}
+                <span
+                  data-pagefind-ignore
+                  class="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-foreground"
+                >
+                  {included.pathCount}{" "}
+                  {included.pathCount === 1 ? "path" : "paths"}
                   <ArrowRight aria-hidden="true" className="h-3 w-3" />
                 </span>
               </a>
@@ -285,44 +397,38 @@ const jsonLd = buildArticleJsonLd(page, {
           block.type === "text" ? (
             <p class="break-words">{block.value}</p>
           ) : (
-            <pre class="scrollbar-thin overflow-x-auto rounded-lg border border-overlay/[0.06] bg-sunken px-3 py-2.5 text-xs leading-5 text-foreground/80"><code class="font-mono">{block.lines.join("\n")}</code></pre>
+            <pre
+              tabindex="0"
+              class="scrollbar-thin overflow-x-auto rounded-lg border border-overlay/[0.06] bg-sunken px-3 py-2.5 text-xs leading-5 text-foreground/80"
+            ><code class="font-mono">{block.lines.join("\n")}</code></pre>
           )
         )}
       </div>
     </Panel>
   )}
 
-  <ReferencesPanel references={[
-    ...(insight?.references ?? []),
-    ...docReferences.flatMap(parseReferenceLine),
-  ]} />
+  <ReferencesPanel
+    references={[
+      ...(insight?.references ?? []),
+      ...docReferences.flatMap(parseReferenceLine),
+    ]}
+  />
 
-  {guide && (
-    <SourcePanel
-      title="Collection scripts"
-      subtitle={guide.ntfsMetadata
-        ? "Configure KAPE for NTFS metadata"
-        : "Configure KAPE, PowerShell, Batch or WSL for the paths on disk"}
-    >
-      <div class="detail-tool">
-        <CommandGenerator
-          client:visible
-          kapeOnly={guide.ntfsMetadata}
-          referencedTargetCount={target.referencedTargets.length}
-          target={commandTarget}
-        />
-      </div>
-    </SourcePanel>
-  )}
-
-  <a class="w-fit text-sm text-console-accent hover:underline" href={categoryHref} data-pagefind-ignore>
+  <a
+    class="w-fit text-sm text-console-accent hover:underline"
+    href={categoryHref}
+    data-pagefind-ignore
+  >
     All {target.category} artifacts
   </a>
 
   <Fragment slot="sidebar">
     {guide && (
-      <Panel headingId="collect-heading" class="max-lg:-order-1">
-        <Fragment slot="title">{guide.title}</Fragment>
+      <Panel headingId="collect-heading">
+        <Fragment slot="title">
+          <FolderOpen size={16} aria-hidden="true" />
+          {guide.title}
+        </Fragment>
         <CopyRow label="Source path" kind="artifact" text={guide.path}>
           <PathText path={guide.path} class="text-xs leading-5" />
         </CopyRow>
@@ -334,64 +440,92 @@ const jsonLd = buildArticleJsonLd(page, {
 
     {relatedArtifacts.length > 0 && (
       <Panel headingId="investigate-with-heading">
-        <Fragment slot="title">Investigate with</Fragment>
-        <ChipList links={relatedArtifacts.map((related) => ({
-          href: artifactPath(related.slug),
-          label: related.name,
-        }))} />
+        <Fragment slot="title">
+          <Network size={16} aria-hidden="true" />Investigate with</Fragment>
+        <ChipList
+          links={relatedArtifacts.map((related) => ({
+            href: artifactPath(related.slug),
+            label: related.name,
+          }))}
+        />
       </Panel>
     )}
 
     {guide && moreArtifacts.length > 0 && (
       <Panel headingId="related-heading">
-        <Fragment slot="title">More in {target.category}</Fragment>
-        <ChipList links={moreArtifacts.map((other) => ({
-          href: artifactPath(other.slug),
-          label: other.name,
-        }))} />
+        <Fragment slot="title">
+          <PanelsTopLeft size={16} aria-hidden="true" />More in{" "}
+          {target.category}
+        </Fragment>
+        <ChipList
+          links={moreArtifacts.map((other) => ({
+            href: artifactPath(other.slug),
+            label: other.name,
+          }))}
+        />
       </Panel>
     )}
 
     {includedInCollections.length > 0 && (
       <Panel headingId="collections-heading">
-        <Fragment slot="title">In these collections</Fragment>
-        <ChipList links={includedInCollections.map((collection) => ({
-          href: artifactPath(collection.slug),
-          label: collection.name,
-        }))} />
+        <Fragment slot="title">
+          <SourceIcon source="collections" size={20} />In these collections</Fragment>
+        <ChipList
+          links={includedInCollections.map((collection) => ({
+            href: artifactPath(collection.slug),
+            label: collection.name,
+          }))}
+        />
       </Panel>
     )}
 
     {registryArtifacts.length > 0 && (
       <Panel headingId="registry-heading">
-        <Fragment slot="title">Registry artifacts in these hives</Fragment>
+        <Fragment slot="title">
+          <SourceIcon source="registry" size={20} />Registry artifacts in these
+          hives</Fragment>
         <Fragment slot="subtitle">
           {`${registryArtifacts.length} artifacts in ${registryHives.join(", ")}`}
         </Fragment>
-        <a href={REGISTRY_INDEX_PATH} slot="actions" class="panel-action focus-ring">
+        <a
+          href={REGISTRY_INDEX_PATH}
+          slot="actions"
+          class="panel-action focus-ring"
+        >
           All registry artifacts
         </a>
-        <ChipList links={registryArtifacts.slice(0, MAX_REGISTRY_LINKS).map((artifact) => ({
-          href: registryPath(artifact.slug),
-          label: artifact.name,
-        }))} />
+        <ChipList
+          links={registryArtifacts
+            .slice(0, MAX_REGISTRY_LINKS)
+            .map((artifact) => ({
+              href: registryPath(artifact.slug),
+              label: artifact.name,
+            }))}
+        />
       </Panel>
     )}
 
     {eventLogEvents.length > 0 && (
       <Panel headingId="eventlogs-heading">
-        <Fragment slot="title">Key event IDs in these logs</Fragment>
+        <Fragment slot="title">
+          <SourceIcon source="eventlogs" size={20} />Key event IDs in these logs</Fragment>
         <Fragment slot="subtitle">
           {`${eventLogEvents.length} events with their fields and a sample`}
         </Fragment>
-        <a href={EVENTLOG_INDEX_PATH} slot="actions" class="panel-action focus-ring">
+        <a
+          href={EVENTLOG_INDEX_PATH}
+          slot="actions"
+          class="panel-action focus-ring"
+        >
           All event logs
         </a>
-        <ChipList links={eventLogEvents.slice(0, MAX_EVENTLOG_LINKS).map((event) => ({
-          href: eventLogPath(event.slug),
-          eventId: event.eventId,
-          label: event.title,
-        }))} />
+        <ChipList
+          links={eventLogEvents.slice(0, MAX_EVENTLOG_LINKS).map((event) => ({
+            href: eventLogPath(event.slug),
+            eventId: event.eventId,
+            label: event.title,
+          }))}
+        />
       </Panel>
     )}
 
@@ -402,9 +536,11 @@ const jsonLd = buildArticleJsonLd(page, {
     slot="attribution"
     as="footer"
     byline={`v${target.version} by ${target.author}`}
-    sources={[{
-      href: sourceUrl,
-      label: `KapeFiles/${target.category}/${target.sourceFile}`,
-    }]}
+    sources={[
+      {
+        href: sourceUrl,
+        label: `KapeFiles/${target.category}/${target.sourceFile}`,
+      },
+    ]}
   />
 </DetailPage>

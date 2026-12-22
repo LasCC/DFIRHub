@@ -13,15 +13,23 @@ interface Props {
 
 const { sources, byline, credits, as: Tag = "p" } = Astro.props;
 const externalLinkClass =
-  "focus-ring rounded-sm text-primary transition-colors hover:underline";
+  "focus-ring rounded-sm text-primary underline decoration-primary/60 underline-offset-3 transition-colors hover:decoration-current";
 ---
 
-<Tag data-pagefind-ignore class="mt-16 border-t border-border pt-4 text-xs text-muted-foreground">
+<Tag
+  data-pagefind-ignore
+  class="mt-7 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground"
+>
   <span>Source: </span>
   {sources.map((source, index) => (
     <>
       {index > 0 && ", "}
-      <a href={source.href} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+      <a
+        href={source.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        class={externalLinkClass}
+      >
         {source.label}
         <span class="sr-only">(opens in new tab)</span>
       </a>
@@ -32,12 +40,22 @@ const externalLinkClass =
     <>
       {credits.version !== undefined && ` v${credits.version}`}
       {` by ${credits.author} and `}
-      <a href={credits.contributorsUrl} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+      <a
+        href={credits.contributorsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class={externalLinkClass}
+      >
         contributors
         <span class="sr-only">(opens in new tab)</span>
       </a>
       {", "}
-      <a href={credits.licenseUrl} target="_blank" rel="noopener noreferrer" class={externalLinkClass}>
+      <a
+        href={credits.licenseUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class={externalLinkClass}
+      >
         MIT License
         <span class="sr-only">(opens in new tab)</span>
       </a>

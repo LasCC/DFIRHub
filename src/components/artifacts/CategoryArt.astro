@@ -1,0 +1,26 @@
+---
+import { getCategoryIcon } from "../../lib/categoryIcons";
+import { categoryImage, categoryTint } from "./catalog";
+
+interface Props {
+  source: string;
+}
+
+const { source } = Astro.props;
+const image = categoryImage(source);
+const Icon = getCategoryIcon(source);
+---
+
+<span
+  class="category-art"
+  aria-hidden="true"
+  style={`--tint:${categoryTint(source)}`}
+>
+  {image ? (
+    <img alt="" src={image} width="56" height="56" />
+  ) : (
+    <span class="category-key">
+      <Icon />
+    </span>
+  )}
+</span>

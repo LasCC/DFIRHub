@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy, ListFilter, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
@@ -77,7 +77,7 @@ function toggleMember(previous: Set<string>, value: string) {
 }
 
 function categoryOf(entry: KapeTargetEntry) {
-  return (entry.category || "file").toLowerCase();
+  return entry.category || "File";
 }
 
 function matchesEntry(
@@ -90,9 +90,11 @@ function matchesEntry(
   }
   return (
     !query ||
-    [entry.path, entry.name, entry.fileMask, entry.comment].some((text) =>
-      text?.toLowerCase().includes(query)
-    )
+    [
+      joinPathAndMask(entry.path, entry.fileMask),
+      entry.name,
+      entry.comment,
+    ].some((text) => text?.toLowerCase().includes(query))
   );
 }
 
@@ -120,16 +122,25 @@ const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
 
   return (
     <button
-      aria-label={`Copy path: ${fullPath}`}
-      className="group relative flex w-full cursor-pointer items-start justify-between px-4 py-3 text-left transition-colors hover:z-10 hover:bg-primary/5"
+      className="group relative flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left transition-colors hover:z-10 hover:bg-primary/5"
       onClick={() => onCopy(fullPath)}
       type="button"
     >
+      <span className="sr-only">Copy path: </span>
+      <img
+        alt=""
+        className="mr-3 shrink-0 max-sm:hidden"
+        width="17"
+        height="20"
+        src="/sources/document.svg"
+      />
       <div className="min-w-0 flex-1">
         {showName && (
-          <div className="mb-1 font-medium text-sm leading-5">{entry.name}</div>
+          <div className="mb-1 font-medium text-[13px] leading-5">
+            {entry.name}
+          </div>
         )}
-        <code className="block font-mono text-[13px] leading-6 wrap-anywhere sm:text-sm">
+        <code className="block font-mono text-[13px] leading-5 wrap-anywhere">
           {segments.map((seg, index) => (
             <span className={SEGMENT_CLASSES[seg.type]} key={index}>
               {seg.text}
@@ -147,6 +158,7 @@ const PathEntry = ({ entry, copiedPath, onCopy, showName }: PathEntryProps) => {
             ? "text-primary"
             : "text-muted-foreground opacity-60 hover:text-foreground group-hover:opacity-100 group-focus-visible:opacity-100"
         }`}
+        aria-hidden="true"
         title={isCopied ? "Copied" : "Copy path"}
       >
         {isCopied ? (
@@ -168,7 +180,11 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     () => new Set(target.isCompound && groups[0] ? [groups[0].slug] : [])
   );
   const [filter, setFilter] = useState("");
+  const [showTypes, setShowTypes] = useState(false);
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [collapsedMatches, setCollapsedMatches] = useState<Set<string>>(
     () => new Set()
   );
   const pathEntries = useMemo(
@@ -183,22 +199,25 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
   );
 
   // Filtered entries
-  const filtering = Boolean(filter) || activeCategories.size > 0;
+  const query = filter.toLowerCase().trim();
+  const filtering = Boolean(query) || activeCategories.size > 0;
   // Filtered grouped paths for compound display
   const filteredGroups = useMemo(() => {
     if (!filtering) {
       return groups;
     }
-    const query = filter.toLowerCase();
     return groups
-      .map((group) => ({
-        ...group,
-        entries: group.entries.filter((entry) =>
-          matchesEntry(entry, query, activeCategories)
-        ),
-      }))
+      .map((group) => {
+        const pathQuery = group.name.toLowerCase().includes(query) ? "" : query;
+        return {
+          ...group,
+          entries: group.entries.filter((entry) =>
+            matchesEntry(entry, pathQuery, activeCategories)
+          ),
+        };
+      })
       .filter((group) => group.entries.length > 0);
-  }, [groups, filter, activeCategories, filtering]);
+  }, [groups, query, activeCategories, filtering]);
 
   const handleCopyPath = async (fullPath: string) => {
     if (await copyToClipboard(fullPath, "Path")) {
@@ -207,12 +226,19 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     }
   };
 
+  const copyAllKey = JSON.stringify([query, ...activeCategories]);
   const handleCopyAll = async () => {
-    const allPaths = pathEntries
+    const allPaths = filteredGroups
+      .flatMap((group) => group.entries)
       .map((e) => joinPathAndMask(e.path, e.fileMask))
       .join("\n");
-    if (await copyToClipboard(allPaths, "All paths")) {
-      triggerCopied("all");
+    if (
+      await copyToClipboard(
+        allPaths,
+        filtering ? "Matching paths" : "All paths"
+      )
+    ) {
+      triggerCopied(copyAllKey);
       trackCopyPath(target.name, "all");
     }
   };
@@ -223,6 +249,10 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     (count, group) => count + group.entries.length,
     0
   );
+  // Reveal small result sets, but avoid rendering thousands of path rows
+  // for a one-character query against a large KAPE collection.
+  const revealMatches = filtering && visibleCount <= 80;
+  const copiedAll = copiedPath === copyAllKey;
 
   if (pathEntries.length === 0) {
     return (
@@ -238,12 +268,26 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     <Panel
       actions={
         <button
-          aria-label="Copy all paths to clipboard"
+          aria-label={
+            filtering
+              ? "Copy matching paths to clipboard"
+              : "Copy all paths to clipboard"
+          }
           className="panel-action focus-ring"
+          disabled={visibleCount === 0}
           onClick={handleCopyAll}
           type="button"
         >
-          {copiedPath === "all" ? "Copied" : "Copy all"}
+          {copiedAll ? (
+            <Check aria-hidden="true" size={13} />
+          ) : (
+            <Copy aria-hidden="true" size={13} />
+          )}
+          {copiedAll
+            ? "Copied"
+            : filtering
+              ? `Copy ${visibleCount}`
+              : "Copy all"}
         </button>
       }
       footer={
@@ -256,44 +300,81 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
       headingId="paths-heading"
       title={
         <>
+          <img width="22" height="22" src="/sources/artifacts.svg" alt="" />
           Paths on disk
-          <span className="trace-count">{pathEntries.length}</span>
+          <span aria-live="polite" className="trace-count">
+            {filtering && `${visibleCount} / `}
+            {pathEntries.length}
+          </span>
         </>
       }
       toolbar={
         showFilter ? (
           <>
-            <input
-              aria-label="Filter paths"
-              className="h-10 min-w-40 flex-1 rounded-lg border border-border bg-background px-3 text-foreground text-base placeholder:text-muted-foreground focus:border-primary focus:outline-none sm:text-sm"
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter paths"
-              type="search"
-              value={filter}
-            />
+            <div className="detail-search">
+              <Search aria-hidden="true" size={15} />
+              <input
+                aria-label="Filter paths"
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setCollapsedMatches(new Set());
+                }}
+                placeholder="Filter paths"
+                spellCheck={false}
+                type="search"
+                value={filter}
+              />
+            </div>
             {uniqueCategories.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1">
+              <button
+                aria-controls="path-types"
+                aria-expanded={showTypes}
+                className="panel-action"
+                onClick={() => setShowTypes(!showTypes)}
+                type="button"
+              >
+                <ListFilter aria-hidden="true" size={14} />
+                Types
+                {activeCategories.size > 0 && ` (${activeCategories.size})`}
+              </button>
+            )}
+            {filtering && (
+              <button
+                className="px-1 py-1 text-console-accent text-xs hover:underline"
+                onClick={() => {
+                  setFilter("");
+                  setActiveCategories(new Set());
+                  setCollapsedMatches(new Set());
+                }}
+                type="button"
+              >
+                Clear
+              </button>
+            )}
+            {uniqueCategories.length > 1 && (
+              <fieldset
+                aria-label="Path types"
+                className="scrollbar-thin flex max-h-44 min-w-0 basis-full flex-wrap gap-1.5 overflow-y-auto py-1"
+                hidden={!showTypes}
+                id="path-types"
+              >
                 {uniqueCategories.map((cat) => (
                   <button
                     aria-pressed={activeCategories.has(cat)}
                     className="cursor-pointer rounded-md border border-border px-2 py-1 text-muted-foreground text-xs hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-console-accent"
                     key={cat}
-                    onClick={() =>
+                    onClick={() => {
                       setActiveCategories((previous) =>
                         toggleMember(previous, cat)
-                      )
-                    }
+                      );
+                      setCollapsedMatches(new Set());
+                    }}
                     type="button"
                   >
                     {cat}
                   </button>
                 ))}
-              </div>
-            )}
-            {filtering && (
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {visibleCount} / {pathEntries.length}
-              </span>
+              </fieldset>
             )}
           </>
         ) : undefined
@@ -303,7 +384,9 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
       <div className="scrollbar-thin fade-y max-h-[480px] overflow-y-auto">
         <div className="divide-y divide-border">
           {filteredGroups.map((group) => {
-            const expanded = expandedTargets.has(group.slug);
+            const expanded = revealMatches
+              ? !collapsedMatches.has(group.slug)
+              : expandedTargets.has(group.slug);
             const entries =
               (!target.isCompound || expanded) &&
               group.entries.map((entry, index) => (
@@ -325,34 +408,41 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                 <div className="flex items-center justify-between bg-overlay/[0.02] transition-colors hover:bg-overlay/[0.04]">
                   <button
                     aria-expanded={expanded}
-                    className="focus-ring flex-1 px-4 py-2 text-left font-medium text-xs"
-                    onClick={() =>
-                      setExpandedTargets((previous) =>
-                        toggleMember(previous, group.slug)
-                      )
-                    }
+                    className="focus-ring flex-1 px-4 py-2.5 text-left font-medium text-[13px]"
+                    onClick={() => {
+                      const toggle = revealMatches
+                        ? setCollapsedMatches
+                        : setExpandedTargets;
+                      toggle((previous) => toggleMember(previous, group.slug));
+                    }}
                     type="button"
                   >
                     <ChevronRight
                       aria-hidden="true"
-                      className={`mr-1 inline-block h-3.5 w-3.5 align-middle text-primary transition-transform ${expanded ? "rotate-90" : ""}`}
+                      className={`mr-1.5 inline-block h-3.5 w-3.5 align-middle text-(--detail-color) transition-transform ${expanded ? "rotate-90" : ""}`}
                     />
                     {group.name}
-                    <span className="ml-2 text-muted-foreground">
-                      ({group.entries.length} path
-                      {group.entries.length === 1 ? "" : "s"})
+                    <span className="ml-2 whitespace-nowrap text-muted-foreground text-xs">
+                      {group.entries.length} path
+                      {group.entries.length === 1 ? "" : "s"}
                     </span>
                   </button>
                   {group.slug !== target.slug && (
                     <a
+                      aria-label={`View ${group.name}`}
                       className="px-4 py-2 text-primary text-xs transition-colors hover:text-primary/80"
+                      data-artifact-link=""
                       href={artifactPath(group.slug)}
                     >
                       View
                     </a>
                   )}
                 </div>
-                {expanded && <div className="bg-sunken">{entries}</div>}
+                {expanded && (
+                  <div className="divide-y divide-border bg-sunken">
+                    {entries}
+                  </div>
+                )}
               </div>
             );
           })}

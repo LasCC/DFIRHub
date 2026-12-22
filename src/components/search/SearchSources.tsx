@@ -1,0 +1,63 @@
+import { NAV_ICONS } from "@/components/layout/navigationIcons";
+
+import type { CategoryCounts } from "./pagefindClient";
+import { RESULT_KINDS } from "./searchResult";
+import type { SearchHitKind } from "./searchResult";
+
+export const ResultIcon = ({ kind }: { kind: SearchHitKind }) => {
+  const { nav } = RESULT_KINDS[kind];
+  const Icon = NAV_ICONS[nav];
+  return (
+    <span className="palette-icon" data-source={nav} aria-hidden="true">
+      <Icon className="size-4" />
+    </span>
+  );
+};
+
+const sources = Object.keys(RESULT_KINDS) as SearchHitKind[];
+
+export function SearchSources({
+  active,
+  counts,
+  onChange,
+}: {
+  active: SearchHitKind | null;
+  counts: CategoryCounts;
+  onChange: (kind: SearchHitKind | null) => void;
+}) {
+  return (
+    <fieldset
+      className="palette-sources scrollbar-thin min-w-0"
+      aria-label="Search in"
+    >
+      <button
+        type="button"
+        aria-pressed={active === null}
+        onClick={() => onChange(null)}
+      >
+        All
+      </button>
+      {sources.map((kind) => {
+        const { nav, label } = RESULT_KINDS[kind];
+        const Icon = NAV_ICONS[nav];
+        return (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={active === kind}
+            data-source={nav}
+            onClick={() => onChange(kind)}
+          >
+            <Icon aria-hidden="true" className="size-3.5 max-sm:hidden" />
+            {label}
+            {counts[kind] > 0 && (
+              <span className="text-[11px] tabular-nums max-sm:hidden">
+                {counts[kind]}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}

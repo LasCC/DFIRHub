@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wall">
+      <stop stop-color="#ffa09b"/><stop offset=".12" stop-color="#d4344b"/><stop offset=".55" stop-color="#961442"/><stop offset=".91" stop-color="#bd0f42"/><stop offset="1" stop-color="#ff6578"/>
+    </linearGradient>
+    <linearGradient id="upper" x1=".09" x2=".64" y2="1">
+      <stop stop-color="#ffe0bf"/><stop offset=".36" stop-color="#ff987e"/><stop offset=".73" stop-color="#ff5864"/><stop offset="1" stop-color="#e22b58"/>
+    </linearGradient>
+    <linearGradient id="lower" x1=".14" x2=".73" y2="1">
+      <stop stop-color="#ffadb2"/><stop offset=".39" stop-color="#ff557d"/><stop offset="1" stop-color="#dd1650"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".15" y2="1">
+      <stop stop-color="#fff4e8"/><stop offset=".5" stop-color="#ffb7bb"/><stop offset="1" stop-color="#ff7592"/>
+    </linearGradient>
+    <g id="lane">
+      <rect width="99" height="48" y="5" rx="17" fill="url(#wall)" stroke="#ff6379" stroke-width="1.5"/>
+      <rect width="99" height="48" rx="17" stroke="url(#rim)" stroke-width="2.2"/>
+      <path d="M4 28V18Q4 4 18 4H80Q88 4 92 11Q54 5 4 28Z" fill="#fff" opacity=".24"/>
+      <path d="M18 45H75" stroke="#ffdada" opacity=".38" stroke-width="1.6"/>
+    </g>
+    <g id="arrow" stroke-width="8">
+      <path d="M20 24H79M66 11L79 24L66 37"/>
+    </g>
+  </defs>
+  <g transform="rotate(-8 64 64)">
+    <use href="#lane" x="11" y="10" fill="url(#upper)"/>
+    <use href="#arrow" x="11" y="13" stroke="#bf3052"/>
+    <use href="#arrow" x="11" y="10" stroke="white"/>
+    <use href="#lane" x="17" y="65" fill="url(#lower)"/>
+    <g transform="translate(116 65) scale(-1 1)">
+      <use href="#arrow" y="3" stroke="#b10b3f"/>
+      <use href="#arrow" stroke="white"/>
+    </g>
+  </g>
+</svg>

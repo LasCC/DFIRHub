@@ -25,23 +25,81 @@ const groups = groupCatalog(
     description: artifact.summary,
     detail: artifact.hives.join(", "),
     count: `${artifact.entries.length} ${artifact.entries.length === 1 ? "key" : "keys"}`,
-    keywords: artifact.entries.flatMap((entry) => [
-      entry.hive, entry.keyPath, entry.valueName, entry.comment,
-    ]).join(" "),
+    keywords: artifact.entries
+      .flatMap((entry) => [
+        entry.hive,
+        entry.keyPath,
+        entry.valueName,
+        entry.comment,
+      ])
+      .join(" "),
   })),
   {
     "Program Execution": [
-      "userassist", "appcompatcache", "runmru", ["background-activity-moderator-bam", "BAM"],
-      "recentapps", "jumplistdata",
+      "userassist",
+      "appcompatcache",
+      "runmru",
+      ["background-activity-moderator-bam", "BAM"],
+      "recentapps",
+      "jumplistdata",
     ],
-    "User Activity": ["recentdocs", "typedpaths", "typedurls", "wordwheelquery", "opensavemru", "featureusage"],
-    Devices: ["usbstor", "usb", "mountpoints2", "mounted-devices", "bluetooth-devices", "volume-info-cache"],
-    Autoruns: ["run-ntuser", "run-system", "runonce-ntuser", "runonce-system", "startup-programs", "scheduled-tasks-taskcache"],
-    "System Info": ["winlogon", "shutdown-time", "system-time-zone-information", "network-adapters", "windows-boot-volume", "prefetch-status"],
+    "User Activity": [
+      "recentdocs",
+      "typedpaths",
+      "typedurls",
+      "wordwheelquery",
+      "opensavemru",
+      "featureusage",
+    ],
+    Devices: [
+      "usbstor",
+      "usb",
+      "mountpoints2",
+      "mounted-devices",
+      "bluetooth-devices",
+      "volume-info-cache",
+    ],
+    Autoruns: [
+      "run-ntuser",
+      "run-system",
+      "runonce-ntuser",
+      "runonce-system",
+      "startup-programs",
+      "scheduled-tasks-taskcache",
+    ],
+    "System Info": [
+      "winlogon",
+      "shutdown-time",
+      "system-time-zone-information",
+      "network-adapters",
+      "windows-boot-volume",
+      "prefetch-status",
+    ],
     "User Accounts": [],
-    "Threat Hunting": ["winlogon-shell", "winlogon-userinit", "shadow-rdp-sessions", "windows-defender", "portproxy-configuration", "powershell-info"],
-    "Installed Software": ["app-paths", "sysinternals", "products", "windows-app-list", "file-extensions", "add-remove-programs-entries"],
-    "Third Party Applications": ["anydesk", "teamviewer", "connectwise-screenconnect", "putty", "winscp", "7-zip"],
+    "Threat Hunting": [
+      "winlogon-shell",
+      "winlogon-userinit",
+      "shadow-rdp-sessions",
+      "windows-defender",
+      "portproxy-configuration",
+      "powershell-info",
+    ],
+    "Installed Software": [
+      "app-paths",
+      "sysinternals",
+      "products",
+      "windows-app-list",
+      "file-extensions",
+      "add-remove-programs-entries",
+    ],
+    "Third Party Applications": [
+      "anydesk",
+      "teamviewer",
+      "connectwise-screenconnect",
+      "putty",
+      "winscp",
+      "7-zip",
+    ],
     "Web Browsers": [],
     "Cloud Storage": [],
     "Event Logs": [],
@@ -58,9 +116,17 @@ const groups = groupCatalog(
   title="Windows Registry Forensic Artifacts"
   description="Find Windows registry keys, values, and hive files. Learn how to interpret UserAssist, USBSTOR, Run keys, and other traces of activity."
   breadcrumbs={[{ name: "Registry", path: REGISTRY_INDEX_PATH }]}
-  collection={{ name: "Windows registry forensic artifacts", paths: artifacts.map((artifact) => registryPath(artifact.slug)) }}
+  collection={{
+    name: "Windows registry forensic artifacts",
+    paths: artifacts.map((artifact) => registryPath(artifact.slug)),
+  }}
 >
-  <CatalogHeading slot="header" source="registry" title="Windows registry artifacts">
+  <CatalogHeading
+    slot="header"
+    source="registry"
+    count={artifacts.length}
+    title="Windows registry artifacts"
+  >
     Find registry keys, the hives that store them, and what their values mean.
   </CatalogHeading>
   <Catalog
@@ -68,7 +134,7 @@ const groups = groupCatalog(
     basePath={REGISTRY_INDEX_PATH}
     groups={groups}
     label="Search registry artifacts"
-    placeholder="Search registry"
+    placeholder="Search by name, hive or key path"
     noun="registry artifacts"
   />
   <Attribution

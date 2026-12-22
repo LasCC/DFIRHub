@@ -1,9 +1,11 @@
 ---
-import { buildEventLogChooserCopy, eventMeaning } from "../../lib/referenceSeo";
+import { ArrowUpRight } from "lucide-react";
+
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
-import Panel from "../../components/ui/Panel.astro";
 import type { EventLogEvent } from "../../lib/eventlogs";
 import { getSharedEventLogIds } from "../../lib/families/eventLog";
+import { buildEventLogChooserCopy, eventMeaning } from "../../lib/referenceSeo";
 import { EVENTLOG_INDEX_PATH, eventLogPath } from "../../lib/routes";
 
 export function getStaticPaths() {
@@ -28,43 +30,73 @@ const { title, description, intro } = buildEventLogChooserCopy(eventId, events);
   description={description}
   breadcrumbs={[
     { name: "Event logs", path: EVENTLOG_INDEX_PATH },
-    { name: `Event ID ${eventId}`, label: String(eventId), path: eventLogPath(String(eventId)) },
+    {
+      name: `Event ID ${eventId}`,
+      label: String(eventId),
+      path: eventLogPath(String(eventId)),
+    },
   ]}
   collection={{
     name: `Windows event ID ${eventId}`,
     paths: events.map((event) => eventLogPath(event.slug)),
   }}
 >
-  <header slot="header" class="mb-10 page-enter [animation-delay:50ms]">
-    <h1 class="max-w-4xl text-4xl leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
-      <span class="mb-3 block font-mono text-sm font-normal tracking-normal text-muted-foreground">
-        Windows event log
-      </span>
-      Event ID <span class="font-mono tabular-nums">{eventId}</span>
-    </h1>
-    <p class="mt-4 max-w-2xl text-lg wrap-anywhere text-muted-foreground">
-      {intro}
-    </p>
-  </header>
+  <CatalogHeading
+    slot="header"
+    source="eventlogs"
+    title={`Event ID ${eventId}`}
+  >
+    {intro}
+  </CatalogHeading>
 
-  <Panel class="page-enter [animation-delay:100ms]" headingId="channels-heading">
-    <Fragment slot="title">Logs with event ID {eventId}</Fragment>
-    <Fragment slot="subtitle">{`${events.length} channels`}</Fragment>
+  <section
+    class="channels page-enter overflow-hidden rounded-xl border border-border bg-card"
+    aria-labelledby="channels-heading"
+  >
+    <header class="flex items-center justify-between border-b border-border px-4 py-3">
+      <h2 class="text-sm font-semibold" id="channels-heading">
+        Logs with event ID {eventId}
+      </h2>
+      <span class="text-xs text-muted-foreground">
+        {events.length} channels
+      </span>
+    </header>
     <ul class="divide-y divide-border">
       {events.map((event) => (
         <li>
           <a
             href={eventLogPath(event.slug)}
-            class="group grid grid-cols-1 gap-1 px-4 py-3 wrap-anywhere transition-colors hover:bg-muted lg:grid-cols-[1fr_1fr_1.4fr] lg:items-baseline lg:gap-4"
+            class="group relative grid gap-1 py-3 pr-12 pl-4 text-[13px] wrap-anywhere transition-colors -outline-offset-2 hover:bg-muted"
+            data-artifact-link
           >
-            <span class="text-sm font-medium text-foreground group-hover:text-primary">
+            <span class="font-semibold text-foreground group-hover:text-(--eventlogs)">
               {event.channel}
             </span>
-            <span class="text-sm text-muted-foreground">{eventMeaning(event)}</span>
-            <span class="font-mono text-xs text-muted-foreground lg:text-right">{event.logFile}</span>
+            <span class="text-muted-foreground">{eventMeaning(event)}</span>
+            <span class="font-mono text-xs text-muted-foreground">
+              {event.logFile}
+            </span>
+            <ArrowUpRight
+              aria-hidden="true"
+              size={16}
+              className="absolute top-1/2 right-4 -translate-y-1/2 text-muted-foreground group-hover:text-foreground"
+            />
           </a>
         </li>
       ))}
     </ul>
-  </Panel>
+  </section>
 </CatalogPage>
+
+<style>
+  .channels {
+    container-type: inline-size;
+  }
+  @container (min-width: 46rem) {
+    .channels a {
+      align-items: baseline;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+      column-gap: 1.5rem;
+    }
+  }
+</style>

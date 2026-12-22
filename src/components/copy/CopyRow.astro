@@ -18,9 +18,13 @@ const { text, label, kind } = Astro.props;
   data-copy={text}
   data-copy-label={label}
   data-copy-kind={kind}
-  aria-label={`Copy ${label.toLowerCase()}: ${text}`}
 >
-  <span class="block min-w-0 flex-1"><slot /></span>
+  <span class="sr-only" data-pagefind-ignore>
+    Copy {label.toLowerCase()}:
+  </span>
+  <span class="block min-w-0 flex-1">
+    <slot />
+  </span>
   <span
     class="mt-0.5 rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100 group-hover:text-foreground group-focus-visible:opacity-100"
     title={`Copy ${label.toLowerCase()}`}

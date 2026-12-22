@@ -7,19 +7,40 @@ const STORAGE_KEY = "dfirhub-recent-artifacts";
 const VISIT_PREFIX = `${STORAGE_KEY}:`;
 const MAX_RECENT = 5;
 
-const isRecentArtifact = (value: unknown): value is SearchSummary => {
-  if (typeof value !== "object" || value === null) {
+export function clearRecentArtifacts(): boolean {
+  try {
+    const storage = window.localStorage;
+    for (const key of Object.keys(storage)) {
+      if (key === STORAGE_KEY || key.startsWith(VISIT_PREFIX)) {
+        storage.removeItem(key);
+      }
+    }
+    return true;
+  } catch {
     return false;
   }
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.url === "string" &&
-    typeof candidate.title === "string" &&
-    typeof candidate.category === "string" &&
-    (candidate.kapeName === undefined ||
-      typeof candidate.kapeName === "string") &&
-    isSearchHitKind(candidate.kind)
-  );
+}
+
+// Read and write only the fields used for display, navigation and copying.
+// Older versions also stored command metadata.
+const readSummary = (value: unknown): SearchSummary | null => {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const { category, kind, location, title, url } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof url !== "string" ||
+    typeof title !== "string" ||
+    typeof category !== "string" ||
+    (location !== undefined && typeof location !== "string") ||
+    !isSearchHitKind(kind)
+  ) {
+    return null;
+  }
+  return { category, kind, location, title, url };
 };
 
 const parseStored = (raw: string | null): unknown => {
@@ -40,8 +61,9 @@ const visitOrder = (key: string) => {
     : 0;
 };
 
-export function recentArtifacts(visit?: SearchSummary): SearchSummary[] {
+export function recentArtifacts(selection?: SearchSummary): SearchSummary[] {
   const recent = new Map<string, SearchSummary>();
+  const visit = readSummary(selection);
   try {
     const storage = window.localStorage;
     const keys = Object.keys(storage)
@@ -52,19 +74,17 @@ export function recentArtifacts(visit?: SearchSummary): SearchSummary[] {
     // Tabs can select the same sequence number. The URL breaks ties and
     // keeps concurrent visits to different pages in separate records.
     if (visit) {
-      const { category, kapeName, kind, title, url } = visit;
-      const item = { category, kapeName, kind, title, url };
       const last = Math.max(MAX_RECENT, ...keys.map(visitOrder));
-      const key = visitKey(last + 1, url);
-      storage.setItem(key, JSON.stringify(item));
-      recent.set(url, item);
+      const key = visitKey(last + 1, visit.url);
+      storage.setItem(key, JSON.stringify(visit));
+      recent.set(visit.url, visit);
     }
 
     for (const key of keys) {
-      const item = parseStored(storage.getItem(key));
+      const item = readSummary(parseStored(storage.getItem(key)));
       if (
         recent.size < MAX_RECENT &&
-        isRecentArtifact(item) &&
+        item &&
         visitKey(visitOrder(key), item.url) === key &&
         !recent.has(item.url)
       ) {
@@ -79,11 +99,12 @@ export function recentArtifacts(visit?: SearchSummary): SearchSummary[] {
     const legacy = storage.getItem(STORAGE_KEY);
     if (legacy !== null) {
       const items = parseStored(legacy);
-      for (const item of Array.isArray(items) ? items : []) {
+      for (const value of Array.isArray(items) ? items : []) {
         if (recent.size === MAX_RECENT) {
           break;
         }
-        if (isRecentArtifact(item) && !recent.has(item.url)) {
+        const item = readSummary(value);
+        if (item && !recent.has(item.url)) {
           recent.set(item.url, item);
           if (visit) {
             storage.setItem(

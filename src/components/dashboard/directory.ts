@@ -1,0 +1,95 @@
+import type { Reference } from "@/lib/dashboard";
+
+import { isSearchHitKind } from "../search/searchResult";
+
+const columns = ["name", "category", "kind", "location"] as const;
+export type SortColumn = (typeof columns)[number];
+export type Sort = SortColumn | `-${SortColumn}` | "";
+export interface DirectoryQuery {
+  q: string;
+  type: Reference["kind"] | "";
+  sort: Sort;
+  page: number;
+}
+export const initialQuery: DirectoryQuery = {
+  q: "",
+  type: "",
+  sort: "",
+  page: 1,
+};
+
+export function parseQuery(params: URLSearchParams): DirectoryQuery {
+  const type = params.get("type");
+  const sort = params.get("sort");
+  const page = Number(params.get("page"));
+  return {
+    q: params.get("q") ?? "",
+    type: isSearchHitKind(type) ? type : "",
+    sort: columns.some((column) => sort === column || sort === `-${column}`)
+      ? (sort as Sort)
+      : "",
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
+}
+
+export function updateDirectoryUrl(query: DirectoryQuery) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(query)) {
+    if (value && !(key === "page" && value === 1)) {
+      url.searchParams.set(key, String(value));
+    } else {
+      url.searchParams.delete(key);
+    }
+  }
+  history.replaceState(history.state, "", url);
+}
+
+const spaces = /\s+/u;
+const collator = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
+  const needle = query.q.toLowerCase().trim();
+  const terms = needle.split(spaces);
+  const hits = rows.filter((row) => {
+    if (query.type && row.kind !== query.type) {
+      return false;
+    }
+    if (!needle) {
+      return true;
+    }
+    const search = [
+      row.name,
+      row.kind === "EventLog" ? "Event ID" : row.kind,
+      row.category,
+      row.location,
+      row.description,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return terms.every((term) => search.includes(term));
+  });
+  const { sort } = query;
+  if (sort) {
+    const descending = sort.startsWith("-");
+    const key = (descending ? sort.slice(1) : sort) as SortColumn;
+    hits.sort(
+      (a, b) => (descending ? -1 : 1) * collator.compare(a[key], b[key])
+    );
+  } else if (needle) {
+    const score = ({ name }: Reference) => {
+      const title = name.toLowerCase();
+      if (title === needle || title.startsWith(`${needle} ·`)) {
+        return 0;
+      }
+      if (title.startsWith(needle)) {
+        return 1;
+      }
+      return title.includes(needle) ? 2 : 3;
+    };
+    hits.sort((a, b) => score(a) - score(b));
+  }
+  return hits;
+}

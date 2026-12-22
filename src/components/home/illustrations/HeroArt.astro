@@ -1,5 +1,6 @@
 ---
 import { Pause, Play } from "lucide-react";
+
 import Disk from "./Disk.astro";
 import Folder from "./Folder.astro";
 import Hive from "./Hive.astro";
@@ -9,7 +10,15 @@ import Timeline from "./Timeline.astro";
 ---
 
 <hero-slideshow class="scan">
-  <svg class="hero-art" viewBox="0 0 540 460" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+  <svg
+    class="hero-art"
+    viewBox="0 0 540 460"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
     <defs stroke="none">
       <linearGradient id="hero-face" x1="0" y1="0" x2=".8" y2="1">
         <stop stop-color="var(--lit)" />
@@ -36,7 +45,12 @@ import Timeline from "./Timeline.astro";
         <stop offset=".34" stop-color="currentColor" stop-opacity=".3" />
         <stop offset="1" stop-color="currentColor" stop-opacity="0" />
       </radialGradient>
-      <pattern id="hero-stipple" width="6" height="6" patternUnits="userSpaceOnUse">
+      <pattern
+        id="hero-stipple"
+        width="6"
+        height="6"
+        patternUnits="userSpaceOnUse"
+      >
         <circle cx="2" cy="2" r=".9" fill="currentColor" opacity=".42" />
       </pattern>
       <g id="hero-node" stroke="none">
@@ -45,17 +59,34 @@ import Timeline from "./Timeline.astro";
       </g>
     </defs>
 
-    <g class="scene current" transform={isometric(270, 230, .88)}><Disk /></g>
-    <g class="scene"><Folder /></g>
-    <g class="scene" transform={isometric(270, 230, 1.04)}><Hive /></g>
-    <g class="scene" transform={isometric(270, 230, .84)}><Timeline /></g>
-    <g class="scene" transform={isometric(270, 230, 1.1)}><Layers /></g>
+    <g class="scene current" transform={isometric(270, 230, 0.88)}>
+      <Disk />
+    </g>
+    <g class="scene">
+      <Folder />
+    </g>
+    <g class="scene" transform={isometric(270, 230, 1.04)}>
+      <Hive />
+    </g>
+    <g class="scene" transform={isometric(270, 230, 0.84)}>
+      <Timeline />
+    </g>
+    <g class="scene" transform={isometric(270, 230, 1.1)}>
+      <Layers />
+    </g>
   </svg>
 
   <button type="button" aria-label="Pause animation" title="Pause animation">
     <svg class="timer" viewBox="0 0 36 36" fill="none" aria-hidden="true">
       <circle cx="18" cy="18" r="16" stroke="var(--border)" />
-      <circle class="progress" cx="18" cy="18" r="16" pathLength="100" stroke="var(--console-accent)" />
+      <circle
+        class="progress"
+        cx="18"
+        cy="18"
+        r="16"
+        pathLength="100"
+        stroke="var(--console-accent)"
+      />
     </svg>
     <Pause size={14} aria-hidden="true" />
     <Play size={14} aria-hidden="true" />
@@ -89,9 +120,6 @@ import Timeline from "./Timeline.astro";
         const label = paused ? "Resume animation" : "Pause animation";
         button.setAttribute("aria-label", label);
         button.title = label;
-        this.closest(".hero")
-          ?.querySelector("evidence-field")
-          ?.toggleAttribute("data-paused", paused);
       };
       this.visibility.observe(this);
     }
@@ -151,7 +179,9 @@ import Timeline from "./Timeline.astro";
   }
 
   @media (max-width: 760px) {
-    button { right: -9%; }
+    button {
+      right: -9%;
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -162,37 +192,42 @@ import Timeline from "./Timeline.astro";
       animation: advance 8s linear infinite;
     }
     .scene {
-      transition: opacity .65s ease-out, visibility .65s;
+      transition:
+        opacity 0.65s ease-out,
+        visibility 0.65s;
     }
     .scene.current {
       transition-timing-function: ease-in;
     }
     .scene:not(.current) :global(*),
-    hero-slideshow:is(:not(:defined), [data-paused], [data-offscreen]) :global(*) {
+    hero-slideshow:is(:not(:defined), [data-paused], [data-offscreen])
+      :global(*) {
       animation-play-state: paused !important;
     }
   }
 
   @keyframes advance {
-    to { stroke-dashoffset: 0; }
+    to {
+      stroke-dashoffset: 0;
+    }
   }
 
   .hero-art {
     display: block;
     width: 100%;
     color: var(--console-accent);
-    --ink: #081412;
-    --lit: #164b3c;
-    --etch: #237b60;
-    --bright: #56edb9;
-    --glint: #c1ffe4;
+    --ink: #1b1411;
+    --lit: #65321b;
+    --etch: #ad5124;
+    --bright: #ffaa66;
+    --glint: #ffe5c9;
   }
   :global(.light) .hero-art {
-    --ink: #f6fffb;
-    --lit: #b6efda;
-    --etch: #53a38b;
-    --bright: #009367;
-    --glint: #04543e;
+    --ink: #fff8f2;
+    --lit: #fbd6b6;
+    --etch: #d18356;
+    --bright: #d6500a;
+    --glint: #793105;
   }
 
   .hero-art :global(text) {
@@ -214,10 +249,17 @@ import Timeline from "./Timeline.astro";
     }
   }
   @keyframes send {
-    to { stroke-dashoffset: -416; }
+    to {
+      stroke-dashoffset: -416;
+    }
   }
   @keyframes pulse {
-    0%, 100% { opacity: .24; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.24;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 </style>

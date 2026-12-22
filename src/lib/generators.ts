@@ -105,7 +105,7 @@ function lockedEntryWarning(
   const listed = names.slice(0, MAX_LISTED_LOCKED_ENTRIES);
   const lines = [
     `${commentPrefix} WARNING: ${locked.length} ${locked.length === 1 ? "path is" : "paths are"} locked by Windows on a live system.`,
-    `${commentPrefix} This script cannot copy them. Use KAPE (raw disk access) or run it against a mounted image:`,
+    `${commentPrefix} Review the following paths separately. This script cannot read raw NTFS metadata.`,
     ...listed.map((name) => `${commentPrefix}   - ${name}`),
   ];
   if (names.length > listed.length) {
@@ -135,6 +135,9 @@ export function generatePowerShell(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
+  if (target.entries.length === 0) {
+    return "";
+  }
   const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
   const lines: string[] = [
     "# PowerShell Artifact Collection Script",
@@ -260,6 +263,9 @@ export function generateBatch(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
+  if (target.entries.length === 0) {
+    return "";
+  }
   const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
 
   const lines: string[] = [
@@ -354,6 +360,9 @@ function wslCopyCall(
 }
 
 export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
+  if (target.entries.length === 0) {
+    return "";
+  }
   const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
 
   const wslSourceRoot = toWslPath(opts.source);

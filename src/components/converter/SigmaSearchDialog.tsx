@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { HighlightedText } from "@/components/search/HighlightedText";
@@ -32,6 +32,18 @@ const LEVEL_COLORS: Record<string, string> = {
 };
 
 const SUGGESTED_QUERIES = ["PowerShell", "LSASS", "T1059.001"];
+
+function Severity({ level }: { level: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 capitalize">
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full ${LEVEL_COLORS[level] ?? "bg-muted-foreground"}`}
+      />
+      {level}
+    </span>
+  );
+}
 
 function ruleSource(entry: SigmaRuleEntry) {
   const { product, category, service } = entry.logsource;
@@ -81,13 +93,7 @@ const RuleItem = ({
           )}
         </div>
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
-          <span className="inline-flex shrink-0 items-center gap-1.5 capitalize">
-            <span
-              aria-hidden="true"
-              className={`size-1.5 rounded-full ${LEVEL_COLORS[entry.level] ?? "bg-muted-foreground"}`}
-            />
-            {entry.level}
-          </span>
+          <Severity level={entry.level} />
           {source && (
             <span className="truncate" title={source}>
               <span aria-hidden="true" className="mr-2">
@@ -124,15 +130,16 @@ const RuleItem = ({
 
 const RuleDetails = ({
   entry,
+  onSearch,
   query,
 }: {
   entry: SigmaRuleEntry;
+  onSearch: (term: string) => void;
   query: string;
 }) => {
-  const techniques = techniqueTags(entry.tags).map(techniqueId);
+  const techniques = [...new Set(techniqueTags(entry.tags).map(techniqueId))];
   const fields = [
     ["Log source", ruleSource(entry)],
-    ["ATT&CK", techniques.join(", ")],
     ["Status", entry.status],
     ["Created", entry.date],
     ["Author", entry.author],
@@ -141,11 +148,14 @@ const RuleDetails = ({
   return (
     <section
       aria-label="Rule details"
-      className="focus-ring scrollbar-thin fade-y fade-size-y-[1rem] hidden min-h-0 overflow-y-auto overscroll-contain border-overlay/10 border-l bg-overlay/[0.02] p-5 focus-visible:-outline-offset-2 lg:block"
+      className="sigma-preview focus-ring scrollbar-thin fade-y fade-size-y-[1rem] hidden min-h-0 overflow-y-auto overscroll-contain border-overlay/10 border-l bg-sunken p-6 focus-visible:-outline-offset-2 lg:block"
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long descriptions.
       tabIndex={0}
     >
-      <h3 className="wrap-anywhere font-semibold text-base leading-snug">
+      <div className="mb-3 flex items-center gap-2 text-muted-foreground text-xs">
+        <Severity level={entry.level} /> severity
+      </div>
+      <h3 className="wrap-anywhere font-semibold text-[17px] tracking-tight leading-snug">
         {entry.title}
       </h3>
       <p className="mt-2 wrap-anywhere text-foreground/75 text-sm leading-normal">
@@ -160,6 +170,26 @@ const RuleDetails = ({
                 <dd className="wrap-anywhere">{value}</dd>
               </div>
             )
+        )}
+        {techniques.length > 0 && (
+          <>
+            <dt className="pt-1 text-muted-foreground">ATT&CK</dt>
+            <dd className="flex flex-wrap gap-1.5">
+              {techniques.map((id) => (
+                <button
+                  type="button"
+                  className="focus-ring flex items-center gap-1.5 rounded-md border border-overlay/10 bg-card px-2 py-1 font-mono text-xs font-normal transition-colors hover:border-primary/40 hover:text-console-accent"
+                  key={id}
+                  title={`Find rules for ${id}`}
+                  aria-label={`Find rules for ${id}`}
+                  onClick={() => onSearch(id)}
+                >
+                  <Search aria-hidden="true" size={12} />
+                  {id}
+                </button>
+              ))}
+            </dd>
+          </>
         )}
       </dl>
     </section>
@@ -253,6 +283,22 @@ export const SigmaSearchDialog = ({
         placeholder="Search SigmaHQ rules…"
         value={query}
       />
+      {!hasQuery && !failed && (
+        <div className="sigma-suggestions flex shrink-0 items-center gap-1.5 border-b border-overlay/10 px-3 py-2 text-xs text-muted-foreground sm:px-5">
+          <span className="mr-1 max-sm:hidden">Try</span>
+          {SUGGESTED_QUERIES.map((term) => (
+            <button
+              type="button"
+              key={term}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => changeQuery(term)}
+              className="focus-ring rounded-md border border-overlay/10 bg-overlay/3 px-2 py-1 transition-colors hover:bg-overlay/5 hover:text-foreground"
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      )}
       {(failed || selection?.status === "failed") && (
         <div
           role="alert"
@@ -336,6 +382,7 @@ export const SigmaSearchDialog = ({
           <RuleDetails
             entry={activeRule}
             key={activeRule.id}
+            onSearch={changeQuery}
             query={query.trim()}
           />
         )}

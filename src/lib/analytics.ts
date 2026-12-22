@@ -98,6 +98,8 @@ export function trackReferenceCopy(kind: string, format?: string) {
     trackCopyCommand(format, undefined, "reference");
   } else if (kind === "xml") {
     capture("copy_event_xml");
+  } else if (kind === "link" || kind === "field") {
+    capture("copy_reference", { kind });
   } else {
     capture("copy_path", { kind, scope: kind === "all" ? "all" : "single" });
   }

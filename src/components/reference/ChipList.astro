@@ -1,4 +1,6 @@
 ---
+import { ChevronRight } from "lucide-react";
+
 interface Props {
   links: {
     href: string;
@@ -7,32 +9,107 @@ interface Props {
     channel?: string;
   }[];
   class?: string;
+  continuation?: boolean;
 }
 
-const { links, class: spacing } = Astro.props;
+const { links, class: spacing, continuation } = Astro.props;
 const events = links.some((link) => link.eventId !== undefined);
+const visible = continuation || !events ? links : links.slice(0, 6);
+const remaining = links.slice(visible.length);
 ---
 
-{links.length > 0 && (
-  <ul class:list={["reference-links", events ? "divide-y divide-border" : "flex flex-wrap gap-2", spacing]}>
-    {links.map((link) => (
+{visible.length > 0 && (
+  <ul
+    class:list={[
+      "reference-links",
+      events ? "related-events divide-y divide-border" : "related-topics",
+      spacing,
+    ]}
+  >
+    {visible.map((link) => (
       <li>
-        <a
-          href={link.href}
-          class:list={[
-            "text-sm transition-colors hover:text-console-accent",
-            events
-              ? "grid grid-cols-[3.5rem_1fr] py-2.5"
-              : "inline-block rounded-md border border-border bg-card px-2.5 py-1.5 hover:border-primary",
-          ]}
-        >
-          {link.eventId !== undefined && <span class="font-mono text-console-accent tabular-nums">{link.eventId}</span>}
+        <a href={link.href} data-artifact-link>
+          {link.eventId !== undefined && (
+            <span class="font-mono text-xs text-(--eventlogs) tabular-nums">
+              {link.eventId}
+            </span>
+          )}
           <span>
             {link.label}
-            {link.channel && <span class="ml-1.5 text-xs text-muted-foreground">({link.channel})</span>}
+            {link.channel && (
+              <span class="ml-1.5 text-xs text-muted-foreground">
+                ({link.channel})
+              </span>
+            )}
           </span>
+          {events && (
+            <ChevronRight
+              className="shrink-0 text-muted-foreground"
+              size={14}
+              aria-hidden="true"
+            />
+          )}
         </a>
       </li>
     ))}
   </ul>
 )}
+{remaining.length > 0 && (
+  <details class="border-t border-border">
+    <summary class="cursor-pointer px-4 py-2.5 text-[13px] text-muted-foreground hover:text-foreground">
+      {remaining.length} more {remaining.length === 1 ? "event" : "events"}
+    </summary>
+    <Astro.self links={remaining} continuation class="border-t border-border" />
+  </details>
+)}
+
+<style>
+  .reference-links {
+    font-size: 0.81rem;
+    line-height: 1.45;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .related-events a {
+    display: grid;
+    grid-template-columns: 3rem 1fr auto;
+    gap: 0.55rem;
+    padding: 0.56rem 1rem;
+  }
+  .related-events a:hover {
+    background-color: var(--muted);
+  }
+  .related-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .related-topics:only-child {
+    padding: 0.85rem 1rem;
+  }
+  .related-topics li {
+    min-width: 0;
+  }
+  .related-topics a {
+    padding: 0.27rem 0.54rem;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background-color: var(--secondary);
+    color: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
+  }
+  .related-topics a:hover {
+    border-color: color-mix(in srgb, var(--detail-color) 50%, var(--border));
+    color: var(--foreground);
+  }
+  @media (pointer: coarse) {
+    .related-topics a {
+      min-height: 2.2rem;
+    }
+  }
+</style>

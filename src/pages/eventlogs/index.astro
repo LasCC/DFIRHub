@@ -22,28 +22,47 @@ const groups = groupCatalog(
     name: event.title,
     detail: event.channelLabel,
     keywords: [
-      event.channel, event.logFile,
+      `event ID ${event.eventId}`,
+      event.channel,
+      event.logFile,
       ...event.maps.flatMap((map) => [
-        map.provider, ...map.fields.map((field) => field.property), ...map.notes,
+        map.provider,
+        ...map.fields.map((field) => field.property),
+        ...map.notes,
       ]),
     ].join(" "),
   })),
   {
     Security: [
-      "security/4624", "security/4625", ["security/4688", "Process created"],
-      ["security/4698", "Scheduled task created"], ["security/5379", "Stored credentials read"], "security/1102",
+      "security/4624",
+      "security/4625",
+      ["security/4688", "Process created"],
+      ["security/4698", "Scheduled task created"],
+      ["security/5379", "Stored credentials read"],
+      "security/1102",
     ],
     Sysmon: [
-      "sysmon/1", "sysmon/3", "sysmon/7", ["sysmon/11", "File created"],
-      ["sysmon/13", "Registry value set"], ["sysmon/22", "DNS query"],
+      "sysmon/1",
+      "sysmon/3",
+      "sysmon/7",
+      ["sysmon/11", "File created"],
+      ["sysmon/13", "Registry value set"],
+      ["sysmon/22", "DNS query"],
     ],
     System: [
-      ["system/7045", "Service installed"], "system/7036", "system/104",
-      ["system/6008", "Unexpected shutdown"], ["system/12", "System startup"], ["system/13", "System shutdown"],
+      ["system/7045", "Service installed"],
+      "system/7036",
+      "system/104",
+      ["system/6008", "Unexpected shutdown"],
+      ["system/12", "System startup"],
+      ["system/13", "System shutdown"],
     ],
     PowerShell: [
-      ["powershell/4104", "Script block logged"], "powershell/4103", "powershell/4100",
-      ["windows-powershell/400", "Engine started"], ["windows-powershell/403", "Engine stopped"],
+      ["powershell/4104", "Script block logged"],
+      "powershell/4103",
+      "powershell/4100",
+      ["windows-powershell/400", "Engine started"],
+      ["windows-powershell/403", "Engine stopped"],
       ["windows-powershell/800", "Pipeline execution details"],
     ],
     "Remote access": [
@@ -51,26 +70,45 @@ const groups = groupCatalog(
       ["terminalservices-localsessionmanager/21", "RDP session logon"],
       ["terminalservices-localsessionmanager/24", "RDP session disconnected"],
       ["terminalservices-localsessionmanager/25", "RDP session reconnected"],
-      ["winrm/91", "WinRM shell created"], "openssh/4",
+      ["winrm/91", "WinRM shell created"],
+      "openssh/4",
     ],
     Application: [
-      "application/1000", "application/1001", ["application/1002", "Program terminated"],
-      ["application/11707", "Installation completed"], ["application/11724", "Program uninstalled"], "application/1027",
+      "application/1000",
+      "application/1001",
+      ["application/1002", "Program terminated"],
+      ["application/11707", "Installation completed"],
+      ["application/11724", "Program uninstalled"],
+      "application/1027",
     ],
     "Defender and policy": [
-      ["windows-defender/1116", "Threat detected"], ["windows-defender/1117", "Protection action taken"],
-      ["windows-defender/5001", "Real-time protection off"], ["windows-defender/5007", "Configuration changed"],
-      ["applocker-exe-and-dll/8004", "AppLocker block"], ["windows-firewall-with-advanced-security-firewall/2004", "Firewall rule added"],
+      ["windows-defender/1116", "Threat detected"],
+      ["windows-defender/1117", "Protection action taken"],
+      ["windows-defender/5001", "Real-time protection off"],
+      ["windows-defender/5007", "Configuration changed"],
+      ["applocker-exe-and-dll/8004", "AppLocker block"],
+      [
+        "windows-firewall-with-advanced-security-firewall/2004",
+        "Firewall rule added",
+      ],
     ],
     "Windows operational": [
-      ["taskscheduler/106", "Scheduled task created"], ["taskscheduler/140", "Scheduled task updated"],
-      ["partition-diagnostic/1006", "USB or VHD change"], ["printservice/307", "Document printed"],
-      ["networkprofile/10000", "Network connected"], ["wmi-activity/5861", "WMI consumer registered"],
+      ["taskscheduler/106", "Scheduled task created"],
+      ["taskscheduler/140", "Scheduled task updated"],
+      ["partition-diagnostic/1006", "USB or VHD change"],
+      ["printservice/307", "Document printed"],
+      ["networkprofile/10000", "Network connected"],
+      ["wmi-activity/5861", "WMI consumer registered"],
     ],
     "Third party": [
-      ["cisco-anyconnect-secure-mobility-client/2039", "AnyConnect VPN connected"],
-      "crowdstrike-falcon-sensor-csfalconservice/3", ["sentinelone/26", "File already quarantined"],
-      ["oalerts/300", "Office alert"], ["kaspersky-security/3203", "Kaspersky threat detected"],
+      [
+        "cisco-anyconnect-secure-mobility-client/2039",
+        "AnyConnect VPN connected",
+      ],
+      "crowdstrike-falcon-sensor-csfalconservice/3",
+      ["sentinelone/26", "File already quarantined"],
+      ["oalerts/300", "Office alert"],
+      ["kaspersky-security/3203", "Kaspersky threat detected"],
       ["varonis/900", "Varonis volume information"],
     ],
   }
@@ -81,9 +119,17 @@ const groups = groupCatalog(
   title="Windows Event Log IDs for Forensics"
   description="Look up Windows event IDs from Security, Sysmon, PowerShell, and other logs. Read sample events, interpret fields, and find matching PowerShell queries."
   breadcrumbs={[{ name: "Event logs", path: EVENTLOG_INDEX_PATH }]}
-  collection={{ name: "Windows event log IDs", paths: events.map((event) => eventLogPath(event.slug)) }}
+  collection={{
+    name: "Windows event log IDs",
+    paths: events.map((event) => eventLogPath(event.slug)),
+  }}
 >
-  <CatalogHeading slot="header" source="eventlogs" title="Windows event logs">
+  <CatalogHeading
+    slot="header"
+    source="eventlogs"
+    count={events.length}
+    title="Windows event logs"
+  >
     Look up event IDs, see sample events, and learn what each field means.
   </CatalogHeading>
   <Catalog
@@ -91,7 +137,7 @@ const groups = groupCatalog(
     basePath={EVENTLOG_INDEX_PATH}
     groups={groups}
     label="Search event logs"
-    placeholder="Search event IDs"
+    placeholder="Search by event ID, channel or field"
     noun="events"
   />
   <Attribution

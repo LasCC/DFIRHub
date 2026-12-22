@@ -63,7 +63,7 @@ function checkStatus(
       Icon: CircleCheck,
       label: "No issues",
       spin: false,
-      tone: "text-primary",
+      tone: "text-[var(--converter)]",
     };
   }
 
@@ -131,7 +131,7 @@ export const ConverterInspector = ({
           />
         </button>
 
-        <span className="pr-2 text-muted-foreground text-xs">
+        <span className="pr-2 text-muted-foreground text-xs tabular-nums">
           YAML · {lineCount} {lineCount === 1 ? "line" : "lines"}
         </span>
       </div>
@@ -184,7 +184,7 @@ export const ConverterInspector = ({
                 <p className="flex items-center gap-2 text-muted-foreground text-sm">
                   <CircleCheck
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 text-primary"
+                    className="h-3.5 w-3.5 text-[var(--converter)]"
                   />
                   No issues found.
                 </p>

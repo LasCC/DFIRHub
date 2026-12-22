@@ -1,11 +1,13 @@
 ---
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
+
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
 import { KeyboardShortcuts } from "../components/layout/KeyboardShortcuts";
 import PostHog from "../components/PostHog.astro";
 import { LIVE_ANNOUNCER_ID } from "../lib/announce";
+import { sectionMeta } from "../lib/ogSections";
 import { HOME_PATH, stripHtmlExtension } from "../lib/routes";
 import { serializeJsonForScript } from "../lib/seo";
 import {
@@ -16,6 +18,7 @@ import {
   THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
 } from "../lib/site";
+import { getSiteCounts } from "../lib/siteCounts";
 
 interface Props {
   title: string;
@@ -24,15 +27,21 @@ interface Props {
   imageAlt?: string;
   type?: "website" | "article";
   noindex?: boolean;
+  collection?: boolean;
 }
 
+const section = sectionMeta(
+  stripHtmlExtension(Astro.url.pathname).replace(/\/$/u, "")
+);
 const {
   title,
   description = "Windows forensic artifacts, registry keys and event IDs: where the evidence lives, what it proves and how to collect it. Free, open-source DFIR reference.",
-  image = "/og-image.png",
-  imageAlt = "DFIRHub: Windows forensic artifacts, explained. File paths, Registry keys and event IDs.",
+  image = section?.image ?? "/og-image.png",
+  imageAlt = section?.imageAlt ??
+    "DFIRHub: Windows forensic artifacts, explained. File paths, Registry keys and event IDs.",
   type = "website",
   noindex = false,
+  collection = false,
 } = Astro.props;
 
 const structuredData = {
@@ -72,21 +81,26 @@ const fullTitle =
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <meta name="referrer" content="strict-origin">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="generator" content={Astro.generator}>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
 
     <!-- Theme (theme-color is kept in sync by the bootstrap script below) -->
-    <meta name="theme-color" content="#09090b">
-    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#101011" />
+    <meta name="color-scheme" content="light dark" />
 
     <!-- Theme bootstrap: resolve light/dark/auto and apply before first paint
          so there is no flash. "auto" follows the browser's color-scheme
          preference (matchMedia), which the user can set independently of the OS. -->
-    <script is:inline define:vars={{ KEY: THEME_STORAGE_KEY, THEME_EVENT: THEME_CHANGE_EVENT }}>
+    <script
+      is:inline
+      define:vars={{ KEY: THEME_STORAGE_KEY, THEME_EVENT: THEME_CHANGE_EVENT }}
+    >
       (() => {
+        let sessionTheme;
         const read = () => {
+          if (sessionTheme) return sessionTheme;
           try {
             const v = localStorage.getItem(KEY);
             if (v === "light" || v === "dark" || v === "auto") return v;
@@ -108,7 +122,10 @@ const fullTitle =
           root.style.colorScheme = mode;
           const meta = doc.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute("content", mode === "dark" ? "#09090b" : "#ffffff");
+            meta.setAttribute(
+              "content",
+              mode === "dark" ? "#101011" : "#ffffff"
+            );
           }
         };
         const apply = () => applyTo(document);
@@ -118,14 +135,27 @@ const fullTitle =
             new CustomEvent(THEME_EVENT, { detail: preference })
           );
         };
+        // Keep the rail width stable through hydration and page swaps.
+        const applyRail = (doc) => {
+          try {
+            doc.documentElement.toggleAttribute(
+              "data-rail",
+              localStorage.getItem("dfirhub-rail") === "compact"
+            );
+          } catch {
+            // Use the full sidebar if storage is unavailable.
+          }
+        };
+        applyRail(document);
         apply();
         window.__dfirTheme = {
           get: read,
           set(t) {
             try {
               localStorage.setItem(KEY, t);
+              sessionTheme = undefined;
             } catch {
-              // ignore persistence failures
+              sessionTheme = t;
             }
             syncTheme(t);
           },
@@ -151,50 +181,54 @@ const fullTitle =
           // Stamp the resolved theme onto the incoming document BEFORE it is
           // painted, otherwise view-transition navigations flash the :root
           // (dark) palette for a frame when the user is in light mode.
-          document.addEventListener("astro:before-swap", (e) => applyTo(e.newDocument));
+          document.addEventListener("astro:before-swap", (e) => {
+            applyTo(e.newDocument);
+            applyRail(e.newDocument);
+          });
         }
       })();
     </script>
 
     <!-- Primary Meta Tags -->
     <title>{fullTitle}</title>
-    <meta name="title" content={fullTitle}>
-    <meta name="description" content={description}>
-    <meta name="author" content={SITE_NAME}>
+    <meta name="title" content={fullTitle} />
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE_NAME} />
     {noindex && <meta name="robots" content="noindex, follow" />}
 
     <!-- Canonical URL -->
-    <link rel="canonical" href={canonicalUrl}>
+    <link rel="canonical" href={canonicalUrl} />
 
     <!-- Open Graph / Facebook -->
-    <meta property="og:type" content={type}>
-    <meta property="og:url" content={canonicalUrl}>
-    <meta property="og:title" content={fullTitle}>
-    <meta property="og:description" content={description}>
-    <meta property="og:image" content={`${SITE_URL}${image}`}>
-    <meta property="og:image:type" content="image/png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content={imageAlt}>
-    <meta property="og:site_name" content={SITE_NAME}>
-    <meta property="og:locale" content="en_US">
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${SITE_URL}${image}`} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:locale" content="en_US" />
 
     <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content={canonicalUrl}>
-    <meta name="twitter:title" content={fullTitle}>
-    <meta name="twitter:description" content={description}>
-    <meta name="twitter:image" content={`${SITE_URL}${image}`}>
-    <meta name="twitter:image:alt" content={imageAlt}>
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalUrl} />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${SITE_URL}${image}`} />
+    <meta name="twitter:image:alt" content={imageAlt} />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/site.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
 
     <!-- Structured Data (JSON-LD) -->
-    <script is:inline
+    <script
+      is:inline
       type="application/ld+json"
       set:html={serializeJsonForScript(structuredData)}
     />
@@ -213,7 +247,10 @@ const fullTitle =
     class="min-h-screen bg-background text-foreground antialiased scrollbar-thin overflow-x-hidden"
   >
     <!-- Skip Link for Accessibility -->
-    <a href="#main-content" class="skip-link"> Skip to main content </a>
+    <a href="#main-content" class="skip-link">
+      {" "}
+      Skip to main content{" "}
+    </a>
 
     <!-- Live Region for Screen Reader Announcements -->
     <div
@@ -223,29 +260,39 @@ const fullTitle =
       aria-atomic="true"
     ></div>
 
-    <div class="relative isolate flex min-h-screen flex-col">
-      <Header client:load currentPath={Astro.url.pathname} />
+    <div
+      class:list={[
+        "relative isolate flex min-h-screen flex-col",
+        canonicalPath !== HOME_PATH && "workspace",
+      ]}
+    >
+      <Header
+        client:load
+        currentPath={canonicalPath}
+        counts={getSiteCounts()}
+        collection={collection}
+      />
       <slot />
-      <Footer canonicalUrl={canonicalUrl} />
+      <Footer
+        canonicalUrl={canonicalUrl}
+        compact={canonicalPath !== HOME_PATH}
+      />
     </div>
 
     <!-- Keyboard Shortcuts Help Modal -->
-    <KeyboardShortcuts client:idle />
+    <KeyboardShortcuts client:load />
 
     <!-- Global Keyboard Shortcuts Handler -->
     <script>
       import { installKeyboardNavigation } from "../components/layout/keyboardNavigation";
+      import { installReferenceActions } from "../components/layout/referenceActions";
 
       installKeyboardNavigation();
+      installReferenceActions();
     </script>
 
     <!-- Keyboard navigation styles -->
     <style is:global>
-      /* Only show focus rings for keyboard users */
-      body:not(.keyboard-navigation) *:focus {
-        outline: none;
-      }
-
       body.keyboard-navigation *:focus-visible {
         outline: 2px solid var(--primary);
         outline-offset: 2px;

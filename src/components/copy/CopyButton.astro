@@ -12,40 +12,51 @@ interface Props {
   class?: string;
 }
 
-const { text, label, kind, format, variant = "icon", class: className } = Astro.props;
+const {
+  text,
+  label,
+  kind,
+  format,
+  variant = "icon",
+  class: className,
+} = Astro.props;
 const tracking = { "data-copy-kind": kind, "data-copy-format": format };
 ---
 
-{
-  variant === "action" ? (
-    <button
-      type="button"
-      class:list={["panel-action focus-ring copy-action", className]}
-      data-copy={text}
-      data-copy-label={label}
-      {...tracking}
-      aria-label={`Copy ${label.toLowerCase()} to clipboard`}
-    >
-      <span class="copy-action-idle"><slot>Copy</slot></span>
-      <span class="copy-action-done">Copied</span>
-    </button>
-  ) : (
-    <button
-      type="button"
-      class:list={[
-        "focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        className,
-      ]}
-      data-copy={text}
-      data-copy-label={label}
-      {...tracking}
-      aria-label={`Copy ${label.toLowerCase()}`}
-      title={`Copy ${label.toLowerCase()}`}
-    >
-      <CopyIcon />
-    </button>
-  )
-}
+{variant === "action" ? (
+  <button
+    type="button"
+    class:list={["panel-action focus-ring copy-action", className]}
+    data-copy={text}
+    data-copy-label={label}
+    {...tracking}
+    aria-label={
+      kind === "xml"
+        ? "Copy XML to clipboard"
+        : `Copy ${label.toLowerCase()} to clipboard`
+    }
+  >
+    <span class="copy-action-idle">
+      <slot>Copy</slot>
+    </span>
+    <span class="copy-action-done">Copied</span>
+  </button>
+) : (
+  <button
+    type="button"
+    class:list={[
+      "focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+      className,
+    ]}
+    data-copy={text}
+    data-copy-label={label}
+    {...tracking}
+    aria-label={`Copy ${label.toLowerCase()}`}
+    title={`Copy ${label.toLowerCase()}`}
+  >
+    <CopyIcon />
+  </button>
+)}
 
 <script>
   import "./copy";

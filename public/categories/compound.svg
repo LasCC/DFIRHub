@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="well" x2=".3" y2="1">
+      <stop stop-color="#fa9a0a"/><stop offset=".53" stop-color="#a14000"/><stop offset="1" stop-color="#cc6900"/>
+    </linearGradient>
+    <linearGradient id="tab" x2=".09" y2="1">
+      <stop stop-color="#fff9cd"/><stop offset=".32" stop-color="#ffe269"/><stop offset="1" stop-color="#f79607"/>
+    </linearGradient>
+    <linearGradient id="drawer" x2=".21" y2="1">
+      <stop stop-color="#ffed96"/><stop offset=".17" stop-color="#ffdd4f"/><stop offset=".69" stop-color="#ffb00e"/><stop offset="1" stop-color="#ec7d00"/>
+    </linearGradient>
+    <linearGradient id="wall">
+      <stop stop-color="#ffc84d"/><stop offset=".12" stop-color="#bb5700"/><stop offset=".9" stop-color="#e37600"/><stop offset="1" stop-color="#ffb621"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".3" y2="1">
+      <stop stop-color="#fffde7"/><stop offset=".44" stop-color="#fff5a7"/><stop offset="1" stop-color="#ffa929"/>
+    </linearGradient>
+    <path id="front" d="M7 67Q6 58 16 58H112Q122 58 121 67L116 103Q115 112 106 112H22Q13 112 12 103Z"/>
+  </defs>
+  <g transform="rotate(-5 64 65)">
+    <path d="M17 33H111L120 65H8Z" fill="url(#well)" stroke="#ffb737" stroke-width="2"/>
+    <path d="M22 51V24Q22 15 30 15H42L48 10H70L75 15H99Q106 15 106 23V51Z" fill="url(#tab)" stroke="#fff8b3" stroke-width="2"/>
+    <path d="M17 60V37Q17 28 25 28H65L70 23H89L94 28H102Q111 28 111 37V60Z" fill="#df7900" stroke="#e68107" stroke-width="3"/>
+    <path d="M17 60V37Q17 28 25 28H65L70 23H89L94 28H102Q111 28 111 37V60Z" fill="url(#tab)" stroke="#fff5b4" stroke-width="2"/>
+    <path d="M13 68V51Q13 43 21 43H26L31 37H48L54 43H107Q115 43 115 51V68Z" fill="#fff2b0" stroke="#eb9905" stroke-width="2"/>
+    <path d="M21 50H105" stroke="white" stroke-width="5"/>
+    <use href="#front" y="5" fill="url(#wall)" stroke="#ffb02e" stroke-width="1.6"/>
+    <use href="#front" fill="url(#drawer)" stroke="url(#edge)" stroke-width="2"/>
+    <path d="M16 62H105M21 108H80" stroke="#fff8be" opacity=".68" stroke-width="1.7"/>
+    <rect x="38" y="72" width="52" height="21" rx="5" fill="#d87900" stroke="#ffee88" stroke-width="1.5"/>
+    <rect x="42" y="75" width="44" height="14" rx="2.5" fill="#fff7d9"/>
+    <path d="M52 82H76" stroke="#e78504" stroke-width="3.5"/>
+  </g>
+</svg>

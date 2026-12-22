@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="top" x1=".1" x2=".86" y2=".92">
+      <stop stop-color="#fffbd0"/><stop offset=".38" stop-color="#ffea8b"/><stop offset=".69" stop-color="#ffc831"/><stop offset="1" stop-color="#ffa825"/>
+    </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#fff198"/><stop offset=".05" stop-color="#ffe455"/><stop offset=".45" stop-color="#ffb711"/>
+      <stop offset=".5" stop-color="#ffdd59"/><stop offset=".55" stop-color="#f99109"/><stop offset=".96" stop-color="#db6107"/><stop offset="1" stop-color="#ffc32e"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#ffcf54"/></linearGradient>
+    <g id="plate">
+      <path d="M6 38v8q0 3 6 6l43 22q9 5 18 0l43-22q6-3 6-6v-8Z" fill="url(#base)" stroke="#ffb638"/>
+      <path d="M12 32 55 10Q64 5 73 10L116 32Q128 38 116 44L73 66Q64 71 55 66L12 44Q0 38 12 32Z" fill="url(#top)" stroke="url(#rim)" stroke-width="2"/>
+      <path d="M11 45 55 68Q64 73 73 68L117 45" stroke="#fffbe0" stroke-opacity=".6"/>
+    </g>
+  </defs>
+  <use href="#plate" y="44"/>
+  <use href="#plate" y="22"/>
+  <use href="#plate"/>
+  <g transform="matrix(1 -.51 1 .51 64 38)" stroke-linecap="round">
+    <path d="M-18-15H18M-18-4H18M-18 7H3M-18 18H10" stroke="#fff9cd" stroke-width="5"/>
+    <path d="M-17-16H19M-17-5H19M-17 6H4M-17 17H11" stroke="#e38200" stroke-width="4"/>
+  </g>
+</svg>

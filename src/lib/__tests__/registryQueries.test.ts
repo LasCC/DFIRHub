@@ -46,12 +46,45 @@ describe("buildRegistryQueries", () => {
     );
   });
 
-  it("cuts wildcard paths for reg query and keeps them for PowerShell", () => {
+  it("reads RecentDocs itself before its subkeys in the default query", () => {
+    const [query] = buildRegistryQueries(findArtifact("recentdocs"));
+    expect(query.id).toBe("powershell");
+    const path = String.raw`HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\RecentDocs`;
+    expect(query.code).toBe(
+      [
+        `Get-ItemProperty -Path '${path}'`,
+        `Get-ChildItem -LiteralPath '${path}' -Recurse | Get-ItemProperty -ErrorAction SilentlyContinue`,
+      ].join("\n")
+    );
+  });
+
+  it("reads each UserAssist Count key without recursing in PowerShell", () => {
+    const [powerShell, live, collected] = buildRegistryQueries(
+      findArtifact("userassist")
+    );
+    const key = String.raw`\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`;
+    expect(powerShell.code).toBe(
+      String.raw`Get-ItemProperty -Path 'HKCU:${key}\*\Count'`
+    );
+    expect(live.code).toBe(`reg query "HKCU${key}" /s`);
+    expect(collected.code).toContain(
+      String.raw`reg query "HKLM\DFIR_NTUSER${key}" /s`
+    );
+    expect(collected.code).toContain(
+      String.raw`reg query "HKLM\DFIR_USER${key}" /s`
+    );
+  });
+
+  it("recurses from matched wildcard keys when the source requests it", () => {
     expect(codeFor("stored-identities", "reg query on a live system")).toBe(
       String.raw`reg query "HKU\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities" /s`
     );
+    const path = String.raw`Registry::HKEY_USERS\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities\*\*`;
     expect(codeFor("stored-identities", "PowerShell on a live system")).toBe(
-      String.raw`Get-ChildItem -Path 'Registry::HKEY_USERS\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities\*\*' -Recurse | Get-ItemProperty -ErrorAction SilentlyContinue`
+      [
+        `Get-ItemProperty -Path '${path}'`,
+        `Get-Item -Path '${path}' | Get-ChildItem -Recurse | Get-ItemProperty -ErrorAction SilentlyContinue`,
+      ].join("\n")
     );
   });
 

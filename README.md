@@ -1,6 +1,6 @@
 [![DFIRHub: Windows forensics reference](docs/dfirhub.svg)](https://dfirhub.com)
 
-[Artifacts](https://dfirhub.com/artifacts) · [KAPE collections](https://dfirhub.com/collections) · [Registry](https://dfirhub.com/registry) · [Event logs](https://dfirhub.com/eventlogs) · [Sigma converter](https://dfirhub.com/converter)
+[Dashboard](https://dfirhub.com/dashboard) · [Artifacts](https://dfirhub.com/artifacts) · [Collections](https://dfirhub.com/collections) · [Registry](https://dfirhub.com/registry) · [Event logs](https://dfirhub.com/eventlogs) · [Sigma converter](https://dfirhub.com/converter)
 
 [DFIRHub](https://dfirhub.com) shows where Windows records activity, how to collect the evidence and what you can infer from it.
 

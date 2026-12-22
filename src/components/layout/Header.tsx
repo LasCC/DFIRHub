@@ -1,12 +1,30 @@
-import { ArrowRight, HatGlasses, Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bookmark,
+  ChevronRight,
+  Clock3,
+  Database,
+  Keyboard,
+  Menu,
+  PanelLeft,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { NAV_ITEMS } from "../../lib/navigation";
-import { HOME_PATH, stripHtmlExtension } from "../../lib/routes";
-import { GITHUB_URL } from "../../lib/site";
+import { useModalDialog } from "@/hooks/useModalDialog";
+import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
+import { DASHBOARD_PATH, HOME_PATH } from "@/lib/routes";
+import { GITHUB_URL } from "@/lib/site";
+import type { getSiteCounts } from "@/lib/siteCounts";
+
 import { Search } from "../search/Search";
+import { RESULT_KINDS } from "../search/searchResult";
 import { NAV_ICONS } from "./navigationIcons";
+import { useLibraryState } from "./referenceActions";
 import { ThemeToggle } from "./ThemeToggle";
+
+import "./shell.css";
 
 const GitHubMark = ({ className }: { className?: string }) => (
   <svg
@@ -22,250 +40,351 @@ const GitHubMark = ({ className }: { className?: string }) => (
 
 interface HeaderProps {
   currentPath: string;
+  counts: ReturnType<typeof getSiteCounts>;
+  collection: boolean;
 }
 
-export const Header = ({ currentPath }: HeaderProps) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileNavRef = useRef<HTMLDivElement>(null);
-
-  const pagePath =
-    currentPath === "/index.html" ? HOME_PATH : stripHtmlExtension(currentPath);
-  const isActive = (href: string) =>
-    pagePath === href || pagePath.startsWith(`${href}/`);
-
-  // Close mobile menu on escape
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mobileMenuOpen) {
-        setMobileMenuOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [mobileMenuOpen]);
-
-  // Keep the page fixed while the mobile drawer is open.
-  useEffect(() => {
-    if (!mobileMenuOpen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [mobileMenuOpen]);
-
-  // Focus trap for mobile menu
-  useEffect(() => {
-    if (!(mobileMenuOpen && mobileNavRef.current)) {
-      return;
-    }
-
-    const focusableElements =
-      mobileNavRef.current.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled])"
-      );
-
-    const firstElement = focusableElements[0];
-    const lastElement = [...focusableElements].at(-1);
-
-    const handleTabKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") {
-        return;
-      }
-
-      if (e.shiftKey) {
-        if (document.activeElement === firstElement) {
-          e.preventDefault();
-          lastElement?.focus();
-        }
-      } else if (document.activeElement === lastElement) {
-        e.preventDefault();
-        firstElement?.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleTabKey);
-    firstElement?.focus();
-
-    return () => document.removeEventListener("keydown", handleTabKey);
-  }, [mobileMenuOpen]);
-
+function Brand() {
   return (
-    <header className="glass-header relative sticky top-0 z-50 w-full">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-6">
-        {/* Logo */}
-        <a
-          aria-label="DFIRHub home"
-          className="focus-ring flex shrink-0 items-center gap-2 rounded-sm"
-          href={HOME_PATH}
-        >
-          <HatGlasses aria-hidden="true" className="size-6 text-primary" />
-          <span className="font-semibold text-lg tracking-tight">DFIRHub</span>
-        </a>
+    <a aria-label="DFIRHub home" className="brand-link" href={HOME_PATH}>
+      <img alt="" height="32" src="/favicon.svg" width="32" />
+      <span>DFIRHub</span>
+    </a>
+  );
+}
 
-        {/* Desktop navigation */}
-        <nav aria-label="Main navigation" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
-                <a
-                  aria-current={isActive(item.href) ? "page" : undefined}
-                  className={`focus-ring rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    isActive(item.href)
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-overlay/[0.05] hover:text-foreground"
-                  }`}
-                  href={item.href}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+function section({ currentPath, collection }: HeaderProps) {
+  if (collection) {
+    return "collections";
+  }
+  if (
+    currentPath.startsWith("/category/") ||
+    currentPath.startsWith("/artifact/")
+  ) {
+    return "artifacts";
+  }
+  return [DASHBOARD_ITEM, ...NAV_ITEMS].find(
+    ({ href }) => currentPath === href || currentPath.startsWith(`${href}/`)
+  )?.key;
+}
 
-        {/* Right side controls */}
-        <div className="ml-auto flex items-center gap-2">
-          <a
-            aria-label="DFIRHub on GitHub (opens in new tab)"
-            className="focus-ring hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground lg:flex"
-            href={GITHUB_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <GitHubMark className="h-4.5 w-4.5" />
-          </a>
+const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
+const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
-          <Search currentPath={pagePath} />
+interface NavigationProps {
+  active: ReturnType<typeof section>;
+  counts: HeaderProps["counts"];
+  library: ReturnType<typeof useLibraryState>;
+  onNavigate?: () => void;
+}
 
-          <ThemeToggle />
-
-          {/* Mobile menu button */}
-          <button
-            aria-controls="mobile-menu"
-            aria-expanded={mobileMenuOpen}
-            aria-label={
-              mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
-            }
-            className={`focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground lg:hidden ${
-              mobileMenuOpen ? "bg-overlay/[0.06] text-foreground" : ""
-            }`}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            ref={menuButtonRef}
-            type="button"
-          >
-            {mobileMenuOpen ? (
-              <X aria-hidden="true" className="h-5 w-5" />
-            ) : (
-              <Menu aria-hidden="true" className="h-5 w-5" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Navigation */}
-      <div
-        aria-hidden={!mobileMenuOpen}
-        className={`absolute inset-x-0 top-full lg:hidden ${
-          mobileMenuOpen ? "pointer-events-auto" : "pointer-events-none"
-        }`}
-        id="mobile-menu"
-        inert={!mobileMenuOpen}
+function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
+  const { bookmarks, recent, view } = library;
+  const personal =
+    active === "dashboard" && (view === "recent" || view === "saved");
+  const total =
+    counts.totalTargets + counts.registryCount + counts.eventLogCount;
+  const breakdown = [
+    {
+      key: "artifacts",
+      type: "Artifact",
+      label: "Individual targets",
+      count: counts.totalTargets - counts.collectionCount,
+    },
+    {
+      key: "registry",
+      type: "Registry",
+      label: "Registry",
+      count: counts.registryCount,
+    },
+    {
+      key: "eventlogs",
+      type: "EventLog",
+      label: "Event logs",
+      count: counts.eventLogCount,
+    },
+    {
+      key: "collections",
+      type: "Collection",
+      label: "Collections",
+      count: counts.collectionCount,
+    },
+  ];
+  const navLink = ({ key, href, label, shortcut }: typeof DASHBOARD_ITEM) => {
+    const Icon = NAV_ICONS[key];
+    return (
+      <a
+        aria-current={!personal && active === key ? "page" : undefined}
+        aria-label={label}
+        href={href}
+        key={key}
+        onClick={onNavigate}
+        title={`${label} (G ${shortcut.toUpperCase()})`}
       >
+        {key === "dashboard" || key === "home" ? (
+          <Icon aria-hidden="true" className="nav-glyph" />
+        ) : (
+          <img
+            alt=""
+            width="21"
+            height="21"
+            className="nav-glyph"
+            src={`/sources/${key}.svg`}
+          />
+        )}
+        <span>{label}</span>
+        <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
+      </a>
+    );
+  };
+  return (
+    <>
+      <nav aria-label="Main navigation" className="rail-links">
+        <h2>Workspace</h2>
+        {navLink(DASHBOARD_ITEM)}
+        <a
+          aria-current={personal && view === "saved" ? "page" : undefined}
+          aria-label="Saved"
+          href={`${DASHBOARD_PATH}?view=saved`}
+          title="Saved references"
+          onClick={onNavigate}
+        >
+          <Bookmark aria-hidden="true" className="nav-glyph" />
+          <span>Saved</span>
+          {bookmarks.length > 0 && (
+            <span className="nav-count">{bookmarks.length}</span>
+          )}
+        </a>
+        <a
+          aria-current={personal && view === "recent" ? "page" : undefined}
+          aria-label="Recent"
+          href={`${DASHBOARD_PATH}?view=recent`}
+          title="Recent references"
+          onClick={onNavigate}
+        >
+          <Clock3 aria-hidden="true" className="nav-glyph" />
+          <span>Recent</span>
+        </a>
+        <h2>Reference</h2>
+        {sources.map(navLink)}
+        <h2>Tools</h2>
+        {converter && navLink({ ...converter, label: "Sigma converter" })}
+        {recent.length > 0 && (
+          <div className="rail-recent">
+            <h2>Recently viewed</h2>
+            {recent.slice(0, 3).map(({ kind, url, title }) => (
+              <a key={url} href={url} title={title} onClick={onNavigate}>
+                <img
+                  alt=""
+                  src={`/sources/${RESULT_KINDS[kind].nav}.svg`}
+                  width="16"
+                  height="16"
+                />
+                <span>{title}</span>
+              </a>
+            ))}
+          </div>
+        )}
+      </nav>
+      <div className="rail-base">
+        <details className="index-size">
+          <summary>
+            <span>
+              <Database aria-hidden="true" size={15} />
+              Reference index
+              <ChevronRight aria-hidden="true" size={14} />
+            </span>
+            <span className="index-bar" aria-hidden="true">
+              {breakdown.map(({ key, count }) => (
+                <i
+                  key={key}
+                  style={{ flex: count, backgroundColor: `var(--${key})` }}
+                />
+              ))}
+            </span>
+            <span>{total.toLocaleString("en-US")} references</span>
+          </summary>
+          {breakdown.map(({ key, count, type, label }) => (
+            <a
+              key={key}
+              href={`${DASHBOARD_PATH}?type=${type}`}
+              onClick={onNavigate}
+            >
+              <i style={{ backgroundColor: `var(--${key})` }} />
+              {label}
+              <span>{count}</span>
+            </a>
+          ))}
+        </details>
+        <a
+          href={GITHUB_URL}
+          rel="noopener noreferrer"
+          target="_blank"
+          title="DFIRHub on GitHub (opens in new tab)"
+          aria-label="DFIRHub on GitHub (opens in new tab)"
+        >
+          <GitHubMark className="nav-glyph" />
+          <span>GitHub</span>
+          <ArrowUpRight aria-hidden="true" size={15} />
+        </a>
+      </div>
+    </>
+  );
+}
+
+function Drawer(props: NavigationProps & { onNavigate: () => void }) {
+  const dialog = useModalDialog(props.onNavigate);
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 1000px)");
+    const close = () => {
+      if (wide.matches) {
+        dialog.current?.close();
+      }
+    };
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, [dialog]);
+  return (
+    <dialog
+      aria-label="Navigation"
+      className="nav-drawer scrollbar-thin"
+      closedby="any"
+      ref={dialog}
+    >
+      <div className="rail-brand">
+        <Brand />
         <button
           aria-label="Close navigation menu"
-          className={`fixed inset-x-0 bottom-0 top-14 z-40 bg-black/20 transition-opacity duration-200 ${
-            mobileMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"
-          }`}
-          onClick={() => {
-            setMobileMenuOpen(false);
-            menuButtonRef.current?.focus();
-          }}
+          className="chrome-action"
+          onClick={props.onNavigate}
           type="button"
-        />
-
-        <div
-          className={`glass-strong relative z-50 mx-3 mt-2 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl p-2 transition-[opacity,transform,visibility] duration-200 ease-out ${
-            mobileMenuOpen
-              ? "visible translate-y-0 opacity-100"
-              : "invisible -translate-y-2 opacity-0"
-          }`}
-          ref={mobileNavRef}
         >
-          <nav aria-label="Mobile navigation" className="space-y-1">
-            <p className="px-3 pb-2 pt-1 text-xs font-medium text-muted-foreground">
-              Navigate
-            </p>
-
-            {NAV_ITEMS.map((item) => {
-              const Icon = NAV_ICONS[item.key];
-              const active = isActive(item.href);
-
-              return (
-                <a
-                  aria-current={active ? "page" : undefined}
-                  className={`group focus-ring flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${
-                    active
-                      ? "bg-primary/[0.08] font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-overlay/[0.05] hover:text-foreground"
-                  }`}
-                  href={item.href}
-                  key={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
-                      active
-                        ? "border-primary/30 bg-primary/[0.1] text-primary"
-                        : "border-border bg-overlay/[0.03] text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  >
-                    <Icon aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                  <span>{item.label}</span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className={`ml-auto h-4 w-4 transition-opacity ${
-                      active
-                        ? "text-primary opacity-100"
-                        : "text-muted-foreground opacity-40 group-hover:opacity-100"
-                    }`}
-                  />
-                </a>
-              );
-            })}
-
-            <div className="my-2 border-t border-border" />
-
-            <a
-              className="group focus-ring flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-overlay/[0.05] hover:text-foreground"
-              href={GITHUB_URL}
-              onClick={() => setMobileMenuOpen(false)}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-overlay/[0.03]">
-                <GitHubMark className="h-4 w-4" />
-              </span>
-              <span>
-                GitHub
-                <span className="sr-only">(opens in new tab)</span>
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="ml-auto h-4 w-4 text-muted-foreground opacity-40 transition-opacity group-hover:opacity-100"
-              />
-            </a>
-          </nav>
-        </div>
+          <X size={18} />
+        </button>
       </div>
-    </header>
+      <div className="drawer-theme">
+        <ThemeToggle />
+      </div>
+      <Navigation {...props} />
+    </dialog>
   );
-};
+}
+
+export function Header(props: HeaderProps) {
+  const { currentPath, counts } = props;
+  const [drawer, setDrawer] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const library = useLibraryState();
+  const landing = currentPath === HOME_PATH;
+  const active = section(props);
+  const workspaceTitle =
+    library.view === "recent"
+      ? "Recent"
+      : library.view === "saved"
+        ? "Saved"
+        : "Dashboard";
+  const title =
+    active === "dashboard"
+      ? workspaceTitle
+      : NAV_ITEMS.find((item) => item.key === active)?.label;
+  const nav = { active, counts, library };
+  useEffect(() => {
+    const update = () =>
+      setCompact(document.documentElement.hasAttribute("data-rail"));
+    update();
+    document.addEventListener("astro:page-load", update);
+    return () => document.removeEventListener("astro:page-load", update);
+  }, []);
+  const resize = () => {
+    const collapsed = document.documentElement.toggleAttribute("data-rail");
+    setCompact(collapsed);
+    try {
+      localStorage.setItem("dfirhub-rail", collapsed ? "compact" : "expanded");
+    } catch {
+      /* Still usable without storage. */
+    }
+  };
+  return (
+    <>
+      {!landing && (
+        <aside className="workspace-rail scrollbar-thin">
+          <div className="rail-brand">
+            <Brand />
+          </div>
+          <div className="rail-scroll scrollbar-thin">
+            <Navigation {...nav} />
+          </div>
+        </aside>
+      )}
+      <header className={landing ? "landing-bar" : "workspace-bar"}>
+        <div className="bar-content">
+          <button
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded={drawer}
+            aria-haspopup="dialog"
+            className="chrome-action open-drawer"
+            onClick={() => setDrawer(true)}
+          >
+            <Menu size={19} />
+          </button>
+          {landing ? (
+            <>
+              <Brand />
+              <nav className="landing-nav" aria-label="Main navigation">
+                {NAV_ITEMS.map(({ href, label }) => (
+                  <a key={href} href={href}>
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="chrome-action resize-rail"
+                onClick={resize}
+                aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+                title={compact ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!compact}
+              >
+                <PanelLeft size={17} />
+              </button>
+              <span className="bar-rule" />
+              <div className="workspace-crumb">
+                <a href={DASHBOARD_PATH}>Workspace</a>
+                <ChevronRight aria-hidden="true" size={14} />
+                <span>{title ?? "Page not found"}</span>
+              </div>
+            </>
+          )}
+          <div className="bar-tools">
+            <Search currentPath={currentPath} />
+            {!landing && (
+              <button
+                type="button"
+                className="chrome-action shortcut-action"
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                onClick={() =>
+                  document.dispatchEvent(new Event("dfirhub:shortcuts"))
+                }
+              >
+                <Keyboard size={18} />
+                <span>Shortcuts</span>
+              </button>
+            )}
+            <ThemeToggle />
+            {landing && (
+              <a className="launch-dashboard" href={DASHBOARD_PATH}>
+                Dashboard <ArrowRight aria-hidden="true" size={16} />
+              </a>
+            )}
+          </div>
+        </div>
+      </header>
+      {drawer && <Drawer {...nav} onNavigate={() => setDrawer(false)} />}
+    </>
+  );
+}

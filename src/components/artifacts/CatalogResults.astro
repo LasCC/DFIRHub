@@ -1,30 +1,85 @@
 ---
-import "./catalog.css";
+import { ArrowDown, ArrowUpDown } from "lucide-react";
+
+type Column = [label: string, field: string];
+const columns = {
+  artifacts: [
+    ["Artifact", "entry-name"],
+    ["Location or scope", "entry-summary"],
+    ["Category", "entry-detail"],
+    ["Includes", "entry-count"],
+  ],
+  registry: [
+    ["Artifact", "entry-name"],
+    ["Description", "entry-summary"],
+    ["Hive", "entry-detail"],
+    ["Keys", "entry-count"],
+  ],
+  eventlogs: [
+    ["ID", "event-id"],
+    ["Event", "entry-name"],
+    ["Channel", "entry-detail"],
+  ],
+  collections: [
+    ["Task", "entry-name"],
+    ["Examples", "entry-summary"],
+    ["Collection", "entry-detail"],
+    ["Includes", "entry-count"],
+  ],
+  category: [
+    ["Artifact", "entry-name"],
+    ["Location or scope", "entry-detail"],
+    ["Includes", "entry-count"],
+  ],
+} satisfies Record<string, Column[]>;
 
 interface Props {
   prefix: string;
+  variant: keyof typeof columns;
   label?: string;
   status?: string;
   listId?: string;
 }
 
-const { prefix, label = "Results", status, listId = `${prefix}filtered-list` } = Astro.props;
+const {
+  prefix,
+  variant,
+  label = "Results",
+  status,
+  listId = `${prefix}filtered-list`,
+} = Astro.props;
 const titleId = `${prefix}filtered-title`;
 const hasRows = Astro.slots.has("default");
-const List = hasRows ? "div" : "ul";
 ---
 
-<section id={`${prefix}filtered-view`} data-results class:list={[!hasRows && "hidden"]} aria-labelledby={titleId}>
-  <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-    <h2 id={titleId} class="min-w-0 text-xl font-medium tracking-tight wrap-anywhere">
-      <span id={`${prefix}filtered-label`} data-result-label>{label}</span>
+<section
+  id={`${prefix}filtered-view`}
+  data-results={variant}
+  class:list={[!hasRows && "hidden"]}
+  aria-labelledby={titleId}
+>
+  <div class="catalog-status">
+    <h2 id={titleId}>
+      <span id={`${prefix}filtered-label`} data-result-label>
+        {label}
+      </span>
     </h2>
-    <div class="flex items-center gap-4 text-sm text-muted-foreground">
-      <span id={`${prefix}filter-status`} data-status aria-live="polite">{status}</span>
-      <slot name="actions" />
-    </div>
+    <span id={`${prefix}filter-status`} data-status aria-live="polite">
+      {status}
+    </span>
   </div>
-  <List id={listId} class="overflow-hidden rounded-xl border bg-card [&_a]:-outline-offset-2">
-    <slot />
-  </List>
+  <div class="catalog-table">
+    <div class="catalog-columns" role="group" aria-label="Sort results">
+      {columns[variant].map(([name, field]) => (
+        <button type="button" data-sort={field} aria-label={`Sort by ${name}`}>
+          {name}
+          <ArrowUpDown aria-hidden="true" size={12} />
+          <ArrowDown aria-hidden="true" size={12} />
+        </button>
+      ))}
+    </div>
+    <ul id={listId} data-catalog-rows>
+      <slot />
+    </ul>
+  </div>
 </section>

@@ -1,0 +1,225 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+const toolbar = (page: Page) =>
+  page.locator("astro-island:not([ssr]) .directory-tools");
+const navigation = (page: Page) =>
+  page.getByRole("navigation", { name: "Main navigation" });
+const dashboard = async (page: Page) => {
+  await page.goto("/dashboard");
+  await expect(toolbar(page)).toBeVisible();
+};
+
+test("the public landing page and dashboard are separate crawlable routes", async ({
+  page,
+}) => {
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
+    "href",
+    "https://dfirhub.com/"
+  );
+  const image = page.locator('meta[property="og:image"]');
+  await expect(image).toHaveAttribute(
+    "content",
+    "https://dfirhub.com/og-image.png"
+  );
+  await page.getByRole("link", { name: "Open dashboard" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
+    "href",
+    "https://dfirhub.com/dashboard"
+  );
+  await expect(image).toHaveAttribute(
+    "content",
+    "https://dfirhub.com/og/pages/dashboard.png"
+  );
+  await expect(page.locator(".access-card")).toHaveCount(5);
+  await expect(
+    page.getByRole("link", { name: "Prefetch", exact: true })
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
+test("paths are previewable, and search, sort and pagination survive navigation", async ({
+  page,
+}) => {
+  await dashboard(page);
+  await page.getByRole("button", { name: "Preview UserAssist" }).click();
+  await expect(page.locator(".directory-preview code")).toContainText(
+    "UserAssist"
+  );
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/page=2/u);
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  await expect(
+    page.getByRole("columnheader", { name: "Reference", exact: true })
+  ).toHaveAttribute("aria-sort", "ascending");
+  await expect(page).toHaveURL("/dashboard?sort=name");
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  await page.getByLabel("Filter by reference type").selectOption("EventLog");
+  await page.keyboard.press("/");
+  const filter = toolbar(page).getByRole("searchbox");
+  await expect(filter).toBeFocused();
+  await filter.fill("4624");
+  await filter.press("ArrowDown");
+  await expect(page.locator(".directory-row a").first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".directory-preview code")).toContainText(
+    "Security.evtx"
+  );
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/eventlogs/security/4624");
+  await page.goBack();
+  await expect(filter).toHaveValue("4624");
+  await expect(page.getByLabel("Filter by reference type")).toHaveValue(
+    "EventLog"
+  );
+  await filter.fill("no-result-xxxxxxxxxxx");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("bookmark and pin a reference, open it from Saved and clear history independently", async ({
+  page,
+}) => {
+  await dashboard(page);
+  await page.getByRole("radio", { name: "Light theme" }).check();
+  await expect(page.locator("html")).toHaveClass(/light/u);
+  await page
+    .getByRole("button", { name: "Save Prefetch", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Customize" }).click();
+  await page
+    .getByLabel("Shortcut 1", { exact: true })
+    .selectOption("/artifact/prefetch");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Light theme" })).toBeChecked();
+  await expect(page.locator(".access-card").first()).toHaveAttribute(
+    "href",
+    "/artifact/prefetch"
+  );
+  await navigation(page)
+    .getByRole("link", { name: "Saved", exact: true })
+    .click();
+  await expect(page.locator(".directory-row")).toHaveCount(1);
+  await page.locator(".directory-row a").click();
+  await expect(
+    page.getByRole("button", { name: "Remove saved reference" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await navigation(page)
+    .getByRole("link", { name: "Recent", exact: true })
+    .click();
+  await expect(page.locator(".directory-row").first()).toContainText(
+    "Prefetch"
+  );
+  await page.getByRole("button", { name: "Clear history" }).click();
+  await expect(page.locator(".directory-row")).toHaveCount(0);
+  await navigation(page)
+    .getByRole("link", { name: "Saved", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Remove bookmark Prefetch" }).click();
+  await expect(page.locator(".directory-row")).toHaveCount(0);
+  await expect(
+    page.locator('.access-card[href="/artifact/prefetch"]')
+  ).toHaveCount(0);
+  await expect(page.locator(".access-card")).toHaveCount(5);
+});
+
+test("the rail and quick access remember their width and visibility", async ({
+  page,
+}) => {
+  await dashboard(page);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.getByRole("button", { name: "Quick access" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Expand sidebar" })
+  ).toBeVisible();
+  await expect(page.locator("#shortcuts")).toBeHidden();
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Go to dashboard");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await navigation(page)
+    .getByRole("link", { name: "Registry", exact: true })
+    .click();
+  await expect(page).toHaveURL("/registry");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.keyboard.press("g");
+  await page.keyboard.press("d");
+  await expect(page).toHaveURL("/dashboard");
+  await expect(toolbar(page)).toBeVisible();
+  expect(
+    await page.evaluate(() => document.body.scrollWidth)
+  ).toBeLessThanOrEqual(320);
+});
+
+test("storage restrictions leave filtering and links available", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("blocked");
+      },
+    });
+  });
+  await dashboard(page);
+  await page
+    .getByRole("button", { name: "Save Prefetch", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("storage unavailable");
+  await page.getByRole("radio", { name: "Light theme" }).check();
+  await expect(page.locator("html")).toHaveClass(/light/u);
+  await toolbar(page).getByRole("searchbox").fill("*.pf");
+  await expect(page.locator(".directory-row a").first()).toHaveAttribute(
+    "href",
+    "/artifact/prefetch"
+  );
+});
+
+test.describe("static navigation", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 360, height: 680 } });
+
+  test("reference pages remain linked from a narrow screen without JavaScript", async ({
+    page,
+  }) => {
+    await page.goto("/artifact/prefetch");
+    const nav = navigation(page);
+    await expect(nav.getByRole("link", { name: "Event logs" })).toBeVisible();
+    await nav.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await expect(
+      page.locator('.directory-row a[href="/artifact/prefetch"]')
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Customize" })).toBeHidden();
+  });
+});
+
+test("home search opens events and finds collections by name", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const search = page.locator("astro-island:not([ssr]) #home-search");
+  await expect(search).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("KapeTriage");
+  const results = page.locator("#home-search-options").getByRole("option");
+  await expect(results.first()).toHaveAttribute("href", "/artifact/kapetriage");
+  await search.fill("4624");
+  await expect(results.first()).toHaveAttribute(
+    "href",
+    "/eventlogs/security/4624"
+  );
+  await search.press("ArrowDown");
+  await expect(results.first()).toHaveAttribute("aria-selected", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL("/eventlogs/security/4624");
+});

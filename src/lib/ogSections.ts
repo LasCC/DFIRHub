@@ -1,0 +1,79 @@
+import { getCategories } from "./kapefiles";
+import {
+  ARTIFACTS_PATH,
+  COLLECTIONS_PATH,
+  DASHBOARD_PATH,
+  EVENTLOG_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
+  categoryPath,
+} from "./routes";
+import { getSiteCounts } from "./siteCounts";
+
+export interface SectionCard {
+  path: string;
+  source: "artifacts" | "dashboard" | "collections" | "registry" | "eventlogs";
+  heading: string;
+  caption: string;
+  category?: string;
+}
+
+export function sectionCards(): SectionCard[] {
+  const { totalTargets, registryCount, eventLogCount, collectionCount } =
+    getSiteCounts();
+  return [
+    {
+      path: DASHBOARD_PATH,
+      source: "dashboard",
+      heading: "Forensics dashboard",
+      caption: "Artifacts, keys and event IDs",
+    },
+    {
+      path: ARTIFACTS_PATH,
+      source: "artifacts",
+      heading: "Windows artifacts",
+      caption: `${totalTargets} forensic references`,
+    },
+    {
+      path: COLLECTIONS_PATH,
+      source: "collections",
+      heading: "Collections",
+      caption: `${collectionCount} groups of related artifacts`,
+    },
+    {
+      path: REGISTRY_INDEX_PATH,
+      source: "registry",
+      heading: "Windows Registry",
+      caption: `${registryCount} keys and their values`,
+    },
+    {
+      path: EVENTLOG_INDEX_PATH,
+      source: "eventlogs",
+      heading: "Event logs",
+      caption: `${eventLogCount} Windows event IDs`,
+    },
+    ...getCategories().map((category): SectionCard => ({
+      path: categoryPath(category),
+      source: category === "Compound" ? "collections" : "artifacts",
+      category,
+      heading:
+        category === "Compound" ? "Compound targets" : `${category} artifacts`,
+      caption: "File paths and collection methods",
+    })),
+  ];
+}
+
+export const sectionSlug = (path: string) => path.slice(1).replaceAll("/", "-");
+
+const images = new Map(
+  sectionCards().map(({ path, heading, caption }) => [
+    path,
+    {
+      image: `/og/pages/${sectionSlug(path)}.png`,
+      imageAlt: `DFIRHub · ${heading} · ${caption}`,
+    },
+  ])
+);
+
+export function sectionMeta(path: string) {
+  return images.get(path);
+}

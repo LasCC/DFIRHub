@@ -51,6 +51,8 @@ export default defineConfig({
       include: [
         "lucide-react",
         "cmdk",
+        // The converter loads this from its worker after the initial scan.
+        "promise-worker/register",
         "astro/virtual-modules/transitions-*.js",
       ],
     },

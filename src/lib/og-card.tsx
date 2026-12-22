@@ -8,59 +8,49 @@ import sharp from "sharp";
 
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
+import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
+import type { Artwork } from "./ogArtwork";
 import { artifactCaption, eventCaption, registryCaption } from "./ogCaptions";
+import type { SectionCard } from "./ogSections";
 import type { RegistryArtifact } from "./registry";
 import { SITE_NAME } from "./site";
 
-const WIDTH = 1200;
-const HEIGHT = 630;
 const TEXT_WIDTH = 610;
-const SANS = "IBM Plex Sans";
+const SANS = "Instrument Sans";
+const SERIF = "Instrument Serif";
 const MONO = "OpenMono";
-const ACCENT = "#34d399";
 const CAPTION = "#c2c2ca";
 const WORD_BREAK = /(?<=\s|[-_/])/u;
 const NAME_BREAK = /(?<=[a-z\d])(?=[A-Z])/u;
 
-type Artwork =
-  | "artifact"
-  | "collection"
-  | "converter"
-  | "event"
-  | "home"
-  | "registry";
-
-const logo = `data:image/svg+xml;base64,${readFileSync("public/favicon.svg", "base64")}`;
-const illustrations = new Map<Artwork, string>();
-
-function illustration(art: Artwork) {
-  let src = illustrations.get(art);
-  if (!src) {
-    // Share the same text-free Trace artwork across every card in a family.
-    src = `data:image/png;base64,${readFileSync(`src/assets/og/${art}.png`, "base64")}`;
-    illustrations.set(art, src);
-  }
-  return src;
-}
-
-function plex(weight: 400 | 500 | 600) {
+function sans(weight: 400 | 500 | 600) {
   return readFileSync(
-    `node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.woff`
+    `node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-${weight}-normal.woff`
   );
 }
 
 // Satori accepts WOFF, not the WOFF2 files used by the browser.
 const faces = {
-  title: { name: SANS, weight: 600, data: plex(600) },
-  caption: { name: SANS, weight: 400, data: plex(400) },
-  meaning: { name: SANS, weight: 500, data: plex(500) },
+  title: { name: SANS, weight: 600, data: sans(600) },
+  caption: { name: SANS, weight: 400, data: sans(400) },
+  meaning: { name: SANS, weight: 500, data: sans(500) },
   label: {
     name: MONO,
     weight: 400,
     data: readFileSync("src/assets/fonts/OpenMono-Regular.woff"),
   },
 } as const;
-const fonts: Font[] = Object.values(faces);
+const fonts: Font[] = [
+  ...Object.values(faces),
+  {
+    name: SERIF,
+    weight: 400,
+    style: "italic",
+    data: readFileSync(
+      "node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff"
+    ),
+  },
+];
 
 function measure(data: Buffer, tracking: number) {
   const font = create(data);
@@ -97,9 +87,9 @@ function typeStyle(
 }
 
 const title = typeStyle("title", -0.047, 116, 64, 1.045);
-const caption = typeStyle("caption", -0.02, 41, 34, 1.19);
+const caption = typeStyle("caption", -0.02, 39, 31, 1.2);
 const meaning = typeStyle("meaning", -0.027, 54, 41, 1.12);
-const label = typeStyle("label", -0.028, 33, 25, 1.14);
+const label = typeStyle("label", -0.028, 28, 19, 1.17);
 
 // Prefer whole words. KAPE identifiers with no spaces can break at a case change.
 function fit(text: string, style: typeof title) {
@@ -144,11 +134,11 @@ function line(text: string, style: typeof title, color: string) {
   );
 }
 
-async function renderCard(art: Artwork, body: ReactNode) {
+async function renderCard(art: Artwork, body: ReactNode, category?: string) {
+  const bg = await artwork(art, category);
   const svg = await satori(
     <div
       style={{
-        backgroundColor: "#09090b",
         color: "#fafafa",
         display: "flex",
         fontFamily: SANS,
@@ -156,35 +146,25 @@ async function renderCard(art: Artwork, body: ReactNode) {
         width: WIDTH,
       }}
     >
-      <img
-        alt=""
-        src={illustration(art)}
-        width={670}
-        height={HEIGHT}
-        style={{ position: "absolute", right: 0, top: 0 }}
-      />
       <div
         style={{
           position: "absolute",
-          left: 70,
-          top: 105,
+          left: 152,
+          top: 76,
           display: "flex",
-          alignItems: "center",
-          fontSize: 43,
+          fontSize: 44,
           fontWeight: 600,
-          letterSpacing: -1.85,
-          gap: 15,
+          letterSpacing: -2,
         }}
       >
-        <img alt="" src={logo} width={53} height={53} />
         {SITE_NAME}
       </div>
       <div
         style={{
           position: "absolute",
-          top: art === "home" ? 169 : art === "converter" ? 172 : 176,
-          height: 400,
-          left: 72,
+          top: 164,
+          height: 410,
+          left: 76,
           width: TEXT_WIDTH,
           display: "flex",
           flexDirection: "column",
@@ -197,43 +177,51 @@ async function renderCard(art: Artwork, body: ReactNode) {
     </div>,
     { fonts, height: HEIGHT, width: WIDTH }
   );
-  return sharp(Buffer.from(svg))
-    .png({ palette: true, effort: 1, dither: 0 })
+  return sharp(bg)
+    .composite([{ input: Buffer.from(svg) }])
+    .png({
+      palette: art !== "home" && art !== "converter" && art !== "dashboard",
+      effort: 2,
+      dither: 0.7,
+    })
     .toBuffer();
 }
 
 function referenceCard(
-  art: Exclude<Artwork, "home" | "converter">,
-  category: string,
+  art: Exclude<Artwork, "home">,
+  labelText: string,
   name: string,
-  detail: string
+  detail: string,
+  category?: string
 ) {
-  const event = art === "event";
+  const event = art === "eventlogs";
   return renderCard(
     art,
     <>
-      {line(category, label, ACCENT)}
+      {line(labelText, label, accent(art))}
       <div
         style={{
           display: "flex",
-          marginTop: 20,
+          marginTop: 16,
           marginLeft: -4,
           marginBottom: 18,
         }}
       >
-        {line(name, event ? { ...title, max: 109 } : title, "#fafafa")}
+        {line(name, event ? { ...title, max: 106 } : title, "#fafafa")}
       </div>
       {line(detail, event ? meaning : caption, CAPTION)}
-    </>
+    </>,
+    category
   );
 }
 
 export function renderArtifactCard(target: KapeTarget) {
   return referenceCard(
-    target.isCompound ? "collection" : "artifact",
-    target.isCompound ? "KAPE collection" : "Windows artifact",
+    target.isCompound ? "collections" : "artifacts",
+    target.isCompound ? "Artifact collection" : "Windows artifact",
     target.name,
-    artifactCaption(target)
+    artifactCaption(target),
+    target.category
   );
 }
 
@@ -248,7 +236,7 @@ export function renderRegistryCard(artifact: RegistryArtifact) {
 
 export function renderEventLogCard(event: EventLogEvent) {
   return referenceCard(
-    "event",
+    "eventlogs",
     `${event.channelLabel} log`,
     `Event ${event.eventId}`,
     eventCaption(event)
@@ -258,7 +246,12 @@ export function renderEventLogCard(event: EventLogEvent) {
 export function renderDefaultCard() {
   const dot = (
     <div
-      style={{ backgroundColor: ACCENT, borderRadius: 3, width: 6, height: 6 }}
+      style={{
+        backgroundColor: accent("home"),
+        borderRadius: 4,
+        width: 7,
+        height: 7,
+      }}
     />
   );
   return renderCard(
@@ -266,16 +259,34 @@ export function renderDefaultCard() {
     <>
       <div
         style={{
-          fontSize: 74,
+          fontSize: 80,
           fontWeight: 600,
-          letterSpacing: -3.63,
-          lineHeight: 1.045,
-          whiteSpace: "pre",
+          letterSpacing: -4.1,
+          lineHeight: 1.06,
           marginLeft: -4,
-          marginBottom: 38,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          marginBottom: 36,
         }}
       >
-        {"Windows forensic\nartifacts, explained."}
+        <div>Windows forensic</div>
+        <div style={{ display: "flex", alignItems: "baseline" }}>
+          <span>artifacts,</span>
+          <span
+            style={{
+              fontSize: 88,
+              fontFamily: SERIF,
+              fontWeight: 400,
+              fontStyle: "italic",
+              letterSpacing: -2.7,
+              color: "#ff945f",
+              marginLeft: 16,
+            }}
+          >
+            explained.
+          </span>
+        </div>
       </div>
       <div
         style={{
@@ -283,7 +294,7 @@ export function renderDefaultCard() {
           alignItems: "center",
           gap: 16,
           color: CAPTION,
-          fontSize: 35,
+          fontSize: 34,
           letterSpacing: -0.94,
         }}
       >
@@ -294,24 +305,26 @@ export function renderDefaultCard() {
 }
 
 export function renderConverterCard() {
-  return renderCard(
+  return referenceCard(
     "converter",
-    <>
-      <div
-        style={{
-          fontSize: 99,
-          fontWeight: 600,
-          letterSpacing: -4.65,
-          lineHeight: 1,
-          whiteSpace: "pre",
-          marginLeft: -4,
-          marginBottom: 32,
-        }}
-      >
-        {"Sigma rule\nconverter"}
-      </div>
-      {line("Splunk, KQL, Elastic and more", caption, CAPTION)}
-    </>
+    "Detection engineering",
+    "Sigma rule converter",
+    "Splunk, KQL, Elastic and more"
+  );
+}
+
+export function renderSectionCard({
+  source,
+  heading,
+  caption: subtitle,
+  category,
+}: SectionCard) {
+  return referenceCard(
+    source,
+    "Windows forensics",
+    heading,
+    subtitle,
+    category
   );
 }
 

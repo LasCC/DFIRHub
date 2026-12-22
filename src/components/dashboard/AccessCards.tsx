@@ -1,0 +1,108 @@
+import { ArrowUpRight } from "lucide-react";
+import type { CSSProperties } from "react";
+
+import { NAV_ITEMS } from "@/lib/navigation";
+import type { getSiteCounts } from "@/lib/siteCounts";
+
+import "./access.css";
+
+export interface Shortcut {
+  source: string;
+  href: string;
+  name: string;
+  caption: string;
+  shortcut?: string;
+  description?: string;
+}
+
+export function sourceCards({
+  totalTargets,
+  registryCount,
+  eventLogCount,
+  collectionCount,
+  sigmaRuleCount,
+}: ReturnType<typeof getSiteCounts>): Shortcut[] {
+  const captions = {
+    artifacts: [
+      `${totalTargets} references`,
+      "File locations and PowerShell queries for Windows and installed apps.",
+    ],
+    registry: [
+      `${registryCount} entries`,
+      "Registry keys, what their values mean, and how to read them.",
+    ],
+    eventlogs: [
+      `${eventLogCount} events`,
+      "Windows event IDs with field definitions and PowerShell queries.",
+    ],
+    collections: [`${collectionCount} collections`],
+    converter: [`${sigmaRuleCount.toLocaleString("en-US")} Sigma rules`],
+  };
+  return NAV_ITEMS.flatMap(({ key, label, href, shortcut }) => {
+    if (key === "home" || key === "dashboard") {
+      return [];
+    }
+    const [caption, description] = captions[key];
+    return [
+      {
+        source: key,
+        name: key === "converter" ? "Sigma converter" : label,
+        href,
+        shortcut,
+        caption,
+        description,
+      },
+    ];
+  });
+}
+
+export function AccessCards({
+  cards,
+  landing = false,
+}: {
+  cards: Shortcut[];
+  landing?: boolean;
+}) {
+  return (
+    <div className={landing ? "access-cards landing-cards" : "access-cards"}>
+      {cards.map(({ source, name, href, shortcut, caption, description }) => (
+        <a
+          className="access-card"
+          href={href}
+          key={href}
+          style={{ "--tint": `var(--${source})` } as CSSProperties}
+          title={name}
+        >
+          <div className="access-art" aria-hidden="true">
+            <div className="stack">
+              <i />
+              <i />
+              <i />
+              <i />
+              <img
+                alt=""
+                className="source-icon"
+                src={`/sources/${source}.svg`}
+                width="104"
+                height="104"
+              />
+            </div>
+          </div>
+          <div className="access-copy">
+            <div className="access-name">
+              <h3>{name}</h3>
+              <ArrowUpRight aria-hidden="true" size={15} />
+            </div>
+            <p>
+              <span>{caption}</span>
+              {shortcut && (
+                <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
+              )}
+            </p>
+            {landing && <p className="access-description">{description}</p>}
+          </div>
+        </a>
+      ))}
+    </div>
+  );
+}

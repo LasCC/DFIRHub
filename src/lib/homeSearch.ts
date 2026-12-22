@@ -1,12 +1,14 @@
+import { getEventFields } from "./eventFields";
+import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
 import { joinPathAndMask } from "./kapeEntries";
 import type { KapeTarget } from "./kapefiles";
-import { getIndividualTargets } from "./kapefiles";
+import { getResolvedEntries, loadAllTargets } from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { toLivePath } from "./registryQueries";
 import { artifactPath, eventLogPath, registryPath } from "./routes";
 
-type HomeSearchKind = "Artifact" | "Registry" | "Event";
+type HomeSearchKind = "Artifact" | "Registry" | "Event" | "Collection";
 
 /** One row of the home search. Short keys keep the inlined index small. */
 export interface HomeSearchItem {
@@ -20,6 +22,8 @@ export interface HomeSearchItem {
   w: string;
   /** Extra text to match: description, category, event ID */
   t: string;
+  /** Details for the command palette before Pagefind runs at build time. */
+  detail?: { category: string; pathCount: number };
 }
 
 // Prefer a current Windows path over the XP-era profile folder.
@@ -36,12 +40,23 @@ export function describeTargetLocation(target: KapeTarget): string {
 }
 
 export function buildHomeSearchIndex(): HomeSearchItem[] {
-  const artifacts: HomeSearchItem[] = getIndividualTargets().map((target) => ({
+  const dev = import.meta.env?.DEV;
+  const artifacts: HomeSearchItem[] = loadAllTargets().map((target) => ({
     h: artifactPath(target.slug),
-    k: "Artifact",
+    k: target.isCompound ? "Collection" : "Artifact",
     n: target.name,
-    t: `${target.category} ${target.description ?? ""}`,
+    t: [
+      target.category,
+      target.description ?? "",
+      ...target.referencedTargets,
+    ].join(" "),
     w: describeTargetLocation(target),
+    detail: dev
+      ? {
+          category: target.category,
+          pathCount: getResolvedEntries(target).length,
+        }
+      : undefined,
   }));
   const registry: HomeSearchItem[] = loadRegistryArtifacts().map((artifact) => {
     const [first] = artifact.entries;
@@ -51,6 +66,9 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
       n: artifact.name,
       t: artifact.category,
       w: first ? (toLivePath(first) ?? first.keyPath) : "",
+      detail: dev
+        ? { category: "Registry", pathCount: artifact.entries.length }
+        : undefined,
     };
   });
   const events: HomeSearchItem[] = loadEventLogEvents().map((event) => ({
@@ -59,6 +77,13 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     n: `${event.eventId} ${event.title}`,
     t: `${event.eventId} ${event.channelLabel}`,
     w: event.logFile,
+    detail: dev
+      ? {
+          category: "Event log",
+          pathCount: getEventFields(event, getEventLogInsight(event.slug))
+            .length,
+        }
+      : undefined,
   }));
   return [...artifacts, ...registry, ...events];
 }

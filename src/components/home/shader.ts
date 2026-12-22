@@ -1,7 +1,10 @@
 const MAX_PIXEL_RATIO = 1.5;
 const FRAME_INTERVAL_MS = 1000 / 24;
 const STILL_FRAME_SECONDS = 2;
-const FALLBACK_ACCENT: [number, number, number] = [0.2, 0.83, 0.6];
+// Finish the wave on the same frame used by reduced motion. The header
+// stays still while reading and search needs no background animation loop.
+const WAVE_SECONDS = 4;
+const FALLBACK_ACCENT: [number, number, number] = [1, 0.58, 0.37];
 const ACCENT_HEX_PATTERN =
   /^#(?<red>[0-9a-f]{2})(?<green>[0-9a-f]{2})(?<blue>[0-9a-f]{2})$/iu;
 
@@ -35,12 +38,15 @@ const FRAGMENT_SOURCE = `
     vec2 cell = floor(px / 8.0);
     vec2 p = abs(mod(px, 8.0) - 4.0);
     float seed = hash(cell);
-    float ring = length((uv - .5) * vec2(1.7, 1.0));
-    float glow = .5 + .5 * sin(u_time * 1.7 - ring * 18.0 + seed * 12.0);
-    float scatter = smoothstep(.91, 1.0, seed) * smoothstep(.15, .34, ring);
-    float size = .75 + 2.0 * scatter;
-    float dot = 1.0 - smoothstep(size-.6, size+.3, max(p.x, p.y));
-    return dot * (.22 + scatter * (.24 + .74 * glow));
+    float t = u_time * .41;
+    float wave = .5 + .21 * sin(uv.x * 12.0 + .6 * sin(t) + .5);
+    float band = abs(uv.y - wave);
+    float glow = 1. - smoothstep(.02, .26, band);
+    float scatter = smoothstep(.935, 1.0, seed);
+    float pulse = .5 + .5 * sin(t * 3.0 - uv.x * 25.0 + seed * 12.0);
+    float size = .55 + glow * 1.08 + 1.7 * scatter;
+    float dot = 1.0 - smoothstep(size-.6, size+.3, length(p));
+    return dot * (.16 + .28 * glow + scatter * (.12 + .37 * pulse));
   }
 
   void main() {
@@ -153,7 +159,11 @@ export function startShaderBackground(container: HTMLElement) {
 
   const draw = () => {
     const isStill = reducedMotionQuery.matches;
-    gl.uniform1f(uniforms.time, isStill ? STILL_FRAME_SECONDS : elapsedSeconds);
+    const progress = isStill ? 1 : Math.min(1, elapsedSeconds / WAVE_SECONDS);
+    gl.uniform1f(
+      uniforms.time,
+      STILL_FRAME_SECONDS * progress * (2 - progress)
+    );
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
@@ -162,7 +172,7 @@ export function startShaderBackground(container: HTMLElement) {
     isVisible &&
     !document.hidden &&
     !reducedMotionQuery.matches &&
-    !container.hasAttribute("data-paused");
+    elapsedSeconds < WAVE_SECONDS;
 
   function tick(now: number) {
     frameHandle = 0;
@@ -209,7 +219,6 @@ export function startShaderBackground(container: HTMLElement) {
     attributeFilter: ["class"],
     attributes: true,
   });
-  appearance.observe(container, { attributeFilter: ["data-paused"] });
 
   const visibility = new IntersectionObserver(([entry]) => {
     isVisible = entry.isIntersecting;

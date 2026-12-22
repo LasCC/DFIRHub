@@ -1,0 +1,32 @@
+---
+import { ReferenceTable } from "../components/dashboard/ReferenceTable";
+import Layout from "../layouts/Layout.astro";
+import { buildDirectory } from "../lib/dashboard";
+import { DASHBOARD_PATH, HOME_PATH } from "../lib/routes";
+import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../lib/seo";
+import { getSiteCounts } from "../lib/siteCounts";
+
+import "../components/dashboard/dashboard.css";
+
+const directory = buildDirectory();
+const navigation = buildBreadcrumbJsonLd([
+  { name: "Home", path: HOME_PATH },
+  { name: "Dashboard", path: DASHBOARD_PATH },
+]);
+---
+
+<Layout
+  title="Forensics dashboard"
+  description="Browse Windows artifacts, registry keys, event IDs and collections in one searchable directory. Save frequently used references in your browser."
+>
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(navigation)}
+    slot="head"
+  />
+  <main class="workspace-page dashboard flex-1" id="main-content" tabindex="-1">
+    <h1 class="sr-only">Forensics dashboard</h1>
+    <ReferenceTable rows={directory} counts={getSiteCounts()} client:load />
+  </main>
+</Layout>

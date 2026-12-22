@@ -10,12 +10,11 @@ interface Props {
   image: string;
   imageAlt: string;
   path: string;
-  label: string;
   breadcrumb: string;
   heading: string;
 }
 
-const { title, description, image, imageAlt, path, label, breadcrumb, heading } =
+const { title, description, image, imageAlt, path, breadcrumb, heading } =
   Astro.props;
 const breadcrumbJsonLd = buildBreadcrumbJsonLd([
   { name: "Home", path: HOME_PATH },
@@ -36,7 +35,12 @@ const applicationJsonLd = {
 };
 ---
 
-<Layout title={title} description={description} image={image} imageAlt={imageAlt}>
+<Layout
+  title={title}
+  description={description}
+  image={image}
+  imageAlt={imageAlt}
+>
   <script
     is:inline
     type="application/ld+json"
@@ -51,29 +55,13 @@ const applicationJsonLd = {
   />
   <slot name="head" slot="head" />
 
-  <main id="main-content" class="flex-1 relative" tabindex="-1">
-    <div class="mx-auto max-w-6xl px-4 py-6">
-      <!-- Breadcrumb -->
-      <nav class="mb-4 text-xs text-muted-foreground page-enter" aria-label="Breadcrumb">
-        <ol class="flex items-center gap-1">
-          <li>
-            <a
-              href={HOME_PATH}
-              class="hover:text-foreground transition-colors focus-ring rounded-sm px-1"
-              >Home</a
-            >
-          </li>
-          <li class="flex items-center gap-1">
-            <span aria-hidden="true">/</span>
-            <span class="text-foreground px-1" aria-current="page">{label}</span>
-          </li>
-        </ol>
-      </nav>
-
-      <!-- Header -->
+  <main id="main-content" class="relative min-w-0 flex-1" tabindex="-1">
+    <div class="workspace-page tool-page">
       <slot name="heading">
         <header class="mb-6 max-w-2xl page-enter [animation-delay:50ms]">
-          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight mb-1.5">{heading}</h1>
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight mb-1.5">
+            {heading}
+          </h1>
           <p class="text-sm text-muted-foreground">
             <slot name="intro" />
           </p>

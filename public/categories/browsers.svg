@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linejoin="round">
+  <defs>
+    <radialGradient id="globe" cx=".35" cy=".2" r=".84">
+      <stop stop-color="#f6efff"/><stop offset=".21" stop-color="#d4aeff"/><stop offset=".46" stop-color="#a067ff"/><stop offset=".87" stop-color="#5a20d8"/><stop offset="1" stop-color="#9f75ff"/>
+    </radialGradient>
+    <linearGradient id="rim" x2=".65" y2="1">
+      <stop stop-color="#fff"/><stop offset=".5" stop-color="#d3c4ff"/><stop offset="1" stop-color="#7042f6"/>
+    </linearGradient>
+    <linearGradient id="light" x2=".3" y2="1">
+      <stop stop-color="#fff"/><stop offset=".8" stop-color="#decaff"/><stop offset="1" stop-color="#b497ff"/>
+    </linearGradient>
+    <path id="pointer" d="M70 69Q68 63 75 65L119 83Q125 86 119 89L104 94L116 108Q119 111 115 115L110 119Q106 122 103 118L91 104L84 118Q80 123 78 117Z"/>
+  </defs>
+  <circle cx="60" cy="59" r="52" fill="url(#globe)" stroke="url(#rim)" stroke-width="2"/>
+  <g transform="rotate(-16 60 59)" stroke="url(#light)" stroke-width="3.1">
+    <circle cx="60" cy="59" r="48" opacity=".72"/>
+    <ellipse cx="60" cy="59" rx="24" ry="49"/>
+    <path d="M11 59H109M60 10V108M19 32Q60 47 101 32M19 86Q60 71 101 86"/>
+  </g>
+  <path d="M14 54C18 11 67-6 97 28C71 17 54 68 14 54Z" fill="#fff" opacity=".17"/>
+  <path d="M19 38Q28 19 47 15" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".76"/>
+  <use href="#pointer" transform="translate(-2 3)" fill="#381187" stroke="#5023b4" stroke-width="4" opacity=".8"/>
+  <use href="#pointer" fill="url(#light)" stroke="white" stroke-width="2.2"/>
+  <path d="M76 71L106 84L90 87L83 101Z" fill="white" opacity=".6"/>
+</svg>

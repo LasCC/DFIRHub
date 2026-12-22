@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wall">
+      <stop stop-color="#a5ffce"/><stop offset=".15" stop-color="#0cb186"/><stop offset=".46" stop-color="#02684e"/><stop offset=".62" stop-color="#009e78"/><stop offset="1" stop-color="#045054"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".18" x2=".67" y2="1">
+      <stop stop-color="#afffda"/><stop offset=".28" stop-color="#41ecb1"/><stop offset=".61" stop-color="#0ac392"/><stop offset="1" stop-color="#008876"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".24" y2="1">
+      <stop stop-color="#f8ffff"/><stop offset=".42" stop-color="#99ffdb"/><stop offset="1" stop-color="#15e0c0"/>
+    </linearGradient>
+    <path id="shield" d="M57 9Q63 5 69 9C83 18 95 22 107 23Q114 24 114 32V48Q114 92 69 115Q63 118 57 115Q12 92 12 48V32Q12 24 19 23Q38 21 57 9Z"/>
+    <path id="tick" d="M40 60L56 77L87 43"/>
+  </defs>
+  <g transform="rotate(-7 63 62)">
+    <use href="#shield" transform="translate(3 5)" fill="url(#wall)" stroke="#1fdcb7" stroke-width="2"/>
+    <use href="#shield" fill="url(#face)" stroke="url(#rim)" stroke-width="2.5"/>
+    <use href="#shield" transform="translate(9.4 9.3) scale(.85)" stroke="#047c61" stroke-width="3" opacity=".4"/>
+    <use href="#shield" transform="translate(9.4 11) scale(.85)" stroke="url(#rim)" stroke-width="2.6"/>
+    <path d="M63 19Q43 30 23 32V48Q24 82 63 104Z" fill="#caffdc" opacity=".19"/>
+    <path d="M21 57Q59 58 100 29Q83 24 64 14Q43 26 18 28Z" fill="#fff" opacity=".13"/>
+    <use href="#tick" y="4" stroke="#006451" stroke-width="13" opacity=".53"/>
+    <use href="#tick" stroke="#fff" stroke-width="12"/>
+    <path d="M40 63L56 80L87 46" stroke="#baffea" stroke-width="3"/>
+  </g>
+</svg>

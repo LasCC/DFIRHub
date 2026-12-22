@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round">
+  <defs>
+    <linearGradient id="paper" x2=".35" y2="1">
+      <stop stop-color="white"/><stop offset=".5" stop-color="#d8f6ff"/><stop offset="1" stop-color="#4cabff"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".3" y2="1">
+      <stop stop-color="#82deff"/><stop offset=".44" stop-color="#279eff"/><stop offset="1" stop-color="#144ad1"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".05" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#57d4ff"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".82" y2=".84">
+      <stop stop-color="white" stop-opacity=".32"/><stop offset=".35" stop-color="white" stop-opacity="0"/><stop offset=".88" stop-color="#75f5ff" stop-opacity=".09"/><stop offset="1" stop-color="#99faff" stop-opacity=".46"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="12" width="84" height="103" rx="12" fill="url(#blue)" stroke="#64befb" stroke-width="2" transform="rotate(10 66 64)"/>
+  <rect x="21" y="10" width="84" height="104" rx="11" fill="url(#blue)" stroke="#8fdfff" stroke-width="2"/>
+  <g transform="rotate(-9 64 64)">
+    <rect x="16" y="10" width="85" height="105" rx="11" fill="#1562d9" stroke="#6ccaff" stroke-width="2"/>
+    <rect x="16" y="7" width="85" height="105" rx="11" fill="url(#paper)" stroke="url(#edge)" stroke-width="2"/>
+    <path d="M32 25h5m-5 12h5m-5 12h5" stroke="#1c94ff" stroke-width="5"/>
+    <path d="M46 25h37M46 37h30M46 49h17M31 95h19" stroke="#62bbff" stroke-width="4"/>
+    <rect x="25" y="60" width="85" height="40" rx="10" fill="#1759a3" opacity=".35"/>
+    <rect x="27" y="58" width="87" height="40" rx="10" fill="url(#blue)" stroke="#458cfa" stroke-width="2"/>
+    <rect x="27" y="56" width="87" height="40" rx="10" fill="url(#blue)" stroke="url(#edge)" stroke-width="1.6"/>
+    <rect x="28" y="57" width="85" height="38" rx="9" fill="url(#glass)"/>
+    <path d="M37 78h12l6-8 8 17 10-24 8 20 6-9h16" stroke="#2050c7" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M37 77h12l6-8 8 17 10-24 8 20 6-9h16" stroke="white" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 export const HOME_PATH = "/";
+export const DASHBOARD_PATH = "/dashboard";
 export const ARTIFACTS_PATH = "/artifacts";
 export const COLLECTIONS_PATH = "/collections";
 export const REGISTRY_INDEX_PATH = "/registry";

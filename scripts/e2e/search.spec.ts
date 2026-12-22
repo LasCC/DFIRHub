@@ -34,35 +34,40 @@ test("filter results, recover from an empty category and reopen a recent item", 
   await expect(selected).toContainText("Event ID 4624");
 });
 
-test("Sigma keeps input during loading and previews the selected rule", async ({
-  page,
-}) => {
-  const index = Promise.withResolvers<Route>();
-  await page.route("**/sigma-rules/index.json", (route) =>
-    index.resolve(route)
-  );
-  const { dialog, input, list, selected, trigger } = await openSearch(
+test.describe("Sigma index loading", () => {
+  // The delayed request must reach Playwright's route handler in every engine.
+  test.use({ serviceWorkers: "block" });
+
+  test("Sigma keeps input during loading and previews the selected rule", async ({
     page,
-    true
-  );
-  await input.fill("PowerShell");
-  await expect(dialog.getByText("Loading SigmaHQ rules…")).toBeVisible();
-  await (await index.promise).continue();
-  const second = list.getByRole("option").nth(1);
-  await expect(second).toBeVisible();
-  await input.press("ArrowDown");
-  await expect(second).toHaveAttribute("aria-selected", "true");
-  await expect(input).toHaveAttribute(
-    "aria-activedescendant",
-    await second.evaluate((element) => element.id)
-  );
-  const title = await dialog
-    .getByRole("region", { name: "Rule details" })
-    .getByRole("heading")
-    .evaluate((element) => element.textContent);
-  await expect(selected).toContainText(title);
-  await input.press("Escape");
-  await expect(trigger).toBeFocused();
+  }) => {
+    const index = Promise.withResolvers<Route>();
+    await page.route("**/sigma-rules/index.json", (route) =>
+      index.resolve(route)
+    );
+    const { dialog, input, list, selected, trigger } = await openSearch(
+      page,
+      true
+    );
+    await input.fill("PowerShell");
+    await expect(dialog.getByText("Loading SigmaHQ rules…")).toBeVisible();
+    await (await index.promise).continue();
+    const second = list.getByRole("option").nth(1);
+    await expect(second).toBeVisible();
+    await input.press("ArrowDown");
+    await expect(second).toHaveAttribute("aria-selected", "true");
+    await expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      await second.evaluate((element) => element.id)
+    );
+    const title = await dialog
+      .getByRole("region", { name: "Rule details" })
+      .getByRole("heading")
+      .evaluate((element) => element.textContent);
+    await expect(selected).toContainText(title);
+    await input.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
 });
 
 test("a narrow screen keeps the selected rule in view when the list wraps", async ({

@@ -1,13 +1,14 @@
 ---
-import { ChevronDown } from "lucide-react";
 import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
 import CatalogResults from "../components/artifacts/CatalogResults.astro";
 import { collectionRow } from "../components/artifacts/collectionRow";
 import CollectionRow from "../components/artifacts/CollectionRow.astro";
 import SearchInput from "../components/artifacts/SearchInput.astro";
+import Attribution from "../components/reference/Attribution.astro";
 import { getCompoundTargets } from "../lib/kapefiles";
 import { ARTIFACTS_PATH, artifactPath, COLLECTIONS_PATH } from "../lib/routes";
+import { KAPEFILES_REPO_URL } from "../lib/site";
 
 const highlights = [
   "basiccollection",
@@ -26,76 +27,50 @@ const others = collections
 ---
 
 <CatalogPage
-  title="KAPE Triage Collections"
-  description="Find KAPE collections by the artifacts they include. Compare Windows triage presets, see the files each collects and copy the command."
+  title="Windows Triage Collections"
+  description="Find Windows triage collections by task or artifact. Compare the files they include and see how to collect evidence with PowerShell."
   breadcrumbs={[{ name: "Collections", path: COLLECTIONS_PATH }]}
   collection={{
-    name: "KAPE collections",
+    name: "Windows triage collections",
     paths: [...featured, ...others].map(({ slug }) => artifactPath(slug)),
   }}
 >
-  <CatalogHeading slot="header" source="compound" title="KAPE collections">
-    Collect several artifacts with one KAPE command.
+  <CatalogHeading
+    slot="header"
+    source="collections"
+    count={collections.length}
+    title="Windows triage collections"
+  >
+    Choose a task to review its artifacts, file paths and PowerShell commands.
   </CatalogHeading>
 
-  <div data-list-search="collection" class="relative scroll-mt-14 [&_a]:scroll-mt-36">
-    <div data-catalog-toolbar class="sticky top-14 z-40 mb-4 bg-background py-3 [@media(scripting:none)]:hidden">
+  <div data-list-search="collection" class="catalog-browser">
+    <div data-catalog-toolbar>
       <SearchInput
         id="collections-search"
         label="Search by collection or artifact"
-        placeholder="Collection or artifact"
+        placeholder="Search by collection or included artifact"
         controls="collections-list"
-        shortcut
       />
     </div>
     <CatalogResults
       prefix="collections-"
+      variant="collections"
       listId="collections-list"
       label="Browse by task"
       status={`${collections.length} collections`}
     >
-      <ul>
-        {featured.map((row) => <CollectionRow row={row} />)}
-      </ul>
-      {others.length > 0 && (
-        <details data-more>
-          <summary class="flex cursor-pointer items-center justify-center gap-2 py-3 text-sm font-medium text-console-accent -outline-offset-2 hover:bg-primary/5">
-            <span class="more">{others.length} more collections</span>
-            <span class="less">Show fewer collections</span>
-            <ChevronDown aria-hidden="true" className="size-4" />
-          </summary>
-          <ul>
-            {others.map((row) => <CollectionRow row={row} />)}
-          </ul>
-        </details>
-      )}
+      {[...featured, ...others].map((row) => (
+        <CollectionRow row={row} />
+      ))}
     </CatalogResults>
 
-    <p data-empty role="status" class="hidden py-12 text-center text-muted-foreground wrap-anywhere">
-      No collections match “<span data-empty-query class="text-foreground"></span>”.
-      <a data-empty-link href={ARTIFACTS_PATH} class="text-console-accent hover:underline">Search all artifacts</a>
+    <p data-empty role="status" class="catalog-empty hidden">
+      No collections match “<span data-empty-query></span>”.
+      <a data-empty-link href={ARTIFACTS_PATH}>
+        Search all artifacts
+      </a>
     </p>
   </div>
+  <Attribution sources={[{ href: KAPEFILES_REPO_URL, label: "KapeFiles" }]} />
 </CatalogPage>
-
-<style>
-  [data-list-search] {
-    --catalog-detail-width: clamp(10rem, 21vw, 13rem);
-  }
-
-  [data-list-search] :global(.entry-detail) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  /* Separate the lists only when both have matches. */
-  ul:has(:global(li:not([hidden]))) + details:has(:global(li:not([hidden]))),
-  summary:not([hidden]) + ul {
-    border-top: 1px solid var(--border);
-  }
-
-  details:not([open]) .less,
-  details[open] .more,
-  summary::-webkit-details-marker { display: none; }
-  details[open] summary :global(svg) { transform: rotate(180deg); }
-</style>

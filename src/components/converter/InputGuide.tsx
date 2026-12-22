@@ -44,9 +44,9 @@ function IndentationGuide({ input, onReplaceRule }: IndentationGuideProps) {
   return (
     <div className="flex h-full flex-col justify-center gap-4 p-6 sm:p-8">
       <div>
-        <p className="font-medium text-foreground text-sm" role="status">
+        <output className="block font-medium text-foreground text-sm">
           {heading(input)}
-        </p>
+        </output>
         <p className="mt-1.5 max-w-md text-muted-foreground text-sm leading-relaxed">
           YAML uses leading spaces to put <code>category</code> under{" "}
           <code>logsource</code> and the selections under <code>detection</code>
@@ -91,9 +91,9 @@ export function InputGuide({
   return (
     <div className="flex h-full flex-col justify-center gap-4 p-6 sm:p-8">
       <div>
-        <p className="font-medium text-foreground text-sm" role="status">
+        <output className="block font-medium text-foreground text-sm">
           {heading(input)}
-        </p>
+        </output>
         <p className="mt-1.5 max-w-md text-muted-foreground text-sm leading-relaxed">
           This tool reads a Sigma detection rule (YAML) and writes the{" "}
           {targetName} query for it.

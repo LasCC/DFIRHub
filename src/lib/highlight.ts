@@ -20,7 +20,8 @@ export async function highlightCodeToHtml(
       ...codeTransformers(lang),
       {
         pre(node) {
-          node.properties.tabindex = undefined;
+          // The XML sample has a scrollable parent with its own tab stop.
+          node.properties.tabindex = lang === "xml" ? undefined : 0;
         },
       },
     ],

@@ -38,9 +38,10 @@ export const ConverterPicker = ({
   <Menu.Root modal={false}>
     <Menu.Trigger
       aria-label={`${label}: ${value}`}
+      title={`${label}: ${value}`}
       className="converter-select"
     >
-      <span className="converter-label">{label}</span>
+      <span className="converter-label">{label}:</span>
       <span className="converter-value">
         {icon}
         <span>{value}</span>

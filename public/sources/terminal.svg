@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wall">
+      <stop stop-color="#b7c8df"/><stop offset=".08" stop-color="#5a6881"/><stop offset=".21" stop-color="#323947"/><stop offset=".75" stop-color="#202535"/><stop offset=".93" stop-color="#596378"/><stop offset="1" stop-color="#a3b2cc"/>
+    </linearGradient>
+    <linearGradient id="bezel" x2=".18" y2="1">
+      <stop stop-color="#626c80"/><stop offset=".25" stop-color="#3a4254"/><stop offset=".45" stop-color="#282f3e"/><stop offset="1" stop-color="#151a25"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".37" y2="1">
+      <stop stop-color="#f5f8ff"/><stop offset=".25" stop-color="#a2afc5"/><stop offset=".78" stop-color="#51596b"/><stop offset="1" stop-color="#8290a6"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".38" y2="1">
+      <stop stop-color="#1e2431"/><stop offset=".5" stop-color="#0a0c12"/><stop offset="1" stop-color="#151b24"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2=".24" y2="1">
+      <stop stop-color="#def1ff" stop-opacity=".13"/><stop offset="1" stop-color="#9dbaff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mint" x1=".27" x2=".34" y2="1">
+      <stop stop-color="#f2fffc"/><stop offset=".33" stop-color="#b6ffe3"/><stop offset="1" stop-color="#3bffc1"/>
+    </linearGradient>
+    <g id="dot">
+      <circle r="5.6" cy=".9" fill="#0c101b"/>
+      <circle r="5.2"/>
+      <path d="M-3-1Q-1-4 2-3" stroke="white" stroke-width="1.6" opacity=".54"/>
+    </g>
+    <path id="prompt" d="M35 55L53 69L35 83M66 83H90"/>
+  </defs>
+  <g transform="rotate(8 64 64)">
+    <rect x="10" y="21" width="109" height="92" rx="16" fill="url(#wall)" stroke="#788397" stroke-width="1.6"/>
+    <rect x="9" y="14" width="109" height="93" rx="16" fill="url(#bezel)" stroke="url(#rim)" stroke-width="2.4"/>
+    <path d="M14 30Q15 19 26 19H99" stroke="#f4faff" stroke-opacity=".32" stroke-width="1.6"/>
+    <use href="#dot" x="25" y="28" fill="#ff655f"/>
+    <use href="#dot" x="41" y="28" fill="#ffbf3f"/>
+    <use href="#dot" x="57" y="28" fill="#55e588"/>
+    <rect x="14" y="40" width="99" height="62" rx="10.5" fill="url(#glass)" stroke="#4e586b" stroke-width="1.6"/>
+    <path d="M14 72V50Q14 39 25 39H102Q113 39 113 50V72" stroke="#0a0e17" stroke-width="2"/>
+    <path d="M15 81V51Q15 41 25 41H98Q75 75 15 81Z" fill="url(#reflection)"/>
+    <use href="#prompt" y="3" stroke="#008264" stroke-width="10"/>
+    <use href="#prompt" stroke="#35ffbe" stroke-opacity=".07" stroke-width="16"/>
+    <use href="#prompt" stroke="url(#mint)" stroke-width="10"/>
+    <path d="M35 52L53 66M66 80H90" stroke="white" stroke-width="1.8" opacity=".5"/>
+  </g>
+</svg>

@@ -2,12 +2,13 @@ import { stripHtmlExtension } from "@/lib/routes";
 
 import { escapeRegExp } from "./escapeRegExp";
 import { isSearchHitKind } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
+import type { SearchHitKind, SearchSummary } from "./searchResult";
 
 export type CategoryCounts = Record<string, number>;
 
 export interface SearchOutcome {
   categoryCounts: CategoryCounts;
+  kindCounts: CategoryCounts;
   hits: SearchHit[];
   total: number;
 }
@@ -15,7 +16,6 @@ export interface SearchOutcome {
 export interface SearchHit extends SearchSummary {
   excerpt: string;
   id: string;
-  location?: string;
   pathCount: number;
 }
 
@@ -32,11 +32,11 @@ interface PagefindResult {
 
 interface PagefindResponse {
   results: PagefindResult[];
-  totalFilters?: { category?: CategoryCounts };
+  totalFilters?: { category?: CategoryCounts; kind?: CategoryCounts };
 }
 
 interface PagefindSearchOptions {
-  filters?: { category: string };
+  filters?: { category: string } | { kind: SearchHitKind };
 }
 
 interface PagefindApi {
@@ -105,7 +105,6 @@ const toHit = async (result: PagefindResult): Promise<SearchHit> => {
     category: meta.category ?? "",
     excerpt: stripLeadingTitle(excerpt, title),
     id: result.id,
-    kapeName: meta.kapeName,
     kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",
     location: meta.location,
     pathCount: Number(meta.paths) || 0,
@@ -114,8 +113,9 @@ const toHit = async (result: PagefindResult): Promise<SearchHit> => {
   };
 };
 
-interface PagefindSearchRequest {
+export interface SearchRequest {
   category: string | null;
+  kind?: SearchHitKind | null;
   debounceTimeoutMs: number;
   limit: number;
   query: string;
@@ -123,19 +123,34 @@ interface PagefindSearchRequest {
 
 export const runPagefindSearch = async (
   pagefind: PagefindApi,
-  { category, debounceTimeoutMs, limit, query }: PagefindSearchRequest
+  { category, debounceTimeoutMs, kind, limit, query }: SearchRequest
 ): Promise<SearchOutcome | null> => {
+  const filters = kind ? { kind } : category ? { category } : null;
   const response = await pagefind.debouncedSearch(
     query,
-    category ? { filters: { category } } : {},
+    filters ? { filters } : {},
     debounceTimeoutMs
   );
   if (!response) {
     return null;
   }
   const hits = await Promise.all(response.results.slice(0, limit).map(toHit));
+
+  // Pagefind can rank a mention ahead of the reference itself. Promote
+  // exact matches within the loaded page and retain all other rankings.
+  const term = query.trim().toLowerCase();
+  const event = term.startsWith("event id ") ? term : `event id ${term}`;
+  const exact = (hit: SearchHit) => {
+    const name = hit.title.trim().toLowerCase();
+    return (
+      name === term || (hit.kind === "EventLog" && name.startsWith(`${event}:`))
+    );
+  };
+  hits.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+
   return {
     categoryCounts: response.totalFilters?.category ?? {},
+    kindCounts: response.totalFilters?.kind ?? {},
     hits,
     total: response.results.length,
   };

@@ -1,124 +1,175 @@
 .landing {
   overflow: clip;
-  --title-size: clamp(3rem, 5.2vw, 4.4rem);
-  --section-gap: clamp(3rem, 6vw, 5rem);
+  --section-gap: clamp(2.5rem, 5vw, 4rem);
 }
-
 .landing .hero {
   z-index: 1;
 }
-
 .landing .hero-inner {
-  display: grid;
-  grid-template-columns: 56% 44%;
-  align-items: center;
   position: relative;
-  padding-block: clamp(4rem, 7vw, 6.25rem);
+  max-width: 82rem;
+  padding-block: clamp(4.5rem, 6vw, 6.4rem) clamp(4.75rem, 6.5vw, 6.8rem);
 }
-
 .landing .introduction {
-  min-width: 0;
+  max-width: min(57vw, 47rem);
+  margin-inline: auto;
   position: relative;
   z-index: 1;
+  text-align: center;
 }
-
 .landing h1 {
-  font-size: var(--title-size);
-  line-height: 1.035;
-  letter-spacing: -0.05em;
-  font-weight: 580;
+  font-size: clamp(3rem, 6.2vw, 5.35rem);
+  line-height: 1.01;
+  letter-spacing: -0.055em;
+  word-spacing: 0.035em;
+  font-weight: 575;
+}
+.landing h1 em {
+  color: var(--console-accent);
+  letter-spacing: -0.037em;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 1.105em;
+  line-height: 0.9;
+}
+.landing .lede {
+  max-width: 32rem;
+  margin: 1.35rem auto 0;
+  color: var(--muted-foreground);
+  font-size: clamp(1.03rem, 1.32vw, 1.16rem);
+  line-height: 1.5;
   text-wrap: balance;
 }
-
-.landing .lede {
-  max-width: 33rem;
-  color: var(--muted-foreground);
-  font-size: 1.15rem;
-  line-height: 1.55;
-  text-wrap: pretty;
-  margin-top: 1.4rem;
-}
-
 .landing .lookup {
-  margin-top: 2rem;
-  max-width: 34rem;
+  margin: 1.9rem auto 0;
+  max-width: 36.5rem;
+  text-align: left;
 }
-.landing .suggestions {
-  margin-top: 1rem;
-  max-width: 26rem;
+.landing .landing-query {
+  border-radius: 17px;
+  min-height: 60px;
+  background: linear-gradient(175deg, var(--secondary), var(--card));
+}
+.landing .lookup search::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 22px;
+  z-index: -1;
+  background: linear-gradient(
+    130deg,
+    var(--hairline),
+    color-mix(in srgb, var(--primary) 12%, transparent),
+    var(--hairline)
+  );
+  border: 1px solid var(--hairline);
+  transition: background-color 0.18s ease-out;
+}
+.landing .lookup search:focus-within::before {
+  background-color: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.landing .suggestions,
+.landing .more-topics {
+  margin-top: 1.5rem;
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.86rem;
+  gap: 0.45rem;
+  font-size: 0.83rem;
   color: var(--muted-foreground);
 }
-
 .landing .suggestions span {
   margin-right: 0.25rem;
 }
+.landing .more-topics {
+  margin-top: var(--section-gap);
+  gap: 1.3rem;
+  font-size: 0.94rem;
+}
 .landing .suggestions a {
-  background-color: var(--card);
+  background-color: var(--rail);
   border: 1px solid var(--border);
   color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
-  border-radius: 0.4rem;
-  padding: 0.2rem 0.65rem;
+  border-radius: 100px;
+  padding: 0.23rem 0.75rem;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
-
-.landing .suggestions a:hover {
+.landing :is(.suggestions, .more-topics) a:hover {
   color: var(--console-accent);
   border-color: var(--primary);
 }
-
 .landing .section-title {
-  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
-  font-weight: 550;
+  font-size: clamp(1.4rem, 2.2vw, 1.65rem);
+  font-weight: 580;
   letter-spacing: -0.035em;
   line-height: 1.2;
-  margin-bottom: 1.45rem;
+  margin-bottom: 1.25rem;
 }
-
 .landing .lower-grid {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--section-gap);
   margin-top: var(--section-gap);
 }
-
+.landing .toolbox {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  padding: 8px;
+  background: var(--card);
+  box-shadow: inset 0 1px var(--hairline);
+}
+.landing .toolbox a {
+  padding: 16px 14px;
+  border-radius: var(--radius-control);
+}
+.landing .toolbox a:hover {
+  background-color: var(--hairline);
+}
 .landing .scan {
-  position: absolute;
-  right: 1rem;
-  width: 47%;
-  pointer-events: none;
+  position: relative;
+  margin: 0 auto 6px;
+  padding: 4px 0;
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      color-mix(in srgb, var(--primary) 13%, transparent),
+      transparent 68%
+    ),
+    var(--background);
+  border-radius: var(--radius-control);
 }
-
-@media (min-width: 761px) and (max-width: 1120px) {
-  .landing .scan {
-    width: calc(44% - 2rem);
-  }
+.landing .scan .hero-art {
+  width: min(74%, 290px);
+  margin: 0 auto;
 }
-
-@media (max-width: 960px) {
-  .landing .lede {
-    font-size: 1.05rem;
-  }
+.landing .scan button {
+  right: 4px;
+  bottom: 4px;
 }
-
-@media (max-width: 760px) {
-  .landing {
-    --title-size: clamp(2rem, 9.6vw, 3.3rem);
-  }
+@media (max-width: 860px) {
   .landing .hero-inner {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: 1rem 2.75rem;
+    padding-block: 2rem 3.75rem;
+  }
+  .landing .introduction {
+    max-width: 35rem;
+    margin-top: 0.9rem;
+  }
+  .landing h1 {
+    font-size: clamp(2rem, 10.4vw, 4rem);
+  }
+}
+@media (max-width: 760px) {
+  .landing .hero-inner {
+    padding-inline: 21px;
   }
   .landing .lower-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .landing .suggestions {
-    justify-content: center;
-    margin-inline: auto;
-    gap: 0.4rem;
+    gap: 0.35rem;
     font-size: 0.8rem;
   }
   .landing .suggestions a {
@@ -127,32 +178,33 @@
   .landing .lookup {
     margin-top: 1.5rem;
   }
+  .landing .landing-query {
+    min-height: 54px;
+  }
   .landing .lede {
     margin-top: 1rem;
-  }
-  .landing .scan {
-    position: relative;
-    order: -1;
-    right: auto;
-    margin: 0 auto 0.5rem;
-    width: min(76%, 18rem);
-  }
-  .landing .introduction {
-    margin: 0 auto;
-    max-width: 32rem;
-    text-align: center;
+    font-size: 1rem;
   }
 }
-
-@media (max-width: 355px) {
+@media (max-width: 490px) {
+  .landing .suggestions span {
+    display: none;
+  }
+  .landing .suggestions a {
+    padding-inline: 0.42rem;
+  }
+}
+@media (max-width: 370px) {
   .landing .suggestions {
     font-size: 0.75rem;
   }
   .landing .suggestions a {
-    padding-inline: 0.35rem;
+    padding-inline: 0.32rem;
+  }
+  .landing .suggestions a:last-child {
+    display: none;
   }
 }
-
 [data-reveal][data-armed] {
   transition:
     opacity 0.38s ease-out,
@@ -162,4 +214,38 @@
 [data-reveal][data-armed]:not([data-revealed], :focus-within) {
   opacity: 0;
   transform: translateY(8px);
+}
+
+.landing .sources-heading,
+.landing .sources-heading a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.landing .sources-heading {
+  justify-content: space-between;
+  margin-bottom: 1.35rem;
+}
+.landing .sources-heading h2 {
+  margin-bottom: 0;
+}
+.landing .sources-heading a {
+  font-size: 14px;
+  font-weight: 520;
+  color: var(--console-accent);
+}
+.landing .sources-heading a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 460px) {
+  .landing .sources-heading {
+    flex-wrap: wrap;
+  }
+  .landing .sources-heading a {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .landing .sources-heading h2 {
+    font-size: 19px;
+  }
 }

@@ -1,21 +1,35 @@
 ---
-import { ArrowUpRight, Layers } from "lucide-react";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import { ArrowUpRight } from "lucide-react";
+
 import HeroArt from "../components/home/illustrations/HeroArt.astro";
+import InvestigationArt from "../components/home/InvestigationArt.astro";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ReferenceIndex from "../components/home/ReferenceIndex.astro";
 import ShaderBackground from "../components/layout/ShaderBackground.astro";
 import { HomeSearch } from "../components/search/HomeSearch";
-import { ConverterIcon } from "../components/ui/ConverterIcon";
+import SourceIcon from "../components/ui/SourceIcon.astro";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
 import { COLLECTIONS_PATH, CONVERTER_PATH } from "../lib/routes";
 import { SITE_NAME } from "../lib/site";
+
 import "../components/home/home.css";
 
 const { questions, popular, backendCount } = getHomepageData();
 const tools = [
-  { href: CONVERTER_PATH, icon: ConverterIcon, name: "Sigma Converter", summary: `Translate Sigma rules into ${backendCount} query languages in your browser.` },
-  { href: COLLECTIONS_PATH, icon: Layers, name: "Collections", summary: "Find a KAPE collection by the artifacts you need." },
+  {
+    href: CONVERTER_PATH,
+    icon: "converter",
+    name: "Sigma converter",
+    summary: `Translate Sigma rules into ${backendCount} query languages in your browser.`,
+  },
+  {
+    href: COLLECTIONS_PATH,
+    icon: "collections",
+    name: "Collections",
+    summary: "Find a collection by the artifacts you need.",
+  },
 ];
 ---
 
@@ -26,19 +40,27 @@ const tools = [
   <main id="main-content" tabindex="-1" class="landing">
     <section class="hero relative isolate">
       <ShaderBackground />
-      <div class="hero-inner mx-auto max-w-6xl px-4">
+      <div class="hero-inner mx-auto px-4">
+        <InvestigationArt />
         <div class="introduction">
-          <h1>Windows forensic artifacts, explained.</h1>
-          <p class="lede">Look up file paths, registry keys, and event IDs. See what they record and how to collect the evidence.</p>
+          <h1>
+            Windows forensic
+            <br /> artifacts, <em>explained.</em>
+          </h1>
+          <p class="lede">
+            Look up file paths, registry keys, and event IDs. See what they
+            record and how to collect the evidence.
+          </p>
           <div class="lookup">
             <HomeSearch client:load />
           </div>
           <div class="suggestions">
             <span>Popular</span>
-            {popular.map((item) => <a href={item.href}>{item.name}</a>)}
+            {popular.slice(0, 4).map((item) => (
+              <a href={item.href}>{item.name}</a>
+            ))}
           </div>
         </div>
-        <HeroArt />
       </div>
     </section>
 
@@ -47,21 +69,36 @@ const tools = [
       <div class="lower-grid" data-reveal>
         <QuestionIndex questions={questions} />
         <section aria-labelledby="tools-heading">
-          <h2 id="tools-heading" class="section-title">Investigation tools</h2>
-          <div class="divide-y divide-border">
+          <h2 id="tools-heading" class="section-title">
+            Investigation tools
+          </h2>
+          <div class="toolbox">
+            <HeroArt />
             {tools.map((tool) => (
-              <a class="group flex items-start gap-4 py-4" href={tool.href}>
-                <tool.icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-console-accent" />
+              <a class="group flex items-start gap-4" href={tool.href}>
+                <SourceIcon source={tool.icon} />
                 <div class="grow">
-                  <h3 class="text-base font-medium group-hover:text-console-accent">{tool.name}</h3>
-                  <p class="mt-1 text-sm text-muted-foreground">{tool.summary}</p>
+                  <h3 class="text-base font-medium group-hover:text-console-accent">
+                    {tool.name}
+                  </h3>
+                  <p class="mt-1 text-sm text-muted-foreground">
+                    {tool.summary}
+                  </p>
                 </div>
-                <ArrowUpRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-console-accent" />
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-console-accent"
+                />
               </a>
             ))}
           </div>
         </section>
       </div>
+      <nav class="more-topics" aria-label="More popular artifacts">
+        {popular.slice(4).map((item) => (
+          <a href={item.href}>{item.name}</a>
+        ))}
+      </nav>
     </div>
   </main>
 </Layout>
@@ -96,9 +133,13 @@ const tools = [
       { threshold: REVEAL_VISIBLE_RATIO }
     );
 
-    document.addEventListener("astro:before-swap", () => observer.disconnect(), {
-      once: true,
-    });
+    document.addEventListener(
+      "astro:before-swap",
+      () => observer.disconnect(),
+      {
+        once: true,
+      }
+    );
 
     for (const panel of panels) {
       // Keep above-the-fold content visible on first paint and restored scroll.

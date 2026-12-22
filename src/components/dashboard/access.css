@@ -1,0 +1,374 @@
+.access-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(10px, 1vw, 18px);
+}
+.access-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 7px;
+  background: linear-gradient(160deg, var(--secondary), var(--card) 90%);
+  border: 1px solid color-mix(in srgb, var(--border), var(--overlay) 5%);
+  border-radius: var(--radius-panel);
+  box-shadow:
+    inset 0 1px var(--hairline),
+    0 2px 6px #0001;
+  transition:
+    border-color 0.22s,
+    box-shadow 0.22s;
+}
+.access-art {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  height: clamp(112px, 9.4vw, 154px);
+  border-radius: var(--radius-control);
+  background:
+    radial-gradient(
+      ellipse 66% 80% at 50% 70%,
+      color-mix(in srgb, var(--tint) 20%, transparent),
+      transparent 90%
+    ),
+    #111113;
+  box-shadow:
+    0 1px #ffffff12,
+    inset 0 2px 4px #0007;
+}
+.light .access-art {
+  background:
+    radial-gradient(
+      ellipse at 50% 78%,
+      color-mix(in srgb, var(--tint) 14%, transparent),
+      transparent 90%
+    ),
+    var(--muted);
+  box-shadow: inset 0 1px 5px #1717170c;
+}
+.access-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(var(--tint) 0.78px, transparent 1px) center / 6px
+    6px;
+  mask-image: radial-gradient(
+    ellipse 85% 98% at 50% 50%,
+    #000 10%,
+    transparent 76%
+  );
+  opacity: 0.34;
+  transition: opacity 0.25s;
+}
+.stack {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(50%, 106px);
+  aspect-ratio: 1;
+}
+.stack > * {
+  grid-area: 1/1;
+}
+.stack i {
+  width: 78%;
+  height: 78%;
+  border-radius: 20%;
+  background: linear-gradient(
+    154deg,
+    color-mix(in srgb, var(--tint) 46%, #222),
+    color-mix(in srgb, var(--tint) 8%, #151515)
+  );
+  border: 1.75px solid color-mix(in srgb, var(--tint) 65%, transparent);
+  box-shadow:
+    inset 0 1px 3px #ffffff70,
+    inset 1px 2px 13px #ffffff22,
+    0 4px 12px #0009;
+  opacity: 0.82;
+  transform: translateX(calc(var(--offset) * 1%)) scale(var(--depth));
+  transition:
+    transform 0.39s cubic-bezier(0.15, 0.83, 0.26, 1.15),
+    opacity 0.24s;
+}
+.stack i:nth-of-type(1),
+.stack i:nth-of-type(2) {
+  --offset: -54;
+  --depth: 0.57;
+  opacity: 0.5;
+}
+.stack i:nth-of-type(2) {
+  --offset: 54;
+}
+.stack i:nth-of-type(3) {
+  --offset: -30;
+  --depth: 0.78;
+}
+.stack i:nth-of-type(4) {
+  --offset: 30;
+  --depth: 0.78;
+}
+.stack img {
+  width: 100%;
+  position: relative;
+  filter: drop-shadow(0 6px 6px #08080d66);
+  transition: transform 0.36s cubic-bezier(0.17, 0.8, 0.3, 1.2);
+}
+.access-copy {
+  padding: 11px 8px 6px;
+}
+.access-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.35;
+}
+.access-name h3 {
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.access-name svg {
+  color: var(--muted-foreground);
+  flex: none;
+  transition:
+    transform 0.22s ease-out,
+    color 0.18s;
+}
+.access-copy p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+  line-height: 1.5;
+}
+.access-copy kbd {
+  opacity: 0;
+  font-weight: 400;
+  font-size: 10px;
+  transition: opacity 0.18s;
+}
+.access-card:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--tint) 55%, var(--border));
+  box-shadow:
+    0 4px 14px #0002,
+    inset 0 1px var(--hairline);
+}
+.access-card:is(:hover, :focus-visible) .access-name svg {
+  transform: translate(1px, -1px);
+  color: var(--tint);
+}
+.access-card:is(:hover, :focus-visible) kbd {
+  opacity: 1;
+}
+.access-card:is(:hover, :focus-visible) .access-art::before {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access-card:is(:hover, :focus-visible) .stack i {
+    transform: translateX(calc(var(--offset) * 1.3%)) translateY(3%)
+      rotate(calc(var(--offset) * 0.23deg)) scale(var(--depth));
+    opacity: 1;
+  }
+  .access-card:is(:hover, :focus-visible) .stack img {
+    transform: translateY(-4px) scale(1.05);
+  }
+}
+.landing-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.landing-cards .access-copy {
+  padding: 14px;
+}
+.landing-cards h3 {
+  font-size: 20px;
+}
+.landing-cards .access-art {
+  height: 144px;
+}
+.landing-cards .access-copy p {
+  font-size: 14px;
+}
+.landing-cards .access-description {
+  margin-top: 8px;
+}
+.landing-cards .access-copy p:not(.access-description) {
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 510;
+}
+@media (min-width: 1000px) and (max-width: 1160px),
+  (min-width: 761px) and (max-width: 925px) {
+  .dashboard .access-name h3 {
+    font-size: 14px;
+  }
+  .dashboard .access-name svg,
+  .dashboard .access-copy kbd {
+    display: none;
+  }
+  .dashboard .access-copy {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 760px) {
+  .access-cards:not(.landing-cards) {
+    display: flex;
+    overflow: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+    padding-block: 4px;
+  }
+  .dashboard .access-card {
+    flex: none;
+    width: clamp(142px, 36vw, 170px);
+    scroll-snap-align: start;
+    padding: 5px;
+    border-radius: 16px;
+  }
+  .dashboard .access-art {
+    height: 86px;
+  }
+  .dashboard .access-copy {
+    padding: 8px 5px 5px;
+  }
+  .dashboard .access-name h3 {
+    font-size: 14px;
+  }
+  .access-copy kbd,
+  .dashboard .access-name svg {
+    display: none;
+  }
+  .landing-cards {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .landing-cards .access-card {
+    display: flex;
+    align-items: center;
+  }
+  .landing-cards .access-art {
+    width: 27%;
+    flex: none;
+    min-height: 100px;
+    height: 100%;
+  }
+  .landing-cards .access-copy {
+    padding: 8px 10px 8px 14px;
+  }
+  .landing-cards .access-name h3 {
+    font-size: 17px;
+  }
+  .landing-cards .access-description {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+}
+
+.access-name h3,
+.access-copy p span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.access-copy kbd {
+  flex-shrink: 0;
+}
+.light .stack i {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--tint) 48%, white),
+    color-mix(in srgb, var(--tint) 13%, white)
+  );
+  box-shadow:
+    inset 0 1px #fffd,
+    0 3px 8px #11111626;
+  border-color: color-mix(in srgb, var(--tint) 32%, white);
+}
+.access-heading,
+.shortcut-editor :is(header, li, footer) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.access-heading,
+.shortcut-editor header {
+  justify-content: space-between;
+}
+.edit-shortcuts {
+  box-shadow: var(--control-shadow);
+  background: var(--control);
+  color: var(--foreground);
+  font-size: 13px;
+  padding-inline: 11px;
+}
+.edit-shortcuts:hover {
+  border-color: var(--scrollbar-thumb);
+}
+.shortcut-editor {
+  width: min(430px, calc(100vw - 24px));
+  border-radius: 17px;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: 18px 20px 20px;
+}
+.shortcut-editor::backdrop {
+  background: #08080999;
+  backdrop-filter: blur(4px);
+}
+.shortcut-editor h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.shortcut-editor p {
+  margin: 5px 0 16px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.shortcut-editor li {
+  margin-top: 10px;
+}
+.shortcut-editor li .directory-picker {
+  min-width: 0;
+  flex: 1;
+}
+.shortcut-editor select {
+  width: 100%;
+  padding-left: 10px;
+  text-overflow: ellipsis;
+}
+.shortcut-editor li button:disabled {
+  opacity: 0.3;
+}
+.shortcut-editor footer {
+  margin-top: 22px;
+}
+.shortcut-editor footer button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 480px) {
+  .edit-shortcuts {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .shortcut-editor {
+    padding: 14px;
+  }
+  .shortcut-editor .chrome-action {
+    font-size: 12px;
+  }
+}
+@media (scripting: none) {
+  .edit-shortcuts {
+    display: none;
+  }
+}

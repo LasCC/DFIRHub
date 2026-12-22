@@ -2,14 +2,18 @@ import { NAV_SHORTCUTS } from "@/lib/navigation";
 import {
   ARTIFACTS_PATH,
   COLLECTIONS_PATH,
+  DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   REGISTRY_INDEX_PATH,
   artifactPath,
   eventLogPath,
   registryPath,
   searchListPath,
+  stripHtmlExtension,
 } from "@/lib/routes";
+import { SITE_URL } from "@/lib/site";
 
+import { RESULT_KINDS } from "./searchResult";
 import type { SearchSummary } from "./searchResult";
 
 const CATALOGS = {
@@ -27,11 +31,15 @@ export function getBrowseAction(
   return { href: searchListPath(path, query), label };
 }
 
-export async function copyKapeCommand(kapeName: string) {
-  const { buildKapeArguments } = await import("@/lib/kapeCommand");
-  await navigator.clipboard.writeText(
-    ["kape.exe", ...buildKapeArguments({ kapeName })].join(" ")
-  );
+export function getReferenceCopy({ kind, location, url }: SearchSummary) {
+  if (location?.trim()) {
+    return { kind, label: RESULT_KINDS[kind].locationLabel, value: location };
+  }
+  return {
+    kind: "link",
+    label: "link",
+    value: `${SITE_URL}${stripHtmlExtension(url)}`,
+  };
 }
 
 export const BROWSE_ALL_VALUE = "browse-all-results";
@@ -41,20 +49,29 @@ export const SUGGESTED_REFERENCES: SearchSummary[] = [
     title: "Prefetch",
     category: "Windows",
     kind: "Artifact",
-    kapeName: "Prefetch",
+    location: "C:\\Windows\\prefetch\\*.pf",
     url: artifactPath("prefetch"),
   },
   {
     title: "UserAssist",
     category: "Registry",
     kind: "Registry",
+    location:
+      "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\*\\Count",
     url: registryPath("userassist"),
   },
   {
     title: "Event ID 4624: Successful logon",
     category: "Event log",
     kind: "EventLog",
+    location: "Security.evtx",
     url: eventLogPath("security/4624"),
+  },
+  {
+    title: "Evidence of execution",
+    category: "Compound",
+    kind: "Collection",
+    url: artifactPath("evidenceofexecution"),
   },
 ];
 
@@ -65,14 +82,40 @@ const destinations = NAV_SHORTCUTS.map((link) => ({
   label: link.key === "converter" ? "Sigma converter" : link.label,
 }));
 
+const workspaceViews = [
+  {
+    key: "saved",
+    label: "Saved references",
+    href: `${DASHBOARD_PATH}?view=saved`,
+    keys: [],
+    terms: ["saved", "bookmarks", "favorites"],
+  },
+  {
+    key: "recent",
+    label: "Recently viewed",
+    href: `${DASHBOARD_PATH}?view=recent`,
+    keys: [],
+    terms: ["recent", "history"],
+  },
+] as const;
+
 export function matchingDestinations(query: string) {
   const term = query.trim().toLowerCase();
   if (!term) {
     return destinations;
   }
-  return destinations.filter(
-    ({ label, keys }) =>
-      term.length >= 2 &&
-      (label.toLowerCase().includes(term) || keys.join(" ") === term)
-  );
+  if (term.length < 2) {
+    return [];
+  }
+  return [
+    ...destinations.filter(
+      ({ label, keys }) =>
+        label.toLowerCase().includes(term) || keys.join(" ") === term
+    ),
+    ...workspaceViews.filter(
+      ({ label, terms }) =>
+        label.toLowerCase().startsWith(term) ||
+        terms.some((word) => word.startsWith(term))
+    ),
+  ];
 }

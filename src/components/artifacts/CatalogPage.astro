@@ -1,7 +1,15 @@
 ---
+import { ChevronRight } from "lucide-react";
+
 import Layout from "../../layouts/Layout.astro";
 import { HOME_PATH } from "../../lib/routes";
-import { buildBreadcrumbJsonLd, buildCollectionJsonLd, serializeJsonForScript } from "../../lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionJsonLd,
+  serializeJsonForScript,
+} from "../../lib/seo";
+
+import "./catalog.css";
 
 interface Props {
   title: string;
@@ -11,36 +19,59 @@ interface Props {
 }
 
 const { title, description, breadcrumbs, collection } = Astro.props;
-const trail: Props["breadcrumbs"] = [{ name: "Home", path: HOME_PATH }, ...breadcrumbs];
+const trail: Props["breadcrumbs"] = [
+  { name: "Home", path: HOME_PATH },
+  ...breadcrumbs,
+];
 ---
 
 <Layout title={title} description={description}>
   <Fragment slot="head">
-    <script is:inline type="application/ld+json" set:html={serializeJsonForScript(buildBreadcrumbJsonLd(trail))} />
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={serializeJsonForScript(buildBreadcrumbJsonLd(trail))}
+    />
     {collection && (
       <script
         is:inline
         type="application/ld+json"
-        set:html={serializeJsonForScript(buildCollectionJsonLd(collection.name, description, collection.paths))}
+        set:html={serializeJsonForScript(
+          buildCollectionJsonLd(collection.name, description, collection.paths)
+        )}
       />
     )}
   </Fragment>
-  <main id="main-content" class="relative flex-1" tabindex="-1">
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <nav class="page-enter mb-8 text-xs text-muted-foreground" aria-label="Breadcrumb">
-        <ol class="flex flex-wrap items-center gap-1">
-          {trail.map((item, index) => (
-            <li class="flex items-center gap-1">
-              {index > 0 && <span aria-hidden="true">/</span>}
-              {index === trail.length - 1 ? (
-                <span class="px-1 text-foreground" aria-current="page">{item.label ?? item.name}</span>
-              ) : (
-                <a href={item.path} class="focus-ring rounded-sm px-1 transition-colors hover:text-foreground">{item.name}</a>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
+  <main id="main-content" class="relative min-w-0 flex-1" tabindex="-1">
+    <div
+      class="workspace-page catalog-page"
+      data-section={breadcrumbs[0]?.path}
+    >
+      {breadcrumbs.length > 1 && (
+        <nav class="mb-4 text-xs text-muted-foreground" aria-label="Breadcrumb">
+          <ol class="flex flex-wrap items-center gap-2">
+            {trail.map((item, index) => (
+              <li class="flex items-center gap-2">
+                {index > 0 && (
+                  <ChevronRight className="size-3" aria-hidden="true" />
+                )}
+                {index === trail.length - 1 ? (
+                  <span class="text-foreground" aria-current="page">
+                    {item.label ?? item.name}
+                  </span>
+                ) : (
+                  <a
+                    href={item.path}
+                    class="focus-ring rounded-sm transition-colors hover:text-foreground"
+                  >
+                    {item.name}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
       <slot name="header" />
       <slot />
     </div>

@@ -1,5 +1,10 @@
 import { navigate } from "astro:transitions/client";
-import { ArrowRight, Search as SearchIcon } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Clock3,
+  Search as SearchIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
@@ -14,13 +19,11 @@ import {
   CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
-import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
   createSearchTracker,
   trackCategoryFilterUsed,
-  trackCopyCommand,
   trackSearchUnavailable,
 } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
@@ -30,18 +33,18 @@ import {
   BROWSE_ALL_VALUE,
   SUGGESTED_QUERIES,
   SUGGESTED_REFERENCES,
-  copyKapeCommand,
   getBrowseAction,
   matchingDestinations,
 } from "./searchActions";
 import { SearchFooter } from "./SearchFooter";
 import { categoryLabel, RESULT_KINDS } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
+import type { SearchHitKind, SearchSummary } from "./searchResult";
 import { SearchResultItem } from "./SearchResultItem";
+import { SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
 import { useRecentArtifacts } from "./useRecentArtifacts";
 
-const COPIED_FEEDBACK_MS = 1500;
+const pageIcons = { ...NAV_ICONS, saved: Bookmark, recent: Clock3 };
 
 const SearchTrigger = (props: ComponentProps<"button">) => {
   const isMac = useIsMac();
@@ -50,29 +53,32 @@ const SearchTrigger = (props: ComponentProps<"button">) => {
       {...props}
       aria-keyshortcuts="Control+K Meta+K"
       aria-label="Open search dialog"
-      className="focus-ring flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors hover:border-primary/60 hover:text-foreground sm:h-8 sm:w-auto sm:border sm:bg-card sm:px-2.5"
+      className="focus-ring inline-flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors sm:h-[34px] sm:w-auto sm:border sm:bg-card sm:px-2.5"
       data-search-trigger
       type="button"
     >
-      <SearchIcon aria-hidden="true" className="size-4 text-console-accent" />
+      <SearchIcon aria-hidden="true" className="size-4" />
       <span className="hidden sm:inline">Search</span>
-      <kbd aria-hidden="true" className="kbd ml-1 gap-1 max-sm:hidden!">
-        {isMac ? "⌘" : "Ctrl"} K
-      </kbd>
+      <kbd
+        aria-hidden="true"
+        className="kbd ml-1 gap-1 max-sm:hidden!"
+        data-shortcut={isMac ? "⌘ K" : "Ctrl K"}
+      />
     </button>
   );
 };
 
 export const Search = ({ currentPath }: { currentPath: string }) => {
   const tracking = useMemo(() => createSearchTracker("global"), []);
+  const handleCopied = tracking.flush;
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
-  const [copied, triggerCopied] =
-    useCopyFeedbackKeyed<string>(COPIED_FEEDBACK_MS);
   const {
     category,
     categoryCounts,
     hits,
+    kind,
+    kindCounts,
     query,
     reset,
     search,
@@ -89,9 +95,18 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
   const destinations = category
     ? []
     : matchingDestinations(trimmedQuery).filter(
-        (link) => hasQuery || link.href !== currentPath
+        (link) =>
+          (hasQuery || link.href !== currentPath) &&
+          (!kind || link.key === RESULT_KINDS[kind].nav)
       );
-  const references = recent.length ? recent : SUGGESTED_REFERENCES;
+  const inScope = (item: SearchSummary) => !kind || item.kind === kind;
+  const history = recent.filter(inScope);
+  const references = history.length
+    ? history
+    : SUGGESTED_REFERENCES.filter(inScope);
+  const filterLabel = kind
+    ? RESULT_KINDS[kind].label
+    : categoryLabel(category ?? "");
   const showNoResults =
     hasQuery && status === "ready" && !hasHits && !destinations.length;
   const showUnavailable = hasQuery && status === "unavailable";
@@ -107,17 +122,14 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
     total > hits.length
       ? `Top ${hits.length + destinations.length} of ${count} results`
       : `${count} ${count === 1 ? "result" : "results"}`;
-  const browse = getBrowseAction(trimmedQuery, hits[0]?.kind);
+  const browse = getBrowseAction(trimmedQuery, kind ?? hits[0]?.kind);
 
-  const selectedArtifact = isLoading
+  const selectedHit = isLoading
     ? undefined
-    : (hasQuery ? hits : references).find(
-        (artifact) => artifact.url === selectedValue
-      );
-  const kapeName =
-    selectedArtifact && RESULT_KINDS[selectedArtifact.kind].canCopy
-      ? selectedArtifact.kapeName
-      : undefined;
+    : hits.find((item) => item.url === selectedValue);
+  const selectedArtifact = hasQuery
+    ? selectedHit
+    : references.find((item) => item.url === selectedValue);
   const selectedQuickLink = destinations.find(
     (link) => link.href === selectedValue
   );
@@ -139,53 +151,13 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
     [reset, refresh, tracking]
   );
 
-  const copySelectedCommand = useCallback(
-    async (name: string) => {
-      try {
-        await copyKapeCommand(name);
-        tracking.flush();
-        trackCopyCommand("kape", name, "global");
-        triggerCopied(name);
-        announce("KAPE command copied");
-      } catch {
-        announce("Could not copy the KAPE command");
-      }
-    },
-    [triggerCopied, tracking]
-  );
-
   useSearchShortcut({ open, onOpenChange: changeOpen });
-
-  useEffect(() => {
-    if (!open || !kapeName) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const input = searchInputRef.current;
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== "c" ||
-        input?.selectionStart !== input?.selectionEnd
-      ) {
-        return;
-      }
-      event.preventDefault();
-      copySelectedCommand(kapeName);
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, copySelectedCommand, kapeName]);
 
   const runSearch = useCallback(
     async (
       nextQuery: string,
       nextCategory: string | null,
+      nextKind: SearchHitKind | null,
       filtering = false
     ) => {
       if (!filtering) {
@@ -193,7 +165,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
       }
       searchInputRef.current?.focus();
       setSelectedValue("");
-      const outcome = await search(nextQuery, nextCategory);
+      const outcome = await search(nextQuery, nextCategory, nextKind);
       if (outcome === null) {
         return;
       }
@@ -208,14 +180,14 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
 
   const handleQueryChange = useCallback(
     (nextQuery: string) =>
-      runSearch(nextQuery, nextQuery.trim() ? category : null),
-    [runSearch, category]
+      runSearch(nextQuery, nextQuery.trim() ? category : null, kind),
+    [runSearch, category, kind]
   );
 
   const handleCategoryChange = useCallback(
     (nextCategory: string | null) => {
       trackCategoryFilterUsed(nextCategory ?? "all", "global");
-      return runSearch(query, nextCategory, true);
+      return runSearch(query, nextCategory, null, true);
     },
     [runSearch, query]
   );
@@ -253,7 +225,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
       };
     }
     return {
-      primaryActionLabel: showNoResults && !category ? "Search" : "",
+      primaryActionLabel: showNoResults && !filterLabel ? "Search" : "",
       onAction: () => handleQueryChange(selectedValue),
     };
   };
@@ -280,6 +252,12 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         the arrow keys to select a result. Press Enter to open it.
       </div>
 
+      <SearchSources
+        active={kind}
+        counts={kindCounts}
+        onChange={(source) => runSearch(query, null, source, true)}
+      />
+
       {hasQuery &&
         !showUnavailable &&
         (hasHits || category || destinations.length > 0) && (
@@ -287,17 +265,23 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
             <span aria-live="polite" className="shrink-0 tabular-nums">
               {isLoading ? "Searching…" : resultsHeading}
             </span>
-            <CategoryFilter
-              activeCategory={category}
-              counts={categoryCounts}
-              onChange={handleCategoryChange}
-            />
+            {!kind && (
+              <CategoryFilter
+                activeCategory={category}
+                counts={categoryCounts}
+                onChange={handleCategoryChange}
+              />
+            )}
           </div>
         )}
 
-      <CommandList aria-busy={isLoading} label="Search results">
+      <CommandList
+        aria-busy={isLoading}
+        label="Search results"
+        className={hasQuery ? undefined : "sm:[&_[cmdk-item]]:py-1"}
+      >
         {!hasQuery && (
-          <CommandGroup heading={recent.length ? "Recent" : "Suggested"}>
+          <CommandGroup heading={history.length ? "Recent" : "Suggested"}>
             {references.map((artifact) => (
               <SearchResultItem
                 hit={artifact}
@@ -311,7 +295,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         {destinations.length > 0 && (
           <CommandGroup heading={hasQuery ? undefined : "Go to"}>
             {destinations.map(({ href, key, label, keys }) => {
-              const Icon = NAV_ICONS[key];
+              const Icon = pageIcons[key];
               return (
                 <CommandItem
                   key={href}
@@ -320,7 +304,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
                 >
                   <span
                     aria-hidden="true"
-                    className="text-muted-foreground group-data-[selected=true]:text-console-accent"
+                    className="grid size-7 place-items-center text-muted-foreground group-data-[selected=true]:text-console-accent"
                   >
                     <Icon className="size-4" />
                   </span>
@@ -353,9 +337,9 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         {showNoResults && (
           <>
             <CommandEmpty
-              title={`No results for “${trimmedQuery}”${category ? ` in ${categoryLabel(category)}` : ""}`}
+              title={`No results for “${trimmedQuery}”${filterLabel ? ` in ${filterLabel}` : ""}`}
             >
-              {category ? (
+              {filterLabel ? (
                 <button
                   className="focus-ring rounded-sm text-console-accent hover:underline"
                   onClick={() => handleCategoryChange(null)}
@@ -367,7 +351,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
                 <p>Try a file name, part of a path or an event ID.</p>
               )}
             </CommandEmpty>
-            {!category && (
+            {!filterLabel && (
               <CommandSuggestions
                 onSelect={handleQueryChange}
                 suggestions={SUGGESTED_QUERIES}
@@ -380,7 +364,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
           <CommandEmpty title="The search index is unavailable.">
             <button
               className="focus-ring mr-4 rounded-sm text-console-accent hover:underline"
-              onClick={() => runSearch(query, category)}
+              onClick={() => runSearch(query, category, kind)}
               type="button"
             >
               Retry
@@ -422,11 +406,11 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         )}
       </CommandList>
 
-      {!(showNoResults && category) &&
+      {!(showNoResults && filterLabel) &&
         (!showUnavailable || destinations.length > 0) && (
           <SearchFooter
-            copied={copied === kapeName}
-            onCopy={kapeName ? () => copySelectedCommand(kapeName) : undefined}
+            reference={open ? selectedArtifact : undefined}
+            onCopied={handleCopied}
             {...primaryAction()}
           />
         )}

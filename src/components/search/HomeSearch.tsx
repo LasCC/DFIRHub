@@ -1,115 +1,86 @@
 import { navigate } from "astro:transitions/client";
-import { Search as SearchIcon } from "lucide-react";
+import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
 import type { HomeSearchItem } from "@/lib/homeSearch";
 import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
-import { cn } from "@/lib/utils";
+
+import { HighlightedText } from "./HighlightedText";
+import { loadLookupIndex, searchLookupIndex } from "./lookupIndex";
+
+import "./palette.css";
+
+const sourceIcons = {
+  Artifact: "artifacts",
+  Collection: "collections",
+  Event: "eventlogs",
+  Registry: "registry",
+};
 
 const MAX_SUGGESTIONS = 8;
-const DEBOUNCE_MS = 80;
-const INDEX_URL = "/home-search.json";
-
-let indexPromise: Promise<HomeSearchItem[] | null> | null = null;
-
-// Built at build time by src/pages/home-search.json.ts. Fetched once, on the
-// first focus, so the page HTML stays small.
-function loadIndex(): Promise<HomeSearchItem[] | null> {
-  indexPromise ??= fetch(INDEX_URL)
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Search index unavailable");
-      }
-      return response.json();
-    })
-    .catch(() => {
-      indexPromise = null;
-      trackSearchUnavailable("home");
-      return null;
-    });
-  return indexPromise;
-}
-
-/** Lower is better. Infinity means no match. */
-function scoreItem(item: HomeSearchItem, needle: string): number {
-  const name = item.n.toLowerCase();
-  if (item.k === "Event" && name.startsWith(`${needle} `)) {
-    return 0;
-  }
-  if (name.startsWith(needle)) {
-    return 1;
-  }
-  if (name.includes(` ${needle}`) || name.includes(`(${needle}`)) {
-    return 2;
-  }
-  if (name.includes(needle)) {
-    return 3;
-  }
-  if (item.w.toLowerCase().includes(needle)) {
-    return 4;
-  }
-  if (item.t.toLowerCase().includes(needle)) {
-    return 5;
-  }
-  return Number.POSITIVE_INFINITY;
-}
-
-function search(index: HomeSearchItem[], needle: string): HomeSearchItem[] {
-  return index
-    .map((item) => ({ item, score: scoreItem(item, needle) }))
-    .filter(({ score }) => Number.isFinite(score))
-    .toSorted(
-      (left, right) =>
-        left.score - right.score || left.item.n.localeCompare(right.item.n)
-    )
-    .map(({ item }) => item);
-}
 
 export const HomeSearch = () => {
   const tracking = useMemo(() => createSearchTracker("home"), []);
   const [query, setQuery] = useState("");
-  const [request, setRequest] = useState(indexPromise);
-  const [matches, setMatches] = useState<{
-    needle: string;
-    results: HomeSearchItem[] | null;
-  } | null>(null);
+  const [index, setIndex] = useState<HomeSearchItem[] | null>();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const needle = query.trim().toLowerCase();
-  const current = matches?.needle === needle;
-  const results = current ? (matches.results ?? []) : [];
-  const showList = open && current && needle.length > 0;
+  const matches = useMemo(
+    () => (index && needle ? searchLookupIndex(index, needle) : []),
+    [index, needle]
+  );
+  const results = matches.slice(0, MAX_SUGGESTIONS);
+  const showList = open && index !== undefined && needle.length > 0;
 
+  // Keep the search field and the first few rows together above a phone keyboard.
   useEffect(() => {
-    if (!needle || !request) {
+    if (!showList) {
       return;
     }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const index = await request;
-      if (cancelled) {
+    const viewport = window.visualViewport;
+    const fitSuggestions = () => {
+      const input = document.querySelector("#home-search");
+      const list = document.querySelector("#home-search-results");
+      if (!input || !list || input !== document.activeElement) {
         return;
       }
-      if (!index) {
-        setMatches({ needle, results: null });
-        return;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const bounds = list.getBoundingClientRect();
+      const delta = Math.min(
+        input.getBoundingClientRect().top - top - 80,
+        bounds.top + Math.min(bounds.height, 180) - bottom + 12
+      );
+      if (delta > 0) {
+        window.scrollBy({ top: delta, behavior: "instant" });
       }
-      const found = search(index, needle);
-      setMatches({ needle, results: found.slice(0, MAX_SUGGESTIONS) });
-      tracking.schedule(needle, found.length);
-    }, DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      tracking.cancel();
     };
-  }, [needle, request, tracking]);
+    fitSuggestions();
+    viewport?.addEventListener("resize", fitSuggestions);
+    return () => viewport?.removeEventListener("resize", fitSuggestions);
+  }, [showList]);
 
-  const openSearch = () => {
+  useEffect(() => {
+    if (index === null) {
+      trackSearchUnavailable("home");
+    }
+  }, [index]);
+
+  useEffect(() => {
+    if (needle && index) {
+      tracking.schedule(needle, matches.length);
+    }
+    return tracking.cancel;
+  }, [needle, index, matches.length, tracking]);
+
+  const openSearch = async () => {
     setOpen(true);
-    setRequest(loadIndex());
+    if (!index) {
+      setIndex(await loadLookupIndex());
+    }
   };
 
   const handleChange = (value: string) => {
@@ -124,13 +95,25 @@ export const HomeSearch = () => {
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "ArrowDown" && results.length > 0) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+    if (
+      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+      results.length > 0
+    ) {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((index) => (index < results.length - 1 ? index + 1 : 0));
-    } else if (event.key === "ArrowUp" && results.length > 0) {
-      event.preventDefault();
-      setActiveIndex((index) => (index > 0 ? index - 1 : results.length - 1));
+      const next =
+        event.key === "ArrowDown"
+          ? (activeIndex + 1) % results.length
+          : activeIndex > 0
+            ? activeIndex - 1
+            : results.length - 1;
+      setActiveIndex(next);
+      document
+        .querySelector(`#home-search-option-${next}`)
+        ?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter" && showList && results.length > 0) {
       event.preventDefault();
       openResult(results[Math.max(activeIndex, 0)]);
@@ -150,7 +133,7 @@ export const HomeSearch = () => {
         <label htmlFor="home-search" className="sr-only">
           Search artifacts, registry keys and event IDs
         </label>
-        <div className="flex h-14 items-center gap-3 rounded-xl border border-overlay/20 bg-card px-4 shadow-sm transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:h-15 sm:px-5">
+        <div className="landing-query flex h-14 items-center gap-3 rounded-xl border border-overlay/20 bg-card px-3.5 sm:px-4">
           <SearchIcon
             aria-hidden="true"
             className="size-5 shrink-0 text-console-accent"
@@ -181,17 +164,29 @@ export const HomeSearch = () => {
             onKeyDown={handleKeyDown}
             value={query}
           />
-          <kbd className="kbd max-sm:hidden!" aria-hidden="true">
-            /
-          </kbd>
+          {results.length > 0 && needle ? (
+            <button
+              type="button"
+              aria-label={`Open ${results[Math.max(activeIndex, 0)].n}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openResult(results[Math.max(activeIndex, 0)])}
+              className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground hover:brightness-110"
+            >
+              <ArrowRight aria-hidden="true" size={16} />
+            </button>
+          ) : (
+            <kbd className="kbd max-sm:hidden!" aria-hidden="true">
+              /
+            </kbd>
+          )}
         </div>
 
         {showList && (
           <div
             id="home-search-results"
-            className="glass-strong animate-slide-down absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
+            className="animate-slide-down absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
           >
-            {matches.results === null ? (
+            {index === null ? (
               <output className="block px-4 py-5 text-sm text-muted-foreground">
                 Suggestions are unavailable. Press Enter to search artifacts.
               </output>
@@ -203,38 +198,49 @@ export const HomeSearch = () => {
             ) : (
               <div
                 aria-label="Search results"
-                className="max-h-96 overflow-y-auto py-1.5"
+                className="scrollbar-thin max-h-[min(45dvh,24rem)] overflow-y-auto overscroll-contain p-1.5"
                 id="home-search-options"
                 // A native select cannot contain navigable suggestions with file paths.
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                 role="listbox"
               >
-                {results.map((item, index) => (
+                {results.map((item, position) => (
                   <a
-                    aria-selected={index === activeIndex}
+                    aria-selected={position === activeIndex}
                     key={item.h}
-                    className={cn(
-                      "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 px-4 py-2.5 transition-colors",
-                      index === activeIndex && "bg-overlay/[0.06]"
-                    )}
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2.5 py-2"
                     href={item.h}
-                    id={`home-search-option-${index}`}
+                    id={`home-search-option-${position}`}
                     onClick={() => tracking.select(item.h)}
                     onMouseDown={(event) => event.preventDefault()}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseMove={() => setActiveIndex(position)}
+                    tabIndex={-1}
                     // Keep the link usable with the browser's open-in-new-tab action.
                     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                     role="option"
                   >
-                    <span className="truncate text-sm font-medium text-foreground">
-                      {item.n}
+                    <img
+                      alt=""
+                      width="24"
+                      height="24"
+                      className="row-span-2"
+                      src={`/sources/${sourceIcons[item.k]}.svg`}
+                    />
+                    <span
+                      className="truncate text-sm font-medium text-foreground"
+                      title={item.n}
+                    >
+                      <HighlightedText query={needle} text={item.n} />
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {item.k}
                     </span>
                     {item.w && (
-                      <span className="col-span-2 mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                        {item.w}
+                      <span
+                        className="col-span-2 mt-0.5 truncate font-mono font-normal text-xs text-muted-foreground"
+                        title={item.w}
+                      >
+                        <HighlightedText query={needle} text={item.w} />
                       </span>
                     )}
                   </a>

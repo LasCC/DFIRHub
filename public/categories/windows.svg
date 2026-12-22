@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wall" x2=".82" y2=".43">
+      <stop stop-color="#7ce7ff"/><stop offset=".16" stop-color="#258eef"/><stop offset=".89" stop-color="#0d4ab8"/><stop offset="1" stop-color="#1871ed"/>
+    </linearGradient>
+    <linearGradient id="sky" x1=".22" x2=".65" y2="1">
+      <stop stop-color="#ccfaff"/><stop offset=".22" stop-color="#7fe1ff"/><stop offset=".82" stop-color="#169cff"/><stop offset="1" stop-color="#0b7df8"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".48" y2="1">
+      <stop stop-color="#61d6ff"/><stop offset=".42" stop-color="#2096ff"/><stop offset="1" stop-color="#1650dc"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".3" y2="1">
+      <stop stop-color="#faffff"/><stop offset=".48" stop-color="#97f4ff"/><stop offset="1" stop-color="#369fff"/>
+    </linearGradient>
+    <g id="pane">
+      <rect y="4" width="48" height="48" rx="7" fill="url(#wall)" stroke="#248cfa" stroke-width="1.5"/>
+      <rect width="48" height="48" rx="7" stroke="url(#edge)" stroke-width="2"/>
+      <path d="M4 23V9Q4 4 9 4H36" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".48"/>
+      <path d="M5 41H42L44 14Q29 36 5 41Z" fill="#b6ffff" fill-opacity=".09" stroke="none"/>
+    </g>
+  </defs>
+  <g transform="translate(9 22) skewY(-9) scale(1 .91)">
+    <use href="#pane" x="1" fill="url(#sky)"/>
+    <use href="#pane" x="57" fill="url(#sky)"/>
+    <use href="#pane" x="1" y="57" fill="url(#blue)"/>
+    <use href="#pane" x="57" y="57" fill="url(#blue)"/>
+    <path d="M3 42V7Q3 2 9 2H46Q32 26 3 42ZM59 29V8Q59 2 65 2H99Z" fill="#fff" fill-opacity=".16"/>
+  </g>
+</svg>

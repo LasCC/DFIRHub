@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="back" x2=".28" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".24" stop-color="#ffbb65"/><stop offset="1" stop-color="#e03c03"/>
+    </linearGradient>
+    <linearGradient id="wall">
+      <stop stop-color="#ff9e4f"/><stop offset=".07" stop-color="#d95508"/><stop offset=".42" stop-color="#ac2602"/><stop offset=".93" stop-color="#d44406"/><stop offset="1" stop-color="#ff914e"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1=".2" x2=".55" y2="1">
+      <stop stop-color="#ffdd89"/><stop offset=".23" stop-color="#ffa238"/><stop offset=".68" stop-color="#ff6a17"/><stop offset="1" stop-color="#f33b0a"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".18" y2="1">
+      <stop stop-color="#fffce1"/><stop offset=".48" stop-color="#ffd181"/><stop offset="1" stop-color="#ff8d51"/>
+    </linearGradient>
+    <linearGradient id="tile" x2=".26" y2="1">
+      <stop stop-color="#fff"/><stop offset=".5" stop-color="#fffeed"/><stop offset="1" stop-color="#ffdf99"/>
+    </linearGradient>
+    <g id="app">
+      <rect width="22" height="22" y="2.4" rx="6" fill="#b22d06" opacity=".52"/>
+      <rect width="22" height="22" rx="6" fill="url(#tile)" stroke="#fff9dd" stroke-width="1.5"/>
+      <path d="M3 8V6q0-3 3-3h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g transform="rotate(11 65 57)">
+    <rect x="30" y="10" width="82" height="92" rx="16" fill="url(#back)" stroke="#ffe0a2" stroke-width="2"/>
+    <path d="M47 24H95" stroke="#fff6c4" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(-8 59 70)">
+    <rect x="11" y="24" width="96" height="91" rx="20" fill="url(#wall)" stroke="#fc8a43" stroke-width="1.7"/>
+    <rect x="11" y="18" width="96" height="91" rx="20" fill="url(#enamel)" stroke="url(#rim)" stroke-width="2.2"/>
+    <rect x="15" y="22" width="88" height="83" rx="16" stroke="url(#rim)" stroke-opacity=".5" stroke-width="1.5"/>
+    <path d="M17 51V36Q17 23 32 23H86Q98 23 100 35Q46 27 17 74Z" fill="#fff5db" opacity=".18"/>
+    <use href="#app" x="33" y="37"/>
+    <use href="#app" x="63" y="37"/>
+    <use href="#app" x="33" y="67"/>
+    <use href="#app" x="63" y="67"/>
+    <path d="M27 21H69M29 107H61" stroke="#fffbdb" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+  </g>
+</svg>

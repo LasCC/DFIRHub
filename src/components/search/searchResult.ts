@@ -1,11 +1,35 @@
 export const RESULT_KINDS = {
-  Artifact: { action: "Open artifact", unit: "path", canCopy: true },
-  Collection: { action: "Open collection", unit: "path", canCopy: true },
-  EventLog: { action: "Open event", unit: "field", canCopy: false },
-  Registry: { action: "Open registry artifact", unit: "key", canCopy: false },
+  Artifact: {
+    action: "Open artifact",
+    unit: "path",
+    locationLabel: "path",
+    nav: "artifacts",
+    label: "Artifacts",
+  },
+  Registry: {
+    action: "Open registry artifact",
+    unit: "key",
+    locationLabel: "key",
+    nav: "registry",
+    label: "Registry",
+  },
+  EventLog: {
+    action: "Open event",
+    unit: "field",
+    locationLabel: "log file",
+    nav: "eventlogs",
+    label: "Event logs",
+  },
+  Collection: {
+    action: "Open collection",
+    unit: "path",
+    locationLabel: "path",
+    nav: "collections",
+    label: "Collections",
+  },
 } as const;
 
-type SearchHitKind = keyof typeof RESULT_KINDS;
+export type SearchHitKind = keyof typeof RESULT_KINDS;
 
 export function categoryLabel(category: string): string {
   return category === "Compound" ? "Collection" : category;
@@ -17,7 +41,7 @@ export function isSearchHitKind(value: unknown): value is SearchHitKind {
 
 export interface SearchSummary {
   category: string;
-  kapeName?: string;
+  location?: string;
   kind: SearchHitKind;
   title: string;
   url: string;

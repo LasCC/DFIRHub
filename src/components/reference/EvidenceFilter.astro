@@ -1,0 +1,123 @@
+---
+import { Search } from "lucide-react";
+
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<div class="panel-toolbar evidence-filter" data-pagefind-ignore>
+  <div class="detail-search">
+    <Search size={15} aria-hidden="true" />
+    <input
+      type="search"
+      aria-label={label}
+      placeholder={label}
+      autocomplete="off"
+      spellcheck="false"
+    />
+  </div>
+  <output aria-live="polite"></output>
+</div>
+
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const filter = document.querySelector(".evidence-filter");
+    const panel = filter?.closest(".panel");
+    const input = filter?.querySelector("input");
+    const status = filter?.querySelector("output");
+    if (!input || !panel || !status) return;
+
+    const rows = [
+      ...panel.querySelectorAll<HTMLElement>("[data-evidence-row]"),
+    ].map((element) => ({
+      element,
+      text: element.textContent.toLowerCase(),
+      key: element.querySelector<HTMLElement>('[data-copy-kind="key"]')?.dataset
+        .copy,
+    }));
+    const more = panel.querySelector<HTMLDetailsElement>("[data-other-fields]");
+    const samples = [
+      ...panel.querySelectorAll<HTMLDetailsElement>(
+        "[data-evidence-row] details"
+      ),
+    ].map((details) => ({
+      details,
+      text: details.textContent.toLowerCase(),
+      open: details.open,
+    }));
+    const copy = panel.querySelector<HTMLButtonElement>(
+      '[data-copy-kind="all"]'
+    );
+    const label = copy?.querySelector(".copy-action-idle");
+    let wasOpen = false;
+    let active = false;
+
+    const update = () => {
+      const term = input.value.toLowerCase().trim();
+      const matches = rows.filter(({ element, text }) => {
+        element.hidden = !text.includes(term);
+        return !element.hidden;
+      });
+
+      // Reveal a matching example or value, then restore the analyst's view.
+      for (const sample of samples) {
+        if (!active) sample.open = sample.details.open;
+        sample.details.open =
+          sample.open || Boolean(term && sample.text.includes(term));
+      }
+
+      // Search the entire sample, including fields normally behind a disclosure.
+      if (more) {
+        if (!active) wasOpen = more.open;
+        more.open = term ? true : wasOpen;
+        const summary = more.querySelector("summary");
+        if (summary) summary.hidden = Boolean(term);
+        more.hidden = Boolean(term) && !more.querySelector("li:not([hidden])");
+      }
+      active = Boolean(term);
+      status.textContent = !active
+        ? ""
+        : matches.length
+          ? `${matches.length} / ${rows.length}`
+          : "No matches";
+
+      if (copy && label) {
+        const paths = new Set(matches.flatMap(({ key }) => key ?? []));
+        delete copy.dataset.copied;
+        copy.dataset.copy = [...paths].join("\n");
+        copy.dataset.copyLabel = active
+          ? "Matching key paths"
+          : "All key paths";
+        copy.setAttribute(
+          "aria-label",
+          `Copy ${copy.dataset.copyLabel.toLowerCase()} to clipboard`
+        );
+        copy.disabled = paths.size === 0;
+        label.textContent = active
+          ? `Copy ${paths.size} ${paths.size === 1 ? "path" : "paths"}`
+          : "Copy all";
+      }
+    };
+    input.addEventListener("input", update);
+    if (input.value) update();
+  });
+</script>
+
+<style>
+  output {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
+  output:empty {
+    display: none;
+  }
+  @media (scripting: none), print {
+    .evidence-filter {
+      display: none;
+    }
+  }
+</style>

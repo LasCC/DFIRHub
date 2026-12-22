@@ -226,16 +226,16 @@ export const SigmaEditor = ({
     monaco.editor.defineTheme("vesper", {
       base: "vs-dark",
       colors: {
-        "editor.background": "#0c0c0e",
+        "editor.background": "#121213",
         "editor.foreground": "#e4e4e7",
-        "editor.selectionBackground": "#10b98138",
-        "editorCursor.foreground": "#34d399",
+        "editor.selectionBackground": "#ff8a5438",
+        "editorCursor.foreground": "#ff985b",
         "editorLineNumber.activeForeground": "#e4e4e7",
-        "editorLineNumber.foreground": "#797981",
+        "editorLineNumber.foreground": "#898991",
       },
       inherit: true,
       rules: [
-        { background: "0c0c0e", foreground: "e4e4e7", token: "" },
+        { background: "121213", foreground: "e4e4e7", token: "" },
         { foreground: "99FFE4", token: "string" },
         { foreground: "99FFE4", token: "string.yaml" },
         { foreground: "FFC799", token: "keyword" },
@@ -249,8 +249,8 @@ export const SigmaEditor = ({
       base: "vs",
       colors: {
         "editor.background": "#ffffff",
-        "editor.selectionBackground": "#10b98130",
-        "editorCursor.foreground": "#047857",
+        "editor.selectionBackground": "#f2763c30",
+        "editorCursor.foreground": "#b3450c",
       },
       inherit: true,
       rules: [
@@ -262,8 +262,18 @@ export const SigmaEditor = ({
     });
   }, []);
 
-  const handleEditorMount: OnMount = (editor, monaco) =>
+  const handleEditorMount: OnMount = (editor, monaco) => {
+    // Monaco adds an unlabeled touch keyboard control on iOS. Initialize
+    // its lazy contribution now so we can name the native focus target.
+    if (
+      navigator.maxTouchPoints &&
+      editor.getContribution("editor.contrib.iPadShowKeyboard")
+    ) {
+      const keyboard = editor.getDomNode()?.querySelector(".iPadShowKeyboard");
+      keyboard?.setAttribute("aria-label", "Show keyboard for Sigma rule");
+    }
     setInstance({ editor, monaco });
+  };
 
   return (
     <div

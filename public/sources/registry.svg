@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="lid" x1=".1" y1=".1" x2=".79" y2=".84">
+      <stop stop-color="#fff5ff"/><stop offset=".44" stop-color="#ddc3ff"/><stop offset="1" stop-color="#ae7aff"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".1" y1="0" x2=".9" y2="1">
+      <stop stop-color="#ce99ff"/><stop offset=".4" stop-color="#b077fe"/><stop offset="1" stop-color="#7940ef"/>
+    </linearGradient>
+    <linearGradient id="side" x1=".4" y1="0" x2=".65" y2="1">
+      <stop stop-color="#9d6cfe"/><stop offset=".42" stop-color="#7236ea"/><stop offset="1" stop-color="#4118af"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".5" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#cfadff" stop-opacity=".6"/></linearGradient>
+    <g id="cube">
+      <path d="M-2 1Q0 0 2 1L24 13Q26 14 26 17V42Q26 44 24 45L2 57Q0 58-2 57L-24 45Q-26 44-26 42V17Q-26 14-24 13Z" fill="url(#side)" stroke="url(#rim)"/>
+      <path d="M-26 16L0 30V57L-24 45Q-26 44-26 42Z" fill="url(#face)"/>
+      <path d="M-2 1Q0 0 2 1L24 13Q27 15 24 16.5L2 29Q0 30-2 29L-24 16.5Q-27 15-24 13Z" fill="url(#lid)" stroke="url(#rim)" stroke-width="1.4"/>
+      <path d="M0 30V55M-24 19V41M3 32L23 21" stroke="url(#rim)" stroke-width="1.5" stroke-linecap="round" opacity=".65"/>
+    </g>
+  </defs>
+  <use href="#cube" transform="translate(64 31)"/>
+  <use href="#cube" transform="translate(35 48)"/>
+  <use href="#cube" transform="translate(93 48)"/>
+  <use href="#cube" transform="translate(64 65)"/>
+  <use href="#cube" transform="translate(63 3) scale(.91)"/>
+  <use href="#cube" transform="translate(34 17)"/>
+  <use href="#cube" transform="translate(95 14) scale(.94)"/>
+  <use href="#cube" transform="translate(64 35)"/>
+  <use href="#cube" transform="translate(110 1) scale(.27)"/>
+</svg>

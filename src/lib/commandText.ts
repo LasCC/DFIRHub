@@ -11,7 +11,3 @@ export const PARSED_FOLDER = String.raw`D:\Parsed`;
 
 export const quotePowerShell = (value: string): string =>
   `'${value.replaceAll("'", "''")}'`;
-
-export function kapeModuleCommand(moduleName: string): string {
-  return `kape.exe --msource ${EVIDENCE_FOLDER} --mdest ${PARSED_FOLDER} --module ${moduleName}`;
-}

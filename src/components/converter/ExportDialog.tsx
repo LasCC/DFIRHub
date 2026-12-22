@@ -115,10 +115,10 @@ export const ExportDialog = ({
           title="Export"
         >
           <Download aria-hidden="true" size={15} />
-          <span className="hidden sm:inline">Export</span>
+          <span className="converter-action-label">Export</span>
           <ChevronDown
             aria-hidden="true"
-            className="hidden sm:inline"
+            className="converter-action-label"
             size={13}
           />
         </button>

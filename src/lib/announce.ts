@@ -4,7 +4,7 @@ const ANNOUNCEMENT_LIFETIME_MS = 1000;
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function announce(message: string): void {
-  const announcer = document.getElementById(LIVE_ANNOUNCER_ID);
+  const announcer = document.querySelector(`#${LIVE_ANNOUNCER_ID}`);
   if (!announcer) {
     return;
   }

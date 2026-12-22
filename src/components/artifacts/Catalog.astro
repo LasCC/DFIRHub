@@ -1,10 +1,18 @@
 ---
-import { ChevronDown, ListFilter } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutGrid,
+  ListFilter,
+  Rows3,
+  RotateCcw,
+} from "lucide-react";
+
+import { getCategoryIcon } from "../../lib/categoryIcons";
+import { categoryImage, categoryTint } from "./catalog";
 import type { CatalogSection } from "./catalog";
 import CatalogGroup from "./CatalogGroup.astro";
 import CatalogResults from "./CatalogResults.astro";
 import SearchInput from "./SearchInput.astro";
-import "../../styles/trace.css";
 
 interface Props {
   id: "artifacts" | "eventlogs" | "registry";
@@ -19,41 +27,91 @@ const { id, basePath, groups, label, placeholder, noun } = Astro.props;
 const prefix = id === "artifacts" ? "" : `${id}-`;
 const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
 const itemName = id === "eventlogs" ? "event" : "artifact";
+const glyphs =
+  id === "eventlogs" ? [] : groups.filter((group) => !categoryImage(group.id));
 ---
 
-<div
-  class="relative scroll-mt-14 [&_a]:scroll-mt-36"
-  data-catalog={basePath}
-  data-noun={noun}
->
-  <div data-catalog-toolbar class="sticky top-14 z-40 mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 bg-background py-3">
-    <SearchInput id={`${id}-search`} label={label} placeholder={placeholder} shortcut />
-    <label class="relative flex items-center rounded-xl border border-overlay/15 bg-card text-muted-foreground hover:border-primary focus-within:ring-2 focus-within:ring-ring/30 has-[option:checked:not([value=''])]:text-console-accent">
-      <ListFilter aria-hidden="true" className="pointer-events-none absolute left-4 size-4.5" />
-      <select
-        data-category-select
-        aria-label="Filter by category"
-        class:list={[
-          "h-full w-12 cursor-pointer appearance-none rounded-xl bg-transparent text-transparent outline-none sm:pr-10 sm:pl-11 sm:text-inherit [&_option]:bg-card [&_option]:text-foreground",
-          id === "artifacts" ? "sm:w-52" : "sm:w-76",
-        ]}
-      >
+<div class="catalog-browser" data-catalog={basePath} data-noun={noun}>
+  {glyphs.length > 0 && (
+    <svg aria-hidden="true" width="0" height="0" class="absolute">
+      <defs>
+        {glyphs.map((group) => {
+          const Icon = getCategoryIcon(group.id);
+          return (
+            <symbol
+              id={`glyph-${group.id}`}
+              viewBox="0 0 24 24"
+              color={categoryTint(group.id)}
+            >
+              <Icon />
+            </symbol>
+          );
+        })}
+      </defs>
+    </svg>
+  )}
+  <div data-catalog-toolbar>
+    <SearchInput
+      id={`${id}-search`}
+      label={label}
+      placeholder={placeholder}
+      controls={`${prefix}default-view ${prefix}filtered-list`}
+    />
+    <label class="catalog-picker">
+      <ListFilter
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 size-4"
+      />
+      <select data-category-select aria-label="Filter by category">
         <option value="">All categories</option>
         {groups.map((group) => (
-          <option value={group.id} data-label={group.label}>{group.label} ({group.items.length})</option>
+          <option value={group.id} data-label={group.label}>
+            {group.label} ({group.items.length})
+          </option>
         ))}
       </select>
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 hidden size-4 sm:block" />
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 size-3.5"
+      />
     </label>
+    <div class="catalog-view" role="group" aria-label="Catalog layout">
+      <button
+        type="button"
+        data-view="grid"
+        aria-label="Category view"
+        title="Category view"
+        aria-pressed="true"
+      >
+        <LayoutGrid aria-hidden="true" size={16} />
+      </button>
+      <button
+        type="button"
+        data-view="list"
+        aria-label="List view"
+        title="List view"
+        aria-pressed="false"
+      >
+        <Rows3 aria-hidden="true" size={16} />
+      </button>
+    </div>
+    <button
+      class="catalog-reset"
+      type="button"
+      data-reset
+      aria-label="Reset filters"
+      title="Reset filters"
+    >
+      <RotateCcw aria-hidden="true" size={15} /> <span>Reset</span>
+    </button>
   </div>
 
-  <div id={emptyId} data-empty class="hidden py-16 text-center" role="status">
-    <p class="text-sm wrap-anywhere text-muted-foreground">
-      No {noun} match "<span id={`${emptyId}-query`} data-empty-query class="font-medium text-foreground"></span>"<span data-empty-category></span>
+  <div id={emptyId} data-empty class="catalog-empty hidden" role="status">
+    <p>
+      No {noun} match “<span id={`${emptyId}-query`} data-empty-query></span>”
+      <span data-empty-category></span>.
     </p>
-    <a href={basePath} class="mt-2 inline-block text-sm text-primary transition-colors hover:underline">
-      Show all {noun}
-    </a>
+    <a href={basePath}>Show all {noun}</a>
   </div>
 
   <div id={`${prefix}default-view`} data-default>
@@ -68,5 +126,5 @@ const itemName = id === "eventlogs" ? "event" : "artifact";
     </div>
   </div>
 
-  <CatalogResults prefix={prefix} />
+  <CatalogResults prefix={prefix} variant={id} />
 </div>

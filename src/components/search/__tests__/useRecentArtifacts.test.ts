@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { recentArtifacts } from "../useRecentArtifacts";
+import { clearRecentArtifacts, recentArtifacts } from "../useRecentArtifacts";
 
 const KEY = "dfirhub-recent-artifacts";
 const artifact = (title: string) => ({
@@ -31,6 +31,38 @@ afterEach(() => {
 });
 
 describe("recent search selections", () => {
+  it("retains locations and discards obsolete metadata when storing and migrating visits", () => {
+    const storage = mockStorage();
+    storage.setItem(
+      KEY,
+      JSON.stringify([{ ...artifact("A"), oldCommand: "unused" }])
+    );
+    const selection = { ...artifact("B"), location: "C:\\Windows\\*.log" };
+    const result = { ...selection, excerpt: "unused" };
+    recentArtifacts(result);
+    expect(recentArtifacts()).toEqual([selection, artifact("A")]);
+    expect(JSON.stringify(storage)).not.toContain("unused");
+  });
+
+  it("clears recent and legacy entries without touching other preferences", () => {
+    const storage = mockStorage();
+    storage.setItem("dfirhub-theme", "dark");
+    recentArtifacts(artifact("A"));
+    storage.setItem(KEY, JSON.stringify([artifact("B")]));
+    expect(clearRecentArtifacts()).toBe(true);
+    expect(recentArtifacts()).toEqual([]);
+    expect(storage.getItem("dfirhub-theme")).toBe("dark");
+  });
+
+  it("reports when the browser denies access to history", () => {
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new Error("Access denied");
+      },
+    });
+    expect(clearRecentArtifacts()).toBe(false);
+  });
+
   it("keeps both visits when two tabs read the same history before writing", () => {
     const storage = mockStorage();
     storage.setItem.mockImplementationOnce((key, value) => {

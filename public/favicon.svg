@@ -1,18 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34d399"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="neck" x2="0" y2="1">
+      <stop stop-color="#647b99"/><stop offset=".19" stop-color="#eefaff"/><stop offset=".35" stop-color="white"/><stop offset=".7" stop-color="#7891b4"/><stop offset="1" stop-color="#34496c"/>
+    </linearGradient>
+    <linearGradient id="t" x1=".1" y1="0" x2=".35" y2="1">
+      <stop stop-color="#ffe097"/><stop offset=".18" stop-color="#ffad45"/><stop offset=".6" stop-color="#ff6c14"/><stop offset="1" stop-color="#ea3900"/>
+    </linearGradient>
+    <linearGradient id="h" x2=".8" y2="1">
+      <stop stop-color="#373c47"/><stop offset=".45" stop-color="#171a27"/><stop offset="1" stop-color="#292e3a"/>
+    </linearGradient>
+    <linearGradient id="r" x1=".2" x2=".5" y2="1">
+      <stop stop-color="#fffadf"/><stop offset=".4" stop-color="#ffc464"/><stop offset=".9" stop-color="#ff841e"/><stop offset="1" stop-color="#ffbb74"/>
     </linearGradient>
   </defs>
-  <!-- Nose bridge -->
-  <path d="M14 18a2 2 0 0 0-4 0" stroke="url(#g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Hat -->
-  <path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11" stroke="url(#g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Brim -->
-  <path d="M2 11h20" stroke="url(#g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Right lens -->
-  <circle cx="17" cy="18" r="3" stroke="url(#g)" stroke-width="2" fill="none"/>
-  <!-- Left lens -->
-  <circle cx="7" cy="18" r="3" stroke="url(#g)" stroke-width="2" fill="none"/>
+  <g transform="translate(49 49) rotate(45)">
+    <rect x="38" y="-7.5" width="25" height="15" rx="3" fill="url(#neck)" stroke="#6b81a2"/>
+    <rect x="52" y="-11" width="49" height="22" rx="10" fill="#c83803" transform="translate(2 2)" stroke="#f74600"/>
+    <path d="M56-11H91A11 11 0 0 1 91 11H56Q52 11 52 7V-7Q52-11 56-11Z" fill="url(#t)" stroke="#ffa548" stroke-width="1.4"/>
+    <path d="M60-10V10" stroke="#993812" stroke-opacity=".62" stroke-width="2"/>
+    <rect x="51" y="-11.3" width="7" height="22.6" rx="2.6" fill="url(#neck)" stroke="#effaff"/>
+    <path d="M64-7H91Q96-7 98-3" stroke="#fffacd" stroke-width="2" opacity=".8"/>
+    <path d="M65 8H91" stroke="#fca360" stroke-width="1.5" opacity=".58"/>
+  </g>
+  <g transform="rotate(-14 49 49)">
+   <circle cx="49" cy="52" r="44.7" fill="#ff7f29" stroke="#d03700" stroke-width="5"/>
+   <circle cx="49" cy="49" r="46.8" fill="url(#t)" stroke="url(#r)" stroke-width="2"/>
+   <circle cx="49" cy="49" r="40.4" fill="url(#h)" stroke="url(#r)" stroke-width="3"/>
+   <path d="M11 45C13 13 48-3 78 24C55 16 42 57 11 45Z" fill="white" opacity=".21"/>
+   <path d="M16 36Q21 20 38 15" stroke="#ebecfa" stroke-width="3"/>
+   <circle cx="14" cy="43" r="1.8" fill="white"/>
+   <path d="M81 63Q76 76 63 81" stroke="#c0c6e8" stroke-width="2" opacity=".6"/>
+   <g stroke="#fff9e3" stroke-width="5.4">
+    <path d="M25 51v-4a24 24 0 0 1 48 0v7m-48 5-.9 3.5M72 62l-.75 2"/>
+    <path d="M31.8 68c2.3-7 2-14 2-21a15.2 15.2 0 0 1 30.4 0c0 11-.8 17.5-2.7 24"/>
+    <path d="M40.5 71.2c2.1-9 2.2-15 2.2-24.2a6.3 6.3 0 0 1 12.6 0v6.2m-.6 8.2q-.4 5-2.7 12"/>
+   </g>
+  </g>
 </svg>

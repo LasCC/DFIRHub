@@ -3,10 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { CommandGenerator } from "../../components/artifact/CommandGenerator";
 import { generateBatch, generatePowerShell, generateWsl } from "../generators";
-import { formatArtifactCommand } from "../kapeCommand";
+import { toScriptEntry } from "../kapeEntries";
 import { getResolvedEntries } from "../kapefiles";
 import type { KapeTarget } from "../kapefiles";
 
@@ -78,37 +81,42 @@ const compound: KapeTarget = {
 
 const defaultOpts = { destination: "D:\\Evidence", source: "C:" };
 
-describe("formatArtifactCommand", () => {
-  it("emits a basic command", () => {
-    expect(formatArtifactCommand({ kapeName: anyDesk.kapeName })).toBe(
-      ".\\kape.exe --tsource C: --tdest D:\\Evidence --target AnyDesk"
+function renderGenerator(entries: KapeTarget["entries"]) {
+  const target = { name: "Example", entries: entries.map(toScriptEntry) };
+  return renderToStaticMarkup(createElement(CommandGenerator, { target }));
+}
+
+describe("collection script panel", () => {
+  it("defaults to PowerShell with Batch and WSL alternatives", () => {
+    const markup = renderGenerator(anyDesk.entries);
+    expect(markup).toContain("PowerShell Artifact Collection Script");
+    expect(markup).toContain('id="format-batch"');
+    expect(markup).toContain('id="format-wsl"');
+    expect(markup).not.toContain("KAPE");
+  });
+
+  it("prerenders controls without duplicating large scripts in HTML", () => {
+    const markup = renderGenerator(
+      Array.from({ length: 100 }, () => anyDesk.entries[0])
     );
+    expect(markup).toContain('id="commands-heading"');
+    expect(markup).toContain('id="source-input"');
+    expect(markup).toContain('id="dest-input"');
+    expect(markup).not.toContain("PowerShell Artifact Collection Script");
   });
 
-  it("quotes target names that contain spaces or parentheses", () => {
-    const command = formatArtifactCommand({
-      kapeName: "Everything (VoidTools)",
-    });
-    expect(command).toContain('--target "Everything (VoidTools)"');
+  it("renders no copy action for an unresolved collection", () => {
+    expect(renderGenerator([])).toBe("");
   });
+});
 
-  it("drops the trailing backslash inside quotes so it cannot escape the quote", () => {
-    const command = formatArtifactCommand({
-      destination: "E:\\My Cases\\",
-      kapeName: "Prefetch",
-    });
-    expect(command).toContain('--tdest "E:\\My Cases"');
-  });
-
-  it("threads --vss and --vhdx flags", () => {
-    const cmd = formatArtifactCommand({
-      kapeName: anyDesk.kapeName,
-      vhdx: true,
-      vss: true,
-    });
-    expect(cmd).toContain("--vss");
-    expect(cmd).toContain("--vhdx evidence");
-  });
+describe("unresolved collections", () => {
+  it.each([generatePowerShell, generateBatch, generateWsl])(
+    "%s produces no script when the target has no paths",
+    (generate) => {
+      expect(generate(compound, defaultOpts)).toBe("");
+    }
+  );
 });
 
 describe("generatePowerShell — AnyDesk", () => {
@@ -165,7 +173,6 @@ describe("generatePowerShell — AnyDesk", () => {
     // `getResolvedEntries`, then hand the flat target to the generator.
     const flat = { ...compound, entries: getResolvedEntries(compound) };
     const out = generatePowerShell(flat, defaultOpts);
-    expect(out).not.toContain("use KAPE directly");
     expect(out).toContain("Collect-Artifact");
     // PackageManagers references Chocolatey.tkape, whose Path lives under
     // C:\ProgramData\chocolatey — confirms transitive resolution worked.
@@ -316,7 +323,10 @@ describe("generateWsl — AnyDesk", () => {
   });
 
   it("parses the compound variant without syntax errors", () => {
-    const out = generateWsl(compound, defaultOpts);
+    const out = generateWsl(
+      { ...compound, entries: getResolvedEntries(compound) },
+      defaultOpts
+    );
     const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-"));
     const file = path.join(dir, "collect.sh");
     writeFileSync(file, out, "utf-8");
@@ -363,14 +373,6 @@ const mixedTarget: KapeTarget = {
     },
   ],
 };
-
-describe("KAPE target naming", () => {
-  it("keeps the leading ! that KAPE needs to find compound targets", () => {
-    expect(formatArtifactCommand({ kapeName: mixedTarget.kapeName })).toContain(
-      "--target !Mixed"
-    );
-  });
-});
 
 describe("Recursive and regex file masks", () => {
   it("PowerShell recurses only for entries marked Recursive", () => {
@@ -427,6 +429,7 @@ describe("locked file warning", () => {
     ]) {
       expect(out).toContain("WARNING: 1 path is locked by Windows");
       expect(out).toContain("- $MFT");
+      expect(out).not.toContain("KAPE");
     }
   });
 

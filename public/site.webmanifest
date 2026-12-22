@@ -2,10 +2,12 @@
   "name": "DFIRHub - Windows Forensic Artifacts Reference",
   "short_name": "DFIRHub",
   "description": "Look up Windows forensic artifacts, registry keys and event IDs, or convert a Sigma rule.",
-  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#10b981",
+  "background_color": "#101011",
+  "theme_color": "#ff874d",
   "icons": [
     {
       "src": "/favicon-32x32.png",
@@ -37,6 +39,14 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Saved references",
+      "url": "/dashboard?view=saved"
+    },
+    {
+      "name": "Recent references",
+      "url": "/dashboard?view=recent"
+    },
     {
       "name": "Sigma Converter",
       "short_name": "Converter",

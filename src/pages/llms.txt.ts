@@ -8,15 +8,22 @@ import {
   ARTIFACTS_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
+  DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   REGISTRY_INDEX_PATH,
 } from "../lib/routes";
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
-  "DFIRHub is a free reference for digital forensics and incident response (DFIR) on Windows. It explains where forensic artifacts live and what they prove, what each Windows event ID means and what to check in it, which registry keys matter, and how to collect and parse them with KAPE, EvtxECmd and RECmd.";
+  "DFIRHub is a free reference for digital forensics and incident response (DFIR) on Windows. It explains where forensic artifacts live and what they prove, what each Windows event ID means and what to check in it, which registry keys matter, and how to inspect them using PowerShell and built-in Windows tools.";
 
 const TOOLS = [
+  {
+    description:
+      "Search the reference library, preview locations and bookmark artifacts in this browser.",
+    name: "Forensics dashboard",
+    path: DASHBOARD_PATH,
+  },
   {
     description:
       "Convert Sigma detection rules to Splunk, Microsoft Sentinel (KQL), Elastic, CrowdStrike and other query languages in the browser with pySigma.",
@@ -24,13 +31,12 @@ const TOOLS = [
     path: CONVERTER_PATH,
   },
   {
-    description: "Search and filter every KAPE target by category and path.",
+    description: "Search Windows forensic artifacts by category and path.",
     name: "Forensic artifacts",
     path: ARTIFACTS_PATH,
   },
   {
-    description:
-      "Find KAPE compound targets by collection name or included artifact.",
+    description: "Find collections by name or included artifact.",
     name: "Collections",
     path: COLLECTIONS_PATH,
   },

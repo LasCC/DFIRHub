@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   Check,
   Columns,
   FileCode2,
@@ -31,6 +32,7 @@ import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
 
 import { ConverterInspector } from "./ConverterInspector";
+import { ConverterPanes } from "./ConverterPanes";
 import { DiffView } from "./DiffView";
 import { EngineStatus } from "./EngineStatus";
 import { ExportDialog } from "./ExportDialog";
@@ -134,21 +136,28 @@ export const ConverterLayout = () => {
     }));
   }, []);
 
-  const handleConvertClick = useCallback(async () => {
-    if (await convert()) {
-      triggerJustConverted();
-    }
-    if (window.matchMedia("(min-width: 1024px)").matches) {
+  const revealOutput = useCallback(() => {
+    const output = outputRef.current;
+    const divider = output?.parentElement?.querySelector(".converter-divider");
+    if (!output || divider?.checkVisibility()) {
       return;
     }
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    outputRef.current?.scrollIntoView({
+    output.focus({ preventScroll: true });
+    output.scrollIntoView({
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [convert, triggerJustConverted]);
+  }, []);
+
+  const handleConvertClick = useCallback(async () => {
+    if (await convert()) {
+      triggerJustConverted();
+    }
+    revealOutput();
+  }, [convert, triggerJustConverted, revealOutput]);
 
   function importRule(yaml: string, source: "example" | "sigmahq") {
     setRule(yaml);
@@ -265,7 +274,7 @@ export const ConverterLayout = () => {
           <button
             aria-label="Compare backends"
             aria-pressed={multiMode}
-            className="converter-mode"
+            className="converter-mode converter-compare"
             onClick={toggleMultiMode}
             title="Compare queries for several targets"
             type="button"
@@ -290,9 +299,7 @@ export const ConverterLayout = () => {
               {converted ? (
                 <Check aria-hidden="true" size={15} />
               ) : (
-                <kbd className="hidden text-xs lg:inline">
-                  {isMac ? "⌘↵" : "Ctrl+↵"}
-                </kbd>
+                <kbd className="text-xs">{isMac ? "⌘↵" : "Ctrl+↵"}</kbd>
               )}
             </button>
           )}
@@ -305,11 +312,22 @@ export const ConverterLayout = () => {
             type="button"
           >
             <span className="converter-switch" aria-hidden="true" />
-            Auto-convert
+            <span>
+              Auto<span className="converter-auto-label">-convert</span>
+            </span>
           </button>
+          {autoConvert && (
+            <button
+              type="button"
+              className="converter-jump"
+              onClick={revealOutput}
+            >
+              Output <ArrowDown aria-hidden="true" size={14} />
+            </button>
+          )}
           <button
             aria-label={expandLabel}
-            className="converter-icon hidden lg:inline-flex"
+            className="converter-icon"
             onClick={() => setExpanded((prev) => !prev)}
             title={expandLabel}
             type="button"
@@ -323,9 +341,10 @@ export const ConverterLayout = () => {
         </div>
       </div>
 
-      <div className="converter-workspace">
-        <div className="converter-panes">
+      <ConverterPanes
+        input={
           <section
+            id="converter-input"
             aria-labelledby="converter-heading"
             className="converter-input"
           >
@@ -345,8 +364,14 @@ export const ConverterLayout = () => {
                 >
                   <Search aria-hidden="true" size={15} />
                   <span>
-                    <span className="hidden sm:inline">Search </span>SigmaHQ
+                    <span className="converter-action-label">Search </span>
+                    SigmaHQ
                   </span>
+                  <kbd
+                    aria-hidden="true"
+                    className="kbd kbd-compact converter-shortcut"
+                    data-shortcut={isMac ? "⌘⇧K" : "Ctrl+⇧K"}
+                  />
                 </button>
                 <RuleImportMenu
                   onExampleSelect={(yaml) => importRule(yaml, "example")}
@@ -369,13 +394,19 @@ export const ConverterLayout = () => {
               rule={parsed}
             />
           </section>
-          <div className="converter-output scroll-mt-20" ref={outputRef}>
+        }
+        output={
+          <div
+            className="converter-output scroll-mt-20"
+            ref={outputRef}
+            tabIndex={-1}
+          >
             <div className="converter-results scrollbar-thin">
               {renderOutput()}
             </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <Suspense fallback={null}>
         {showSigmaSearch && (
