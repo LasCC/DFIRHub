@@ -23,7 +23,7 @@ export interface HomeSearchItem {
   /** Extra text to match: description, category, event ID */
   t: string;
   /** Details for the command palette before Pagefind runs at build time. */
-  detail?: { category: string; pathCount: number };
+  detail?: { category: string; pathCount: number; description?: string };
 }
 
 // Prefer a current Windows path over the XP-era profile folder.
@@ -54,6 +54,7 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     detail: dev
       ? {
           category: target.category,
+          description: target.description,
           pathCount: getResolvedEntries(target).length,
         }
       : undefined,
@@ -67,7 +68,11 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
       t: artifact.category,
       w: first ? (toLivePath(first) ?? first.keyPath) : "",
       detail: dev
-        ? { category: "Registry", pathCount: artifact.entries.length }
+        ? {
+            category: "Registry",
+            description: artifact.summary,
+            pathCount: artifact.entries.length,
+          }
         : undefined,
     };
   });
@@ -80,6 +85,7 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     detail: dev
       ? {
           category: "Event log",
+          description: getEventLogInsight(event.slug)?.answer || event.summary,
           pathCount: getEventFields(event, getEventLogInsight(event.slug))
             .length,
         }

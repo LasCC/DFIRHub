@@ -1,6 +1,14 @@
-import { Loader2, Search } from "lucide-react";
+import {
+  Activity,
+  ChevronDown,
+  Loader2,
+  Monitor,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CommandResults } from "@/components/search/CommandResults";
 import { HighlightedText } from "@/components/search/HighlightedText";
 import { SearchFooter } from "@/components/search/SearchFooter";
 import {
@@ -9,13 +17,13 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList,
   CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
+import { ConverterIcon } from "@/components/ui/ConverterIcon";
 import { useSigmaSearch } from "@/hooks/useSigmaSearch";
 import { techniqueTags, techniqueId } from "@/lib/sigma/metadata";
-import { loadSigmaRule, RESULT_LIMIT } from "@/lib/sigma/sigma-search";
+import { loadSigmaRule } from "@/lib/sigma/sigma-search";
 import type { SigmaRuleEntry } from "@/lib/sigma/types";
 
 interface SigmaSearchDialogProps {
@@ -24,24 +32,54 @@ interface SigmaSearchDialogProps {
   onSelect: (yaml: string) => void;
 }
 
-const LEVEL_COLORS: Record<string, string> = {
-  critical: "bg-red-500",
-  high: "bg-orange-500",
-  medium: "bg-amber-500",
-  low: "bg-blue-500",
-};
-
 const SUGGESTED_QUERIES = ["PowerShell", "LSASS", "T1059.001"];
 
 function Severity({ level }: { level: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 capitalize">
-      <span
-        aria-hidden="true"
-        className={`size-1.5 rounded-full ${LEVEL_COLORS[level] ?? "bg-muted-foreground"}`}
-      />
+    <span className="severity" data-level={level}>
+      <span aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
       {level}
     </span>
+  );
+}
+
+function RuleFilter({
+  choices,
+  value,
+  label,
+  onChange,
+}: {
+  choices: string[];
+  value: string;
+  label: "Platform" | "Severity";
+  onChange: (value: string) => void;
+}) {
+  const Icon = label === "Platform" ? Monitor : Activity;
+  return (
+    <label className="rule-filter" data-active={Boolean(value)}>
+      <Icon size={15} aria-hidden="true" />
+      <span>{value.replaceAll("_", " ") || label}</span>
+      <ChevronDown size={13} aria-hidden="true" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={!choices.length}
+      >
+        <option value="">
+          All {label === "Platform" ? "platforms" : "severities"}
+        </option>
+        {choices.map((option) => (
+          <option key={option} value={option}>
+            {option.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -63,12 +101,16 @@ const RuleItem = ({
 }) => {
   const source = ruleSource(entry);
   const techniques = techniqueTags(entry.tags).map(techniqueId);
-  const match = techniques.find(
-    (id) => id.toLowerCase() === query.toLowerCase()
-  );
+  const term = query.toLowerCase().replace("attack.", "");
+  const match =
+    term && techniques.find((id) => id.toLowerCase().startsWith(term));
 
   return (
-    <CommandItem onSelect={() => onSelect(entry)} value={entry.id}>
+    <CommandItem
+      className="rule-result"
+      onSelect={() => onSelect(entry)}
+      value={entry.id}
+    >
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-2">
           {isLoading && (
@@ -83,14 +125,6 @@ const RuleItem = ({
           >
             <HighlightedText query={query} text={entry.title} />
           </span>
-          {!query && entry.date && (
-            <time
-              className="hidden shrink-0 text-muted-foreground text-xs tabular-nums sm:block lg:hidden"
-              dateTime={entry.date}
-            >
-              {entry.date}
-            </time>
-          )}
         </div>
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
           <Severity level={entry.level} />
@@ -120,9 +154,6 @@ const RuleItem = ({
             </span>
           )}
         </div>
-        <p className="line-clamp-2 text-[13px] text-muted-foreground lg:hidden">
-          {entry.description}
-        </p>
       </div>
     </CommandItem>
   );
@@ -140,25 +171,28 @@ const RuleDetails = ({
   const techniques = [...new Set(techniqueTags(entry.tags).map(techniqueId))];
   const fields = [
     ["Log source", ruleSource(entry)],
-    ["Status", entry.status],
+
     ["Created", entry.date],
     ["Author", entry.author],
   ];
 
   return (
-    <section
-      aria-label="Rule details"
-      className="sigma-preview focus-ring scrollbar-thin fade-y fade-size-y-[1rem] hidden min-h-0 overflow-y-auto overscroll-contain border-overlay/10 border-l bg-sunken p-6 focus-visible:-outline-offset-2 lg:block"
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long descriptions.
-      tabIndex={0}
-    >
-      <div className="mb-3 flex items-center gap-2 text-muted-foreground text-xs">
-        <Severity level={entry.level} /> severity
+    <>
+      <div className="inspect-heading">
+        <span className="palette-icon">
+          <ConverterIcon className="size-4" />
+        </span>
+        SigmaHQ
+        <span className="rule-status" title="Publication status in SigmaHQ">
+          {entry.status}
+        </span>
       </div>
-      <h3 className="wrap-anywhere font-semibold text-[17px] tracking-tight leading-snug">
-        {entry.title}
-      </h3>
-      <p className="mt-2 wrap-anywhere text-foreground/75 text-sm leading-normal">
+      <h3>{entry.title}</h3>
+      <div className="inspect-meta">
+        <Severity level={entry.level} />
+        <span>Detection rule</span>
+      </div>
+      <p>
         <HighlightedText query={query} text={entry.description} />
       </p>
       <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-overlay/10 border-t pt-4 text-[13px]">
@@ -192,7 +226,7 @@ const RuleDetails = ({
           </>
         )}
       </dl>
-    </section>
+    </>
   );
 };
 
@@ -204,7 +238,10 @@ export const SigmaSearchDialog = ({
   const {
     query,
     setQuery,
-    results,
+    results: entries,
+    total,
+    filters,
+    setFilters,
     index,
     hasQuery,
     failed,
@@ -258,19 +295,28 @@ export const SigmaSearchDialog = ({
   }
 
   const loadingId = selection?.status === "loading" ? selection.entry.id : null;
-  const entries = index && !hasQuery ? index.newestRules : results;
+  const filtered = Boolean(filters.product || filters.level);
+  const changeFilters = (next: typeof filters) => {
+    setFilters(next);
+    changeQuery(query);
+  };
+  const resetFilters = () => changeFilters({ level: "", product: "" });
   const activeRule =
     entries.find((entry) => entry.id === activeId) ?? entries[0];
-  const noResults = index && hasQuery && !entries.length;
+  const noResults = index && !entries.length;
   const count =
-    results.length === RESULT_LIMIT
-      ? `Top ${RESULT_LIMIT} rules`
-      : `${results.length} ${results.length === 1 ? "rule" : "rules"}`;
-  const heading = hasQuery ? count : "Newest rules";
+    total > entries.length
+      ? `Top ${entries.length} of ${total.toLocaleString()} rules`
+      : `${total} ${total === 1 ? "rule" : "rules"}`;
+  const heading = index
+    ? hasQuery
+      ? count
+      : `Newest rules · ${total.toLocaleString()}`
+    : "SigmaHQ";
 
   return (
     <CommandDialog
-      className="lg:max-w-[56rem]"
+      className="sigma-palette"
       label="Search SigmaHQ rules"
       onSelectionChange={setActiveId}
       selectedValue={activeRule?.id ?? activeId}
@@ -283,22 +329,52 @@ export const SigmaSearchDialog = ({
         placeholder="Search SigmaHQ rules…"
         value={query}
       />
-      {!hasQuery && !failed && (
-        <div className="sigma-suggestions flex shrink-0 items-center gap-1.5 border-b border-overlay/10 px-3 py-2 text-xs text-muted-foreground sm:px-5">
-          <span className="mr-1 max-sm:hidden">Try</span>
-          {SUGGESTED_QUERIES.map((term) => (
+      {!failed && (
+        <div className="rule-tools">
+          <span className="rule-library">
+            <ConverterIcon className="size-4" />
+            SigmaHQ
+          </span>
+          <RuleFilter
+            label="Platform"
+            value={filters.product}
+            choices={index?.products ?? []}
+            onChange={(product) => changeFilters({ ...filters, product })}
+          />
+          <RuleFilter
+            label="Severity"
+            value={filters.level}
+            choices={index?.levels ?? []}
+            onChange={(level) => changeFilters({ ...filters, level })}
+          />
+          {filtered && (
             <button
+              className="focus-ring rule-reset"
               type="button"
-              key={term}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => changeQuery(term)}
-              className="focus-ring rounded-md border border-overlay/10 bg-overlay/3 px-2 py-1 transition-colors hover:bg-overlay/5 hover:text-foreground"
+              aria-label="Reset filters"
+              title="Reset filters"
+              onClick={resetFilters}
             >
-              {term}
+              <RotateCcw size={14} aria-hidden="true" />
             </button>
-          ))}
+          )}
+          <div className="rule-ideas">
+            {SUGGESTED_QUERIES.map((term) => (
+              <button
+                type="button"
+                key={term}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => changeQuery(term)}
+                className="focus-ring"
+                aria-pressed={term === query}
+              >
+                {term}
+              </button>
+            ))}
+          </div>
         </div>
       )}
+
       {(failed || selection?.status === "failed") && (
         <div
           role="alert"
@@ -326,72 +402,82 @@ export const SigmaSearchDialog = ({
         </div>
       )}
 
-      <div
-        className={
-          activeRule
-            ? "grid min-h-0 lg:h-[31rem] lg:grid-cols-[1.15fr_1fr] lg:grid-rows-[minmax(0,1fr)]"
-            : "grid min-h-0"
+      <CommandResults
+        input={searchInputRef}
+        previewOnTap
+        busy={!index && !failed}
+        label="SigmaHQ rules"
+        onSelect={setActiveId}
+        values={entries.map((entry) => entry.id)}
+        heading={heading}
+        selection={activeRule?.id ?? activeId}
+        previewLabel="Rule details"
+        preview={
+          activeRule && (
+            <RuleDetails
+              entry={activeRule}
+              onSearch={changeQuery}
+              query={query.trim()}
+            />
+          )
         }
       >
-        <CommandList
-          aria-busy={!index && !failed}
-          className="lg:max-h-none"
-          label="SigmaHQ rules"
-        >
-          {!index && !failed && (
-            <CommandLoading label="Loading SigmaHQ rules…" />
-          )}
-          {noResults && (
-            <>
-              <CommandEmpty title={`No rules for “${query.trim()}”`}>
+        {!index && !failed && <CommandLoading label="Loading SigmaHQ rules…" />}
+        {noResults && (
+          <>
+            <CommandEmpty
+              title={
+                hasQuery
+                  ? `No rules for “${query.trim()}”`
+                  : "No matching rules"
+              }
+            >
+              {filtered ? (
+                <button
+                  className="focus-ring underline"
+                  type="button"
+                  onClick={resetFilters}
+                >
+                  Search all platforms and severities
+                </button>
+              ) : (
                 <p>Try a rule name, log source or MITRE technique ID.</p>
-              </CommandEmpty>
+              )}
+            </CommandEmpty>
+            {!filtered && (
               <CommandSuggestions
                 onSelect={changeQuery}
                 suggestions={SUGGESTED_QUERIES}
               />
-            </>
-          )}
-
-          {index && entries.length > 0 && (
-            <CommandGroup
-              heading={
-                <span className="flex items-center justify-between">
-                  <span>{heading}</span>
-                  {!hasQuery && (
-                    <span className="font-normal tabular-nums">
-                      {index.ruleCount.toLocaleString()} rules
-                    </span>
-                  )}
-                </span>
-              }
-            >
-              {entries.map((entry) => (
-                <RuleItem
-                  entry={entry}
-                  isLoading={loadingId === entry.id}
-                  key={entry.id}
-                  onSelect={handleSelect}
-                  query={query.trim()}
-                />
-              ))}
-            </CommandGroup>
-          )}
-        </CommandList>
-        {activeRule && (
-          <RuleDetails
-            entry={activeRule}
-            key={activeRule.id}
-            onSearch={changeQuery}
-            query={query.trim()}
-          />
+            )}
+          </>
         )}
-      </div>
-      <output className="sr-only">{activeRule ? heading : ""}</output>
+        {entries.length > 0 && (
+          <CommandGroup>
+            {entries.map((entry) => (
+              <RuleItem
+                entry={entry}
+                key={entry.id}
+                isLoading={loadingId === entry.id}
+                onSelect={handleSelect}
+                query={query.trim()}
+              />
+            ))}
+          </CommandGroup>
+        )}
+      </CommandResults>
       {!failed && (
         <SearchFooter
+          ruleId={activeRule?.id}
+          onCopied={flushSearch}
           primaryActionLabel={
-            noResults ? "Search" : activeRule ? "Import rule" : ""
+            noResults && !filtered
+              ? "Search"
+              : activeRule
+                ? loadingId
+                  ? "Importing…"
+                  : "Import rule"
+                : ""
           }
           onAction={() =>
             activeRule ? handleSelect(activeRule) : changeQuery(activeId)

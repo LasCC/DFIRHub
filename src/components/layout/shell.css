@@ -648,7 +648,17 @@ img[src^="/apps/"] {
   border-radius: 20%;
   object-fit: contain;
 }
-img[src="/apps/screenconnect.png"] {
+img:is(
+  [src="/apps/screenconnect.png"],
+  [src="/apps/agentransack.png"],
+  [src="/apps/snipandsketch.png"],
+  [src="/apps/bittorrent.png"],
+  [src="/apps/efcommander.png"],
+  [src="/apps/secureage.png"],
+  [src="/apps/anyconnect.png"],
+  [src="/apps/teleportconnect.png"],
+  [src="/apps/mssqlerrorlog.png"]
+) {
   background: #f7f7f9;
   padding: 2px;
 }

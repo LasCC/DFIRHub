@@ -3,6 +3,7 @@ import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
+import { referenceImage } from "@/lib/applicationIcons";
 import type { HomeSearchItem } from "@/lib/homeSearch";
 import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
 
@@ -224,7 +225,7 @@ export const HomeSearch = () => {
                       width="24"
                       height="24"
                       className="row-span-2"
-                      src={`/sources/${sourceIcons[item.k]}.svg`}
+                      src={referenceImage(item.h, sourceIcons[item.k])}
                     />
                     <span
                       className="truncate text-sm font-medium text-foreground"

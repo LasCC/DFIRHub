@@ -1,13 +1,14 @@
 ---
 import { ChevronRight } from "lucide-react";
 
+import { referenceIcon } from "../../lib/applicationIcons";
+
 interface Props {
   links: {
     href: string;
     label: string;
     eventId?: number;
     channel?: string;
-    icon?: string;
   }[];
   class?: string;
   continuation?: boolean;
@@ -15,7 +16,9 @@ interface Props {
 
 const { links, class: spacing, continuation } = Astro.props;
 const events = links.some((link) => link.eventId !== undefined);
-const visible = continuation || !events ? links : links.slice(0, 6);
+const visible = (continuation || !events ? links : links.slice(0, 6)).map(
+  (link) => ({ ...link, icon: referenceIcon(link.href) })
+);
 const remaining = links.slice(visible.length);
 ---
 

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="face" x2=".46" y2="1">
+<stop offset="0" stop-color="#ffd9f2"/>
+<stop offset=".29" stop-color="#ff97c0"/>
+<stop offset=".83" stop-color="#f33a81"/>
+<stop offset="1" stop-color="#af0d54"/>
+</linearGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0" stop-color="#f33a81"/>
+<stop offset=".13" stop-color="#880743"/>
+<stop offset=".75" stop-color="#af0d54"/>
+<stop offset=".94" stop-color="#f33a81"/>
+<stop offset="1" stop-color="#880743"/>
+</linearGradient>
+<linearGradient id="rim" x2=".22" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset=".35" stop-color="#ffd9f2"/>
+<stop offset="1" stop-color="#f33a81"/>
+</linearGradient>
+<linearGradient id="glass" x2=".22" y2="1">
+<stop offset="0" stop-color="#fefeff"/>
+<stop offset=".37" stop-color="#eaf5ff"/>
+<stop offset="1" stop-color="#ffd9f2"/>
+</linearGradient>
+<linearGradient id="shade" x2=".22" y2="1">
+<stop offset="0" stop-color="#af0d54"/>
+<stop offset="1" stop-color="#880743"/>
+</linearGradient>
+</defs>
+<g transform="rotate(-7 64 64)">
+<g transform="translate(1 7)">
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#edge)" />
+</g>
+<g transform="translate(.5 3)">
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#edge)" />
+</g>
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#face)" stroke="url(#rim)" stroke-width="2" />
+<g transform="translate(0 3)" opacity=".32">
+<path d="M38 60a26 26 0 1 1 52 0a26 26 0 1 1 -52 0" fill="none" stroke="#880743" stroke-width="6" />
+<path d="M64 26V41M64 79V94M30 60H45M83 60H98" fill="none" stroke="#880743" stroke-width="6" />
+<circle cx="64" cy="60" r="6" fill="#880743"/>
+</g>
+<path d="M38 60a26 26 0 1 1 52 0a26 26 0 1 1 -52 0" fill="none" stroke="white" stroke-width="6" />
+<path d="M64 26V41M64 79V94M30 60H45M83 60H98" fill="none" stroke="white" stroke-width="6" />
+<circle cx="64" cy="60" r="6" fill="white"/>
+</g>
+</svg>

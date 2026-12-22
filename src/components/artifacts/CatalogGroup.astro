@@ -1,7 +1,7 @@
 ---
 import { ArrowUpRight } from "lucide-react";
 
-import { applicationIcon } from "../../lib/applicationIcons";
+import { referenceIcon } from "../../lib/applicationIcons";
 import {
   ARTIFACTS_PATH,
   categoryPath,
@@ -48,14 +48,9 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
       </span>
     </a>
   </h2>
-  <ul
-    data-category={id}
-    data-apps={
-      (isArtifacts && (id === "apps" || id === "browsers")) || undefined
-    }
-  >
+  <ul data-category={id} data-artifacts={isArtifacts || undefined}>
     {items.map((item) => {
-      const icon = isArtifacts ? (applicationIcon(item.slug) ?? image) : image;
+      const icon = referenceIcon(item.href) ?? image;
       return (
         <li
           data-order={item.order}
@@ -74,7 +69,7 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
             )}
             {item.caption && <span class="caption">{item.caption}</span>}
             <span class="entry-name">
-              {item.eventId === undefined &&
+              {(item.eventId === undefined || icon?.startsWith("/apps/")) &&
                 (icon ? (
                   <img
                     src={icon}

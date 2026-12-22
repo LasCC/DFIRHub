@@ -170,6 +170,7 @@ const jsonLd = buildArticleJsonLd(page, {
     { name: "Event logs", path: EVENTLOG_INDEX_PATH },
     { name: event.category, path: categoryHref },
   ]}
+  artworkCategory={event.category}
   summary={summary}
   sidebarLabel="Queries and related events"
   stickySidebar={fieldCount > 5}

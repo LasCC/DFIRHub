@@ -904,38 +904,3 @@
     outline: 1px solid Highlight;
   }
 }
-
-.palette-dialog[data-compact] .sigma-suggestions {
-  display: none;
-}
-
-.sigma-preview {
-  position: relative;
-  isolation: isolate;
-  background-image: radial-gradient(
-    ellipse 20rem 10rem at top right,
-    color-mix(in srgb, var(--converter) 8%, transparent),
-    transparent
-  );
-}
-
-.sigma-preview::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(var(--converter) 0.75px, transparent 1px) top
-    right / 8px 8px;
-  mask-image: radial-gradient(
-    ellipse 20rem 8rem at top right,
-    black,
-    transparent
-  );
-  opacity: 0.18;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sigma-preview > :is(h3, p, dl) {
-    animation: converter-reveal 140ms ease-out;
-  }
-}

@@ -41,6 +41,7 @@ export function isSearchHitKind(value: unknown): value is SearchHitKind {
 
 export interface SearchSummary {
   category: string;
+  description?: string;
   location?: string;
   kind: SearchHitKind;
   title: string;

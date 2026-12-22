@@ -47,6 +47,8 @@ export const BROWSE_ALL_VALUE = "browse-all-results";
 export const SUGGESTED_REFERENCES: SearchSummary[] = [
   {
     title: "Prefetch",
+    description:
+      "Check the executable name, run count and recorded execution times in a Prefetch file.",
     category: "Windows",
     kind: "Artifact",
     location: "C:\\Windows\\prefetch\\*.pf",
@@ -54,6 +56,8 @@ export const SUGGESTED_REFERENCES: SearchSummary[] = [
   },
   {
     title: "UserAssist",
+    description:
+      "Review programs opened through Windows Explorer, with run counts and timestamps for the current user.",
     category: "Registry",
     kind: "Registry",
     location:
@@ -62,6 +66,8 @@ export const SUGGESTED_REFERENCES: SearchSummary[] = [
   },
   {
     title: "Event ID 4624: Successful logon",
+    description:
+      "Check the account, logon type and source address for a successful sign-in on this computer.",
     category: "Event log",
     kind: "EventLog",
     location: "Security.evtx",
@@ -69,6 +75,8 @@ export const SUGGESTED_REFERENCES: SearchSummary[] = [
   },
   {
     title: "Evidence of execution",
+    description:
+      "Compare records of program execution across multiple Windows artifacts. Open the collection to see the included sources and their paths.",
     category: "Compound",
     kind: "Collection",
     url: artifactPath("evidenceofexecution"),

@@ -15,6 +15,7 @@ export interface Reference {
   kind: SearchHitKind;
   name: string;
   category: string;
+  artworkCategory?: string;
   location: string;
   description: string;
 }
@@ -67,6 +68,7 @@ export function buildDirectory(): Reference[] {
     kind: "EventLog",
     name: `${event.eventId} · ${event.title}`,
     category: event.channelLabel,
+    artworkCategory: event.category,
     location: event.logFile,
     description: getEventLogInsight(event.slug)?.answer || event.summary,
   }));

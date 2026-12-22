@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="face" x2=".46" y2="1">
+<stop offset="0" stop-color="#e1f4ff"/>
+<stop offset=".29" stop-color="#8facc8"/>
+<stop offset=".83" stop-color="#536880"/>
+<stop offset="1" stop-color="#2b374e"/>
+</linearGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0" stop-color="#536880"/>
+<stop offset=".13" stop-color="#1b263b"/>
+<stop offset=".75" stop-color="#2b374e"/>
+<stop offset=".94" stop-color="#536880"/>
+<stop offset="1" stop-color="#1b263b"/>
+</linearGradient>
+<linearGradient id="rim" x2=".22" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset=".35" stop-color="#e1f4ff"/>
+<stop offset="1" stop-color="#536880"/>
+</linearGradient>
+<linearGradient id="glass" x2=".22" y2="1">
+<stop offset="0" stop-color="#fefeff"/>
+<stop offset=".37" stop-color="#eaf5ff"/>
+<stop offset="1" stop-color="#e1f4ff"/>
+</linearGradient>
+<linearGradient id="shade" x2=".22" y2="1">
+<stop offset="0" stop-color="#2b374e"/>
+<stop offset="1" stop-color="#1b263b"/>
+</linearGradient>
+</defs>
+<g transform="rotate(-7 64 64)">
+<g transform="translate(1 7)">
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#edge)" />
+</g>
+<g transform="translate(.5 3)">
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#edge)" />
+</g>
+<path d="M15 60a49 49 0 1 1 98 0a49 49 0 1 1 -98 0" fill="url(#face)" stroke="url(#rim)" stroke-width="2" />
+<g transform="translate(0 3)" opacity=".32">
+<path d="M64 29V39M64 81V91M33 60H43M85 60H95M42 38L50 46M78 74L86 82M42 82L50 74M78 46L86 38" fill="none" stroke="#1b263b" stroke-width="11" />
+<path d="M43 60a21 21 0 1 1 42 0a21 21 0 1 1 -42 0" fill="none" stroke="#1b263b" stroke-width="10" />
+</g>
+<path d="M64 29V39M64 81V91M33 60H43M85 60H95M42 38L50 46M78 74L86 82M42 82L50 74M78 46L86 38" fill="none" stroke="white" stroke-width="11" />
+<path d="M43 60a21 21 0 1 1 42 0a21 21 0 1 1 -42 0" fill="none" stroke="white" stroke-width="10" />
+</g>
+</svg>

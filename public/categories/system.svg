@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="face" x2=".46" y2="1">
+<stop offset="0" stop-color="#fff59e"/>
+<stop offset=".29" stop-color="#ffc842"/>
+<stop offset=".83" stop-color="#f8820c"/>
+<stop offset="1" stop-color="#c9430e"/>
+</linearGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0" stop-color="#f8820c"/>
+<stop offset=".13" stop-color="#ab390a"/>
+<stop offset=".75" stop-color="#c9430e"/>
+<stop offset=".94" stop-color="#f8820c"/>
+<stop offset="1" stop-color="#ab390a"/>
+</linearGradient>
+<linearGradient id="rim" x2=".22" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset=".35" stop-color="#fff59e"/>
+<stop offset="1" stop-color="#f8820c"/>
+</linearGradient>
+<linearGradient id="glass" x2=".22" y2="1">
+<stop offset="0" stop-color="#fefeff"/>
+<stop offset=".37" stop-color="#eaf5ff"/>
+<stop offset="1" stop-color="#fff59e"/>
+</linearGradient>
+<linearGradient id="shade" x2=".22" y2="1">
+<stop offset="0" stop-color="#c9430e"/>
+<stop offset="1" stop-color="#ab390a"/>
+</linearGradient>
+</defs>
+<g transform="rotate(-7 64 64)">
+<path d="M42 13V108M64 13V108M86 13V108 M15 39H113 M15 60H113 M15 81H113" fill="none" stroke="#94a9bc" stroke-width="9" />
+<path d="M42 12V106M64 12V106M86 12V106 M15 37H113 M15 58H113 M15 79H113" fill="none" stroke="#eff8ff" stroke-width="6" />
+<g transform="translate(1 7)">
+<path d="M38 18h52q16 0 16 16v53q0 16 -16 16h-52q-16 0 -16 -16v-53q0 -16 16 -16Z" fill="url(#edge)" />
+</g>
+<g transform="translate(.5 3)">
+<path d="M38 18h52q16 0 16 16v53q0 16 -16 16h-52q-16 0 -16 -16v-53q0 -16 16 -16Z" fill="url(#edge)" />
+</g>
+<path d="M38 18h52q16 0 16 16v53q0 16 -16 16h-52q-16 0 -16 -16v-53q0 -16 16 -16Z" fill="url(#face)" stroke="url(#rim)" stroke-width="2" />
+<g transform="translate(0 3)" opacity=".32">
+<path d="M49 38h30q7 0 7 7v30q0 7 -7 7h-30q-7 0 -7 -7v-30q0 -7 7 -7Z" fill="none" stroke="#ab390a" stroke-width="7" />
+</g>
+<path d="M49 38h30q7 0 7 7v30q0 7 -7 7h-30q-7 0 -7 -7v-30q0 -7 7 -7Z" fill="none" stroke="white" stroke-width="7" />
+</g>
+</svg>

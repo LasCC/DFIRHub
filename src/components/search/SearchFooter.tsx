@@ -14,13 +14,13 @@ import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import { trackReferenceCopy } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
-import { cn } from "@/lib/utils";
 
 import { getReferenceCopy } from "./searchActions";
 import type { SearchSummary } from "./searchResult";
 
 interface SearchFooterProps {
   reference?: SearchSummary;
+  ruleId?: string;
   onAction: () => void;
   onCopied?: () => void;
   primaryActionLabel: string;
@@ -32,20 +32,22 @@ const Key = ({ children }: { children: ReactNode }) => (
   </kbd>
 );
 
-function CopyReference({
-  reference,
+function CopySelection({
+  selection,
   onCopied,
 }: {
-  reference: SearchSummary;
+  selection:
+    | ReturnType<typeof getReferenceCopy>
+    | { kind: "rule"; label: string; value: string };
   onCopied?: () => void;
 }) {
   const isMac = useIsMac();
-  const { kind, label, value } = getReferenceCopy(reference);
+  const { kind, label, value } = selection;
   const [lastCopy, feedback] = useCopyFeedbackKeyed<{
-    url: string;
+    value: string;
     success: boolean;
   }>(1500);
-  const result = lastCopy?.url === reference.url ? lastCopy : null;
+  const result = lastCopy?.value === value ? lastCopy : null;
   const Icon = result
     ? result.success
       ? CopyCheck
@@ -58,14 +60,16 @@ function CopyReference({
     try {
       await navigator.clipboard.writeText(value);
       onCopied?.();
-      trackReferenceCopy(kind);
-      feedback({ url: reference.url, success: true });
+      if (kind !== "rule") {
+        trackReferenceCopy(kind);
+      }
+      feedback({ value, success: true });
       announce(`Copied ${label}`);
     } catch {
-      feedback({ url: reference.url, success: false });
+      feedback({ value, success: false });
       announce(`Could not copy the ${label}`);
     }
-  }, [value, onCopied, kind, feedback, reference.url, label]);
+  }, [value, onCopied, kind, feedback, label]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -95,7 +99,7 @@ function CopyReference({
   return (
     <button
       aria-keyshortcuts="Control+C Meta+C"
-      className="focus-ring flex h-11 items-center gap-1.5 rounded-md px-2 hover:bg-overlay/5 hover:text-foreground max-sm:mx-auto max-sm:text-console-accent sm:h-8"
+      className="copy-reference focus-ring flex h-11 items-center gap-1.5 rounded-md px-2 hover:bg-overlay/5 hover:text-foreground max-sm:mx-auto max-sm:text-console-accent sm:h-8"
       onClick={copy}
       onMouseDown={(event) => event.preventDefault()}
       title={value}
@@ -113,43 +117,46 @@ function CopyReference({
 
 export const SearchFooter = ({
   reference,
+  ruleId,
   onAction,
   onCopied,
   primaryActionLabel,
-}: SearchFooterProps) => (
-  <div
-    className={cn(
-      "palette-footer shrink-0 items-center justify-center gap-2 border-overlay/10 border-t bg-sunken px-2 text-muted-foreground text-xs sm:flex sm:h-12",
-      reference ? "flex" : "hidden"
-    )}
-  >
-    <span className="mr-auto hidden items-center gap-1 pl-2 sm:flex">
-      <Key>
-        <ArrowUp aria-label="Up" className="size-3" />
-      </Key>
-      <Key>
-        <ArrowDown aria-label="Down" className="size-3" />
-      </Key>
-      <span className="ml-1">Navigate</span>
-    </span>
-    {reference && (
-      <>
-        <CopyReference reference={reference} onCopied={onCopied} />
-        <span className="hidden h-4 w-px bg-overlay/10 sm:block" />
-      </>
-    )}
-    {primaryActionLabel && (
-      <button
-        className="palette-primary focus-ring hidden h-8 items-center gap-2 rounded-md px-2 font-medium text-foreground sm:flex"
-        onClick={onAction}
-        onMouseDown={(event) => event.preventDefault()}
-        type="button"
-      >
-        {primaryActionLabel}
+}: SearchFooterProps) => {
+  const selection = reference
+    ? getReferenceCopy(reference)
+    : ruleId
+      ? { kind: "rule" as const, label: "rule ID", value: ruleId }
+      : undefined;
+  return (
+    <div className="palette-footer flex shrink-0 items-center justify-center border-overlay/10 border-t text-muted-foreground text-xs">
+      <span className="mr-auto hidden items-center gap-1 pl-2 sm:flex">
         <Key>
-          <CornerDownLeft aria-label="Enter" className="size-3" />
+          <ArrowUp aria-label="Up" className="size-3" />
         </Key>
-      </button>
-    )}
-  </div>
-);
+        <Key>
+          <ArrowDown aria-label="Down" className="size-3" />
+        </Key>
+        <span className="ml-1">Navigate</span>
+      </span>
+      {selection && (
+        <>
+          <CopySelection selection={selection} onCopied={onCopied} />
+          <span className="hidden h-4 w-px bg-overlay/10 sm:block" />
+        </>
+      )}
+      {primaryActionLabel && (
+        <button
+          className="palette-primary focus-ring inline-flex items-center gap-2 px-2"
+          onClick={onAction}
+          onMouseDown={(event) => event.preventDefault()}
+          type="button"
+        >
+          <span>{primaryActionLabel}</span>
+          <Key>
+            <CornerDownLeft aria-label="Enter" className="size-3" />
+          </Key>
+        </button>
+      )}
+    </div>
+  );
+};

@@ -1,5 +1,3 @@
-import { useCallback, useState } from "react";
-
 import { isSearchHitKind } from "./searchResult";
 import type { SearchSummary } from "./searchResult";
 
@@ -27,7 +25,7 @@ const readSummary = (value: unknown): SearchSummary | null => {
   if (typeof value !== "object" || value === null) {
     return null;
   }
-  const { category, kind, location, title, url } = value as Record<
+  const { category, description, kind, location, title, url } = value as Record<
     string,
     unknown
   >;
@@ -40,7 +38,14 @@ const readSummary = (value: unknown): SearchSummary | null => {
   ) {
     return null;
   }
-  return { category, kind, location, title, url };
+  return {
+    category,
+    description: typeof description === "string" ? description : undefined,
+    kind,
+    location,
+    title,
+    url,
+  };
 };
 
 const parseStored = (raw: string | null): unknown => {
@@ -122,18 +127,4 @@ export function recentArtifacts(selection?: SearchSummary): SearchSummary[] {
     // Storage can be unavailable in private browsing.
   }
   return [...recent.values()];
-}
-
-const remember = (artifact: SearchSummary) => {
-  recentArtifacts(artifact);
-};
-
-export function useRecentArtifacts() {
-  const [recent, setRecent] = useState<SearchSummary[]>([]);
-
-  const refresh = useCallback(() => {
-    setRecent(recentArtifacts());
-  }, []);
-
-  return { recent, refresh, remember };
 }

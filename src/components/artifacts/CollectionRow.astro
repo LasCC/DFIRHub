@@ -1,34 +1,5 @@
 ---
-import {
-  AppWindow,
-  Blocks,
-  Cloud,
-  CodeXml,
-  Database,
-  Files,
-  FolderOpen,
-  Globe,
-  History,
-  KeyRound,
-  Layers,
-  ListChecks,
-  Mail,
-  MessageSquare,
-  Monitor,
-  MonitorSmartphone,
-  Network,
-  Package,
-  Play,
-  ScrollText,
-  Server,
-  ShieldCheck,
-  SquareTerminal,
-  Trash2,
-  Usb,
-  Workflow,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-
+import { referenceImage } from "../../lib/applicationIcons";
 import { artifactPath } from "../../lib/routes";
 import type { collectionRow } from "./collectionRow";
 
@@ -37,60 +8,19 @@ interface Props {
 }
 
 const { row } = Astro.props;
-const icons: Record<string, LucideIcon> = {
-  basiccollection: Monitor,
-  kapetriage: ListChecks,
-  sans_triage: Workflow,
-  evidenceofexecution: Play,
-  remoteadmin: MonitorSmartphone,
-  aicodingagents: CodeXml,
-  antivirus: ShieldCheck,
-  cloudstorage_all: Cloud,
-  cloudstorage_metadata: Cloud,
-  cloudstorage_onedriveexplorer: Cloud,
-  combinedlogs: ScrollText,
-  exchange: Mail,
-  fileexplorerreplacements: FolderOpen,
-  filesystem: Database,
-  ftpclients: Files,
-  ircclients: MessageSquare,
-  logmein: MonitorSmartphone,
-  messagingclients: MessageSquare,
-  minitimelinecollection: History,
-  networkscanner: Network,
-  p2pclients: Network,
-  packagemanagers: Package,
-  programexecution: SquareTerminal,
-  recyclebin: Trash2,
-  registryhives: Blocks,
-  screenconnect: MonitorSmartphone,
-  servertriage: Server,
-  sofelk: History,
-  sophos: ShieldCheck,
-  symantec_av_logs: ShieldCheck,
-  torrentclients: Network,
-  usbdetective: Usb,
-  usenetclients: Network,
-  virtualbox: AppWindow,
-  vmware: AppWindow,
-  vnclogs: MonitorSmartphone,
-  vpnclients: KeyRound,
-  webbrowsers: Globe,
-  webservers: Server,
-  wsl: SquareTerminal,
-};
-const Icon = icons[row.slug] ?? Layers;
+const href = artifactPath(row.slug);
 ---
 
 <li data-search={row.search}>
-  <a
-    class="catalog-link"
-    data-artifact-link
-    href={artifactPath(row.slug)}
-    title={row.examples}
-  >
+  <a class="catalog-link" data-artifact-link href={href} title={row.examples}>
     <span class="entry-name">
-      <Icon aria-hidden="true" />
+      <img
+        width="20"
+        height="20"
+        src={referenceImage(href, "collections", "compound")}
+        alt=""
+        loading="lazy"
+      />
       {row.topic}
     </span>
     <span class="entry-summary">{row.examples}</span>

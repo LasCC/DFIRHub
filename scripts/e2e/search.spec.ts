@@ -89,3 +89,61 @@ test("a narrow screen keeps the selected rule in view when the list wraps", asyn
     dialog.getByRole("region", { name: "Rule details" })
   ).toBeHidden();
 });
+
+test("global search previews and bookmarks a reference without navigating", async ({
+  page,
+}) => {
+  const { dialog, input, selected } = await openSearch(page);
+  await input.fill("Chrome");
+  const preview = dialog.getByRole("region", { name: "Reference details" });
+  await expect(preview.getByRole("heading")).toHaveText("Chrome");
+  await expect(selected.locator("img")).toHaveAttribute(
+    "src",
+    "/apps/chrome.png"
+  );
+  await expect(preview.locator("code")).toContainText("Chrome");
+  await input.press("Control+s");
+  const saved = preview.getByRole("button", { name: "Remove saved reference" });
+  await expect(saved).toHaveAttribute("aria-pressed", "true");
+  await input.press("ArrowDown");
+  await expect(preview.getByRole("heading")).not.toHaveText("Chrome");
+  await input.press("ArrowUp");
+  await saved.click();
+  await expect(
+    preview.getByRole("button", { name: "Save reference" })
+  ).toHaveAttribute("aria-pressed", "false");
+  await input.fill("converter");
+  await expect(preview.getByRole("heading")).toHaveText("Sigma converter");
+  await input.press("Escape");
+  await expect(page).toHaveURL("/");
+});
+
+test("SigmaHQ filters, previews and pages through matches on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  const { dialog, input, list, selected } = await openSearch(page, true);
+  await dialog.getByLabel("Platform", { exact: true }).selectOption("windows");
+  await dialog.getByLabel("Severity", { exact: true }).selectOption("high");
+  await expect(selected).toContainText("windows");
+  await expect(selected).toContainText("high");
+  const second = list.getByRole("option").nth(1);
+  const title = await second.locator("[title]").first().getAttribute("title");
+  await second.click();
+  const preview = dialog.getByRole("region", { name: "Rule details" });
+  await expect(preview.getByRole("heading")).toHaveText(title ?? "");
+  await dialog.getByRole("button", { name: "Next result" }).click();
+  await expect(preview.getByRole("heading")).not.toHaveText(title ?? "");
+  await dialog.getByRole("button", { name: "Back to results" }).click();
+  await expect(selected).toBeInViewport();
+  await dialog.getByRole("button", { name: "Reset filters" }).click();
+  await expect(dialog.getByLabel("Platform", { exact: true })).toHaveValue("");
+  await expect(dialog.getByLabel("Severity", { exact: true })).toHaveValue("");
+  const id = await selected.getAttribute("data-value");
+  await input.fill(id ?? "");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await expect(selected).toHaveAttribute("data-value", id ?? "");
+  await expect(
+    dialog.getByRole("button", { name: "Copy rule ID" })
+  ).toBeVisible();
+});

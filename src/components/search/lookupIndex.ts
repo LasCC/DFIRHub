@@ -88,6 +88,7 @@ export function searchDevIndex(
     if (hits.length < limit) {
       hits.push({
         category: group,
+        description: item.detail?.description,
         excerpt: "",
         id: item.h,
         kind: source,

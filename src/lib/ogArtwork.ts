@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { categoryImage } from "../components/artifacts/catalog";
-import { applicationIcon } from "./applicationIcons";
+import { referenceIcon } from "./applicationIcons";
+import { categoryImage } from "./categoryArtwork";
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
@@ -30,17 +30,17 @@ type Layer = [
 
 export interface ArtworkDetail {
   category?: string;
-  slug?: string;
+  href?: string;
 }
 
 function layers(art: Artwork, category?: string, icon?: string): Layer[] {
-  if (icon) {
+  if (icon?.startsWith("/apps/")) {
     return [
       [icon, 916, 290, 309, -7],
       ["loupe", 1042, 418, 213, -8],
     ];
   }
-  const image = category && categoryImage(category.toLowerCase());
+  const image = icon ?? (category && categoryImage(category));
   if (image) {
     return [
       [image, 930, 287, 326, -5],
@@ -173,8 +173,8 @@ async function backdrop(art: Artwork, category?: string, icon?: string) {
 }
 
 const cache = new Map<string, Promise<Buffer>>();
-export function artwork(art: Artwork, { category, slug }: ArtworkDetail = {}) {
-  const icon = slug && applicationIcon(slug);
+export function artwork(art: Artwork, { category, href }: ArtworkDetail = {}) {
+  const icon = href && referenceIcon(href);
   const key = `${art}:${icon ?? category ?? ""}`;
   let image = cache.get(key);
   if (!image) {

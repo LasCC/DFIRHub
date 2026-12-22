@@ -414,7 +414,11 @@ export function ReferenceTable({
                           >
                             <img
                               alt=""
-                              src={referenceImage(url, icon)}
+                              src={referenceImage(
+                                url,
+                                icon,
+                                row.artworkCategory ?? category
+                              )}
                               width="23"
                               height="23"
                             />

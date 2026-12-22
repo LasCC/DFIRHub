@@ -1,0 +1,156 @@
+import { ChevronLeft, ChevronRight, Eye, List } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
+
+import { CommandList } from "@/components/ui/command";
+
+interface CommandResultsProps {
+  input: RefObject<HTMLInputElement | null>;
+  previewOnTap?: boolean;
+  busy: boolean;
+  children: ReactNode;
+  label: string;
+  preview?: ReactNode;
+  previewLabel: string;
+  selection: string;
+  values: string[];
+  onSelect: (value: string) => void;
+  heading: string;
+  tools?: ReactNode;
+}
+
+// On small screens the same inspector becomes a page within the dialog.
+// Keep the list mounted so cmdk retains its selection and keyboard bindings.
+export function CommandResults({
+  input,
+  previewOnTap,
+  busy,
+  children,
+  label,
+  preview,
+  previewLabel,
+  selection,
+  values,
+  onSelect,
+  heading,
+  tools,
+}: CommandResultsProps) {
+  const [reading, setReading] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const position = values.indexOf(selection);
+  const inspect = Boolean(preview && reading);
+  const Toggle = inspect ? List : Eye;
+  useEffect(() => {
+    const field = input.current;
+    const showList = () => setReading(false);
+    field?.addEventListener("focus", showList);
+    return () => field?.removeEventListener("focus", showList);
+  }, [input]);
+
+  useLayoutEffect(() => {
+    const view = panel.current;
+    if (view && selection) {
+      view.scrollTop = 0;
+    }
+  }, [selection]);
+
+  function backToList() {
+    setReading(false);
+    // cmdk cannot scroll to a selected option while the mobile inspector covers the list.
+    requestAnimationFrame(() => {
+      input.current
+        ?.closest("[cmdk-root]")
+        ?.querySelector('[cmdk-item][aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  return (
+    <div
+      className="command-results"
+      data-reading={inspect}
+      data-split={Boolean(preview)}
+    >
+      <div className="command-line">
+        <span aria-live="polite">{heading}</span>
+        {tools}
+        {preview && (
+          <button
+            type="button"
+            ref={toggle}
+            className="inspect-toggle focus-ring"
+            aria-label={inspect ? "Back to results" : "Show preview"}
+            onClick={() => (inspect ? backToList() : setReading(true))}
+          >
+            <Toggle size={15} aria-hidden="true" />
+            {inspect ? "Results" : "Preview"}
+          </button>
+        )}
+      </div>
+      <CommandList
+        aria-busy={busy}
+        label={label}
+        onClickCapture={(event) => {
+          // A phone tap should give readers a chance to check the rule before replacing their editor.
+          if (
+            !previewOnTap ||
+            !event.detail ||
+            !toggle.current?.offsetWidth ||
+            !(event.target instanceof Element)
+          ) {
+            return;
+          }
+          const value =
+            event.target.closest<HTMLElement>("[cmdk-item]")?.dataset.value;
+          if (value && values.includes(value)) {
+            event.stopPropagation();
+            onSelect(value);
+            setReading(true);
+            toggle.current.focus({ preventScroll: true });
+          }
+        }}
+      >
+        {children}
+      </CommandList>
+      {preview && (
+        <section
+          ref={panel}
+          className="command-inspector scrollbar-thin focus-ring"
+          aria-label={previewLabel}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long previews.
+          tabIndex={0}
+        >
+          {position !== -1 && values.length > 1 && (
+            <div className="inspect-pages">
+              <button
+                type="button"
+                aria-label="Previous result"
+                onClick={() =>
+                  onSelect(
+                    values[(position + values.length - 1) % values.length]
+                  )
+                }
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span>
+                {position + 1} of {values.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Next result"
+                onClick={() => onSelect(values[(position + 1) % values.length])}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+          <div className="inspect-content" key={selection}>
+            {preview}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

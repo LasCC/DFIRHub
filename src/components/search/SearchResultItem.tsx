@@ -33,8 +33,8 @@ export const SearchResultItem = ({
       onSelect={onSelect}
       value={hit.url}
     >
-      <ResultIcon kind={hit.kind} />
-      <span className="min-w-0 flex-1 max-sm:contents">
+      <ResultIcon kind={hit.kind} url={hit.url} />
+      <span className="min-w-0 flex-1">
         <span
           className="line-clamp-2 wrap-anywhere font-medium"
           title={hit.title}
@@ -57,7 +57,7 @@ export const SearchResultItem = ({
           )
         )}
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5 text-muted-foreground text-xs max-sm:col-start-3 max-sm:row-start-1 sm:max-w-[30%]">
+      <span className="hit-category">
         <span className="max-w-full truncate">
           {categoryLabel(hit.category)}
         </span>

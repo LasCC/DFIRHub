@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="face" x2=".46" y2="1">
+<stop offset="0" stop-color="#bcffff"/>
+<stop offset=".29" stop-color="#52d0ff"/>
+<stop offset=".83" stop-color="#1278f7"/>
+<stop offset="1" stop-color="#193bac"/>
+</linearGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0" stop-color="#1278f7"/>
+<stop offset=".13" stop-color="#0a2c89"/>
+<stop offset=".75" stop-color="#193bac"/>
+<stop offset=".94" stop-color="#1278f7"/>
+<stop offset="1" stop-color="#0a2c89"/>
+</linearGradient>
+<linearGradient id="rim" x2=".22" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset=".35" stop-color="#bcffff"/>
+<stop offset="1" stop-color="#1278f7"/>
+</linearGradient>
+<linearGradient id="glass" x2=".22" y2="1">
+<stop offset="0" stop-color="#fefeff"/>
+<stop offset=".37" stop-color="#eaf5ff"/>
+<stop offset="1" stop-color="#bcffff"/>
+</linearGradient>
+<linearGradient id="shade" x2=".22" y2="1">
+<stop offset="0" stop-color="#193bac"/>
+<stop offset="1" stop-color="#0a2c89"/>
+</linearGradient>
+</defs>
+<g transform="rotate(29 64 64)">
+<g transform="translate(1 4)">
+<path d="M49 9h30q5 0 5 5v34q0 5 -5 5h-30q-5 0 -5 -5v-34q0 -5 5 -5Z" fill="url(#edge)" />
+</g>
+<g transform="translate(.5 2)">
+<path d="M49 9h30q5 0 5 5v34q0 5 -5 5h-30q-5 0 -5 -5v-34q0 -5 5 -5Z" fill="url(#edge)" />
+</g>
+<path d="M49 9h30q5 0 5 5v34q0 5 -5 5h-30q-5 0 -5 -5v-34q0 -5 5 -5Z" fill="url(#glass)" stroke="url(#rim)" stroke-width="2" />
+<path d="M53 18h7v11h-7zM68 18h7v11h-7z" fill="#466181" />
+<g transform="translate(1 7)">
+<path d="M47 40h34q13 0 13 13v39q0 13 -13 13h-34q-13 0 -13 -13v-39q0 -13 13 -13Z" fill="url(#edge)" />
+</g>
+<g transform="translate(.5 3)">
+<path d="M47 40h34q13 0 13 13v39q0 13 -13 13h-34q-13 0 -13 -13v-39q0 -13 13 -13Z" fill="url(#edge)" />
+</g>
+<path d="M47 40h34q13 0 13 13v39q0 13 -13 13h-34q-13 0 -13 -13v-39q0 -13 13 -13Z" fill="url(#face)" stroke="url(#rim)" stroke-width="2" />
+<g transform="translate(0 3)" opacity=".32">
+<path d="M53 73l11 11 11-11M64 56V81" fill="none" stroke="#0a2c89" stroke-width="7" />
+</g>
+<path d="M53 73l11 11 11-11M64 56V81" fill="none" stroke="white" stroke-width="7" />
+</g>
+</svg>

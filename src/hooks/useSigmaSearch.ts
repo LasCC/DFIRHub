@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 
 import { createSearchTracker, trackSearchUnavailable } from "../lib/analytics";
 import type { SigmaIndex } from "../lib/sigma/sigma-search";
-import { loadSigmaIndex, RESULT_LIMIT } from "../lib/sigma/sigma-search";
+import { loadSigmaIndex } from "../lib/sigma/sigma-search";
+
+const ALL_RULES = { level: "", product: "" };
 
 export function useSigmaSearch(enabled: boolean) {
   const tracking = useMemo(() => createSearchTracker("sigmahq"), []);
+  const [filters, setFilters] = useState(ALL_RULES);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState<SigmaIndex | "failed" | null>(null);
   const index = loaded === "failed" ? null : loaded;
@@ -31,23 +34,22 @@ export function useSigmaSearch(enabled: boolean) {
     };
   }, [enabled, loaded]);
 
-  const results = useMemo(
-    () => (index && searchTerm ? index.search(searchTerm) : []),
-    [index, searchTerm]
+  const { results, total } = useMemo(
+    () => index?.search(searchTerm, filters) ?? { results: [], total: 0 },
+    [index, searchTerm, filters]
   );
 
   useEffect(() => {
     if (enabled && index && searchTerm) {
-      tracking.schedule(
-        searchTerm,
-        results.length,
-        results.length === RESULT_LIMIT
-      );
+      tracking.schedule(searchTerm, total);
     }
     return tracking.cancel;
-  }, [enabled, index, searchTerm, results, tracking]);
+  }, [enabled, index, searchTerm, total, tracking]);
 
   return {
+    filters,
+    setFilters,
+    total,
     flushSearch: tracking.flush,
     query,
     setQuery,

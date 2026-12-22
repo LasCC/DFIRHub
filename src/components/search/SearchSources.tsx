@@ -1,15 +1,29 @@
+import { LayoutGrid } from "lucide-react";
+
 import { NAV_ICONS } from "@/components/layout/navigationIcons";
+import { applicationIconForPath } from "@/lib/applicationIcons";
 
 import type { CategoryCounts } from "./pagefindClient";
 import { RESULT_KINDS } from "./searchResult";
 import type { SearchHitKind } from "./searchResult";
 
-export const ResultIcon = ({ kind }: { kind: SearchHitKind }) => {
+export const ResultIcon = ({
+  kind,
+  url,
+}: {
+  kind: SearchHitKind;
+  url: string;
+}) => {
+  const image = applicationIconForPath(url);
   const { nav } = RESULT_KINDS[kind];
   const Icon = NAV_ICONS[nav];
   return (
     <span className="palette-icon" data-source={nav} aria-hidden="true">
-      <Icon className="size-4" />
+      {image ? (
+        <img src={image} alt="" width={21} height={21} />
+      ) : (
+        <Icon className="size-4" />
+      )}
     </span>
   );
 };
@@ -35,6 +49,7 @@ export function SearchSources({
         aria-pressed={active === null}
         onClick={() => onChange(null)}
       >
+        <LayoutGrid aria-hidden="true" size={14} className="max-sm:hidden" />{" "}
         All
       </button>
       {sources.map((kind) => {

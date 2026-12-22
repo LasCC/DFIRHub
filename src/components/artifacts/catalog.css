@@ -1,6 +1,5 @@
 .catalog-page {
   --catalog-color: var(--artifacts);
-  --catalog-rose: light-dark(#c22d60, #ff809f);
   --catalog-line: color-mix(in srgb, var(--border) 72%, transparent);
   container: catalog / inline-size;
 }
@@ -641,7 +640,8 @@ button.catalog-picker {
 .catalog-group .entry-name :is(svg, img) {
   display: none;
 }
-.catalog-group [data-apps] .entry-name img {
+.catalog-group [data-artifacts] .entry-name img,
+.catalog-group .entry-name img[src^="/apps/"] {
   display: inline-block;
   vertical-align: middle;
   width: 1.125rem;
@@ -785,10 +785,10 @@ button.catalog-picker {
     grid-area: 2 / 1;
     font-size: 0.75rem;
   }
-  .catalog-table .entry-name :is(svg, img:not([src^="/apps/"])) {
+  .catalog-table .entry-name svg {
     display: none;
   }
-  .catalog-table .entry-name img[src^="/apps/"] {
+  .catalog-table .entry-name img {
     width: 1.1rem;
   }
   .catalog-table .event-id ~ .entry-detail {

@@ -1,5 +1,5 @@
 ---
-import { applicationIcon } from "../../lib/applicationIcons";
+import { referenceIcon } from "../../lib/applicationIcons";
 import { getCategoryIcon } from "../../lib/categoryIcons";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { catalogTarget, categoryImage } from "./catalog";
@@ -11,7 +11,7 @@ interface Props {
 const { target } = Astro.props;
 const row = catalogTarget(target);
 const icon = row.isCollection ? "compound" : row.category.toLowerCase();
-const image = applicationIcon(row.slug) ?? categoryImage(icon);
+const image = referenceIcon(row.href) ?? categoryImage(icon);
 const Icon = getCategoryIcon(icon);
 const search = [row.name, row.slug, row.description, row.keywords]
   .join(" ")

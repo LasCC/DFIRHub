@@ -103,6 +103,7 @@ const toHit = async (result: PagefindResult): Promise<SearchHit> => {
   const title = meta.title ?? getArtifactSlug(cleanUrl);
   return {
     category: meta.category ?? "",
+    description: meta.preview,
     excerpt: stripLeadingTitle(excerpt, title),
     id: result.id,
     kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",

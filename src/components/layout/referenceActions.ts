@@ -92,8 +92,12 @@ export function installReferenceActions() {
       return;
     }
     const url = stripHtmlExtension(location.pathname).replace(/\/$/u, "");
+    const preview = document.querySelector<HTMLElement>(
+      '[data-pagefind-meta^="preview:"]'
+    );
     recentArtifacts({
       category,
+      description: preview?.dataset.pagefindMeta?.slice("preview:".length),
       location: referenceLocation,
       kind,
       title,
@@ -119,9 +123,13 @@ export function installReferenceActions() {
       }
     };
     window.addEventListener("storage", update);
+    window.addEventListener(CHANGE, update);
     document.addEventListener(
       "astro:before-swap",
-      () => window.removeEventListener("storage", update),
+      () => {
+        window.removeEventListener("storage", update);
+        window.removeEventListener(CHANGE, update);
+      },
       { once: true }
     );
   });

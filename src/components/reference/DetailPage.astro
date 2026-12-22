@@ -9,11 +9,12 @@ import {
 } from "lucide-react";
 
 import Layout from "../../layouts/Layout.astro";
+import { referenceImage } from "../../lib/applicationIcons";
+import { categoryTint } from "../../lib/categoryArtwork";
 import type { ReferencePage } from "../../lib/families/page";
 import { HOME_PATH } from "../../lib/routes";
 import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../../lib/seo";
 import { SITE_URL } from "../../lib/site";
-import { categoryImage, categoryTint } from "../artifacts/catalog";
 import type { SearchSummary } from "../search/searchResult";
 import { RESULT_KINDS } from "../search/searchResult";
 
@@ -36,7 +37,7 @@ interface Props {
   current: string;
   breadcrumbs: { name: string; path: string }[];
   summary?: string;
-  appIcon?: string;
+  artworkCategory?: string;
   sidebarLabel: string;
   stickySidebar?: boolean;
 }
@@ -48,7 +49,7 @@ const {
   page,
   breadcrumbs,
   summary,
-  appIcon,
+  artworkCategory,
   sidebarLabel,
   stickySidebar,
   ...layout
@@ -62,8 +63,8 @@ const data = [
 ];
 const source = RESULT_KINDS[search.kind].nav;
 const isArtifact = search.kind === "Artifact" || search.kind === "Collection";
-const category = search.category.toLowerCase();
-const art = isArtifact ? categoryImage(category) : undefined;
+const category = artworkCategory ?? search.category;
+const art = referenceImage(page.path, source, category);
 const parent = breadcrumbs.at(-1)?.name;
 const crumb =
   search.kind === "EventLog" && parent && current.startsWith(`${parent} `)
@@ -100,6 +101,10 @@ const crumb =
     <span hidden data-pagefind-filter={`kind:${search.kind}`}></span>
     <span hidden data-pagefind-meta={`category:${search.category}`}></span>
     <span hidden data-pagefind-filter={`category:${search.category}`}></span>
+    <span
+      hidden
+      data-pagefind-meta={`preview:${summary || layout.description}`}
+    ></span>
     <span hidden data-pagefind-meta={`paths:${search.paths}`}></span>
     {search.location && (
       <span hidden data-pagefind-meta={`location:${search.location}`}></span>
@@ -174,19 +179,17 @@ const crumb =
 
       <header
         class="detail-heading"
-        style={art ? `--art-color: ${categoryTint(category)}` : undefined}
+        style={`--art-color: ${categoryTint(category)}`}
       >
         <div class="detail-profile">
           <div
-            class:list={["detail-art", appIcon && "detail-app"]}
+            class:list={[
+              "detail-art",
+              art.startsWith("/apps/") && "detail-app",
+            ]}
             aria-hidden="true"
           >
-            <img
-              width="80"
-              height="80"
-              src={appIcon ?? art ?? `/sources/${source}.svg`}
-              alt=""
-            />
+            <img width="80" height="80" src={art} alt="" />
           </div>
           <h1
             id="artifact-title"

@@ -3,26 +3,35 @@ import MiniSearch from "minisearch";
 import { SIGMA_RULES_DATA_PATH, SIGMA_RULES_INDEX_PATH } from "./paths";
 import type { SigmaRuleEntry } from "./types";
 
-const NEWEST_RULE_COUNT = 8;
 export const RESULT_LIMIT = 50;
 
-export interface SigmaIndex {
-  ruleCount: number;
-  newestRules: SigmaRuleEntry[];
-  search: (query: string) => SigmaRuleEntry[];
+export interface SigmaFilters {
+  level: string;
+  product: string;
 }
 
-/** Most recently created rules in the bundled SigmaHQ release, newest first. */
-function newestRules(entries: SigmaRuleEntry[]) {
-  return entries
+export interface SigmaIndex {
+  levels: string[];
+  products: string[];
+  search: (
+    query: string,
+    filters: SigmaFilters
+  ) => {
+    results: SigmaRuleEntry[];
+    total: number;
+  };
+}
+
+const TECHNIQUE = /^(?:attack\.)?(?<id>t\d{4}(?:\.\d{0,3})?)$/iu;
+const RULE_ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu;
+const LEVELS = ["critical", "high", "medium", "low", "informational"];
+
+export function buildSigmaIndex(entries: SigmaRuleEntry[]): SigmaIndex {
+  const newest = entries
     .filter((entry) => entry.status !== "deprecated")
     .toSorted(
       (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)
-    )
-    .slice(0, NEWEST_RULE_COUNT);
-}
-
-function buildIndex(entries: SigmaRuleEntry[]): SigmaIndex {
+    );
   const search = new MiniSearch({
     fields: ["title", "description", "tagsJoined", "logsourceJoined"],
     searchOptions: {
@@ -43,14 +52,44 @@ function buildIndex(entries: SigmaRuleEntry[]): SigmaIndex {
     });
   }
 
+  function rankedRules(query: string) {
+    if (!query) {
+      return newest;
+    }
+    const normalized = query.toLowerCase();
+    const exact = byId.get(normalized);
+    if (exact || RULE_ID.test(normalized)) {
+      return exact ? [exact] : [];
+    }
+    // MiniSearch tokenizes a dotted ID and fuzzy-matches each part. A complete
+    // sub-technique must match one tag, while a parent includes its children.
+    const technique = TECHNIQUE.exec(normalized)?.groups?.id;
+    if (technique) {
+      const prefix = `attack.${technique}`;
+      return newest.filter((entry) =>
+        entry.tags.some((tag) => tag.toLowerCase().startsWith(prefix))
+      );
+    }
+    return search.search(query).flatMap(({ id }) => byId.get(id) ?? []);
+  }
+
   return {
-    newestRules: newestRules(entries),
-    ruleCount: entries.length,
-    search(query) {
-      return search
-        .search(query)
-        .slice(0, RESULT_LIMIT)
-        .flatMap(({ id }) => byId.get(id) ?? []);
+    products: [
+      ...new Set(entries.map((entry) => entry.logsource.product ?? "")),
+    ]
+      .filter(Boolean)
+      .toSorted(),
+    levels: LEVELS.filter((level) =>
+      entries.some((entry) => entry.level === level)
+    ),
+    search(query, { level, product }) {
+      // Filter the full ranked set. A rare platform may first appear after the first page.
+      const matches = rankedRules(query).filter(
+        (entry) =>
+          (!level || entry.level === level) &&
+          (!product || entry.logsource.product === product)
+      );
+      return { results: matches.slice(0, RESULT_LIMIT), total: matches.length };
     },
   };
 }
@@ -68,7 +107,7 @@ let rulesPromise: Promise<Record<string, string>> | null = null;
 
 export function loadSigmaIndex() {
   indexPromise ??= fetchData<SigmaRuleEntry[]>(SIGMA_RULES_INDEX_PATH, "index")
-    .then(buildIndex)
+    .then(buildSigmaIndex)
     .catch((error: unknown) => {
       indexPromise = null;
       throw error;

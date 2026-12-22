@@ -13,6 +13,7 @@ import type { Artwork, ArtworkDetail } from "./ogArtwork";
 import { artifactCaption, eventCaption, registryCaption } from "./ogCaptions";
 import type { SectionCard } from "./ogSections";
 import type { RegistryArtifact } from "./registry";
+import { artifactPath, eventLogPath, registryPath } from "./routes";
 import { SITE_NAME } from "./site";
 
 const TEXT_WIDTH = 610;
@@ -225,7 +226,7 @@ export function renderArtifactCard(target: KapeTarget) {
     target.isCompound ? "Artifact collection" : "Windows artifact",
     target.name,
     artifactCaption(target),
-    { category: target.category, slug: target.slug }
+    { category: target.category, href: artifactPath(target.slug) }
   );
 }
 
@@ -234,7 +235,8 @@ export function renderRegistryCard(artifact: RegistryArtifact) {
     "registry",
     "Windows Registry",
     artifact.name,
-    registryCaption(artifact)
+    registryCaption(artifact),
+    { href: registryPath(artifact.slug), category: artifact.category }
   );
 }
 
@@ -243,7 +245,8 @@ export function renderEventLogCard(event: EventLogEvent) {
     "eventlogs",
     `${event.channelLabel} log`,
     `Event ${event.eventId}`,
-    eventCaption(event)
+    eventCaption(event),
+    { href: eventLogPath(event.slug), category: event.category }
   );
 }
 

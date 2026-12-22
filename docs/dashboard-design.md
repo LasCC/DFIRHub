@@ -31,7 +31,15 @@ The [Dribbble developer platform](https://dribbble.com/shots/27447632-Developer-
 
 The small information buttons explain path patterns, query methods, registry keys and event fields. Following [W3C guidance on hover and focus](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html), readers can move the pointer over a hint and dismiss it with Escape. Touch users can tap again or tap elsewhere.
 
-App icons use exact artifact IDs. The source list in `src/lib/applicationIcons.ts` pairs each ID with its publisher. The site serves these small PNGs locally and reuses them on the social cards. Unrecognized apps keep the category image. No external icon service sees which references someone opens.
+The [application artwork inventory](application-icons.md) records the source of each local PNG. Exact artifact IDs, Registry slugs and event channels map to these assets in `src/lib/applicationIcons.ts`. Browser release channels can have distinct marks. Shared caches and cross-product tasks use purpose-specific illustrations from `public/categories/`. The same lookup supplies the social cards. No external icon service sees which references someone opens.
+
+## Search and quick actions
+
+[Mikołaj Dobrucki’s Sanity search](https://dribbble.com/shots/24055859-Sanity-documentation-search) pairs a compact list with a readable preview. The [dark command menu](https://dribbble.com/shots/26712295-Command-Menu-Dark-Mode) and [unified dashboard search](https://dribbble.com/shots/26707728-Unified-Smart-Search-for-Admin-Dashboards) by Dmitry Sergushkin influenced the source filters, small product marks and keyboard actions. [Arda C. Mete’s command menu](https://dribbble.com/shots/27189476-Command-Menu-CMD-K) informed the grouping of recent items and destinations.
+
+DFIRHub keeps the search field focused while the arrow keys move the selection. The reference preview reads the summary from the same Pagefind fragment as the result. Press `⌘ S` or `Ctrl S` in the field to save the reference. Press `⌘ C` or `Ctrl C` to copy its path, key, log file or link. Highlighted text takes precedence.
+
+In the converter, `⌘ Shift K` or `Ctrl Shift K` opens SigmaHQ. Platform and severity apply to the entire ranked set before the first 50 rules are shown. Search by a complete ATT&CK sub-technique to match that tag, or enter its parent ID to include every sub-technique. Copy a rule ID and paste it into the field to return to the exact rule. On a phone, tapping a rule opens its details. Tap Import rule to load it into the editor.
 
 Commands open on PowerShell or a built-in Windows tool where available. KapeFiles remains credited for the underlying path definitions and collections. Copying a location returns the path, registry key or log file. Collections without an individual location use a link.
 

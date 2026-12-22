@@ -1,21 +1,18 @@
 import { navigate } from "astro:transitions/client";
-import {
-  ArrowRight,
-  Bookmark,
-  Clock3,
-  Search as SearchIcon,
-} from "lucide-react";
+import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
-import { NAV_ICONS } from "@/components/layout/navigationIcons";
+import {
+  toggleBookmark,
+  useLibraryState,
+} from "@/components/layout/referenceActions";
 import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList,
   CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
@@ -29,6 +26,12 @@ import {
 import { announce } from "@/lib/announce";
 
 import { CategoryFilter } from "./CategoryFilter";
+import { CommandResults } from "./CommandResults";
+import {
+  pageIcons,
+  PageInspector,
+  ReferenceInspector,
+} from "./ReferenceInspector";
 import {
   BROWSE_ALL_VALUE,
   SUGGESTED_QUERIES,
@@ -42,9 +45,7 @@ import type { SearchHitKind, SearchSummary } from "./searchResult";
 import { SearchResultItem } from "./SearchResultItem";
 import { SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
-import { useRecentArtifacts } from "./useRecentArtifacts";
-
-const pageIcons = { ...NAV_ICONS, saved: Bookmark, recent: Clock3 };
+import { recentArtifacts } from "./useRecentArtifacts";
 
 const SearchTrigger = (props: ComponentProps<"button">) => {
   const isMac = useIsMac();
@@ -85,7 +86,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
     status,
     total,
   } = usePagefindSearch();
-  const { recent, refresh, remember } = useRecentArtifacts();
+  const { recent, bookmarks } = useLibraryState();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const trimmedQuery = query.trim();
@@ -143,12 +144,11 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         tracking.flush();
         return;
       }
-      refresh();
       announce(
         "Search dialog opened. Type an artifact, registry key or event ID."
       );
     },
-    [reset, refresh, tracking]
+    [reset, tracking]
   );
 
   useSearchShortcut({ open, onOpenChange: changeOpen });
@@ -198,7 +198,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
       tracking.select(url, typeof selection === "string" ? "browse" : "result");
     }
     if (typeof selection !== "string") {
-      remember(selection);
+      recentArtifacts(selection);
     }
     setOpen(false);
     announce("Navigating to result");
@@ -242,6 +242,21 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
       <CommandInput
         aria-describedby="search-instructions"
         data-search-input
+        onKeyDown={(event) => {
+          if (
+            selectedArtifact &&
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === "s" &&
+            !event.altKey &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            if (!event.repeat) {
+              toggleBookmark(selectedArtifact.url);
+            }
+          }
+        }}
         onValueChange={handleQueryChange}
         placeholder="Search DFIRHub…"
         ref={searchInputRef}
@@ -258,30 +273,67 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
         onChange={(source) => runSearch(query, null, source, true)}
       />
 
-      {hasQuery &&
-        !showUnavailable &&
-        (hasHits || category || destinations.length > 0) && (
-          <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 px-[1.125rem] pt-1 font-medium text-muted-foreground text-xs">
-            <span aria-live="polite" className="shrink-0 tabular-nums">
-              {isLoading ? "Searching…" : resultsHeading}
-            </span>
-            {!kind && (
-              <CategoryFilter
-                activeCategory={category}
-                counts={categoryCounts}
-                onChange={handleCategoryChange}
-              />
-            )}
-          </div>
-        )}
-
-      <CommandList
-        aria-busy={isLoading}
+      <CommandResults
+        input={searchInputRef}
+        busy={isLoading}
         label="Search results"
-        className={hasQuery ? undefined : "sm:[&_[cmdk-item]]:py-1"}
+        heading={
+          hasQuery
+            ? isLoading
+              ? "Searching…"
+              : showUnavailable
+                ? "Search unavailable"
+                : resultsHeading
+            : history.length
+              ? "Recent"
+              : "Suggested"
+        }
+        tools={
+          hasQuery &&
+          !kind &&
+          !showUnavailable && (
+            <CategoryFilter
+              activeCategory={category}
+              counts={categoryCounts}
+              onChange={handleCategoryChange}
+            />
+          )
+        }
+        selection={selectedValue}
+        values={(hasQuery ? hits : references).map((hit) => hit.url)}
+        onSelect={setSelectedValue}
+        previewLabel="Reference details"
+        preview={
+          selectedQuickLink ? (
+            <PageInspector link={selectedQuickLink} />
+          ) : selectedValue === BROWSE_ALL_VALUE ? (
+            <>
+              <div className="inspect-heading">
+                <SearchIcon className="size-4" />
+                Catalog search
+              </div>
+              <h3>{browse.label}</h3>
+              <p>
+                Keep “{trimmedQuery}” in the catalog search field to see more
+                results and filter the full list.
+              </p>
+            </>
+          ) : (
+            selectedArtifact && (
+              <ReferenceInspector
+                hit={selectedArtifact}
+                saved={bookmarks.includes(selectedArtifact.url)}
+                query={trimmedQuery}
+                onSearch={(term) =>
+                  runSearch(term, null, selectedArtifact.kind)
+                }
+              />
+            )
+          )
+        }
       >
         {!hasQuery && (
-          <CommandGroup heading={history.length ? "Recent" : "Suggested"}>
+          <CommandGroup>
             {references.map((artifact) => (
               <SearchResultItem
                 hit={artifact}
@@ -298,13 +350,15 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
               const Icon = pageIcons[key];
               return (
                 <CommandItem
+                  className="command-page"
                   key={href}
                   onSelect={() => handleSelect(href)}
                   value={href}
                 >
                   <span
                     aria-hidden="true"
-                    className="grid size-7 place-items-center text-muted-foreground group-data-[selected=true]:text-console-accent"
+                    className="palette-icon"
+                    data-source={key}
                   >
                     <Icon className="size-4" />
                   </span>
@@ -404,7 +458,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
             )}
           </CommandGroup>
         )}
-      </CommandList>
+      </CommandResults>
 
       {!(showNoResults && filterLabel) &&
         (!showUnavailable || destinations.length > 0) && (

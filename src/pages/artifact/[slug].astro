@@ -28,7 +28,7 @@ import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
-import { applicationIcon } from "../../lib/applicationIcons";
+import { referenceImage } from "../../lib/applicationIcons";
 import { getArtifactEvidence } from "../../lib/artifactEvidence";
 import {
   getArtifactInsight,
@@ -207,7 +207,6 @@ const jsonLd = buildArticleJsonLd(page, {
     location: describeTargetLocation(target),
   }}
   current={target.name}
-  appIcon={applicationIcon(target.slug)}
   breadcrumbs={[
     { name: "Artifacts", path: ARTIFACTS_PATH },
     { name: target.category, path: categoryHref },
@@ -424,7 +423,19 @@ const jsonLd = buildArticleJsonLd(page, {
                 href={artifactPath(included.slug)}
                 class="group flex items-center justify-between px-4 py-2.5 transition-colors hover:bg-muted"
               >
-                <span class="text-sm">{included.name}</span>
+                <span class="flex min-w-0 items-center gap-2 text-sm">
+                  <img
+                    alt=""
+                    width="20"
+                    height="20"
+                    loading="lazy"
+                    src={referenceImage(
+                      artifactPath(included.slug),
+                      "artifacts"
+                    )}
+                  />
+                  {included.name}
+                </span>
                 <span
                   data-pagefind-ignore
                   class="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-foreground"
@@ -506,7 +517,6 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={relatedArtifacts.map((related) => ({
             href: artifactPath(related.slug),
-            icon: applicationIcon(related.slug),
             label: related.name,
           }))}
         />
@@ -522,7 +532,6 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={moreArtifacts.map((other) => ({
             href: artifactPath(other.slug),
-            icon: applicationIcon(other.slug),
             label: other.name,
           }))}
         />
@@ -536,7 +545,6 @@ const jsonLd = buildArticleJsonLd(page, {
         <ChipList
           links={includedInCollections.map((collection) => ({
             href: artifactPath(collection.slug),
-            icon: applicationIcon(collection.slug),
             label: collection.name,
           }))}
         />
