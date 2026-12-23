@@ -204,7 +204,7 @@
   font-size: 13px;
   font-weight: 510;
 }
-@media (min-width: 761px) and (max-width: 1390px) {
+@media (min-width: 761px) and (max-width: 1439px) {
   .dashboard .access-name h3 {
     font-size: 14px;
   }
@@ -216,7 +216,7 @@
     padding-inline: 3px;
   }
 }
-@media (min-width: 761px) and (max-width: 1120px) {
+@media (min-width: 761px) and (max-width: 1200px) {
   .dashboard .access-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -234,7 +234,7 @@
   }
   .dashboard .access-card {
     flex: none;
-    width: clamp(142px, 36vw, 170px);
+    width: clamp(148px, 36vw, 170px);
     scroll-snap-align: start;
     padding: 5px;
     border-radius: 16px;

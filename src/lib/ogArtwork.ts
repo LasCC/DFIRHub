@@ -51,7 +51,7 @@ function layers(art: Artwork, category?: string, icon?: string): Layer[] {
   switch (art) {
     case "home": {
       return [
-        ["registry", 1010, 192, 213, 11],
+        ["linux", 1010, 192, 213, 11],
         ["artifacts", 901, 315, 330, -8],
         ["loupe", 1016, 412, 239, -9],
       ];

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round">
+  <defs>
+    <linearGradient id="depth" x1="0" x2=".95" y2=".27">
+      <stop stop-color="#4873ee"/><stop offset=".18" stop-color="#6453cd"/><stop offset=".74" stop-color="#4035aa"/><stop offset="1" stop-color="#9181ff"/>
+    </linearGradient>
+    <linearGradient id="surface" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#f8f6ff"/><stop offset=".32" stop-color="#d5cdff"/><stop offset=".76" stop-color="#958aff"/><stop offset="1" stop-color="#6e52ed"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".35" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#b9acff"/>
+    </linearGradient>
+    <path id="cloud" d="M32 98C0 98-3 52 27 47C35 8 88 8 96 45C133 48 129 98 99 98Z"/>
+  </defs>
+  <use href="#cloud" y="7" fill="url(#depth)" stroke="#7567d8" stroke-width="2"/>
+  <use href="#cloud" fill="url(#surface)" stroke="url(#rim)" stroke-width="2"/>
+  <path d="M34 47Q41 22 68 26M14 72Q15 54 34 53M95 52Q110 54 113 68" stroke="white" stroke-opacity=".67" stroke-width="3"/>
+  <path d="M31 92H77" stroke="#f6efff" stroke-opacity=".45" stroke-width="2"/>
+</svg>

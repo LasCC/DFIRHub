@@ -1,6 +1,50 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("the library links published sources and separates planned coverage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const library = nav.getByRole("button", { name: "Library" });
+  await library.press("Enter");
+  const linux = nav.getByRole("link", { name: "Linux artifacts" });
+  await expect(linux).toHaveAttribute("href", "/linux");
+  await expect(linux).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(linux).toBeHidden();
+
+  const planned = page.getByRole("list", { name: "Planned coverage" });
+  await expect(planned.getByRole("listitem")).toHaveText([
+    "Cloud",
+    "Containers",
+    "Kubernetes",
+  ]);
+  await expect(planned.getByRole("link")).toHaveCount(0);
+  await nav.getByRole("link", { name: "By activity" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Find evidence by activity" })
+  ).toBeInViewport();
+
+  await library.click();
+  await linux.click();
+  await expect(page).toHaveURL("/linux");
+  await page.locator("#linux-search").fill("/var/log/secure");
+  const results = page.locator('[data-results="linux"]');
+  await results.locator('a[href="/linux/ssh-logins"]').click();
+  await expect(
+    page.getByRole("heading", { name: "SSH authentication" })
+  ).toBeVisible();
+  await expect(page.locator(".query-result:visible")).toContainText("grep -E");
+  await page
+    .locator(".query-formats")
+    .getByText("Live", { exact: true })
+    .click();
+  await expect(page.locator(".query-result:visible")).toContainText(
+    "journalctl"
+  );
+});
+
 test("the hero pattern fades before both edges on an ultrawide display", async ({
   page,
 }) => {
@@ -53,6 +97,9 @@ test.describe("mobile landing page without JavaScript", () => {
 
   test("the guide and footer keep their links usable", async ({ page }) => {
     await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "SSH logins" })
+    ).toHaveAttribute("href", "/linux/ssh-logins");
     const guide = page.getByRole("group", {
       name: "Find evidence by activity",
     });

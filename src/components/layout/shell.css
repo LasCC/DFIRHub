@@ -106,7 +106,8 @@
 .rail-links a:hover,
 .rail-base > a:hover,
 .chrome-action:hover,
-.landing-nav a:hover {
+.landing-nav :is(a, button):hover,
+.landing-nav button:has(+ :popover-open) {
   background: var(--hairline);
   color: var(--foreground);
 }
@@ -401,13 +402,52 @@ img.nav-glyph {
   margin-left: 12px;
   gap: 4px;
 }
-.landing-nav a {
+.landing-nav :is(a, button) {
   white-space: nowrap;
   border-radius: var(--radius-inner);
   color: var(--muted-foreground);
   padding: 6px 9px;
   font-size: 14px;
   font-weight: 490;
+}
+.landing-nav button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.landing-nav button:has(+ :popover-open) svg {
+  transform: rotate(180deg);
+}
+#landing-library {
+  width: 15.5rem;
+  padding: 5px;
+  margin: auto;
+  max-height: 65dvh;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-lg);
+}
+@supports (position-area: bottom span-right) {
+  #landing-library {
+    inset: auto;
+    position-area: bottom span-right;
+    margin: 0.6rem 0 0;
+  }
+}
+#landing-library a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  color: inherit;
+}
+#landing-library kbd {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted-foreground);
 }
 .launch-dashboard {
   gap: 10px;
@@ -475,20 +515,6 @@ html:has(.nav-drawer[open]) {
 }
 .workspace-footer a:last-child {
   margin-left: auto;
-}
-@media (min-width: 1000px) and (max-width: 1100px) {
-  .landing-bar [data-search-trigger] :is(span, kbd) {
-    display: none;
-  }
-  .landing-bar [data-search-trigger] {
-    width: 34px;
-    padding: 0;
-    justify-content: center;
-  }
-  .landing-nav {
-    margin-left: 0;
-    gap: 0;
-  }
 }
 @media (max-width: 999px) {
   .workspace {

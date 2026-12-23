@@ -140,7 +140,7 @@ export const HomeSearch = () => {
             data-search-input
             autoComplete="off"
             spellCheck="false"
-            placeholder="Find artifacts, keys, or event IDs"
+            placeholder="Find artifacts, paths or IDs"
             aria-activedescendant={
               showList && activeIndex >= 0
                 ? `home-search-option-${activeIndex}`

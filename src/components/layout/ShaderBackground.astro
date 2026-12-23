@@ -28,11 +28,11 @@
     overflow: hidden;
     color: var(--primary);
     inset: 0;
-    /* Track the illustration centers. Both masks reach zero inside the
-       canvas on wide screens, including when WebGL is unavailable. */
-    --offset: min(37%, 32rem);
-    --spread: min(33vw, 27rem);
+    /* Keep the dot field behind the icons and fade before the page edges. */
+    --offset: min(31%, 28rem);
+    --spread: min(40vw, 31rem);
     width: min(100%, 120rem);
+    height: min(19rem, 60%);
     margin-inline: auto;
     mask-image:
       radial-gradient(
@@ -53,7 +53,7 @@
   }
   @media (max-width: 860px) {
     evidence-field {
-      height: 15rem;
+      height: clamp(10rem, 40vw, 15rem);
       mask-image: radial-gradient(ellipse, black, transparent 72%);
     }
   }

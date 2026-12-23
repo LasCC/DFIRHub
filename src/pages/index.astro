@@ -16,7 +16,7 @@ const { questions, popular } = getHomepageData();
 
 <Layout
   title={SITE_NAME}
-  description="Search Windows and Linux forensic artifacts, registry keys and event IDs. Find file paths, interpret the evidence and copy commands to inspect it."
+  description="A digital forensics and incident response reference. Search Windows and Linux artifacts, interpret the evidence and copy commands to inspect it."
 >
   <main id="main-content" tabindex="-1" class="landing">
     <section class="hero relative isolate">
@@ -25,18 +25,17 @@ const { questions, popular } = getHomepageData();
         <InvestigationArt />
         <div class="introduction">
           <h1>
-            Windows &amp; Linux
-            <br /> artifacts, <em>explained.</em>
+            Digital forensics, <em>explained.</em>
           </h1>
           <p class="lede">
-            Find forensic artifacts, registry keys and event IDs. See what they
-            record and how to check the evidence.
+            Find an artifact, see what it records and copy a command to inspect
+            it.
           </p>
           <div class="lookup">
             <HomeSearch client:load />
           </div>
           <div class="suggestions">
-            <span>Popular</span>
+            <span>Try</span>
             {popular.map((item) => (
               <a href={item.href}>{item.name}</a>
             ))}

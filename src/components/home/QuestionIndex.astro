@@ -12,7 +12,12 @@ interface Props {
 const { questions } = Astro.props;
 ---
 
-<section data-reveal aria-labelledby="questions-heading">
+<section
+  data-reveal
+  id="activities"
+  class="scroll-mt-24"
+  aria-labelledby="questions-heading"
+>
   <h2 id="questions-heading" class="section-title">
     Find evidence by activity
   </h2>

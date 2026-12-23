@@ -34,10 +34,9 @@ const section = sectionMeta(
 );
 const {
   title,
-  description = "Explore Windows and Linux forensic artifacts, registry keys and event IDs. Find the evidence and learn how to interpret it.",
+  description = "Explore forensic artifacts, file paths and event IDs. Find the evidence and learn how to interpret it.",
   image = section?.image ?? "/og-image.png",
-  imageAlt = section?.imageAlt ??
-    "DFIRHub · Windows and Linux forensic artifacts, explained.",
+  imageAlt = section?.imageAlt ?? "DFIRHub · Digital forensics, explained.",
   type = "website",
   noindex = false,
   collection = false,
@@ -50,7 +49,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#website`,
       "@type": "WebSite",
       description:
-        "Windows and Linux forensic artifacts reference for digital forensics and incident response (DFIR)",
+        "A digital forensics and incident response (DFIR) reference for locating and interpreting evidence.",
       name: SITE_NAME,
       publisher: { "@id": `${SITE_URL}/#organization` },
       url: SITE_URL,
@@ -73,7 +72,7 @@ const canonicalPath =
 const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
 const fullTitle =
   title === SITE_NAME
-    ? "DFIRHub - Windows and Linux Forensic Artifacts"
+    ? "DFIRHub - Digital Forensics and Incident Response"
     : `${title} | ${SITE_NAME}`;
 ---
 

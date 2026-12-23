@@ -36,9 +36,14 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: ARTIFACTS_PATH,
     key: "artifacts",
-    label: "Artifacts",
+    label: "Windows artifacts",
     shortcut: "a",
-    quickLabel: "All artifacts",
+  },
+  {
+    href: LINUX_INDEX_PATH,
+    key: "linux",
+    label: "Linux artifacts",
+    shortcut: "l",
   },
   {
     href: REGISTRY_INDEX_PATH,
@@ -52,12 +57,6 @@ export const NAV_ITEMS: NavItem[] = [
     key: "eventlogs",
     label: "Event logs",
     shortcut: "e",
-  },
-  {
-    href: LINUX_INDEX_PATH,
-    key: "linux",
-    label: "Linux artifacts",
-    shortcut: "l",
   },
   {
     href: COLLECTIONS_PATH,

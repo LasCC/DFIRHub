@@ -1,164 +1,141 @@
-<investigation-art aria-hidden="true">
-  <div class="cluster folder">
-    <img alt="" width="226" height="226" src="/sources/artifacts.svg" />
-    <img alt="" width="152" height="152" src="/sources/loupe.svg" />
-  </div>
-  <div class="cluster terminal">
-    <img alt="" width="166" height="166" src="/sources/registry.svg" />
-    <img alt="" width="214" height="214" src="/sources/terminal.svg" />
-  </div>
-</investigation-art>
+---
+import { plannedEnvironments } from "../../lib/homepage";
 
-<script>
-  class InvestigationArt extends HTMLElement {
-    controller?: AbortController;
+const icons = [
+  { src: "/sources/terminal.svg", tint: "#4bffb5" },
+  { src: plannedEnvironments.cloud.icon, tint: "#a48aff" },
+  { src: "/categories/windows.svg", tint: "#338dff" },
+  { src: "/sources/artifacts.svg", tint: "#ff7c24" },
+  { src: "/sources/linux.svg", tint: "#ffc359" },
+  { src: plannedEnvironments.containers.icon, tint: "#39e9ba" },
+  { src: plannedEnvironments.kubernetes.icon, tint: "#708aff" },
+];
+---
 
-    connectedCallback() {
-      const area = this.closest(".hero");
-      if (!area) return;
-      this.controller = new AbortController();
-      const { signal } = this.controller;
-      const enabled = matchMedia(
-        "(hover: hover) and (prefers-reduced-motion: no-preference) and (min-width: 861px)"
-      );
-      const shift = (x: number, y: number) => {
-        this.style.setProperty("--dx", `${x}px`);
-        this.style.setProperty("--dy", `${y}px`);
-      };
-      area.addEventListener(
-        "pointermove",
-        (event) => {
-          if (!enabled.matches || !(event instanceof PointerEvent)) return;
-          const bounds = area.getBoundingClientRect();
-          shift(
-            ((event.clientX - bounds.left) / bounds.width - 0.5) * 16,
-            ((event.clientY - bounds.top) / bounds.height - 0.5) * 14
-          );
-        },
-        { signal }
-      );
-      area.addEventListener("pointerleave", () => shift(0, 0), { signal });
-      enabled.addEventListener("change", () => shift(0, 0), { signal });
-    }
-
-    disconnectedCallback() {
-      this.controller?.abort();
-    }
-  }
-  customElements.define("investigation-art", InvestigationArt);
-</script>
+<div class="arc" aria-hidden="true">
+  <svg
+    class="tracks"
+    viewBox="0 0 1000 200"
+    fill="none"
+    preserveAspectRatio="none"
+  >
+    <path d="M0 164Q500 -30 1000 164" />
+    <path d="M0 185Q500 -34 1000 185" stroke-dasharray="2 7" />
+    <path d="M0 140Q500 -23 1000 140" opacity=".48" />
+  </svg>
+  {icons.map(({ src, tint }, i) => {
+    const position = i - Math.floor(icons.length / 2);
+    return (
+      <div
+        class="marker"
+        style={{
+          "--position": position,
+          "--distance": Math.abs(position),
+          "--tint": tint,
+        }}
+      >
+        <div class="art">
+          <img alt="" width="128" height="128" src={src} />
+          {position === 0 && (
+            <img
+              class="lens"
+              alt=""
+              width="80"
+              height="80"
+              src="/sources/loupe.svg"
+            />
+          )}
+        </div>
+      </div>
+    );
+  })}
+</div>
 
 <style>
-  investigation-art {
-    display: block;
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    --dx: 0px;
-    --dy: 0px;
-  }
-  .cluster {
-    --hue: #ff7528;
-    position: absolute;
-    top: 44%;
-    translate: 0 -50%;
-    width: 21%;
-    aspect-ratio: 1;
+  .arc {
+    position: relative;
+    margin-inline: auto;
+    width: min(100%, 59rem);
+    aspect-ratio: 6;
     isolation: isolate;
   }
-  .cluster::before {
+  .tracks {
+    position: absolute;
+    inset: 0 -12.5%;
+    width: 125%;
+    height: 100%;
+    stroke: color-mix(in srgb, var(--console-accent) 32%, transparent);
+    stroke-width: 1;
+    mask-image: linear-gradient(90deg, transparent, black 24% 76%, transparent);
+  }
+  .marker {
+    position: absolute;
+    top: calc(37% + 4.4% * var(--distance) * var(--distance));
+    left: calc(50% + 14.8% * var(--position));
+    width: calc(13.2% - var(--distance) * 2.2%);
+    translate: -50% -50%;
+  }
+  .marker::before {
     content: "";
     position: absolute;
-    inset: -35%;
-    background: radial-gradient(
-      ellipse,
-      color-mix(in srgb, var(--hue) 16%, transparent),
-      transparent 67%
-    );
+    inset: -70%;
+    background: radial-gradient(closest-side, var(--tint), transparent);
+    opacity: 0.17;
+    pointer-events: none;
+  }
+  .art {
+    position: relative;
+    rotate: calc(var(--position) * 5deg);
+    filter: drop-shadow(0 8px 8px #12092033);
   }
   img {
+    width: 100%;
+    height: auto;
+  }
+  .art:has(.lens) img:first-child {
+    rotate: -9deg;
+    translate: -6% -2%;
+  }
+  .lens {
     position: absolute;
-    filter: drop-shadow(0 10px 12px #100a161f);
-    translate: var(--dx) var(--dy);
-    transition:
-      translate 0.55s cubic-bezier(0.19, 0.82, 0.22, 1),
-      rotate 0.45s ease-out;
-  }
-  img + img {
-    translate: calc(-1.6 * var(--dx)) calc(-1.6 * var(--dy));
-    filter: drop-shadow(0 12px 10px #0e0a1552);
-  }
-  .folder {
-    left: 0;
-  }
-  .folder img:first-child {
-    width: 83%;
-    rotate: -13deg;
-    top: 4%;
-  }
-  .folder img:last-child {
-    width: 57%;
-    right: 0;
-    bottom: 1%;
-    rotate: -8deg;
-  }
-  .terminal {
-    right: 0;
-    --hue: #9766ff;
-  }
-  .terminal img:first-child {
-    width: 65%;
-    top: -4%;
-    right: 0;
-    rotate: 14deg;
-  }
-  .terminal img:last-child {
-    width: 77%;
-    bottom: -2%;
-    left: 3%;
+    bottom: -7%;
+    right: -12%;
+    width: 64%;
+    rotate: -6deg;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .cluster img {
-      animation: settle 0.66s cubic-bezier(0.2, 0.8, 0.2, 1.15) backwards;
+    .marker {
+      animation: fan 0.8s cubic-bezier(0.15, 0.78, 0.19, 1.08) backwards;
+      animation-delay: calc(var(--distance) * 75ms);
     }
-    .cluster img + img {
-      animation-delay: 0.1s;
+    .art,
+    .lens {
+      transition: transform 0.42s cubic-bezier(0.16, 0.84, 0.22, 1.12);
     }
-    :global(.hero:focus-within) .folder img:first-child {
-      rotate: -17deg;
+    :global(.hero:focus-within) .lens {
+      transform: translate(-24%, -16%) scale(1.12);
     }
-    :global(.hero:focus-within) .terminal img:first-child {
-      rotate: 19deg;
+    @media (hover: hover) {
+      .marker:hover .art {
+        transform: translateY(-9%) scale(1.12);
+      }
     }
   }
-  @keyframes settle {
+  @keyframes fan {
     from {
       opacity: 0;
-      transform: translateY(12%) scale(0.87);
+      transform: translate(calc(-68% * var(--position)), 32%)
+        rotate(calc(-16deg * var(--position))) scale(0.68);
     }
   }
-  @media (min-width: 861px) and (max-width: 1375px) {
-    .cluster {
-      width: 18.5%;
-      top: 40%;
+  @media (max-width: 760px) {
+    .arc {
+      width: calc(100% + 24px);
+      margin-inline: -12px;
+      aspect-ratio: 4.3;
     }
-    .folder {
-      left: 2%;
-    }
-    .terminal {
-      right: 2%;
-    }
-  }
-  @media (max-width: 860px) {
-    investigation-art {
-      position: relative;
-      margin-inline: auto;
-      width: min(60vw, 265px);
-      aspect-ratio: 2.15;
-    }
-    .cluster {
-      width: 49%;
-      top: 50%;
+    .marker {
+      width: calc(14.4% - var(--distance) * 2%);
     }
   }
 </style>

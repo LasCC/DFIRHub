@@ -8,19 +8,20 @@
 .landing .hero-inner {
   position: relative;
   max-width: 82rem;
-  padding-block: clamp(4.5rem, 6vw, 6.4rem) clamp(4.75rem, 6.5vw, 6.8rem);
+  padding-block: clamp(3rem, 4vw, 4.5rem) clamp(3.75rem, 5vw, 5rem);
 }
 .landing .introduction {
-  max-width: min(57vw, 47rem);
+  max-width: 72rem;
+  margin-top: 1.4rem;
   margin-inline: auto;
   position: relative;
   z-index: 1;
   text-align: center;
 }
 .landing h1 {
-  font-size: clamp(3rem, 6.2vw, 5.35rem);
+  font-size: clamp(3rem, 7.3vw, 5.6rem);
   line-height: 1.01;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.05em;
   word-spacing: 0.035em;
   font-weight: 575;
 }
@@ -33,8 +34,8 @@
   line-height: 0.9;
 }
 .landing .lede {
-  max-width: 32rem;
-  margin: 1.35rem auto 0;
+  max-width: 42rem;
+  margin: 1.25rem auto 0;
   color: var(--muted-foreground);
   font-size: clamp(1.03rem, 1.32vw, 1.16rem);
   line-height: 1.5;
@@ -116,7 +117,12 @@
     margin-top: 0.9rem;
   }
   .landing h1 {
-    font-size: clamp(2rem, 10.4vw, 4rem);
+    font-size: clamp(2rem, 11vw, 4.1rem);
+    text-wrap: balance;
+  }
+  .landing h1 em {
+    display: block;
+    margin-top: 0.06em;
   }
 }
 @media (max-width: 760px) {

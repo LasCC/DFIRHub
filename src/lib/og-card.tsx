@@ -288,9 +288,8 @@ export function renderDefaultCard() {
           marginBottom: 36,
         }}
       >
-        <div>Windows &amp; Linux</div>
+        <div>Digital forensics,</div>
         <div style={{ display: "flex", alignItems: "baseline" }}>
-          <span>artifacts,</span>
           <span
             style={{
               fontSize: 88,
@@ -299,7 +298,6 @@ export function renderDefaultCard() {
               fontStyle: "italic",
               letterSpacing: -2.7,
               color: "#ff945f",
-              marginLeft: 16,
             }}
           >
             explained.
@@ -316,7 +314,7 @@ export function renderDefaultCard() {
           letterSpacing: -0.94,
         }}
       >
-        File paths{dot}Registry keys{dot}Event IDs
+        Artifacts{dot}File paths{dot}Event IDs
       </div>
     </>
   );

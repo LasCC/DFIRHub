@@ -5,7 +5,7 @@ import { getRegistryArtifactBySlug } from "./registry";
 import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
 
 type Source =
-  | { linux: string }
+  | { linux: string; label?: string }
   | { artifact: string; label?: string }
   | { registry: string; label?: string }
   | { event: string; label: string };
@@ -24,11 +24,19 @@ interface Activity {
   sources: (Source & { clue: string })[];
 }
 
+// These are roadmap illustrations only. Navigation and search use published
+// references, so a planned environment can never link to an empty catalog.
+export const plannedEnvironments = {
+  cloud: { name: "Cloud", icon: "/sources/cloud.svg" },
+  containers: { name: "Containers", icon: "/sources/containers.svg" },
+  kubernetes: { name: "Kubernetes", icon: "/sources/kubernetes.svg" },
+};
+
 const POPULAR_SOURCES: Source[] = [
   { artifact: "prefetch" },
-  { registry: "userassist" },
+  { linux: "ssh-logins", label: "SSH logins" },
   { event: "security/4624", label: "Event 4624" },
-  { artifact: "amcache" },
+  { registry: "userassist" },
 ];
 
 const ACTIVITIES: Activity[] = [
@@ -246,7 +254,7 @@ function resolve(source: Source): Reference | undefined {
       artifact && {
         href: linuxPath(artifact.slug),
         source: "linux",
-        name: artifact.name,
+        name: source.label ?? artifact.name,
       }
     );
   }

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="edge" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#80bfff"/><stop offset=".37" stop-color="#334abe"/><stop offset=".83" stop-color="#122875"/><stop offset="1" stop-color="#435bfc"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".27" x2=".6" y2="1">
+      <stop stop-color="#9abbff"/><stop offset=".35" stop-color="#5184ff"/><stop offset=".72" stop-color="#365dea"/><stop offset="1" stop-color="#273bc9"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".3" y2="1">
+      <stop stop-color="#e8faff"/><stop offset=".55" stop-color="#81c4ff"/><stop offset="1" stop-color="#4f75f9"/>
+    </linearGradient>
+    <path id="panel" d="M59 7q5-2.5 10 0l38 18q5 2 6 8l9 40q1 6-2 10l-26 31q-3 4-9 4H43q-6 0-9-4L8 83q-3-4-2-10l9-40q1-6 6-8Z"/>
+    <path id="spoke" d="M64 54V23" stroke-width="6.5"/>
+    <g id="helm">
+      <circle cx="64" cy="64" r="30" stroke-width="7"/>
+      <circle cx="64" cy="64" r="9" stroke-width="6"/>
+      <use href="#spoke"/>
+      <use href="#spoke" transform="rotate(51.43 64 64)"/>
+      <use href="#spoke" transform="rotate(102.86 64 64)"/>
+      <use href="#spoke" transform="rotate(154.29 64 64)"/>
+      <use href="#spoke" transform="rotate(205.71 64 64)"/>
+      <use href="#spoke" transform="rotate(257.14 64 64)"/>
+      <use href="#spoke" transform="rotate(308.57 64 64)"/>
+    </g>
+  </defs>
+  <use href="#panel" y="5" fill="url(#edge)" stroke="#3856c8" stroke-width="2"/>
+  <use href="#panel" fill="url(#face)" stroke="url(#rim)" stroke-width="2"/>
+  <path d="m17 48 3-14q1-4 6-6L57 13" stroke="white" opacity=".5" stroke-width="2"/>
+  <use href="#helm" stroke="#162078" opacity=".47" y="3"/>
+  <use href="#helm" stroke="#f8ffff"/>
+</svg>

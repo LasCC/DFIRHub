@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bookmark,
+  ChevronDown,
   ChevronRight,
   Clock3,
   Database,
@@ -331,11 +332,25 @@ export function Header(props: HeaderProps) {
             <>
               <Brand />
               <nav className="landing-nav" aria-label="Main navigation">
-                {NAV_ITEMS.map(({ href, label }) => (
-                  <a key={href} href={href}>
-                    {label}
-                  </a>
-                ))}
+                <button type="button" popoverTarget="landing-library">
+                  Library <ChevronDown size={14} aria-hidden="true" />
+                </button>
+                <div popover="auto" id="landing-library">
+                  {sources.map(({ key, href, label, shortcut }) => (
+                    <a key={href} href={href}>
+                      <img
+                        alt=""
+                        width="24"
+                        height="24"
+                        src={`/sources/${key}.svg`}
+                      />
+                      {label}
+                      <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
+                    </a>
+                  ))}
+                </div>
+                <a href="#activities">By activity</a>
+                {converter && <a href={converter.href}>Sigma converter</a>}
               </nav>
             </>
           ) : (
