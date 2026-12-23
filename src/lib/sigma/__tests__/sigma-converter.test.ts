@@ -75,6 +75,33 @@ describe("Sigma converter", () => {
     converter.destroy();
   });
 
+  it("routes each Microsoft preset to its own Kusto pipeline in Compare", async () => {
+    const { converter, ready, Worker } = start();
+    ready();
+    const targets = ["microsoft_defender", "microsoft_sentinel", "kusto"];
+    const pending = converter.convertTargets({ ...request, targets });
+    await vi.waitFor(() => expect(Worker).toHaveBeenCalledTimes(2));
+    const legacy = Worker.mock.instances[1];
+    legacy.postMessage.mockImplementation((message, [reply]) => {
+      if (message.type === "convert") {
+        expect(message.payload.target).toBe("kusto");
+        reply.postMessage(
+          { success: true, query: message.payload.pipelineNames?.[0] },
+          []
+        );
+      }
+      reply.close();
+    });
+    legacy.onmessage({ data: { type: "ready", pipelines: [] } });
+    const results = await pending;
+    expect(targets.map((id) => results.get(id)?.query)).toEqual([
+      "microsoft_xdr",
+      "sentinel_asim",
+      "sysmon",
+    ]);
+    converter.destroy();
+  });
+
   it("loads the second runtime only for targets that require it, then reuses it", async () => {
     const { converter, worker, ready, Worker } = start();
     ready();

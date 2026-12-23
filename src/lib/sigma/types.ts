@@ -25,6 +25,8 @@ export interface BackendConfig {
   category: "siem" | "edr";
   package: string;
   runtime: "v1" | "v2";
+  // Product presets keep their own schema even in a mixed comparison.
+  preset?: { target: string; pipeline: string };
   extension: string;
   highlightLanguage:
     | "lucene"

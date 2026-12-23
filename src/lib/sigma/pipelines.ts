@@ -1,3 +1,5 @@
+import { getBackend } from "./backends";
+
 // Providers register their own pipelines when the backend loads. Offer them
 // before the first conversion, even when automatic conversion is off.
 const elastic = {
@@ -10,12 +12,14 @@ const elastic = {
   ecs_macos_esf: "ECS · macOS ESF",
 };
 
+const splunk = {
+  splunk_windows: "Splunk Windows",
+  splunk_sysmon_acceleration: "Splunk Sysmon acceleration",
+  splunk_cim: "Splunk CIM",
+};
 const pipelinesByTarget: Record<string, Record<string, string>> = {
-  splunk: {
-    splunk_windows: "Splunk Windows",
-    splunk_sysmon_acceleration: "Splunk Sysmon acceleration",
-    splunk_cim: "Splunk CIM",
-  },
+  splunk,
+  splunk_spl2: splunk,
   esql: elastic,
   lucene: elastic,
   eql: elastic,
@@ -41,18 +45,27 @@ const pipelinesByTarget: Record<string, Record<string, string>> = {
   },
 };
 
+export function presetLabel(id: string) {
+  const preset = getBackend(id)?.preset;
+  return preset && pipelinesByTarget[preset.target]?.[preset.pipeline];
+}
+
 export const sharedPipelines = [
   "sysmon",
   "windows-audit",
   "windows-logsources",
 ];
 
-// A comparison applies one pipeline to every target. Only offer the intersection.
+// A product preset always uses its own schema. The picker configures the
+// remaining targets and offers only pipelines they all support.
 export function targetPipelines(targets: string[]) {
-  const options = pipelinesByTarget[targets[0]] ?? {};
+  const configurable = targets.filter((id) => !getBackend(id)?.preset);
+  const options = pipelinesByTarget[configurable[0]] ?? {};
   return Object.fromEntries(
     Object.entries(options).filter(([key]) =>
-      targets.every((id) => Object.hasOwn(pipelinesByTarget[id] ?? {}, key))
+      configurable.every((id) =>
+        Object.hasOwn(pipelinesByTarget[id] ?? {}, key)
+      )
     )
   );
 }

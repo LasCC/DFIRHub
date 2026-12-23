@@ -1,8 +1,14 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { CircleSlash, FileText, Layers, SquareTerminal } from "lucide-react";
+import {
+  CircleSlash,
+  FileText,
+  Layers,
+  LockKeyhole,
+  SquareTerminal,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
-import { sharedPipelines } from "@/lib/sigma/pipelines";
+import { presetLabel, sharedPipelines } from "@/lib/sigma/pipelines";
 
 import { ConverterPicker, PickerChoice } from "./ConverterPicker";
 
@@ -32,6 +38,7 @@ const PIPELINES: Record<string, { label: string; icon: ReactNode }> = {
 };
 
 interface PipelineSelectorProps {
+  targets: string[];
   selectedPipeline: string;
   onPipelineChange: (pipeline: string) => void;
   availablePipelines: string[];
@@ -39,11 +46,30 @@ interface PipelineSelectorProps {
 }
 
 export const PipelineSelector = ({
+  targets,
   selectedPipeline,
   onPipelineChange,
   availablePipelines,
   providerPipelines,
 }: PipelineSelectorProps) => {
+  const fixed = targets.map(presetLabel).filter(Boolean);
+  if (fixed.length && fixed.length === targets.length) {
+    const label =
+      targets[0] === "microsoft_defender" ? "Advanced hunting" : fixed[0];
+    return (
+      <div
+        className="converter-select converter-preset"
+        title={fixed.join(" · ")}
+      >
+        <span className="converter-label">Pipeline:</span>
+        <span className="converter-value">
+          <Layers aria-hidden="true" size={16} />
+          <span>{fixed.length === 1 ? label : "Per target"}</span>
+        </span>
+        <LockKeyhole aria-label="Set by target" size={14} />
+      </div>
+    );
+  }
   // The bundled pipelines can be selected while the Python engine starts.
   const names = availablePipelines.length
     ? availablePipelines
@@ -59,6 +85,22 @@ export const PipelineSelector = ({
         (selectedPipeline || "None")
       }
     >
+      {fixed.length > 0 && (
+        <>
+          <Menu.Label className="picker-label">Set by target</Menu.Label>
+          {fixed.map((name) => (
+            <div
+              className="flex items-center gap-2 px-2.5 py-1.5 text-muted-foreground"
+              key={name}
+            >
+              <LockKeyhole size={14} aria-hidden="true" />
+              {name}
+            </div>
+          ))}
+          <Menu.Separator className="picker-divider" />
+          <Menu.Label className="picker-label">Other targets</Menu.Label>
+        </>
+      )}
       <Menu.RadioGroup
         onValueChange={onPipelineChange}
         value={selectedPipeline}

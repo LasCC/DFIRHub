@@ -281,6 +281,7 @@ export const ConverterLayout = () => {
             selectedMulti={selectedMulti}
           />
           <PipelineSelector
+            targets={targets}
             availablePipelines={pipelines}
             providerPipelines={providerPipelines}
             onPipelineChange={(name) =>

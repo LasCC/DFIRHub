@@ -3,16 +3,24 @@ import { Database } from "lucide-react";
 import carbonBlack from "@/assets/converter/carbon-black.ico?url";
 import cortex from "@/assets/converter/cortex-xdr.svg?url";
 import crowdstrike from "@/assets/converter/crowdstrike.svg?url";
+import datadog from "@/assets/converter/datadog.svg?url";
 import elastic from "@/assets/converter/elastic.svg?url";
 import google from "@/assets/converter/google-cloud.svg?url";
 import azure from "@/assets/converter/microsoft-azure.svg?url";
+import defender from "@/assets/converter/microsoft-defender.svg?url";
+import sentinel from "@/assets/converter/microsoft-sentinel.svg?url";
 import opensearch from "@/assets/converter/opensearch.svg?url";
+import rapid7 from "@/assets/converter/rapid7.svg?url";
 import sentinelone from "@/assets/converter/sentinelone.svg?url";
 import sumoLogic from "@/assets/converter/sumo-logic.png?url";
 
 const marks: Record<string, string> = {
   carbon_black: carbonBlack,
   cortex_xdr: cortex,
+  datadog,
+  insight_idr: rapid7,
+  microsoft_defender: defender,
+  microsoft_sentinel: sentinel,
   eql: elastic,
   esql: elastic,
   kusto: azure,
@@ -26,7 +34,7 @@ const marks: Record<string, string> = {
 };
 
 export const TargetIcon = ({ id }: { id: string }) => {
-  if (id === "splunk") {
+  if (id === "splunk" || id === "splunk_spl2") {
     return (
       <svg
         aria-hidden="true"
@@ -42,7 +50,7 @@ export const TargetIcon = ({ id }: { id: string }) => {
   return marks[id] ? (
     <img
       alt=""
-      className="size-4 object-contain dark:brightness-125"
+      className={`size-4 rounded-[3px] object-contain dark:brightness-125${id === "datadog" ? " bg-white p-px" : ""}`}
       height={16}
       src={marks[id]}
       width={16}

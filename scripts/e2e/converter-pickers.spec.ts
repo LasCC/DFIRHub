@@ -13,7 +13,11 @@ test("the keyboard selects targets and built-in pipelines", async ({
   await target.press("Enter");
   const targets = page.getByRole("menu", { name: "Targets" });
   await expect(
-    targets.getByRole("menuitemradio", { name: "Splunk" })
+    targets.getByRole("menuitemradio", { name: "Splunk", exact: true })
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    targets.getByRole("menuitemradio", { name: "Splunk SPL2" })
   ).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(
@@ -73,7 +77,10 @@ test("a small screen shows the last selected target and keeps Compare open", asy
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Compare backends" }).click();
   await target.click();
-  const splunk = menu.getByRole("menuitemcheckbox", { name: "Splunk" });
+  const splunk = menu.getByRole("menuitemcheckbox", {
+    name: "Splunk",
+    exact: true,
+  });
   await expect(splunk).toBeChecked();
   await splunk.click();
   await expect(splunk).not.toBeChecked();
@@ -179,6 +186,44 @@ test("Compare clears pipelines that do not apply to every selected target", asyn
     .click();
   await expect(pipeline).toHaveAccessibleName(
     "Pipeline: Microsoft Defender XDR"
+  );
+});
+
+test("Microsoft targets keep their schema alongside configurable targets", async ({
+  page,
+}) => {
+  await page.goto("/converter");
+  const target = page.getByRole("button", { name: /^Target:/u });
+  await target.click();
+  const menu = page.getByRole("menu", { name: "Targets" });
+  await expect(
+    menu.getByRole("menuitemradio", {
+      name: /^(?:Rapid7 InsightIDR|Datadog Cloud SIEM|Microsoft Defender XDR)$/u,
+    })
+  ).toHaveCount(3);
+  await menu
+    .getByRole("menuitemradio", { name: "Microsoft Defender XDR" })
+    .click();
+  await expect(page.locator(".converter-preset")).toContainText(
+    "Advanced hunting"
+  );
+  await target.click();
+  await menu.getByRole("menuitemradio", { name: "Microsoft Sentinel" }).click();
+  await expect(page.locator(".converter-preset")).toContainText(
+    "Sentinel ASIM"
+  );
+  await page.reload();
+  await expect(target).toHaveAccessibleName("Target: Microsoft Sentinel");
+  await page.getByRole("button", { name: "Compare backends" }).click();
+  const pipeline = page.getByRole("button", { name: /^Pipeline:/u });
+  await pipeline.click();
+  const choices = page.getByRole("menu", { name: "Pipelines" });
+  await expect(choices.getByText("Sentinel ASIM")).toBeVisible();
+  await choices.getByRole("menuitemradio", { name: "Sysmon" }).click();
+  await expect(pipeline).toHaveAccessibleName("Pipeline: Sysmon");
+  await page.getByRole("button", { name: "Compare backends" }).click();
+  await expect(page.locator(".converter-preset")).toContainText(
+    "Sentinel ASIM"
   );
 });
 

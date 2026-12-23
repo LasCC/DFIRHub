@@ -131,11 +131,16 @@
 }
 
 .converter-select {
-  flex: 0 1 16.75rem;
-  width: 16.75rem;
+  flex: 0 1 18.5rem;
+  width: 18.5rem;
   text-align: left;
 }
 
+.converter-select.converter-preset {
+  background: var(--card);
+  box-shadow: none;
+  cursor: default;
+}
 .converter-label {
   color: var(--muted-foreground);
   font-weight: 400;
@@ -214,7 +219,7 @@
   transform: translateX(100%);
 }
 
-.converter-select:hover,
+button.converter-select:hover,
 .converter-icon:hover,
 .converter-compare:hover,
 .converter-select[aria-expanded="true"] {

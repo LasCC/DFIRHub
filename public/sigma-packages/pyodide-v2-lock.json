@@ -159,12 +159,34 @@
         "pysigma"
       ]
     },
+    "pysigma-backend-datadog": {
+      "name": "pySigma-backend-datadog",
+      "version": "0.4.0",
+      "file_name": "pysigma_backend_datadog-0.4.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "c6474738a264d3134a635b0f0561436343af910f0402ee4b85e58ea9ada95300",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
     "pysigma-backend-elasticsearch": {
       "name": "pySigma-backend-elasticsearch",
       "version": "2.3.0",
       "file_name": "pysigma_backend_elasticsearch-2.3.0-py3-none-any.whl",
       "install_dir": "site",
       "sha256": "8e6e514a3a5db372a883f3a8f588a0887e2171e1074bc77f1ffd59607bcc1ba1",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-backend-insightidr": {
+      "name": "pysigma-backend-insightidr",
+      "version": "0.3.0",
+      "file_name": "pysigma_backend_insightidr-0.3.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "54bbd21e68d3f1872ae35c44731804e5ad750255cb1bd5095fd83a8ecc7e2fd2",
       "imports": [],
       "depends": [
         "pysigma"

@@ -87,7 +87,10 @@ export class SigmaConverter {
         type: "convert",
         payload: {
           ...params,
-          target: config.id,
+          target: config.preset?.target ?? config.id,
+          pipelineNames: config.preset
+            ? [config.preset.pipeline]
+            : params.pipelineNames,
           packageName: config.package,
         },
       });

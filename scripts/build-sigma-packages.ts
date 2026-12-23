@@ -48,6 +48,8 @@ const REQUIREMENTS = {
     "pySigma-backend-opensearch==2.2.0",
     "pySigma-backend-splunk==3.3.0",
     "pySigma-backend-crowdstrike==4.0.0",
+    "pySigma-backend-datadog==0.4.0",
+    "pySigma-backend-insightidr==0.3.0",
   ],
   v1: [
     "pySigma-pipeline-windows==2.0.1",

@@ -1,11 +1,15 @@
 # Converter packages
 
-The converter uses separate Pyodide workers because both versions of pySigma import as `sigma`. Each target starts its compatible worker on demand. A comparison only offers pipelines shared by all selected targets.
+The converter uses separate Pyodide workers because both versions of pySigma import as `sigma`. Each target starts its compatible worker on demand. A comparison only offers pipelines shared by the configurable targets.
 
 | Engine | Targets | Windows and Sysmon pipelines |
 | --- | --- | --- |
-| pySigma 2.5.0 | Splunk, Elastic ES\|QL, Lucene and EQL, OpenSearch Lucene and PPL, CrowdStrike LogScale | 3.1.0 and 3.1.0 |
-| pySigma 1.5.1 | Kusto, Google SecOps, Sumo Logic, Carbon Black, Cortex XDR, SentinelOne | 2.0.1 and 2.0.0 |
+| pySigma 2.5.0 | Splunk, Splunk SPL2, Datadog Cloud SIEM, Rapid7 InsightIDR, Elastic ES\|QL, Lucene and EQL, OpenSearch Lucene and PPL, CrowdStrike LogScale | 3.1.0 and 3.1.0 |
+| pySigma 1.5.1 | Kusto, Microsoft Sentinel, Microsoft Defender XDR, Google SecOps, Sumo Logic, Carbon Black, Cortex XDR, SentinelOne | 2.0.1 and 2.0.0 |
+
+Microsoft Sentinel and Microsoft Defender XDR use the [Kusto backend](https://github.com/AttackIQ/pySigma-backend-kusto) with the Sentinel ASIM and Microsoft XDR pipelines respectively. Each keeps its own schema in Compare. The pipeline selector applies to the remaining targets.
+
+[Rapid7 InsightIDR](https://github.com/SigmaHQ/pySigma-backend-insightidr) uses its built-in pipeline and returns a simple LEQL search. [Datadog](https://github.com/SigmaHQ/pySigma-backend-datadog) keeps custom attribute names. Check them against the fields in your logs. [Splunk SPL2](https://github.com/SigmaHQ/pySigma-backend-splunk) defaults to the main dataset.
 
 The [target list](../../src/lib/sigma/backends.ts) determines which worker runs. See the [package builder](../../scripts/build-sigma-packages.ts) for pinned plugins and the [worker configuration](../../src/lib/sigma/worker/pyodide-packages.ts) for engine versions.
 
