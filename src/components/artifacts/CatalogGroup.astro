@@ -97,6 +97,11 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
                 {item.description}
               </span>
             )}
+            {item.path && (
+              <span class="entry-path font-mono" title={item.path}>
+                {item.path}
+              </span>
+            )}
             <span class="entry-detail" title={item.detail}>
               {item.detail}
             </span>

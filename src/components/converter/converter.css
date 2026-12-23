@@ -701,8 +701,11 @@
   }
 }
 
+.workspace:has(.converter[data-expanded="true"]) {
+  --workspace-width: 100%;
+}
+
 .tool-page:has(.converter[data-expanded="true"]) {
-  max-width: none;
   padding-block: 0.75rem;
 }
 

@@ -12,6 +12,7 @@ import {
   REGISTRY_LICENSE_URL,
   REGISTRY_SOURCE_URL,
 } from "../../lib/registry";
+import { toLivePath } from "../../lib/registryQueries";
 import { REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
 
 const artifacts = loadRegistryArtifacts();
@@ -23,12 +24,14 @@ const groups = groupCatalog(
     href: registryPath(artifact.slug),
     name: artifact.name,
     description: artifact.summary,
+    path: toLivePath(artifact.entries[0]) ?? artifact.entries[0].keyPath,
     detail: artifact.hives.join(", "),
     count: `${artifact.entries.length} ${artifact.entries.length === 1 ? "key" : "keys"}`,
     keywords: artifact.entries
       .flatMap((entry) => [
         entry.hive,
         entry.keyPath,
+        toLivePath(entry),
         entry.valueName,
         entry.comment,
       ])

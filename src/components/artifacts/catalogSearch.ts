@@ -112,6 +112,8 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
   const empty = find(root, "[data-empty]");
   const status = find(results, "[data-status]");
   const views = root.querySelectorAll<HTMLButtonElement>("[data-view]");
+  const panel = find(root, ".catalog-options");
+  const categories = panel.querySelectorAll("input");
   const render = sortableResults(root, results);
   // Move the existing links between their category and the unified table.
   // Search uses source order, independent of the featured items in each card.
@@ -138,6 +140,7 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
       select.value = "";
     }
     const category = select.value;
+    const pickerFocused = document.activeElement === select;
     const categoryLabel = select.selectedOptions[0]?.dataset.label;
     const scenarioId = isArtifacts ? params.get("scenario") : null;
     const scenario =
@@ -159,6 +162,20 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
       }
     }
     groups.hidden = list;
+    // Both controls are rendered from the same ordered set of categories.
+    const option = categories[select.selectedIndex];
+    if (!option.checked) {
+      option.checked = true;
+      const row = option.closest("label");
+      panel.scrollTop =
+        row && row.offsetTop + row.offsetHeight > panel.clientHeight
+          ? row.offsetTop - panel.clientHeight / 2
+          : 0;
+    }
+    // On wide screens the list replaces the focused dropdown.
+    if (pickerFocused && option.checkVisibility()) {
+      option.focus();
+    }
     const matches = list ? catalogMatches(rows, query, category, scenario) : [];
     results.classList.toggle("hidden", !matches.length);
     empty.classList.toggle("hidden", !list || Boolean(matches.length));
@@ -300,11 +317,21 @@ function bindSearch(root: HTMLElement) {
     input.focus();
   }
 
-  select?.addEventListener(
+  root.addEventListener(
     "change",
-    () => {
+    ({ target }) => {
+      if (!select) {
+        return;
+      }
+      const fromList =
+        target instanceof HTMLInputElement && target.type === "radio";
+      if (fromList) {
+        select.value = target.value;
+      } else if (target !== select) {
+        return;
+      }
       trackCategoryFilterUsed(select.value || "all", "catalog");
-      submit(true);
+      submit(true, fromList && !select.value ? "list" : undefined);
     },
     { signal }
   );

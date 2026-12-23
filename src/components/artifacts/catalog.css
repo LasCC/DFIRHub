@@ -245,6 +245,7 @@ button.catalog-picker {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.catalog-categories,
 .catalog-group,
 .catalog-table,
 .catalog-empty,
@@ -507,6 +508,9 @@ button.catalog-picker {
 }
 
 .catalog-group :is(.entry-summary, .entry-detail, .caption + .entry-name),
+.catalog-columns [data-sort="entry-path"],
+.entry-path,
+.catalog-categories,
 [data-results] .caption {
   display: none;
 }
@@ -673,7 +677,7 @@ button.catalog-picker {
   overflow-wrap: anywhere;
 }
 
-.catalog-table :is(.entry-summary, .entry-detail) {
+.catalog-table :is(.entry-summary, .entry-detail, .entry-path) {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   overflow: hidden;
@@ -688,6 +692,7 @@ button.catalog-picker {
 }
 
 .catalog-empty {
+  align-self: start;
   padding: 3rem 1.25rem;
   text-align: center;
   color: var(--muted-foreground);
@@ -737,7 +742,7 @@ button.catalog-picker {
   }
 }
 
-@container catalog (min-width: 56rem) {
+@container catalog (56rem <= width < 94rem) {
   .catalog-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -755,8 +760,160 @@ button.catalog-picker {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+@container catalog (min-width: 56rem) {
   .catalog-guide {
     grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+}
+
+/* Use the space beside the description for the evidence location. */
+@container catalog (min-width: 94rem) {
+  .catalog-grid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .catalog-group {
+    flex: 1 0 22rem;
+    display: block;
+  }
+  [data-catalog="/artifacts"] .catalog-group {
+    flex-basis: calc(25% - 1rem);
+  }
+  .catalog-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  }
+  .catalog-guide p {
+    max-width: 80ch;
+  }
+  .catalog-heading h1 {
+    font-size: 1.875rem;
+  }
+  .catalog-heading p,
+  [data-catalog-toolbar],
+  .catalog-table .catalog-link {
+    font-size: 0.9375rem;
+  }
+  .catalog-browser {
+    --control-height: 2.75rem;
+  }
+  .catalog-status {
+    font-size: 0.875rem;
+    margin-bottom: 0.875rem;
+  }
+  .catalog-status h2 {
+    font-size: 1rem;
+  }
+  .catalog-table .catalog-link {
+    padding-block: 0.4375rem;
+    min-height: 3.25rem;
+  }
+  .catalog-columns {
+    font-size: 0.84375rem;
+    min-height: 2.625rem;
+  }
+  .catalog-table :is(.entry-summary, .entry-detail, .entry-count) {
+    font-size: 0.875rem;
+  }
+  .catalog-table .font-mono {
+    font-size: 0.8125rem;
+  }
+  .catalog-columns [data-sort="entry-path"] {
+    display: flex;
+  }
+  .catalog-table :is(.entry-summary, .entry-path) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  [data-results="registry"] .catalog-table {
+    --columns: minmax(0, 1.65fr) minmax(0, 2.5fr) minmax(0, 3.25fr)
+      minmax(0, 0.85fr) 4.5rem 0.65rem;
+  }
+  [data-results="eventlogs"] .catalog-table {
+    --columns: 4.5rem minmax(0, 2.6fr) minmax(0, 1.75fr) minmax(0, 1fr) 0.65rem;
+  }
+}
+
+/* Once a full table fits beside it, unfold the picker into a sticky list.
+   The category grid already provides direct links to every group. */
+@container catalog (min-width: 110rem) {
+  [data-catalog]:has([data-default][hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 14cqi, 21rem);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(1.25rem, 1.2cqi, 2rem);
+  }
+  [data-catalog]:has([data-default][hidden]) .catalog-picker {
+    display: none;
+  }
+  [data-catalog]:has([data-default][hidden]) .catalog-categories {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 2 / span 2;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--bar-height) + 0.625rem);
+    margin-top: 0.625rem;
+    /* Leave room for the catalog heading before the panel sticks. */
+    max-height: max(10rem, 100dvh - var(--bar-height) - 7.5rem);
+    padding: 0.5rem;
+    font-size: 0.9rem;
+    background: linear-gradient(155deg, var(--secondary), var(--card) 30%);
+  }
+  .catalog-categories :is(h2, label) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 0.875rem;
+  }
+  .catalog-categories h2 {
+    padding-block: 0.625rem 0.875rem;
+    font-size: 1rem;
+    font-weight: 580;
+    letter-spacing: -0.02em;
+  }
+  .catalog-categories h2 svg {
+    color: var(--catalog-color);
+  }
+  .catalog-categories label {
+    position: relative;
+    min-height: 2.625rem;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
+    transition:
+      background-color 140ms,
+      color 140ms;
+  }
+  .catalog-categories label span {
+    margin-left: auto;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
+  }
+  .catalog-categories label:hover {
+    background: var(--hairline);
+    color: var(--foreground);
+  }
+  .catalog-categories label:has(:checked) {
+    color: var(--catalog-color);
+    font-weight: 560;
+    background: color-mix(in srgb, var(--catalog-color) 12%, transparent);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--catalog-color) 18%, transparent);
+  }
+  .catalog-categories label:has(:checked) span {
+    color: inherit;
+  }
+  .catalog-categories label:has(:focus-visible) {
+    outline: 2px solid var(--catalog-color);
+    outline-offset: -2px;
   }
 }
 

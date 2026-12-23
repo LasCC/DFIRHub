@@ -13,6 +13,7 @@ interface CatalogEntry {
   href: string;
   name: string;
   description?: string;
+  path?: string;
   detail: string;
   count?: string;
   eventId?: number;

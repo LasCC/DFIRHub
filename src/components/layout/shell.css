@@ -1,8 +1,16 @@
 .workspace {
-  --rail-width: 244px;
+  /* Keep the fixed rail and search aligned with the rest of the workspace
+     when the whole frame is centered on an ultrawide display. */
+  --workspace-width: 168rem;
+  --rail-left: calc(
+    var(--rail-inset) + max(0px, (100% - var(--workspace-width)) / 2)
+  );
+  --rail-width: clamp(244px, 11vw, 280px);
   --rail-inset: 12px;
   --bar-height: calc(3.5rem + var(--rail-inset));
   --gutter: clamp(16px, 2vw, 32px);
+  max-width: var(--workspace-width);
+  margin-inline: auto;
   padding-left: var(--rail-width);
   transition: padding-left 200ms ease;
 }
@@ -28,7 +36,7 @@
 }
 .workspace-rail {
   position: fixed;
-  inset: var(--rail-inset) auto var(--rail-inset) var(--rail-inset);
+  inset: var(--rail-inset) auto var(--rail-inset) var(--rail-left);
   display: flex;
   width: calc(var(--rail-width) - var(--rail-inset));
   z-index: 51;
@@ -328,7 +336,7 @@ img.nav-glyph {
 @media (min-width: 1000px) {
   .workspace-bar [data-search-trigger] {
     position: fixed;
-    left: calc(var(--rail-inset) + 15px);
+    left: calc(var(--rail-left) + 15px);
     top: calc(var(--rail-inset) + 66px);
     width: calc(var(--rail-width) - var(--rail-inset) - 30px);
     border-radius: var(--radius-control);

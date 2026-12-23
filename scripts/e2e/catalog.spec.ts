@@ -1,5 +1,118 @@
 import { expect, test } from "@playwright/test";
 
+test("ultrawide registry lists keep paths and categories beside the results", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  await page.goto("/registry?category=program-execution");
+  const catalog = page.locator("[data-catalog]");
+  const categories = catalog.getByRole("radiogroup", { name: "Categories" });
+  const selected = categories.getByRole("radio", { name: "Program Execution" });
+  const picker = catalog.locator("[data-category-select]");
+  const paths = catalog.locator("[data-catalog-rows] .entry-path");
+  await expect(selected).toBeChecked();
+  await expect(picker).toBeHidden();
+  await expect(paths.first()).toBeVisible();
+  const box = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const { left, right, width } = element.getBoundingClientRect();
+      return { left, right, width };
+    });
+  const rail = await box(".workspace-rail");
+  const trigger = await box(".workspace-bar [data-search-trigger]");
+  const table = await box(".catalog-table");
+  const filters = await box(".catalog-categories");
+  expect(trigger.left).toBeGreaterThan(rail.left);
+  expect(trigger.right).toBeLessThan(rail.right);
+  expect(table.left - rail.right).toBeLessThan(64);
+  expect(table.width).toBeGreaterThan(1700);
+  expect(table.right).toBeLessThan(filters.left);
+  expect(filters.right).toBeLessThanOrEqual(3440);
+
+  await catalog.getByRole("button", { name: "Sort by Key path" }).click();
+  const ascending = await paths.allTextContents();
+  expect(ascending.length).toBeGreaterThan(1);
+  expect(ascending).toEqual(
+    ascending.toSorted(
+      new Intl.Collator("en", {
+        sensitivity: "base",
+        numeric: true,
+      }).compare
+    )
+  );
+  const search = catalog.getByRole("searchbox");
+  await search.fill(
+    String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU`
+  );
+  await expect(paths).toHaveCount(1);
+  await expect(paths).toContainText("RunMRU");
+  await search.press("Escape");
+  await categories.getByRole("radio", { name: "Devices" }).check();
+  await expect(picker).toHaveValue("devices");
+  await expect(catalog.locator("[data-result-label]")).toHaveText("Devices");
+  await page.goBack();
+  await expect(selected).toBeChecked();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(categories).toBeHidden();
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveValue("program-execution");
+  await expect(paths.first()).toBeHidden();
+  await picker.selectOption("devices");
+  await page.setViewportSize({ width: 2560, height: 1080 });
+  await expect(
+    categories.getByRole("radio", { name: "Devices" })
+  ).toBeChecked();
+});
+
+test("a short ultrawide window reveals a linked category at the end of the panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2304, height: 760 });
+  await page.goto("/registry?category=volume-shadow-copies");
+  const active = page.getByRole("radio", { name: "Volume Shadow Copies" });
+  await expect(active).toBeChecked();
+  await expect(active).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("heading", { name: "Categories" })
+  ).toBeInViewport();
+});
+
+test("wide event lists keep the search and category controls in view when scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2560, height: 800 });
+  await page.goto("/eventlogs?view=list");
+  const catalog = page.locator("[data-catalog]");
+  const categories = catalog.getByRole("radiogroup", { name: "Categories" });
+  await expect(
+    catalog.getByRole("button", { name: "Sort by Log file" })
+  ).toBeVisible();
+  await catalog
+    .locator("[data-catalog-rows] a")
+    .last()
+    .scrollIntoViewIfNeeded();
+  await expect(catalog.getByRole("searchbox")).toBeInViewport();
+  await expect(categories).toBeInViewport();
+  await categories.getByRole("radio", { name: "Security" }).check();
+  const first = catalog.locator("[data-catalog-rows] .entry-path").first();
+  await expect(first).toHaveText("Security.evtx");
+  await expect(first).toBeInViewport();
+  await categories.getByRole("radio", { name: "All categories" }).check();
+  await expect(
+    catalog.getByRole("button", { name: "List view" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await catalog.getByRole("button", { name: "Category view" }).click();
+  await expect(categories).toBeHidden();
+  const picker = catalog.getByLabel("Filter by category");
+  await picker.focus();
+  await picker.selectOption("security");
+  const security = categories.getByRole("radio", { name: "Security" });
+  await expect(security).toBeFocused();
+  await security.press("ArrowDown");
+  await expect(categories.getByRole("radio", { name: "Sysmon" })).toBeFocused();
+  await expect(picker).toHaveValue("sysmon");
+});
+
 test("category artwork and navigation follow the selected artifact category", async ({
   page,
 }) => {

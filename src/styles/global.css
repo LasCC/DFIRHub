@@ -344,8 +344,6 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 @layer components {
   .workspace-page {
-    max-width: 1500px;
-    margin-inline: auto;
     padding: 22px var(--gutter, 24px);
     width: 100%;
     min-width: 0;
