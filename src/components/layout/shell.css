@@ -657,15 +657,15 @@ img[src^="/apps/"] {
   object-fit: contain;
 }
 img:is(
-  [src="/apps/screenconnect.png"],
-  [src="/apps/agentransack.png"],
-  [src="/apps/snipandsketch.png"],
-  [src="/apps/bittorrent.png"],
-  [src="/apps/efcommander.png"],
-  [src="/apps/secureage.png"],
-  [src="/apps/anyconnect.png"],
-  [src="/apps/teleportconnect.png"],
-  [src="/apps/mssqlerrorlog.png"]
+  [src^="/apps/screenconnect."],
+  [src^="/apps/agentransack."],
+  [src^="/apps/snipandsketch."],
+  [src^="/apps/bittorrent."],
+  [src^="/apps/efcommander."],
+  [src^="/apps/secureage."],
+  [src^="/apps/anyconnect."],
+  [src^="/apps/teleportconnect."],
+  [src^="/apps/mssqlerrorlog."]
 ) {
   background: #f7f7f9;
   padding: 2px;

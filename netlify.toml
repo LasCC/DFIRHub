@@ -199,6 +199,23 @@ status = 404
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# The Astro icon integration fingerprints each app's WebP variants.
+[[headers]]
+  for = "/apps/*.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Source and category SVGs retain stable names.
+[[headers]]
+  for = "/categories/*.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
+[[headers]]
+  for = "/sources/*.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
 [[headers]]
   for = "/sigma-packages/*.whl"
   [headers.values]

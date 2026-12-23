@@ -246,15 +246,20 @@ test.describe("touch references", () => {
   }) => {
     await page.goto("/artifacts");
     const app = page.locator('.catalog-group a[href="/artifact/anydesk"]');
-    await expect(app.locator("img")).toHaveAttribute(
+    const thumbnail = app.locator("img");
+    await expect(thumbnail).toHaveAttribute(
       "src",
-      "/apps/anydesk.png"
+      /^\/apps\/anydesk\.[\w-]{12}\.48\.webp$/u
     );
+    await expect(thumbnail).toHaveJSProperty("naturalWidth", 48);
+    const small = await thumbnail.getAttribute("src");
     await app.tap();
-    await expect(page.locator(".detail-art img")).toHaveAttribute(
+    const large = page.locator(".detail-art img");
+    await expect(large).toHaveAttribute(
       "src",
-      "/apps/anydesk.png"
+      (small ?? "").replace(".48.webp", ".webp")
     );
+    await expect(large).toHaveJSProperty("naturalWidth", 128);
     const shortcuts = page.getByRole("navigation", { name: "Quick access" });
     await shortcuts.getByRole("link", { name: "Query" }).tap();
     await expect(page.locator("#query-heading")).toBeInViewport();

@@ -417,6 +417,8 @@ export function ReferenceTable({
                               )}
                               width="23"
                               height="23"
+                              loading="lazy"
+                              decoding="async"
                             />
                             <span>
                               {name}

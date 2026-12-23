@@ -1,6 +1,6 @@
 # Local application icons
 
-The site serves these PNGs from `public/apps/`. The file names identify artwork, so a client, a log entry and a collection can reuse the same image. The catalog matches exact IDs in `src/lib/applicationIcons.ts`. Unbranded records use the original category and task illustrations.
+The original PNGs live in `public/apps/` and supply the Open Graph cards. During production builds, the [Astro integration](../src/integrations/applicationIcons.ts) generates lossless WebP files at 48 px for lists and full resolution for detail pages and large shortcuts. The browser caches each version for one year. Replacing a mark changes the URLs for that product. The file names identify artwork, so a client, a log entry and a collection can reuse the same image. The catalog matches exact IDs in `src/lib/applicationIcons.ts`. Unbranded records use the original category and task illustrations.
 
 Sources include vendor websites, official store listings and public icon collections. Some legacy products use a publisher or successor mark. Product names and trademarks belong to their respective owners. These icons identify software in the reference library.
 

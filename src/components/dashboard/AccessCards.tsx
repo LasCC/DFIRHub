@@ -90,7 +90,7 @@ export function AccessCards({
               <img
                 alt=""
                 className="source-icon"
-                src={referenceImage(href, source)}
+                src={referenceImage(href, source, undefined, "large")}
                 width="104"
                 height="104"
               />

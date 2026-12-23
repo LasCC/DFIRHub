@@ -399,32 +399,48 @@ const channels = new Map([
   ["windows-powershell", "powershellconsole"],
 ]);
 
-function image(name?: string) {
-  return name ? `/apps/${name}.png` : undefined;
+type IconSize = "small" | "large" | "original";
+const versions: Record<string, string> | undefined = import.meta.env
+  .DFIRHUB_APP_ICONS;
+
+function image(name: string | undefined, size: IconSize) {
+  if (!name) {
+    return;
+  }
+  const version = versions?.[name];
+  // Development and social cards read the original local artwork.
+  if (!version || size === "original") {
+    return `/apps/${name}.png`;
+  }
+  return `/apps/${name}.${version}${size === "small" ? ".48" : ""}.webp`;
 }
 
-export function applicationIcon(slug: string) {
-  return image(products.has(slug) ? slug : aliases.get(slug));
+export function applicationIcon(slug: string, size: IconSize = "small") {
+  return image(products.has(slug) ? slug : aliases.get(slug), size);
 }
 
-export function applicationIconForPath(href: string) {
+export function applicationIconForPath(href: string, size: IconSize = "small") {
   const [base, source, slug, eventId, extra] = href.split("/");
   if (base || extra !== undefined) {
     return;
   }
   if (source === "artifact" && !eventId) {
-    return applicationIcon(slug);
+    return applicationIcon(slug, size);
   }
   if (source === "registry" && !eventId) {
-    return image(registry.get(slug));
+    return image(registry.get(slug), size);
   }
   if (source === "eventlogs" && eventId) {
-    return image(channels.get(slug));
+    return image(channels.get(slug), size);
   }
 }
 
-export function referenceIcon(href: string, category?: string) {
-  const product = applicationIconForPath(href);
+export function referenceIcon(
+  href: string,
+  category?: string,
+  size: IconSize = "small"
+) {
+  const product = applicationIconForPath(href, size);
   if (product) {
     return product;
   }
@@ -437,7 +453,8 @@ export function referenceIcon(href: string, category?: string) {
 export function referenceImage(
   href: string,
   source: string,
-  category?: string
+  category?: string,
+  size: IconSize = "small"
 ) {
-  return referenceIcon(href, category) ?? `/sources/${source}.svg`;
+  return referenceIcon(href, category, size) ?? `/sources/${source}.svg`;
 }

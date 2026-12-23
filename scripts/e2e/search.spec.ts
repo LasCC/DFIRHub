@@ -115,7 +115,7 @@ test("global search previews and bookmarks a reference without navigating", asyn
   await expect(preview.getByRole("heading")).toHaveText("Chrome");
   await expect(selected.locator("img")).toHaveAttribute(
     "src",
-    "/apps/chrome.png"
+    /^\/apps\/chrome\.[\w-]{12}\.48\.webp$/u
   );
   await expect(preview.locator("code")).toContainText("Chrome");
   await input.press("Control+s");

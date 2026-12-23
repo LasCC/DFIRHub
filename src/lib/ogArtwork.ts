@@ -187,7 +187,7 @@ async function backdrop(art: Artwork, category?: string, icon?: string) {
 
 const cache = new Map<string, Promise<Buffer>>();
 export function artwork(art: Artwork, { category, href }: ArtworkDetail = {}) {
-  const icon = href && referenceIcon(href);
+  const icon = href && referenceIcon(href, undefined, "original");
   const key = `${art}:${icon ?? category ?? ""}`;
   let image = cache.get(key);
   if (!image) {

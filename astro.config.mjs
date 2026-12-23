@@ -7,6 +7,7 @@ import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+import { applicationIcons } from "./src/integrations/applicationIcons.ts";
 import { eventLogRedirects } from "./src/integrations/eventLogRedirects.ts";
 import { serializePage } from "./src/integrations/sitemap.ts";
 import { SITE_URL } from "./src/lib/site.ts";
@@ -24,6 +25,7 @@ export default defineConfig({
   },
 
   integrations: [
+    applicationIcons(),
     eventLogRedirects(),
     react(),
     sitemap({

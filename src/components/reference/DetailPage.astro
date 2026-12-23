@@ -65,7 +65,7 @@ const data = [
 const source = RESULT_KINDS[search.kind].nav;
 const isArtifact = search.kind === "Artifact" || search.kind === "Collection";
 const category = artworkCategory ?? search.category;
-const art = referenceImage(page.path, source, category);
+const art = referenceImage(page.path, source, category, "large");
 const parent = breadcrumbs.at(-1)?.name;
 const crumb =
   search.kind === "EventLog" && parent && current.startsWith(`${parent} `)
