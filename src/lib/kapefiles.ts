@@ -177,7 +177,12 @@ function toEntry(raw: RawKapeTargetEntry): KapeTargetEntry {
   };
 }
 
-function parseKapeFile(filePath: string, category: string): KapeTarget | null {
+function parseKapeFile(
+  categoryDir: string,
+  sourceFile: string,
+  category: string
+): KapeTarget | null {
+  const filePath = path.join(categoryDir, sourceFile);
   try {
     const content = fs.readFileSync(filePath, "utf-8");
     const fileName = path.basename(filePath);
@@ -203,7 +208,7 @@ function parseKapeFile(filePath: string, category: string): KapeTarget | null {
         DEFAULT_TARGET_VERSION,
       category,
       slug: createSlug(fileName),
-      sourceFile: fileName,
+      sourceFile: sourceFile.replaceAll(path.sep, "/"),
       isCompound: referencedTargets.length > 0,
       entries: allEntries.filter((entry) => !isTargetReference(entry.path)),
       referencedTargets,
@@ -246,11 +251,19 @@ export function loadAllTargets(): KapeTarget[] {
   for (const category of categories) {
     const categoryDir = path.join(targetsDir, category);
     const files = fs
-      .readdirSync(categoryDir)
-      .filter((file) => file.endsWith(TARGET_FILE_EXTENSION))
+      .readdirSync(categoryDir, { recursive: true, encoding: "utf-8" })
+      .filter(
+        (file) =>
+          file.endsWith(TARGET_FILE_EXTENSION) &&
+          !file
+            .split(path.sep)
+            .some(
+              (part) => part.startsWith(".") || part === KAPE_DISABLED_FOLDER
+            )
+      )
       .toSorted();
     for (const file of files) {
-      const target = parseKapeFile(path.join(categoryDir, file), category);
+      const target = parseKapeFile(categoryDir, file, category);
       if (target) {
         targets.push(target);
       }

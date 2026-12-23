@@ -153,6 +153,7 @@ const tasks: Record<string, string[]> = {
     "mof",
     "wbem",
     "windowsosupgradeartifacts",
+    "windowssubsystemforandroid",
   ],
   sysmon: [
     "srum",

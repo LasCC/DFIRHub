@@ -33,7 +33,8 @@ export interface EntryGroup<Entry extends ScriptEntry = ScriptEntry> {
   entries: readonly Entry[];
 }
 
-export const USER_PROFILE_VARIABLE = /%user%\\?/iu;
+// A Brave cache target in KapeFiles spells the profile token as %users%.
+export const USER_PROFILE_VARIABLE = /%users?%\\?/iu;
 const TRAILING_BACKSLASHES = /\\+$/u;
 
 export function isPerUserEntry(entry: ScriptEntry): boolean {

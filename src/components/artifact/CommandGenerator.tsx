@@ -9,6 +9,7 @@ import {
   generateBatch,
   generatePowerShell,
   generateWsl,
+  hasInvalidScriptPath,
 } from "../../lib/generators";
 import type { PackedScriptEntry } from "../../lib/kapeEntries";
 import { unpackScriptEntry } from "../../lib/kapeEntries";
@@ -233,7 +234,9 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
           <CodeBlock code={currentCommand} language={activeTab.language} />
         ) : ready ? (
           <output className="block p-4 text-muted-foreground text-sm">
-            Enter a source and destination to preview the script.
+            {hasInvalidScriptPath({ source, destination })
+              ? "Remove double quotes and line breaks from the paths. The script adds its own quotes."
+              : "Enter a source and destination to preview the script."}
           </output>
         ) : (
           <div className="grid h-72 place-content-center bg-sunken p-4 text-muted-foreground text-sm">

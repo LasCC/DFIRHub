@@ -26,6 +26,14 @@ const DRIVE_LETTER = /^(?<drive>[A-Za-z]):(?<rest>.*)/u;
 const REGEX_MASK_PREFIX = /^regex:\*?/iu;
 const MAX_LISTED_LOCKED_ENTRIES = 12;
 const REGEX_MASK_MARKER = "regex:";
+// Native file copies cannot read NTFS metadata streams. Their targets also
+// include the exported filenames for use with previously collected evidence.
+const NTFS_STREAM = /^\$\w+:\$\w+$/u;
+
+// A double quote can terminate a cmd.exe path argument. Newlines can start a command.
+export function hasInvalidScriptPath({ source, destination }: ScriptOptions) {
+  return /["\r\n]/u.test(source + destination);
+}
 
 const RESERVED_PROFILE_FOLDERS = [
   "All Users",
@@ -38,6 +46,15 @@ function sanitizeFolderName(name: string): string {
   return name
     .replaceAll(NON_ALPHANUMERIC_RUN, "_")
     .replaceAll(LEADING_UNDERSCORE, "");
+}
+
+function windowsRoot(value: string) {
+  return stripTrailingBackslashes(value.trim().replaceAll("/", "\\"));
+}
+
+function destinationRoot(path: string) {
+  const root = windowsRoot(path);
+  return root.endsWith(":") ? `${root}\\.` : root;
 }
 
 function applySourceDrive(pathStr: string, source: string): string {
@@ -66,6 +83,9 @@ function prepareEntries(target: ScriptTarget, source: string) {
   const profiles = new Map<string, NormalizedEntry[]>();
   const nonUserEntries: NormalizedEntry[] = [];
   for (const raw of target.entries) {
+    if (raw.fileMask && NTFS_STREAM.test(raw.fileMask)) {
+      continue;
+    }
     const [base, relative] = raw.path.split(USER_PROFILE_VARIABLE);
     const entry = {
       fileMask: normalizeFileMask(raw.fileMask),
@@ -102,10 +122,22 @@ function lockedEntryWarning(
     return [];
   }
   const names = [...new Set(locked.map((entry) => entry.name))];
+  const skipped = [
+    ...new Set(
+      locked
+        .map((entry) => entry.fileMask)
+        .filter((mask) => mask && NTFS_STREAM.test(mask))
+    ),
+  ];
   const listed = names.slice(0, MAX_LISTED_LOCKED_ENTRIES);
   const lines = [
     `${commentPrefix} WARNING: ${locked.length} ${locked.length === 1 ? "path is" : "paths are"} locked by Windows on a live system.`,
     `${commentPrefix} Review the following paths separately. This script cannot read raw NTFS metadata.`,
+    ...(skipped.length
+      ? [
+          `${commentPrefix} Skipping NTFS streams ${skipped.join(", ")}. Only previously exported files can be copied.`,
+        ]
+      : []),
     ...listed.map((name) => `${commentPrefix}   - ${name}`),
   ];
   if (names.length > listed.length) {
@@ -135,10 +167,11 @@ export function generatePowerShell(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
-  if (target.entries.length === 0) {
+  if (!target.entries.length || hasInvalidScriptPath(opts)) {
     return "";
   }
-  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
+  const source = windowsRoot(opts.source);
+  const { profiles, nonUserEntries } = prepareEntries(target, source);
   const lines: string[] = [
     "# PowerShell Artifact Collection Script",
     `# Target: ${target.name}`,
@@ -148,8 +181,8 @@ export function generatePowerShell(
     "#Requires -RunAsAdministrator",
     "",
     '$ErrorActionPreference = "Continue"',
-    `$SourceRoot = "${opts.source}"`,
-    `$DestBase   = "${opts.destination}"`,
+    `$SourceRoot = ${quotePowerShell(source)}`,
+    `$DestBase   = ${quotePowerShell(destinationRoot(opts.destination))}`,
     "$Summary = @{ Copied = 0; Missed = 0; Errors = 0 }",
     "",
     "function Collect-Artifact {",
@@ -161,27 +194,40 @@ export function generatePowerShell(
     "    )",
     "    # Expand wildcards in any path segment (e.g. 'Program Files*',",
     "    # 'ScreenConnect Client*'). robocopy itself does not glob the source.",
+    "    $SourceDir = $SourceDir.Replace('[', '`[').Replace(']', '`]')",
     "    $sources = @(Get-Item -Path $SourceDir -Force -ErrorAction SilentlyContinue |",
     "        Where-Object { $_.PSIsContainer })",
     "    if ($sources.Count -eq 0) {",
     "        $Summary.Missed++",
     "        return",
     "    }",
-    "    $FullDest = Join-Path -Path $DestBase -ChildPath $FolderName",
-    "    $null = New-Item -ItemType Directory -Force -Path $FullDest -ErrorAction SilentlyContinue",
     "    foreach ($src in $sources) {",
-    `        if ($FileMask.StartsWith("${REGEX_MASK_MARKER}")) {`,
-    `            $Pattern = $FileMask.Substring(${REGEX_MASK_MARKER.length})`,
-    "            Get-ChildItem -LiteralPath $src.FullName -File -Force -Recurse:$Recurse -ErrorAction SilentlyContinue |",
-    "                Where-Object { $_.Name -match $Pattern } |",
-    "                Copy-Item -Destination $FullDest -Force -ErrorAction SilentlyContinue",
-    "            $Summary.Copied++",
-    "            continue",
-    "        }",
-    '        $RoboFlags = @("/COPY:DAT", "/R:0", "/W:0", "/NP", "/NFL", "/NDL", "/NJH", "/NJS")',
-    '        if ($Recurse) { $RoboFlags += "/E" }',
-    '        robocopy $src.FullName "$FullDest" "$FileMask" @RoboFlags 2>$null | Out-Null',
-    "        if ($LASTEXITCODE -le 7) { $Summary.Copied++ } else { $Summary.Errors++ }",
+    "        # Retain the source path so profiles and old installations cannot overwrite one another.",
+    "        $relative = $src.FullName.Substring($SourceRoot.Length).TrimStart('\\')",
+    "        try {",
+    "            $FullDest = Join-Path (Join-Path $DestBase $FolderName) $relative -ErrorAction Stop",
+    `            if ($FileMask.StartsWith("${REGEX_MASK_MARKER}")) {`,
+    `                $Pattern = '^(?:' + $FileMask.Substring(${REGEX_MASK_MARKER.length}) + ')$'`,
+    "                $files = @(Get-ChildItem -LiteralPath $src.FullName -File -Force -Recurse:$Recurse -ErrorAction Stop |",
+    "                    Where-Object { $_.Name -match $Pattern })",
+    "                if (!$files.Count) { $Summary.Missed++; continue }",
+    "                foreach ($file in $files) {",
+    "                    $out = Join-Path $FullDest $file.FullName.Substring($src.FullName.Length)",
+    "                    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))",
+    "                    Copy-Item -LiteralPath $file.FullName -Destination $out -Force -ErrorAction Stop",
+    "                }",
+    "                $Summary.Copied++",
+    "                continue",
+    "            }",
+    '            $RoboFlags = @("/COPY:DAT", "/XJ", "/R:0", "/W:0", "/NP", "/NFL", "/NDL", "/NJH", "/NJS")',
+    '            if ($Recurse) { $RoboFlags += "/S" }',
+    "            # A trailing backslash can escape the closing quote in Windows PowerShell.",
+    "            $from = $src.FullName.TrimEnd('\\') + '\\.'",
+    "            robocopy $from $FullDest.TrimEnd('\\') $FileMask @RoboFlags /XD $DestBase | Out-Null",
+    "            if ($LASTEXITCODE -ge 8) { $Summary.Errors++ }",
+    "            elseif ($LASTEXITCODE -band 1) { $Summary.Copied++ }",
+    "            else { $Summary.Missed++ }",
+    "        } catch { $Summary.Errors++; Write-Warning $_.Exception.Message }",
     "    }",
     "}",
     "",
@@ -191,11 +237,11 @@ export function generatePowerShell(
 
   for (const [idx, entry] of nonUserEntries.entries()) {
     lines.push(`# ${idx + 1}. ${entry.name}`);
-    const src = stripTrailingBackslashes(entry.path);
+    const src = stripTrailingBackslashes(entry.path) || entry.path;
     lines.push(
       powerShellCollectCall(
         entry,
-        quotePowerShell(src),
+        quotePowerShell(src === source ? `${src}\\` : src),
         quotePowerShell(entry.safeName)
       ),
       ""
@@ -205,7 +251,7 @@ export function generatePowerShell(
   for (const [root, userEntries] of profiles) {
     lines.push(
       "# Iterate every user profile under the source drive",
-      `Get-ChildItem "$SourceRoot${root}" -Directory -Force -ErrorAction SilentlyContinue |`,
+      `Get-ChildItem -LiteralPath "$SourceRoot${root}" -Directory -Force -ErrorAction SilentlyContinue |`,
       `    Where-Object { $_.Name -notin @(${reservedList}) } |`,
       "    ForEach-Object {",
       "        $UserName = $_.Name"
@@ -225,117 +271,122 @@ export function generatePowerShell(
   }
 
   lines.push(
-    'Write-Host ("Collection complete. Copied: {0}  Missed: {1}  Errors: {2}" -f $Summary.Copied, $Summary.Missed, $Summary.Errors) -ForegroundColor Green'
+    'Write-Host ("Source folders copied: {0}  Missing or unchanged: {1}  Errors: {2}" -f $Summary.Copied, $Summary.Missed, $Summary.Errors)',
+    "if ($Summary.Errors) { exit 1 }"
   );
 
   return lines.join("\n");
 }
 
-const BATCH_ROBOCOPY_FLAGS = "/COPY:DAT /R:0 /W:0 /NP /NFL /NDL /NJH /NJS";
-
-function batchRobocopyFlags(entry: NormalizedEntry): string {
-  return entry.recursive ? `/E ${BATCH_ROBOCOPY_FLAGS}` : BATCH_ROBOCOPY_FLAGS;
+// Expand each wildcard directory separately. Robocopy accepts masks for
+// filenames only. A path ending in a backslash can escape a closing quote.
+function batchLiteral(value: string) {
+  return value.replaceAll("%", "%%");
 }
 
-function batchRegexCopy(
+function batchEntry(
   entry: NormalizedEntry,
-  sourceExpression: string,
-  destinationExpression: string
-): string {
-  const pattern = quotePowerShell(regexPattern(entry.fileMask ?? ""));
-  const recurse = entry.recursive ? " -Recurse" : "";
-  return `powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path '${destinationExpression}' | Out-Null; Get-ChildItem -Path '${sourceExpression}' -File -Force${recurse} -ErrorAction SilentlyContinue | Where-Object { $_.Name -match ${pattern} } | Copy-Item -Destination '${destinationExpression}' -Force"`;
-}
-
-function batchCopy(
-  entry: NormalizedEntry,
-  sourceExpression: string,
-  destinationExpression: string
-): string {
-  if (isRegexMask(entry.fileMask)) {
-    return batchRegexCopy(entry, sourceExpression, destinationExpression);
+  source: string,
+  profileRoot?: string
+) {
+  const suffix =
+    profileRoot === undefined ? entry.path.slice(source.length) : entry.path;
+  let relative = profileRoot === undefined ? "" : `${profileRoot}\\%%~nxU`;
+  const lines: string[] = [];
+  let indent = "";
+  for (const part of suffix.split("\\").filter(Boolean)) {
+    const segment = batchLiteral(part);
+    if (part.includes("*") || part.includes("?")) {
+      const variable = String.fromCodePoint(68 + lines.length);
+      lines.push(
+        `${indent}for /D %%${variable} in ("%SRC%${relative}\\${segment}") do (`
+      );
+      indent += "    ";
+      relative += `\\%%~nx${variable}`;
+    } else {
+      relative += `\\${segment}`;
+    }
   }
-  const mask = entry.fileMask ? ` "${entry.fileMask}"` : "";
-  return `robocopy "${sourceExpression}\\" "${destinationExpression}"${mask} ${batchRobocopyFlags(entry)} >nul 2>&1`;
+  const src = `%SRC%${relative || "\\."}`;
+  const user = profileRoot === undefined ? "" : "_%%~nxU";
+  const dest = `%DEST%\\${entry.safeName}${user}${relative}`;
+  lines.push(`${indent}if exist "${src}\\" (`);
+  if (isRegexMask(entry.fileMask)) {
+    // Environment variables keep paths and regexes out of PowerShell syntax.
+    const recurse = entry.recursive ? " -Recurse" : "";
+    lines.push(
+      `${indent}    set "FROM=${src}"`,
+      `${indent}    set "TO=${dest}"`,
+      `${indent}    set "MASK=^(?:${batchLiteral(regexPattern(entry.fileMask))})$"`,
+      `${indent}    powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; Get-ChildItem -LiteralPath $env:FROM -File -Force${recurse} | Where-Object { $_.Name -match $env:MASK } | ForEach-Object { $out = Join-Path $env:TO $_.FullName.Substring($env:FROM.Length); $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out)); Copy-Item -LiteralPath $_.FullName -Destination $out -Force }"`,
+      `${indent}    if errorlevel 1 set "FAILED=1"`
+    );
+  } else {
+    const mask = batchLiteral(entry.fileMask || "*");
+    const recurse = entry.recursive ? " /S" : "";
+    lines.push(
+      `${indent}    robocopy "${src}" "${dest}" "${mask}"${recurse} /COPY:DAT /XJ /R:0 /W:0 /NP /NFL /NDL /NJH /NJS /XD "%DEST%"`,
+      `${indent}    if errorlevel 8 set "FAILED=1"`
+    );
+  }
+  lines.push(`${indent})`);
+  while (indent) {
+    indent = indent.slice(4);
+    lines.push(`${indent})`);
+  }
+  return lines;
 }
 
 export function generateBatch(
   target: ScriptTarget,
   opts: ScriptOptions
 ): string {
-  if (target.entries.length === 0) {
+  if (!target.entries.length || hasInvalidScriptPath(opts)) {
     return "";
   }
-  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
+  const source = windowsRoot(opts.source);
 
-  const lines: string[] = [
+  const { profiles, nonUserEntries } = prepareEntries(target, source);
+  const lines = [
     "@echo off",
-    "setlocal EnableDelayedExpansion",
-    "",
+    "setlocal DisableDelayedExpansion",
     "REM Batch Artifact Collection Script",
-    `REM Target: ${target.name}`,
+    `REM Target: ${target.name.replaceAll(/[&|<>^%]/gu, " ")}`,
     "REM Run as Administrator",
-    "",
-    ...lockedEntryWarning(target, "REM"),
-    `set "SRC=${opts.source}"`,
-    `set "DEST=${opts.destination}"`,
-    `if not exist "%DEST%" mkdir "%DEST%"`,
+    ...lockedEntryWarning(target, "REM").map((line) =>
+      line.replaceAll(/[&|<>^%]/gu, " ")
+    ),
+    `set "SRC=${batchLiteral(source)}"`,
+    `set "DEST=${batchLiteral(destinationRoot(opts.destination))}"`,
+    'set "FAILED=0"',
+    'if not exist "%DEST%" mkdir "%DEST%"',
+    'if not exist "%DEST%" exit /b 1',
     "",
   ];
-
   for (const entry of nonUserEntries) {
-    const src = stripTrailingBackslashes(entry.path);
-    const destination = `%DEST%\\${entry.safeName}`;
-    lines.push(`REM ${entry.name}`);
-    if (isRegexMask(entry.fileMask)) {
-      lines.push(batchCopy(entry, src, destination));
-    } else if (src.includes("*") || src.includes("?")) {
-      // robocopy and `if exist` don't expand wildcards in mid-path segments
-      // (e.g. "Program Files*"). Shell out to PowerShell to enumerate the
-      // matching directories first, then robocopy each result.
-      const psLiteral = quotePowerShell(src);
-      lines.push(
-        `for /F "usebackq delims=" %%D in (\`powershell -NoProfile -Command "Get-Item -Path ${psLiteral} -Force -ErrorAction SilentlyContinue | Where-Object PSIsContainer | ForEach-Object FullName"\`) do (`,
-        `    ${batchCopy(entry, "%%D", destination)}`,
-        ")"
-      );
-    } else {
-      lines.push(
-        `if exist "${src}\\" (`,
-        `    ${batchCopy(entry, src, destination)}`,
-        ")"
-      );
-    }
-    lines.push("");
+    lines.push(...batchEntry(entry, source), "");
   }
-
-  for (const [root, userEntries] of profiles) {
+  for (const [root, entries] of profiles) {
     lines.push(
-      "REM Iterate every user profile under the source drive",
       `for /D %%U in ("%SRC%${root}\\*") do (`,
-      `    set "SKIP=0"`
+      "    " +
+        RESERVED_PROFILE_FOLDERS.map(
+          (name) => `if /I not "%%~nxU"=="${name}"`
+        ).join(" ") +
+        " ("
     );
-    for (const reserved of RESERVED_PROFILE_FOLDERS) {
-      lines.push(`    if /I "%%~nxU"=="${reserved}" set "SKIP=1"`);
-    }
-    lines.push(`    if "!SKIP!"=="0" (`);
-    for (const entry of userEntries) {
-      const rel = entry.path;
-      const relSuffix = rel ? `\\${rel}` : "";
-      const srcExpr = `%%U${relSuffix}`;
-      const destination = `%DEST%\\${entry.safeName}_%%~nxU`;
+    for (const entry of entries) {
       lines.push(
-        `        REM ${entry.name}`,
-        `        if exist "${srcExpr}\\" (`,
-        `            ${batchCopy(entry, srcExpr, destination)}`,
-        `        )`
+        ...batchEntry(entry, source, root).map((line) => "        " + line)
       );
     }
-    lines.push(`    )`, `)`, "");
+    lines.push("    )", ")", "");
   }
-
-  lines.push("echo Collection complete!", "endlocal", "pause");
-
+  lines.push(
+    'if "%FAILED%"=="1" (echo Some files could not be copied. & exit /b 1)',
+    "echo Collection complete.",
+    "exit /b 0"
+  );
   return lines.join("\r\n");
 }
 
@@ -360,13 +411,16 @@ function wslCopyCall(
 }
 
 export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
-  if (target.entries.length === 0) {
+  if (!target.entries.length || hasInvalidScriptPath(opts)) {
     return "";
   }
-  const { profiles, nonUserEntries } = prepareEntries(target, opts.source);
+  const { profiles, nonUserEntries } = prepareEntries(
+    target,
+    windowsRoot(opts.source)
+  );
 
-  const wslSourceRoot = toWslPath(opts.source);
-  const wslDest = toWslPath(opts.destination);
+  const wslSourceRoot = toWslPath(windowsRoot(opts.source));
+  const wslDest = toWslPath(opts.destination.trim());
 
   const lines: string[] = [
     "#!/bin/bash",
@@ -375,13 +429,16 @@ export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
     "# Run with sudo for best results",
     "",
     ...lockedEntryWarning(target, "#"),
-    "set -u",
+    "set -uo pipefail",
+    "shopt -s nullglob nocaseglob nocasematch",
     "",
-    `SRC="${wslSourceRoot}"`,
-    `DEST="${wslDest}"`,
+    `SRC=${quoteBashSingle(wslSourceRoot)}`,
+    `DEST=${quoteBashSingle(wslDest)}`,
     "COPIED=0",
     "MISSED=0",
-    'mkdir -p "$DEST"',
+    "ERRORS=0",
+    'mkdir -p -- "$DEST" || exit 1',
+    'DEST=$(realpath -- "$DEST") || exit 1',
     "",
     "copy_artifact() {",
     "    local src_pattern=$1",
@@ -398,16 +455,25 @@ export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
     "        MISSED=$((MISSED + 1))",
     "        return",
     "    fi",
-    '    mkdir -p "$DEST/$dest_name"',
+    `    local test=(-iname "\${mask:-*}")`,
+    '    if [[ "$mask" == regex:* ]]; then',
+    `        test=(-iregex ".*/(\${mask#regex:})")`,
+    "    fi",
+    "    local src out count",
     `    for src in "\${matches[@]}"; do`,
     '        [ -d "$src" ] || continue',
-    `        if [[ "$mask" == ${REGEX_MASK_MARKER}* ]]; then`,
-    `            (cd "$src" && find . \${depth[@]+"\${depth[@]}"} -type f -regextype posix-extended -regex ".*/\${mask#${REGEX_MASK_MARKER}}" -exec cp -p --parents {} "$DEST/$dest_name/" \\;) 2>/dev/null`,
+    `        out="$DEST/$dest_name/\${src#"$SRC"/}"`,
+    '        if [[ "$src" == "$SRC" ]]; then out="$DEST/$dest_name"; fi',
+    '        if ! mkdir -p -- "$out"; then ERRORS=$((ERRORS + 1)); continue; fi',
+    `        if count=$(cd "$src" && find . -regextype posix-extended "\${depth[@]}" \\`,
+    `            -samefile "$DEST" -prune -o -type f "\${test[@]}" \\`,
+    '            -printf x -exec cp -p --parents -t "$out" -- {} + | wc -c); then',
+    "            COPIED=$((COPIED + count))",
+    "            if (( count == 0 )); then MISSED=$((MISSED + 1)); fi",
     "        else",
-    `            (cd "$src" && find . \${depth[@]+"\${depth[@]}"} -type f -name "\${mask:-*}" -exec cp -p --parents {} "$DEST/$dest_name/" \\;) 2>/dev/null`,
+    "            ERRORS=$((ERRORS + 1))",
     "        fi",
     "    done",
-    "    COPIED=$((COPIED + 1))",
     "}",
     "",
   ];
@@ -446,7 +512,8 @@ export function generateWsl(target: ScriptTarget, opts: ScriptOptions): string {
 
   lines.push(
     "",
-    'echo -e "\\033[32mCollection complete. Copied: $COPIED  Missed: $MISSED\\033[0m"'
+    'echo "Files copied: $COPIED  Missing or empty sources: $MISSED  Errors: $ERRORS"',
+    "(( ERRORS == 0 ))"
   );
 
   return lines.join("\n");

@@ -7,7 +7,12 @@ import { describe, expect, it } from "vitest";
 import { CommandGenerator } from "../../components/artifact/CommandGenerator";
 import { generateBatch, generatePowerShell, generateWsl } from "../generators";
 import { toScriptEntry } from "../kapeEntries";
-import { getResolvedEntries } from "../kapefiles";
+import {
+  getResolvedEntries,
+  getTargetBySlug,
+  resolveCompoundReferences,
+  targetSourcePath,
+} from "../kapefiles";
 import type { KapeTarget } from "../kapefiles";
 
 const anyDesk: KapeTarget = {
@@ -120,7 +125,9 @@ describe("generatePowerShell — AnyDesk", () => {
   });
 
   it("iterates every user profile under $SourceRoot\\Users", () => {
-    expect(script).toContain('Get-ChildItem "$SourceRoot\\Users" -Directory');
+    expect(script).toContain(
+      'Get-ChildItem -LiteralPath "$SourceRoot\\Users" -Directory'
+    );
     expect(script).toMatch(/ForEach-Object \{/u);
   });
 
@@ -129,7 +136,7 @@ describe("generatePowerShell — AnyDesk", () => {
       destination: "D:\\Evidence",
       source: "E:",
     });
-    expect(mounted).toContain('$SourceRoot = "E:"');
+    expect(mounted).toContain("$SourceRoot = 'E:'");
     expect(mounted).toContain("'E:\\ProgramData\\AnyDesk'");
     expect(mounted).not.toContain("C:\\ProgramData\\AnyDesk");
     expect(mounted).not.toContain("C:\\Users");
@@ -197,6 +204,46 @@ const wildcardTarget: KapeTarget = {
   ],
 };
 
+describe("generated collection paths", () => {
+  const sources = {
+    source: "E:\\Image O'Brien!\\",
+    destination: "F:\\Case 22\\ ",
+  };
+  const brave = {
+    ...anyDesk,
+    entries: [
+      {
+        name: "Cache",
+        category: "Browsers",
+        path: "C:\\Users\\%users%\\AppData\\Brave",
+        fileMask: "*",
+      },
+    ],
+  };
+  it("recognizes the plural profile token and quotes source folders", () => {
+    const ps = generatePowerShell(brave, sources);
+    expect(ps).toContain("$SourceRoot = 'E:\\Image O''Brien!'");
+    expect(ps).toContain("Join-Path $_.FullName 'AppData\\Brave'");
+    expect(ps).toContain("$src.FullName.Substring($SourceRoot.Length)");
+    expect(generateBatch(brave, sources)).toContain(
+      '"%SRC%\\Users\\%%~nxU\\AppData\\Brave"'
+    );
+    expect(generateWsl(brave, sources)).toContain(
+      `"\${user_dir}"'AppData/Brave'`
+    );
+  });
+  it("does not render a command with a broken path argument", () => {
+    for (const generate of [generateBatch, generatePowerShell, generateWsl]) {
+      expect(generate(anyDesk, { ...sources, destination: 'F:\\Case"' })).toBe(
+        ""
+      );
+      expect(
+        generate(anyDesk, { ...sources, source: "C:\\folder\nsecond" })
+      ).toBe("");
+    }
+  });
+});
+
 describe("wildcard expansion in path segments", () => {
   it("PowerShell uses Get-Item to glob and iterates matching directories", () => {
     const out = generatePowerShell(wildcardTarget, defaultOpts);
@@ -204,22 +251,25 @@ describe("wildcard expansion in path segments", () => {
     // matches first via Get-Item and loop with foreach.
     expect(out).toContain("Get-Item -Path $SourceDir");
     expect(out).toContain("foreach ($src in $sources)");
-    expect(out).toContain("robocopy $src.FullName");
+    expect(out).toContain("$from = $src.FullName.TrimEnd('\\') + '\\.'");
+    expect(out).toContain("robocopy $from $FullDest.TrimEnd('\\')");
     expect(out).not.toContain("Test-Path -LiteralPath");
   });
 
-  it("Batch shells out to PowerShell for wildcarded source paths", () => {
+  it("Batch expands wildcard segments in both paths and keeps quotes balanced", () => {
     const out = generateBatch(wildcardTarget, defaultOpts);
-    expect(out).toContain('for /F "usebackq delims="');
-    expect(out).toContain("powershell -NoProfile");
-    expect(out).toContain("Get-Item -Path");
-    expect(out).toMatch(/robocopy "%%D\\"/u);
+    expect(out).toContain('for /D %%D in ("%SRC%\\Program Files*")');
+    expect(out).toContain('robocopy "%SRC%\\%%~nxD\\ScreenConnect\\App_Data"');
+    expect(out).toContain(
+      '"%DEST%\\ScreenConnect_User_Config\\ProgramData\\%%~nxD"'
+    );
+    expect(out).not.toMatch(/robocopy "[^"]+\\"/u);
   });
 
   it("Batch keeps simple if-exist + robocopy for non-wildcarded paths", () => {
     const out = generateBatch(anyDesk, defaultOpts);
     expect(out).not.toContain("powershell -NoProfile");
-    expect(out).toContain('if exist "C:\\ProgramData\\AnyDesk\\"');
+    expect(out).toContain('if exist "%SRC%\\ProgramData\\AnyDesk\\"');
   });
 
   it("WSL uses compgen -G to expand wildcards safely", () => {
@@ -234,10 +284,10 @@ describe("wildcard expansion in path segments", () => {
 describe("generateBatch — AnyDesk", () => {
   const script = generateBatch(anyDesk, defaultOpts);
 
-  it("uses delayed expansion for reserved-folder skipping", () => {
-    expect(script).toContain("setlocal EnableDelayedExpansion");
-    expect(script).toContain(`if /I "%%~nxU"=="All Users" set "SKIP=1"`);
-    expect(script).toContain(`if "!SKIP!"=="0"`);
+  it("preserves exclamation marks and skips reserved profiles without delayed expansion", () => {
+    expect(script).toContain("setlocal DisableDelayedExpansion");
+    expect(script).toContain('if /I not "%%~nxU"=="All Users"');
+    expect(script).toContain('if errorlevel 8 set "FAILED=1"');
   });
 
   it("iterates under %SRC%\\Users\\* rather than %USERNAME%", () => {
@@ -256,7 +306,7 @@ describe("generateBatch — AnyDesk", () => {
       source: "E:",
     });
     expect(mounted).toContain(`set "SRC=E:"`);
-    expect(mounted).toContain(`"E:\\ProgramData\\AnyDesk\\"`);
+    expect(mounted).toContain(`"%SRC%\\ProgramData\\AnyDesk"`);
     expect(mounted).not.toContain("C:\\Users");
   });
 
@@ -282,7 +332,7 @@ describe("generateWsl — AnyDesk", () => {
       destination: "/mnt/d/Evidence",
       source: "E:",
     });
-    expect(mounted).toContain('SRC="/mnt/e"');
+    expect(mounted).toContain("SRC='/mnt/e'");
   });
 });
 
@@ -339,7 +389,7 @@ describe("Recursive and regex file masks", () => {
       "Collect-Artifact -SourceDir 'C:\\Windows\\prefetch' -FileMask '*.pf' -FolderName 'Prefetch'\n"
     );
     expect(out).toContain("-FolderName 'Recursive_logs' -Recurse");
-    expect(out).toContain('if ($Recurse) { $RoboFlags += "/E" }');
+    expect(out).toContain('if ($Recurse) { $RoboFlags += "/S" }');
   });
 
   it("strips the KAPE regex prefix into a pattern every script can use", () => {
@@ -348,13 +398,14 @@ describe("Recursive and regex file masks", () => {
     expect(out).toContain("Where-Object { $_.Name -match $Pattern }");
   });
 
-  it("Batch adds /E only for recursive entries and filters regex masks with PowerShell", () => {
+  it("Batch adds /S only for recursive entries and filters regex masks with PowerShell", () => {
     const out = generateBatch(mixedTarget, defaultOpts);
     expect(out).toMatch(
-      /robocopy "C:\\Windows\\prefetch\\" "%DEST%\\Prefetch" "\*\.pf" \/COPY:DAT/u
+      /robocopy "%SRC%\\Windows\\prefetch" "%DEST%\\Prefetch\\Windows\\prefetch" "\*\.pf" \/COPY:DAT/u
     );
-    expect(out).toMatch(/"\*\.log" \/E \/COPY:DAT/u);
-    expect(out).toContain("-match '.+\\.(db|db-wal)'");
+    expect(out).toMatch(/"\*\.log" \/S \/COPY:DAT/u);
+    expect(out).toContain('set "MASK=^(?:.+\\.(db|db-wal))$"');
+    expect(out).toContain("-match $env:MASK");
   });
 
   it("WSL passes the recursion flag and handles regex masks with find -regex", () => {
@@ -364,6 +415,9 @@ describe("Recursive and regex file masks", () => {
     );
     expect(out).toContain("'Recursive_logs' '*.log' 1");
     expect(out).toContain("-regextype posix-extended");
+    expect(out).toContain("-iregex");
+    expect(out).toContain("-iname");
+    expect(out).toContain(`out="$DEST/$dest_name/\${src#"$SRC"/}"`);
   });
 });
 
@@ -389,6 +443,32 @@ describe("dollar signs in KAPE paths", () => {
     expect(wsl).toContain("'$MFT'");
     expect(wsl).not.toContain('"$MFT"');
   });
+});
+
+it("resolves the WSL collection and preserves nested source links", () => {
+  const wsl = getTargetBySlug("wsl");
+  const ubuntu = getTargetBySlug("ubuntu");
+  if (!wsl || !ubuntu) {
+    throw new Error("Missing WSL targets");
+  }
+  expect(resolveCompoundReferences(wsl)).toContain(ubuntu);
+  expect(targetSourcePath(ubuntu)).toBe("Targets/Windows/WSL/Ubuntu.tkape");
+  expect(getResolvedEntries(wsl)).toContainEqual(
+    expect.objectContaining({ fileMask: "os-release" })
+  );
+});
+
+it("warns about NTFS streams and copies the corresponding exported file", () => {
+  const target = getTargetBySlug("sds");
+  if (!target) {
+    throw new Error("Missing SDS target");
+  }
+  for (const generate of [generateBatch, generatePowerShell, generateWsl]) {
+    const script = generate(target, defaultOpts);
+    expect(script).toContain("Skipping NTFS streams $Secure:$SDS");
+    expect(script).toContain("$Secure_$SDS");
+    expect(script.split("$Secure:$SDS")).toHaveLength(2);
+  }
 });
 
 describe("locked file warning", () => {
