@@ -36,8 +36,14 @@ export function sourceCards({
       `${eventLogCount} events`,
       "Windows event IDs with field definitions and PowerShell queries.",
     ],
-    collections: [`${collectionCount} collections`],
-    converter: [`${sigmaRuleCount.toLocaleString("en-US")} Sigma rules`],
+    collections: [
+      `${collectionCount} collections`,
+      "Compare file lists by task and copy the PowerShell commands you need.",
+    ],
+    converter: [
+      `${sigmaRuleCount.toLocaleString("en-US")} Sigma rules`,
+      "Convert a detection rule to a Splunk, KQL or Elastic query in your browser.",
+    ],
   };
   return NAV_ITEMS.flatMap(({ key, label, href, shortcut }) => {
     if (key === "home" || key === "dashboard") {
@@ -69,6 +75,7 @@ export function AccessCards({
       {cards.map(({ source, name, href, shortcut, caption, description }) => (
         <a
           className="access-card"
+          data-source={source}
           href={href}
           key={href}
           style={{ "--tint": `var(--${source})` } as CSSProperties}

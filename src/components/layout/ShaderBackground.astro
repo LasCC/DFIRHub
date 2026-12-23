@@ -28,11 +28,23 @@
     overflow: hidden;
     color: var(--primary);
     inset: 0;
-    width: min(100%, 102rem);
+    /* Track the illustration centers. Both masks reach zero inside the
+       canvas on wide screens, including when WebGL is unavailable. */
+    --offset: min(37%, 32rem);
+    --spread: min(33vw, 27rem);
+    width: min(100%, 120rem);
     margin-inline: auto;
     mask-image:
-      radial-gradient(ellipse 32% 64% at 12% 45%, black, transparent 98%),
-      radial-gradient(ellipse 32% 64% at 88% 45%, black, transparent 98%);
+      radial-gradient(
+        ellipse var(--spread) 50% at calc(50% - var(--offset)) 50%,
+        black 12%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse var(--spread) 50% at calc(50% + var(--offset)) 50%,
+        black 12%,
+        transparent
+      );
   }
   [data-fallback] {
     background-image: radial-gradient(currentColor 1px, transparent 1.5px);

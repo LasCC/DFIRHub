@@ -1,100 +1,284 @@
 ---
-import {
-  ChevronDown,
-  ChevronRight,
-  Files,
-  Globe,
-  LogIn,
-  Monitor,
-  Power,
-  SquareTerminal,
-  Usb,
-} from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 
-import type { QuestionRow } from "../../lib/homepage";
+import { applicationIconForPath } from "../../lib/applicationIcons";
+import { categoryImage } from "../../lib/categoryArtwork";
+import type { getHomepageData } from "../../lib/homepage";
 
 interface Props {
-  questions: QuestionRow[];
+  questions: ReturnType<typeof getHomepageData>["questions"];
 }
 
 const { questions } = Astro.props;
-const icons = {
-  "Program execution": SquareTerminal,
-  "File access": Files,
-  "Logon activity": LogIn,
-  "Remote access": Monitor,
-  "Browser activity": Globe,
-  "USB devices": Usb,
-  "Automatic starts": Power,
-};
 ---
 
-<section aria-labelledby="questions-heading">
+<section data-reveal aria-labelledby="questions-heading">
   <h2 id="questions-heading" class="section-title">
-    Investigation questions
+    Find evidence by activity
   </h2>
-  <div class="answers">
-    {questions.map((row, i) => {
-      const Icon = icons[row.topic];
-      return (
-        <details name="question" open={i === 0}>
-          <summary class="flex items-center gap-3">
-            <Icon className="topic-icon size-4.5 shrink-0" aria-hidden="true" />
-            <span class="grow">{row.question}</span>
-            <ChevronDown
-              className="down size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </summary>
-          <div class="answer">
-            <p class="text-muted-foreground">{row.note}</p>
-            <ul class="mt-4 flex flex-wrap gap-2">
-              {row.links.map((link) => (
-                <li>
-                  <a
-                    class="inline-flex items-center gap-1 text-sm text-console-accent hover:underline"
-                    href={link.href}
-                    title={link.kind}
-                  >
-                    {link.name}
-                    <ChevronRight className="size-3.5" aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </details>
-      );
-    })}
-  </div>
+  <fieldset
+    aria-labelledby="questions-heading"
+    style={{ "--activities": questions.length }}
+  >
+    {questions.map(({ icon, topic, question, note, links }, index) => (
+      <>
+        <label>
+          <input
+            type="radio"
+            name="activity"
+            value={icon}
+            checked={index === 0}
+            aria-controls={`guide-${icon}`}
+            class="sr-only"
+          />
+          <img alt="" width="30" height="30" src={categoryImage(icon)} />
+          {topic}
+          <ChevronRight className="ml-auto size-4" aria-hidden="true" />
+        </label>
+        <section
+          id={`guide-${icon}`}
+          aria-labelledby={`question-${icon}`}
+          class="answer"
+        >
+          <h3 id={`question-${icon}`}>{question}</h3>
+          <p>{note}</p>
+          <ul>
+            {links.map(({ href, name, source, clue }) => (
+              <li>
+                <a href={href}>
+                  <img
+                    alt=""
+                    loading="lazy"
+                    width="25"
+                    height="25"
+                    src={
+                      applicationIconForPath(href) ?? `/sources/${source}.svg`
+                    }
+                  />
+                  <span>{name}</span>
+                  <span class="clue">{clue}</span>
+                  <ArrowUpRight aria-hidden="true" size={16} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </>
+    ))}
+  </fieldset>
 </section>
 
-<style>
-  details {
-    border-bottom: 1px solid var(--border);
-  }
-  summary {
-    cursor: pointer;
-    font-size: 1rem;
-    font-weight: 500;
-    padding: 0.9rem 0;
-    list-style: none;
-  }
+<script>
+  // Restore this history entry when returning from a reference. A fresh
+  // visit still opens the first activity, with no change to the homepage URL.
+  document.addEventListener("astro:page-load", () => {
+    const choices = document.querySelectorAll<HTMLInputElement>(
+      'input[name="activity"]'
+    );
+    for (const choice of choices) {
+      if (choice.value === history.state?.activity) {
+        choice.checked = true;
+      }
+      choice.addEventListener("change", () => {
+        history.replaceState({ ...history.state, activity: choice.value }, "");
+      });
+    }
+  });
+</script>
 
-  summary::-webkit-details-marker {
-    display: none;
+<style>
+  fieldset {
+    display: grid;
+    grid-template-columns: minmax(13rem, 27%) minmax(0, 1fr);
+    grid-template-rows: repeat(var(--activities), 1fr);
+    gap: 4px 12px;
+    min-width: 0;
+    border-radius: var(--radius-panel);
+    background: var(--rail);
+    border: 1px solid var(--border);
+    padding: 10px;
+    box-shadow: inset 0 1px var(--hairline);
   }
-  summary :global(.topic-icon) {
-    color: var(--muted-foreground);
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 9px 13px;
+    color: color-mix(in srgb, var(--foreground) 46%, var(--muted-foreground));
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.18s,
+      color 0.18s;
   }
-  summary:hover,
-  details[open] :global(.topic-icon) {
+  label :global(svg) {
+    opacity: 0;
     color: var(--console-accent);
   }
-  details[open] :global(.down) {
-    transform: rotate(180deg);
+  label:hover {
+    background-color: var(--hairline);
+    color: var(--foreground);
+  }
+  label:has(:checked) {
+    background: var(--control);
+    color: var(--foreground);
+    border-color: var(--hairline);
+    box-shadow: var(--control-shadow);
+  }
+  label:has(:checked) :global(svg) {
+    opacity: 1;
+  }
+  label:has(:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
   }
   .answer {
-    padding: 0 1rem 1.4rem 1.9rem;
+    display: none;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-width: 0;
+    background: var(--background);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: clamp(18px, 2.4vw, 30px);
+  }
+  label:has(:checked) + .answer {
+    display: block;
+  }
+  h3 {
+    font-size: clamp(1.2rem, 2vw, 1.5rem);
+    line-height: 1.24;
+    font-weight: 580;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  p {
+    color: var(--muted-foreground);
+    font-size: 15px;
+    line-height: 1.55;
+    margin-top: 8px;
+    max-width: 74ch;
+    text-wrap: pretty;
+  }
+  ul {
+    display: grid;
+    gap: 5px;
+    margin-top: 22px;
+  }
+  a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 50px;
+    padding: 9px 14px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--hairline);
+    background: var(--panel);
+    font-size: 15px;
+    font-weight: 510;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    transition:
+      border-color 0.16s,
+      background-color 0.16s;
+  }
+  .clue {
+    color: var(--muted-foreground);
+    font-size: 14px;
+    font-weight: 420;
+  }
+  a :global(svg) {
+    color: var(--muted-foreground);
+    transition:
+      color 0.18s,
+      transform 0.18s;
+  }
+  a:is(:hover, :focus-visible) {
+    border-color: var(--border);
+    background: var(--secondary);
+  }
+  a:is(:hover, :focus-visible) :global(svg) {
+    color: var(--console-accent);
+    transform: translate(1px, -1px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .answer > * {
+      animation: appear 0.23s ease-out;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @media (max-width: 760px) {
+    fieldset {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+      gap: 4px;
+      padding: 7px;
+    }
+    label {
+      font-size: 14px;
+      padding: 8px;
+      gap: 7px;
+      min-height: 44px;
+      line-height: 1.2;
+    }
+    label img {
+      width: 24px;
+    }
+    label :global(svg) {
+      display: none;
+    }
+    label:has(:checked) {
+      border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    }
+    .answer {
+      order: 1;
+      grid-column: 1 / -1;
+      grid-row: auto;
+      margin-top: 4px;
+      padding: 18px 12px 12px;
+    }
+    p {
+      font-size: 14px;
+    }
+    ul {
+      margin-top: 16px;
+    }
+  }
+  @media (max-width: 360px) {
+    label {
+      padding-inline: 5px;
+      font-size: 13px;
+      gap: 5px;
+    }
+    label img {
+      width: 21px;
+    }
+  }
+  @media (max-width: 560px), (min-width: 761px) and (max-width: 900px) {
+    a {
+      grid-template-columns: auto 1fr auto;
+      padding: 10px;
+      gap: 1px 9px;
+      font-size: 14px;
+    }
+    a :is(img, :global(svg)) {
+      grid-row: 1 / 3;
+    }
+    a :global(svg) {
+      grid-column: 3;
+    }
+    .clue {
+      grid-column: 2;
+      font-size: 13px;
+    }
   }
 </style>

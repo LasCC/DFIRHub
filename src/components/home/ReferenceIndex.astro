@@ -9,11 +9,11 @@ import { AccessCards, sourceCards } from "../dashboard/AccessCards";
 <section aria-labelledby="reference-heading" data-reveal>
   <div class="sources-heading">
     <h2 id="reference-heading" class="section-title">
-      Browse by source
+      Explore the library
     </h2>
     <a href={DASHBOARD_PATH}>
       Open dashboard <ArrowRight size={16} aria-hidden="true" />
     </a>
   </div>
-  <AccessCards landing cards={sourceCards(getSiteCounts()).slice(0, 3)} />
+  <AccessCards landing cards={sourceCards(getSiteCounts())} />
 </section>

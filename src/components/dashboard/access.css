@@ -178,8 +178,11 @@
   }
 }
 .landing-cards {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 18px;
+}
+.landing-cards .access-card {
+  grid-column: span 2;
 }
 .landing-cards .access-copy {
   padding: 14px;
@@ -200,6 +203,22 @@
   color: var(--tint);
   font-size: 13px;
   font-weight: 510;
+}
+@media (min-width: 761px) {
+  .landing-cards :is([data-source="collections"], [data-source="converter"]) {
+    grid-column: span 3;
+    display: flex;
+    align-items: center;
+    .access-art {
+      flex: none;
+      width: 30%;
+      height: 100%;
+    }
+    .access-copy {
+      flex: 1;
+      padding-left: 18px;
+    }
+  }
 }
 @media (min-width: 1000px) and (max-width: 1160px),
   (min-width: 761px) and (max-width: 925px) {
@@ -250,6 +269,7 @@
     gap: 12px;
   }
   .landing-cards .access-card {
+    grid-column: 1;
     display: flex;
     align-items: center;
   }

@@ -2,190 +2,269 @@ import { getEventBySlug } from "./eventlogs";
 import { getTargetBySlug } from "./kapefiles";
 import { getRegistryArtifactBySlug } from "./registry";
 import { artifactPath, eventLogPath, registryPath } from "./routes";
-import { backends } from "./sigma/backends";
 
-interface QuestionLink {
-  name: string;
-  href: string;
-  /** What the link opens, shown as a tooltip on the chip. */
-  kind: string;
-}
-
-export interface QuestionRow {
-  question: string;
-  note: string;
-  links: QuestionLink[];
-  topic:
-    | "Program execution"
-    | "File access"
-    | "Logon activity"
-    | "Remote access"
-    | "Browser activity"
-    | "USB devices"
-    | "Automatic starts";
-}
-
-/** A KAPE target, a registry artifact, or an event ID with a short label. */
-type QuestionSource =
-  | { artifact: string }
-  | { registry: string }
+type Source =
+  | { artifact: string; label?: string }
+  | { registry: string; label?: string }
   | { event: string; label: string };
 
-const POPULAR_SOURCES: QuestionSource[] = [
+interface Reference {
+  href: string;
+  name: string;
+  source: "artifacts" | "collections" | "eventlogs" | "registry";
+}
+
+interface Activity {
+  topic: string;
+  icon: string;
+  question: string;
+  note: string;
+  sources: (Source & { clue: string })[];
+}
+
+const POPULAR_SOURCES: Source[] = [
   { artifact: "prefetch" },
   { registry: "userassist" },
   { event: "security/4624", label: "Event 4624" },
   { artifact: "amcache" },
-  { artifact: "anydesk" },
-  { artifact: "screenconnect" },
-  { artifact: "teamviewerlogs" },
-  { artifact: "chrome" },
-  { artifact: "srum" },
-  { artifact: "eventlogs" },
-  { artifact: "jumplists" },
 ];
 
-const QUESTION_DEFINITIONS: {
-  question: string;
-  note: string;
-  sources: QuestionSource[];
-  topic: QuestionRow["topic"];
-}[] = [
+const ACTIVITIES: Activity[] = [
   {
-    topic: "Program execution",
+    topic: "Execution",
+    icon: "program-execution",
     question: "Did this program run?",
-    note: "Check Prefetch for run times and UserAssist for launches from Explorer. Amcache can show that a file existed, even if it never ran.",
+    note: "Check Prefetch for run times. Use UserAssist and Background Activity Moderator (BAM) to identify the account. Amcache alone can’t prove the program ran.",
     sources: [
-      { artifact: "prefetch" },
-      { artifact: "amcache" },
-      { registry: "userassist" },
-      { registry: "background-activity-moderator-bam" },
-      { registry: "appcompatcache" },
+      { artifact: "prefetch", clue: "Run count and recent run times" },
+      { registry: "userassist", clue: "Launches from Explorer" },
+      {
+        registry: "background-activity-moderator-bam",
+        label: "BAM",
+        clue: "Last run by user account",
+      },
+      { artifact: "amcache", clue: "File path, hash and publisher" },
+      { registry: "appcompatcache", clue: "File path and modification time" },
     ],
   },
   {
     topic: "File access",
+    icon: "history",
     question: "Which files did the user open?",
-    note: "Look for paths and timestamps in Jump Lists and LNK files. Check RecentDocs and OpenSaveMRU for filenames in the registry.",
+    note: "Compare paths and timestamps in Jump Lists and shortcuts. A filename in a registry entry can help you find the original file.",
     sources: [
-      { artifact: "jumplists" },
-      { artifact: "lnkfilesandjumplists" },
-      { artifact: "recyclebin" },
-      { registry: "recentdocs" },
-      { registry: "opensavemru" },
+      {
+        artifact: "jumplists",
+        label: "Jump Lists",
+        clue: "Recent files by application",
+      },
+      {
+        artifact: "lnkfilesandjumplists",
+        label: "Shortcuts and Jump Lists",
+        clue: "Target paths and timestamps",
+      },
+      { registry: "recentdocs", clue: "Recent filenames by extension" },
+      { registry: "opensavemru", clue: "Open and Save dialog history" },
+      {
+        artifact: "recyclebin",
+        label: "Recycle Bin",
+        clue: "Original paths of deleted files",
+      },
     ],
   },
   {
-    topic: "Logon activity",
+    topic: "Logons",
+    icon: "user-accounts",
     question: "Who logged on, and from where?",
-    note: "Compare successful and failed logons in the Security log. For a remote desktop session, check the RDP logs for a source address.",
+    note: "Compare successful and failed logons in the Security log. For a remote desktop session, look for the same account and source address in the RDP logs.",
     sources: [
-      { event: "security/4624", label: "4624 Logon" },
-      { event: "security/4625", label: "4625 Failed logon" },
+      {
+        event: "security/4624",
+        label: "Security 4624",
+        clue: "Successful logon",
+      },
+      {
+        event: "security/4625",
+        label: "Security 4625",
+        clue: "Failed logon and reason",
+      },
       {
         event: "terminalservices-remoteconnectionmanager/1149",
-        label: "1149 RDP connection",
+        label: "RDP 1149",
+        clue: "Remote account and source address",
       },
-      { artifact: "eventlogs" },
-      { artifact: "eventlogs-rdp" },
+      {
+        artifact: "eventlogs",
+        label: "Windows event logs",
+        clue: "Log files to collect",
+      },
+      {
+        artifact: "eventlogs-rdp",
+        label: "Remote Desktop logs",
+        clue: "RDP session history",
+      },
     ],
   },
   {
     topic: "Remote access",
+    icon: "remote-access",
     question: "Did someone use remote access software?",
-    note: "Check each application's own logs for the times of remote sessions, the connecting device and any file transfers.",
+    note: "Check the application's own logs for the start and end of a session. A connection request on its own doesn't tell you whether anyone accepted it.",
     sources: [
-      { artifact: "anydesk" },
-      { artifact: "screenconnect" },
-      { artifact: "teamviewerlogs" },
+      { artifact: "anydesk", clue: "Accepted and rejected requests" },
+      { artifact: "screenconnect", clue: "Client events and server sessions" },
+      {
+        artifact: "teamviewerlogs",
+        label: "TeamViewer",
+        clue: "Connection times and partner IDs",
+      },
+      { artifact: "rustdesk", clue: "User and service logs" },
+      { artifact: "splashtop", clue: "Server and gateway logs" },
     ],
   },
   {
-    topic: "Browser activity",
+    topic: "Browsing",
+    icon: "browsers",
     question: "What did the user browse?",
-    note: "Check each browser profile for visited URLs and downloads. Look for cached files that match the time of interest.",
+    note: "Check each browser profile separately. Compare the visit and download times with cached files from the same period.",
     sources: [
-      { artifact: "chrome" },
-      { artifact: "edge" },
-      { artifact: "firefox" },
-      { registry: "typedurls" },
+      { artifact: "chrome", clue: "Browsing history and downloads" },
+      {
+        artifact: "edgechromium",
+        label: "Microsoft Edge",
+        clue: "History in Chromium profiles",
+      },
+      { artifact: "firefox", clue: "Visits and downloads in places.sqlite" },
+      {
+        artifact: "edge",
+        label: "Edge Legacy",
+        clue: "Original Edge app data",
+      },
+      { registry: "typedurls", clue: "Addresses typed in Internet Explorer" },
     ],
   },
   {
     topic: "USB devices",
-    question: "What was plugged in?",
-    note: "Match USB storage devices to connection events. Check MountPoints2 in the user's registry hive for associated volumes.",
+    icon: "devices",
+    question: "Which USB devices were connected?",
+    note: "Match device identifiers with connection events. Check MountPoints2 in the user's registry hive for volumes associated with that profile.",
     sources: [
-      { registry: "usbstor" },
-      { registry: "mountpoints2" },
-      { event: "partition-diagnostic/1006", label: "1006 USB inserted" },
-      { artifact: "usbdeviceslogs" },
+      { registry: "usb", clue: "Vendor and product IDs" },
+      { registry: "usbstor", clue: "Storage device identifiers" },
+      { registry: "mountpoints2", clue: "Volumes associated with a user" },
+      {
+        event: "partition-diagnostic/1006",
+        label: "Partition 1006",
+        clue: "Disk connection details",
+      },
+      {
+        artifact: "usbdeviceslogs",
+        label: "USB device logs",
+        clue: "Device installation history",
+      },
     ],
   },
   {
-    topic: "Automatic starts",
-    question: "What survives a reboot?",
-    note: "Check Run keys, services and scheduled tasks for automatic starts. Look for task creation and service installation events.",
+    topic: "Network",
+    icon: "network",
+    question: "Which programs used the network?",
+    note: "Start with SRUM to compare traffic by application. If connection logging was enabled, check the event logs for destination addresses and ports.",
     sources: [
-      { registry: "run-ntuser" },
-      { registry: "run-system" },
-      { event: "security/4698", label: "4698 Task created" },
-      { event: "system/7045", label: "7045 Service installed" },
-      { artifact: "scheduledtasks" },
+      { artifact: "srum", clue: "Bytes sent and received per app" },
+      {
+        event: "sysmon/3",
+        label: "Sysmon 3",
+        clue: "Process, addresses and ports",
+      },
+      {
+        event: "sysmon/22",
+        label: "Sysmon 22",
+        clue: "DNS queries by process",
+      },
+      {
+        event: "security/5156",
+        label: "Security 5156",
+        clue: "Connections Windows allowed",
+      },
+      {
+        event: "security/5157",
+        label: "Security 5157",
+        clue: "Connections Windows blocked",
+      },
+    ],
+  },
+  {
+    topic: "Startup",
+    icon: "autoruns",
+    question: "What starts automatically?",
+    note: "Check Run keys, services and scheduled tasks. Compare the configured commands with the events that recorded when a task or service was created.",
+    sources: [
+      {
+        registry: "run-ntuser",
+        label: "User Run key",
+        clue: "Programs for one account",
+      },
+      {
+        registry: "run-system",
+        label: "Machine Run key",
+        clue: "Programs for all users",
+      },
+      {
+        artifact: "scheduledtasks",
+        label: "Scheduled tasks",
+        clue: "Commands and triggers",
+      },
+      {
+        event: "security/4698",
+        label: "Security 4698",
+        clue: "Scheduled task created",
+      },
+      { event: "system/7045", label: "System 7045", clue: "Service installed" },
     ],
   },
 ];
 
-function resolveQuestionSource(source: QuestionSource): QuestionLink[] {
+function resolve(source: Source): Reference | undefined {
   if ("artifact" in source) {
     const target = getTargetBySlug(source.artifact);
-    return target
-      ? [
-          {
-            href: artifactPath(target.slug),
-            kind: "Artifact",
-            name: target.name,
-          },
-        ]
-      : [];
+    return (
+      target && {
+        href: artifactPath(target.slug),
+        source: target.isCompound ? "collections" : "artifacts",
+        name: source.label ?? target.name,
+      }
+    );
   }
   if ("registry" in source) {
     const artifact = getRegistryArtifactBySlug(source.registry);
-    return artifact
-      ? [
-          {
-            href: registryPath(artifact.slug),
-            kind: "Registry key",
-            name: artifact.name,
-          },
-        ]
-      : [];
+    return (
+      artifact && {
+        href: registryPath(artifact.slug),
+        source: "registry",
+        name: source.label ?? artifact.name,
+      }
+    );
   }
   const event = getEventBySlug(source.event);
-  return event
-    ? [
-        {
-          href: eventLogPath(event.slug),
-          kind: `${event.channelLabel} event`,
-          name: source.label,
-        },
-      ]
-    : [];
-}
-
-function buildQuestions(): QuestionRow[] {
-  return QUESTION_DEFINITIONS.map((definition) => ({
-    links: definition.sources.flatMap(resolveQuestionSource),
-    note: definition.note,
-    question: definition.question,
-    topic: definition.topic,
-  })).filter((row) => row.links.length > 0);
+  return (
+    event && {
+      href: eventLogPath(event.slug),
+      source: "eventlogs",
+      name: source.label,
+    }
+  );
 }
 
 export function getHomepageData() {
+  const questions = ACTIVITIES.map(({ sources, ...activity }) => ({
+    ...activity,
+    links: sources.flatMap((source) => {
+      const link = resolve(source);
+      return link ? [{ ...link, clue: source.clue }] : [];
+    }),
+  })).filter((row) => row.links.length > 0);
   return {
-    popular: POPULAR_SOURCES.flatMap(resolveQuestionSource),
-    questions: buildQuestions(),
-    backendCount: backends.length,
+    popular: POPULAR_SOURCES.flatMap((source) => resolve(source) ?? []),
+    questions,
   };
 }
