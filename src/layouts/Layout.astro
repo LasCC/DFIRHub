@@ -34,10 +34,10 @@ const section = sectionMeta(
 );
 const {
   title,
-  description = "Windows forensic artifacts, registry keys and event IDs: where the evidence lives, what it proves and how to collect it. Free, open-source DFIR reference.",
+  description = "Explore Windows and Linux forensic artifacts, registry keys and event IDs. Find the evidence and learn how to interpret it.",
   image = section?.image ?? "/og-image.png",
   imageAlt = section?.imageAlt ??
-    "DFIRHub: Windows forensic artifacts, explained. File paths, Registry keys and event IDs.",
+    "DFIRHub · Windows and Linux forensic artifacts, explained.",
   type = "website",
   noindex = false,
   collection = false,
@@ -50,7 +50,7 @@ const structuredData = {
       "@id": `${SITE_URL}/#website`,
       "@type": "WebSite",
       description:
-        "Windows forensic artifacts reference for digital forensics and incident response (DFIR)",
+        "Windows and Linux forensic artifacts reference for digital forensics and incident response (DFIR)",
       name: SITE_NAME,
       publisher: { "@id": `${SITE_URL}/#organization` },
       url: SITE_URL,
@@ -73,7 +73,7 @@ const canonicalPath =
 const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
 const fullTitle =
   title === SITE_NAME
-    ? "DFIRHub - Windows Forensic Artifacts Search & Reference"
+    ? "DFIRHub - Windows and Linux Forensic Artifacts"
     : `${title} | ${SITE_NAME}`;
 ---
 

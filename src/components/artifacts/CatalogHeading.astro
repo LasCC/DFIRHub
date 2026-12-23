@@ -9,9 +9,13 @@ interface Props {
 }
 
 const { source, title, count } = Astro.props;
-const section = ["artifacts", "registry", "eventlogs", "collections"].includes(
-  source
-);
+const section = [
+  "artifacts",
+  "registry",
+  "eventlogs",
+  "collections",
+  "linux",
+].includes(source);
 ---
 
 <header class="catalog-heading">

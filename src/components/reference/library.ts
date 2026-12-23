@@ -8,7 +8,8 @@ import { stripHtmlExtension } from "@/lib/routes";
 
 const BOOKMARK_PREFIX = "dfirhub-bookmark:";
 const CHANGE = "dfirhub:library";
-const REFERENCE = /^\/(?:artifact|registry|eventlogs)\/[\w-]+(?:\/[\w-]+)?$/u;
+const REFERENCE =
+  /^\/(?:artifact|registry|eventlogs|linux)\/[\w-]+(?:\/[\w-]+)?$/u;
 
 function readBookmarks(): string[] {
   try {

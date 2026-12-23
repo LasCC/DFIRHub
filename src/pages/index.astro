@@ -16,7 +16,7 @@ const { questions, popular } = getHomepageData();
 
 <Layout
   title={SITE_NAME}
-  description="Search Windows forensic artifacts, registry keys, and event IDs. Find file paths, interpret the evidence, and get commands to collect it."
+  description="Search Windows and Linux forensic artifacts, registry keys and event IDs. Find file paths, interpret the evidence and copy commands to inspect it."
 >
   <main id="main-content" tabindex="-1" class="landing">
     <section class="hero relative isolate">
@@ -25,12 +25,12 @@ const { questions, popular } = getHomepageData();
         <InvestigationArt />
         <div class="introduction">
           <h1>
-            Windows forensic
+            Windows &amp; Linux
             <br /> artifacts, <em>explained.</em>
           </h1>
           <p class="lede">
-            Look up file paths, registry keys, and event IDs. See what they
-            record and how to collect the evidence.
+            Find forensic artifacts, registry keys and event IDs. See what they
+            record and how to check the evidence.
           </p>
           <div class="lookup">
             <HomeSearch client:load />

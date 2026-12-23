@@ -18,6 +18,7 @@ interface CatalogEntry {
   count?: string;
   eventId?: number;
   keywords?: string;
+  icon?: string;
   isCollection?: boolean;
 }
 

@@ -20,6 +20,7 @@ export function sourceCards({
   totalTargets,
   registryCount,
   eventLogCount,
+  linuxCount,
   collectionCount,
   sigmaRuleCount,
 }: ReturnType<typeof getSiteCounts>): Shortcut[] {
@@ -35,6 +36,10 @@ export function sourceCards({
     eventlogs: [
       `${eventLogCount} events`,
       "Windows event IDs with field definitions and PowerShell queries.",
+    ],
+    linux: [
+      `${linuxCount} artifacts`,
+      "Trace logins, commands and scheduled jobs with Linux paths and shell queries.",
     ],
     collections: [
       `${collectionCount} collections`,

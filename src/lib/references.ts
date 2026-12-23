@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  LINUX_INDEX_PATH,
   REGISTRY_INDEX_PATH,
   EVENTLOG_INDEX_PATH,
   COLLECTIONS_PATH,
@@ -35,6 +36,16 @@ export const RESULT_KINDS = {
     locationLabel: "log file",
     nav: "eventlogs",
     label: "Event logs",
+  },
+  Linux: {
+    singular: "Linux artifact",
+    path: LINUX_INDEX_PATH,
+    browse: "Browse Linux artifacts",
+    action: "Open Linux artifact",
+    unit: "path",
+    locationLabel: "path",
+    nav: "linux",
+    label: "Linux artifacts",
   },
   Collection: {
     singular: "Collection",

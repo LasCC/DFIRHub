@@ -410,6 +410,9 @@
   .quick-access .access-card:nth-child(5) {
     animation-delay: 0.14s;
   }
+  .quick-access .access-card:nth-child(6) {
+    animation-delay: 0.175s;
+  }
   .directory-preview td > div {
     animation: slide-down 0.2s ease-out;
   }

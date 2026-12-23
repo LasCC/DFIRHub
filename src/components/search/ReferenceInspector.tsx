@@ -25,6 +25,7 @@ const queryExamples = {
   Artifact: ["Amcache", "Chrome", "Jump Lists"],
   Collection: ["Cloud storage", "Triage", "Browsers"],
   EventLog: ["4624", "4688", "7045"],
+  Linux: ["SSH", "wtmpdb", "systemd"],
   Registry: ["UserAssist", "RunMRU", "USBSTOR"],
 };
 
@@ -114,6 +115,8 @@ export function ReferenceInspector({
 }
 
 const pageGuides = {
+  linux:
+    "Find Linux evidence paths, review key fields and compare live and offline shell queries.",
   artifacts:
     "Find where Windows and applications store evidence. Open an artifact for its paths, interpretation and collection steps.",
   registry:

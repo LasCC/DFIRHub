@@ -73,7 +73,10 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
   const personal =
     active === "dashboard" && (view === "recent" || view === "saved");
   const total =
-    counts.totalTargets + counts.registryCount + counts.eventLogCount;
+    counts.totalTargets +
+    counts.registryCount +
+    counts.eventLogCount +
+    counts.linuxCount;
   const breakdown = [
     {
       key: "artifacts",
@@ -92,6 +95,12 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
       type: "EventLog",
       label: "Event logs",
       count: counts.eventLogCount,
+    },
+    {
+      key: "linux",
+      type: "Linux",
+      label: "Linux artifacts",
+      count: counts.linuxCount,
     },
     {
       key: "collections",

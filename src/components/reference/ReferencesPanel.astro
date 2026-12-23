@@ -7,8 +7,10 @@ import Panel from "../ui/Panel.astro";
 
 interface Props {
   references: SourceReference[];
+  showTitlesOnMobile?: boolean;
 }
 
+const { showTitlesOnMobile = false } = Astro.props;
 const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
   parseReferenceLink(url, label)
 );
@@ -34,7 +36,12 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
               class="min-w-0 truncate text-[13px] font-medium text-foreground group-hover:text-primary sm:w-2/5 sm:max-w-52 sm:shrink-0"
               title={reference.host}
             >
-              {reference.host}
+              {showTitlesOnMobile ? (
+                <>
+                  <span class="sm:hidden">{reference.detail}</span>
+                  <span class="max-sm:hidden">{reference.host}</span>
+                </>
+              ) : reference.host}
             </span>
             <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
               {reference.detail}

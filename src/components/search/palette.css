@@ -37,6 +37,9 @@
 :is(.palette-icon, .palette-sources button)[data-source="registry"] {
   --ink: var(--registry);
 }
+:is(.palette-icon, .palette-sources button)[data-source="linux"] {
+  --ink: var(--linux);
+}
 :is(.palette-icon, .palette-sources button)[data-source="eventlogs"] {
   --ink: var(--eventlogs);
 }

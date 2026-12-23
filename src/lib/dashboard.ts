@@ -1,5 +1,6 @@
 import type { SearchHitKind } from "@/lib/references";
 
+import { linuxArtifacts, linuxKeywords } from "../content/linux";
 import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
@@ -11,7 +12,7 @@ import {
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
 import { toLivePath } from "./registryQueries";
-import { artifactPath, eventLogPath, registryPath } from "./routes";
+import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
 
 export interface Reference {
   url: string;
@@ -21,14 +22,16 @@ export interface Reference {
   artworkCategory?: string;
   location: string;
   description: string;
+  keywords?: string;
 }
 
-// Start with useful examples from all four sources. The rest of the
+// Start with useful examples from each source. The rest of the
 // directory stays alphabetical and follows the project data automatically.
 const featured = [
   artifactPath("prefetch"),
   registryPath("userassist"),
   eventLogPath("security/4624"),
+  linuxPath("ssh-logins"),
   artifactPath("amcache"),
   artifactPath("kapetriage"),
   eventLogPath("security/4688"),
@@ -75,7 +78,17 @@ export function buildDirectory(): Reference[] {
     location: event.logFile,
     description: getEventLogInsight(event.slug)?.answer || event.summary,
   }));
-  return [...targets, ...registry, ...events].toSorted(
+  const linux = linuxArtifacts.map<Reference>((artifact) => ({
+    url: linuxPath(artifact.slug),
+    kind: "Linux",
+    name: artifact.name,
+    category: artifact.category,
+    artworkCategory: artifact.icon,
+    location: artifact.paths[0][0],
+    description: artifact.summary,
+    keywords: linuxKeywords(artifact),
+  }));
+  return [...targets, ...registry, ...events, ...linux].toSorted(
     (a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name, "en")
   );
 }

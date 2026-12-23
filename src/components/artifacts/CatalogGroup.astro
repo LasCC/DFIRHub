@@ -50,7 +50,7 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
   </h2>
   <ul data-category={id} data-artifacts={isArtifacts || undefined}>
     {items.map((item) => {
-      const icon = referenceIcon(item.href) ?? image;
+      const icon = referenceIcon(item.href, item.icon) ?? image;
       return (
         <li
           data-order={item.order}

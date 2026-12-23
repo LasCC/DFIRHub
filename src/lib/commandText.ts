@@ -3,7 +3,7 @@ export interface ReferenceQuery {
   label: string;
   note?: string;
   code: string;
-  language: "batch" | "powershell" | "xml";
+  language: "batch" | "powershell" | "xml" | "bash";
 }
 
 export const EVIDENCE_FOLDER = String.raw`D:\Evidence`;

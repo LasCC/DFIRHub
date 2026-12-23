@@ -4,6 +4,7 @@ import {
   COLLECTIONS_PATH,
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
+  LINUX_INDEX_PATH,
   REGISTRY_INDEX_PATH,
   categoryPath,
 } from "./routes";
@@ -11,15 +12,26 @@ import { getSiteCounts } from "./siteCounts";
 
 export interface SectionCard {
   path: string;
-  source: "artifacts" | "dashboard" | "collections" | "registry" | "eventlogs";
+  source:
+    | "artifacts"
+    | "dashboard"
+    | "collections"
+    | "registry"
+    | "eventlogs"
+    | "linux";
   heading: string;
   caption: string;
   category?: string;
 }
 
 export function sectionCards(): SectionCard[] {
-  const { totalTargets, registryCount, eventLogCount, collectionCount } =
-    getSiteCounts();
+  const {
+    totalTargets,
+    registryCount,
+    eventLogCount,
+    collectionCount,
+    linuxCount,
+  } = getSiteCounts();
   return [
     {
       path: DASHBOARD_PATH,
@@ -32,6 +44,12 @@ export function sectionCards(): SectionCard[] {
       source: "artifacts",
       heading: "Windows artifacts",
       caption: `${totalTargets} forensic references`,
+    },
+    {
+      path: LINUX_INDEX_PATH,
+      source: "linux",
+      heading: "Linux artifacts",
+      caption: `${linuxCount} forensic references`,
     },
     {
       path: COLLECTIONS_PATH,

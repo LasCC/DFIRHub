@@ -4,6 +4,9 @@
   container: catalog / inline-size;
 }
 
+.catalog-page[data-section="/linux"] {
+  --catalog-color: var(--linux);
+}
 .catalog-page[data-section="/registry"] {
   --catalog-color: var(--registry);
 }
@@ -644,6 +647,7 @@ button.catalog-picker {
 .catalog-group .entry-name :is(svg, img) {
   display: none;
 }
+[data-catalog="/linux"] .catalog-group .entry-name img,
 .catalog-group [data-artifacts] .entry-name img,
 .catalog-group .entry-name img[src^="/apps/"] {
   display: inline-block;
@@ -831,12 +835,51 @@ button.catalog-picker {
     overflow-wrap: anywhere;
     line-height: 1.35;
   }
+  [data-results="linux"] .catalog-table {
+    --columns: minmax(0, 1.65fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.45fr)
+      4.5rem 0.65rem;
+  }
   [data-results="registry"] .catalog-table {
     --columns: minmax(0, 1.65fr) minmax(0, 2.5fr) minmax(0, 3.25fr)
       minmax(0, 0.85fr) 4.5rem 0.65rem;
   }
   [data-results="eventlogs"] .catalog-table {
     --columns: 4.5rem minmax(0, 2.6fr) minmax(0, 1.75fr) minmax(0, 1fr) 0.65rem;
+  }
+}
+
+/* The four Linux groups each show a primary location under every name. */
+[data-catalog="/linux"] .catalog-group .catalog-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  row-gap: 0.125rem;
+  padding-block: 0.65rem;
+}
+[data-catalog="/linux"] .catalog-group .entry-path {
+  display: block;
+  grid-column: 1;
+  margin-left: 1.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+[data-catalog="/linux"] .catalog-group .entry-count {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+[data-catalog="/linux"] .catalog-group .catalog-link::after {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+@container catalog (56rem <= width < 94rem) {
+  [data-catalog="/linux"] .catalog-grid .catalog-group:last-child,
+  [data-catalog="/linux"] .catalog-group {
+    grid-column: span 3;
+  }
+  [data-catalog="/linux"] .catalog-grid .catalog-group:last-child ul {
+    display: block;
   }
 }
 

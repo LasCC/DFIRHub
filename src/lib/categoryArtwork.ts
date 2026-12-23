@@ -42,6 +42,10 @@ const artwork = new Map([
 ]);
 const aliases = new Map([
   ["web-browsers", "browsers"],
+  ["logins-and-sessions", "remote-access"],
+  ["logs-and-execution", "terminal"],
+  ["accounts-and-access", "user-accounts"],
+  ["persistence", "autoruns"],
   ["third-party-applications", "apps"],
   ["volume-shadow-copies", "timeline"],
   ["event-logs", "logs"],

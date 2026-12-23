@@ -1,0 +1,164 @@
+---
+import type { InferGetStaticPropsType } from "astro";
+import {
+  Copy,
+  FlaskConical,
+  FolderOpen,
+  ListChecks,
+  ScanSearch,
+} from "lucide-react";
+
+import CopyButton from "../../components/copy/CopyButton.astro";
+import CopyRow from "../../components/copy/CopyRow.astro";
+import PathText from "../../components/copy/PathText.astro";
+import ChipList from "../../components/reference/ChipList.astro";
+import DetailPage from "../../components/reference/DetailPage.astro";
+import QueryPanel from "../../components/reference/QueryPanel.astro";
+import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
+import Panel from "../../components/ui/Panel.astro";
+import { linuxArtifacts } from "../../content/linux";
+import type { ReferenceQuery } from "../../lib/commandText";
+import { linuxPages } from "../../lib/families/linux";
+import {
+  filteredListPath,
+  LINUX_INDEX_PATH,
+  linuxPath,
+} from "../../lib/routes";
+import { buildArticleJsonLd } from "../../lib/seo";
+import { createSlug } from "../../lib/slug";
+
+export const getStaticPaths = linuxPages;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { artifact, page } = Astro.props;
+const { name, category, summary, paths, format, fields, sources } = artifact;
+const title = `${name} · Linux forensic artifacts`;
+const categoryHref = filteredListPath(LINUX_INDEX_PATH, createSlug(category));
+const article = buildArticleJsonLd(page, {
+  about: "Linux forensic evidence for incident response",
+  description: summary,
+  headline: title,
+  source: sources[0].url,
+  keywords: ["Linux", "DFIR", category, name, format],
+});
+const queries = (["offline", "live"] as const).map<ReferenceQuery>((mode) => {
+  const [label, code, note] = artifact[mode];
+  return {
+    id: mode === "offline" ? "collected" : mode,
+    label,
+    code,
+    note,
+    language: "bash",
+  };
+});
+const related = artifact.related.map((slug) => {
+  const other = linuxArtifacts.find((entry) => entry.slug === slug);
+  if (!other) {
+    throw new Error(`Unknown Linux artifact: ${slug}`);
+  }
+  return { label: other.name, href: linuxPath(slug) };
+});
+---
+
+<DetailPage
+  title={title}
+  description={summary}
+  imageAlt={`Linux artifact · ${name} · ${category}`}
+  page={page}
+  article={article}
+  search={{
+    title: name,
+    kind: "Linux",
+    category,
+    paths: paths.length,
+    location: paths[0][0],
+  }}
+  current={name}
+  breadcrumbs={[
+    { name: "Linux artifacts", path: LINUX_INDEX_PATH },
+    { name: category, path: categoryHref },
+  ]}
+  summary={summary}
+  artworkCategory={artifact.icon}
+  sidebarLabel="Shell queries and related Linux artifacts"
+>
+  <Fragment slot="heading">{name}</Fragment>
+  <Fragment slot="metadata">
+    <div>
+      <dt>Format</dt>
+      <dd>{format}</dd>
+    </div>
+  </Fragment>
+  <Panel slot="evidence" headingId="paths-heading">
+    <Fragment slot="title">
+      <FolderOpen size={16} aria-hidden="true" /> Evidence paths
+      <span class="trace-count">{paths.length}</span>
+    </Fragment>
+    <CopyButton
+      slot="actions"
+      label="Paths"
+      kind="all"
+      variant="action"
+      text={paths.map(([path]) => path).join("\n")}
+    >
+      <Copy size={13} aria-hidden="true" />Copy all
+    </CopyButton>
+    <ul class="divide-y divide-border">
+      {paths.map(([path, note]) => (
+        <li>
+          <CopyRow text={path} label="Path" kind="artifact">
+            <PathText path={path} />
+            <span class="mt-1 block text-sm leading-5 text-muted-foreground">
+              {note}
+            </span>
+          </CopyRow>
+        </li>
+      ))}
+    </ul>
+    {paths.some(([path]) => path.startsWith("~/")) && (
+      <Fragment slot="footer">
+        Resolve ~ against each account’s home directory on the examined host.
+      </Fragment>
+    )}
+  </Panel>
+  <Panel headingId="fields-heading">
+    <Fragment slot="title">
+      <ListChecks size={16} aria-hidden="true" /> What to check
+    </Fragment>
+    <dl class="divide-y divide-border">
+      {fields.map(([field, meaning]) => (
+        <div class="px-4 py-3 text-sm leading-relaxed">
+          <dt class="mb-1 font-semibold text-foreground">{field}</dt>
+          <dd class="text-muted-foreground">{meaning}</dd>
+        </div>
+      ))}
+    </dl>
+    <Fragment slot="footer">
+      <strong class="mr-1 text-foreground">Limits</strong> {artifact.limit}
+    </Fragment>
+  </Panel>
+  <ReferencesPanel references={sources} showTitlesOnMobile />
+  <QueryPanel
+    slot="tool"
+    title="Shell query"
+    queries={queries}
+    help="Run offline examples from a working copy on a Linux analysis system. Live reads the running host and may require additional permissions."
+  />
+  <Fragment slot="sidebar">
+    {artifact.observation && (
+      <Panel headingId="lab-heading">
+        <Fragment slot="title">
+          <FlaskConical size={16} aria-hidden="true" /> Lab observation
+        </Fragment>
+        <p class="px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+          {artifact.observation}
+        </p>
+      </Panel>
+    )}
+    <Panel headingId="related-heading">
+      <Fragment slot="title">
+        <ScanSearch size={16} aria-hidden="true" /> Investigate with
+      </Fragment>
+      <ChipList links={related} />
+    </Panel>
+  </Fragment>
+</DetailPage>

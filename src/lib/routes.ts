@@ -1,6 +1,7 @@
 export const HOME_PATH = "/";
 export const DASHBOARD_PATH = "/dashboard";
 export const ARTIFACTS_PATH = "/artifacts";
+export const LINUX_INDEX_PATH = "/linux";
 export const COLLECTIONS_PATH = "/collections";
 export const REGISTRY_INDEX_PATH = "/registry";
 export const EVENTLOG_INDEX_PATH = "/eventlogs";
@@ -20,6 +21,10 @@ export function categoryPath(category: string): string {
 
 export function registryPath(slug: string): string {
   return `${REGISTRY_INDEX_PATH}/${slug}`;
+}
+
+export function linuxPath(slug: string): string {
+  return `${LINUX_INDEX_PATH}/${slug}`;
 }
 
 export function eventLogPath(slug: string): string {

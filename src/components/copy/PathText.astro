@@ -11,7 +11,7 @@ const { path, class: className } = Astro.props;
 
 type SegmentType = "root" | "variable" | "separator" | "wildcard" | "name";
 const SEGMENT_PATTERN =
-  /(?<root>^(?:HKEY_[A-Z_]+|HK(?:LM|CU|U|CR|CC)|[A-Za-z]:)(?=\\|$))|(?<variable>%[^%\\]+%)|(?<separator>\\)|(?<wildcard>\*)|(?<name>[^\\*%]+|%)/gu;
+  /(?<root>^(?:HKEY_[A-Z_]+|HK(?:LM|CU|U|CR|CC)|[A-Za-z]:)(?=\\|$))|(?<variable>%[^%\\]+%|^~(?=\/))|(?<separator>[\\/])|(?<wildcard>\*)|(?<name>[^\\/*%]+|%)/gu;
 
 const segments: { text: string; type: SegmentType }[] = [];
 for (const match of path.matchAll(SEGMENT_PATTERN)) {

@@ -65,6 +65,7 @@ export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
       row.category,
       row.location,
       row.description,
+      row.keywords,
     ]
       .join(" ")
       .toLowerCase();

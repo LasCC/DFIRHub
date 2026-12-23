@@ -8,6 +8,9 @@
 .reference-detail[data-source="collections"] {
   --detail-color: var(--collections);
 }
+.reference-detail[data-source="linux"] {
+  --detail-color: var(--linux);
+}
 .reference-detail[data-source="registry"] {
   --detail-color: var(--registry);
 }

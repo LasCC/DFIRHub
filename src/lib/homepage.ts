@@ -1,9 +1,11 @@
+import { linuxArtifacts } from "../content/linux";
 import { getEventBySlug } from "./eventlogs";
 import { getTargetBySlug } from "./kapefiles";
 import { getRegistryArtifactBySlug } from "./registry";
-import { artifactPath, eventLogPath, registryPath } from "./routes";
+import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
 
 type Source =
+  | { linux: string }
   | { artifact: string; label?: string }
   | { registry: string; label?: string }
   | { event: string; label: string };
@@ -11,7 +13,7 @@ type Source =
 interface Reference {
   href: string;
   name: string;
-  source: "artifacts" | "collections" | "eventlogs" | "registry";
+  source: "artifacts" | "collections" | "eventlogs" | "registry" | "linux";
 }
 
 interface Activity {
@@ -103,6 +105,19 @@ const ACTIVITIES: Activity[] = [
         label: "Remote Desktop logs",
         clue: "RDP session history",
       },
+    ],
+  },
+  {
+    topic: "Linux access",
+    icon: "terminal",
+    question: "Who signed in over SSH?",
+    note: "Match an accepted SSH login to a session on the same host. Compare the recorded key fingerprint with the account’s authorized keys, then check for sudo activity.",
+    sources: [
+      { linux: "ssh-logins", clue: "Account, peer and result" },
+      { linux: "authorized-keys", clue: "Permitted key fingerprints" },
+      { linux: "login-records", clue: "Session and terminal history" },
+      { linux: "wtmpdb", clue: "SQLite login history" },
+      { linux: "sudo", clue: "Changes of identity" },
     ],
   },
   {
@@ -225,6 +240,16 @@ const ACTIVITIES: Activity[] = [
 ];
 
 function resolve(source: Source): Reference | undefined {
+  if ("linux" in source) {
+    const artifact = linuxArtifacts.find(({ slug }) => slug === source.linux);
+    return (
+      artifact && {
+        href: linuxPath(artifact.slug),
+        source: "linux",
+        name: artifact.name,
+      }
+    );
+  }
   if ("artifact" in source) {
     const target = getTargetBySlug(source.artifact);
     return (

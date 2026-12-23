@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="coat" x1="0.22" y1="0" x2="0.65" y2="1">
+      <stop stop-color="#637490"/><stop offset=".38" stop-color="#29354a"/><stop offset="1" stop-color="#101525"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#dae5ff"/><stop offset=".56" stop-color="#8493b0"/><stop offset="1" stop-color="#344365"/>
+    </linearGradient>
+    <radialGradient id="chest" cx=".35" cy=".26" r=".79">
+      <stop stop-color="#fff"/><stop offset=".56" stop-color="#fffbf2"/><stop offset=".86" stop-color="#e4e6f4"/><stop offset="1" stop-color="#aebad5"/>
+    </radialGradient>
+    <linearGradient id="feet" x1=".38" y1="0" x2=".61" y2="1">
+      <stop stop-color="#fff1a1"/><stop offset=".36" stop-color="#ffc044"/><stop offset=".73" stop-color="#ff9234"/><stop offset="1" stop-color="#ed5423"/>
+    </linearGradient>
+    <g id="eye">
+      <ellipse rx="12" ry="16" fill="url(#chest)"/>
+      <ellipse cx="2.2" cy="2" rx="5.6" ry="8" fill="#121d30"/>
+      <circle cx="1" cy="-.5" r="2.1" fill="#fff"/>
+    </g>
+    <g id="foot">
+      <path d="M37 89C43 89 47 97 54 106C60 115 56 121 45 121L17 117Q5 115 11 105L16 100L17 92Q18 87 25 90Q32 92 37 89Z" fill="#bd431d"/>
+      <path d="M36 87C43 86 47 96 53 104C58 111 56 118 46 118L16 114Q7 113 12 105L17 99L18 92Q19 87 24 89L28 91Q32 88 36 87Z" fill="url(#feet)" stroke="#ffb766" stroke-width="1.5"/>
+      <path d="M20 97L21 92L28 95L36 91" stroke="#fff9cd" stroke-width="2.8" stroke-linecap="round" opacity=".8"/>
+    </g>
+  </defs>
+  <path d="M64 6C43 6 33 20 33 39Q33 49 24 60C9 78 5 95 19 102C33 112 46 116 64 116C82 116 95 112 109 102C123 95 119 78 104 60Q95 49 95 39C95 20 85 6 64 6Z" fill="url(#coat)" stroke="url(#edge)" stroke-width="2.5"/>
+  <path d="M37 37Q39 12 62 10" stroke="#fff" opacity=".25" stroke-linecap="round" stroke-width="3"/>
+  <path d="M64 43C45 43 29 68 29 88C29 105 45 113 64 113C83 113 99 105 99 88C99 68 83 43 64 43Z" fill="url(#chest)"/>
+  <use href="#eye" transform="translate(51 39) rotate(-8)"/>
+  <use href="#eye" transform="translate(77 39) rotate(8) scale(-1 1)"/>
+  <path d="M45 55Q64 34 83 55C81 61 71 67 64 67C57 67 47 61 45 55Z" fill="#c74c20"/>
+  <path d="M45 54Q64 35 83 54Q64 71 45 54Z" fill="url(#feet)" stroke="#ffae41"/>
+  <path d="M55 51Q62 46 69 49" stroke="#ffefac" stroke-width="2.7" stroke-linecap="round"/>
+  <use href="#foot"/><use href="#foot" transform="translate(128 0) scale(-1 1)"/>
+</svg>

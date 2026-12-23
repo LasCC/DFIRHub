@@ -5,6 +5,7 @@ import {
   Layers,
   LayoutGrid,
   Logs,
+  Terminal,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -19,5 +20,6 @@ export const NAV_ICONS = {
   converter: ConverterIcon,
   eventlogs: Logs,
   home: Home,
+  linux: Terminal,
   registry: Blocks,
 } satisfies Record<NavShortcut["key"], ComponentType<{ className?: string }>>;

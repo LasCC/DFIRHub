@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 
 import { eventLogPages } from "../lib/families/eventLog";
 import { artifactPages } from "../lib/families/kape";
+import { linuxPages } from "../lib/families/linux";
 import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import {
@@ -10,12 +11,13 @@ import {
   CONVERTER_PATH,
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
+  LINUX_INDEX_PATH,
   REGISTRY_INDEX_PATH,
 } from "../lib/routes";
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
-  "DFIRHub is a free reference for digital forensics and incident response (DFIR) on Windows. It explains where forensic artifacts live and what they prove, what each Windows event ID means and what to check in it, which registry keys matter, and how to inspect them using PowerShell and built-in Windows tools.";
+  "DFIRHub is a free digital forensics and incident response reference for Windows and Linux. It explains evidence paths, event IDs, registry keys, Linux logs and system configuration, with PowerShell and shell queries for analysis.";
 
 const TOOLS = [
   {
@@ -34,6 +36,12 @@ const TOOLS = [
     description: "Search Windows forensic artifacts by category and path.",
     name: "Forensic artifacts",
     path: ARTIFACTS_PATH,
+  },
+  {
+    description:
+      "Trace sessions, commands, account changes and scheduled jobs with Linux logs and configuration files.",
+    name: "Linux artifacts",
+    path: LINUX_INDEX_PATH,
   },
   {
     description: "Find collections by name or included artifact.",
@@ -86,6 +94,10 @@ function buildLlmsText(): string {
     "## Key forensic artifacts",
     "",
     ...listPages(artifactPages()),
+    "",
+    "## Linux forensic artifacts",
+    "",
+    ...listPages(linuxPages()),
     "",
     "## Optional",
     "",

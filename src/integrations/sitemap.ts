@@ -2,13 +2,19 @@ import type { SitemapItem } from "@astrojs/sitemap";
 
 import { eventLogPages } from "../lib/families/eventLog";
 import { artifactPages } from "../lib/families/kape";
+import { linuxPages } from "../lib/families/linux";
 import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import { lastModified } from "../lib/gitDates";
 import { HOME_PATH } from "../lib/routes";
 
 function indexPages(): Map<string, ReferencePage> {
-  const pages = [...artifactPages(), ...eventLogPages(), ...registryPages()];
+  const pages = [
+    ...artifactPages(),
+    ...eventLogPages(),
+    ...registryPages(),
+    ...linuxPages(),
+  ];
   return new Map(pages.map(({ props: { page } }) => [page.path, page]));
 }
 

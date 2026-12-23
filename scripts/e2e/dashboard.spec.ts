@@ -34,7 +34,10 @@ test("the public landing page and dashboard are separate crawlable routes", asyn
     "content",
     "https://dfirhub.com/og/pages/dashboard.png"
   );
-  await expect(page.locator(".access-card")).toHaveCount(5);
+  await expect(page.locator(".access-card")).toHaveCount(6);
+  await expect(page.locator('.access-card[href="/linux"]')).toContainText(
+    "Linux artifacts"
+  );
   await expect(
     page.getByRole("link", { name: "Prefetch", exact: true })
   ).toBeVisible();
@@ -169,7 +172,7 @@ test("bookmark and pin a reference, open it from Saved and clear history indepen
   await expect(
     page.locator('.access-card[href="/artifact/prefetch"]')
   ).toHaveCount(0);
-  await expect(page.locator(".access-card")).toHaveCount(5);
+  await expect(page.locator(".access-card")).toHaveCount(6);
 });
 
 test("the rail and quick access remember their width and visibility", async ({

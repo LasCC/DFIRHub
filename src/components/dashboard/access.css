@@ -1,6 +1,6 @@
 .access-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(10px, 1vw, 18px);
 }
 .access-card {
@@ -204,24 +204,7 @@
   font-size: 13px;
   font-weight: 510;
 }
-@media (min-width: 761px) {
-  .landing-cards :is([data-source="collections"], [data-source="converter"]) {
-    grid-column: span 3;
-    display: flex;
-    align-items: center;
-    .access-art {
-      flex: none;
-      width: 30%;
-      height: 100%;
-    }
-    .access-copy {
-      flex: 1;
-      padding-left: 18px;
-    }
-  }
-}
-@media (min-width: 1000px) and (max-width: 1160px),
-  (min-width: 761px) and (max-width: 925px) {
+@media (min-width: 761px) and (max-width: 1390px) {
   .dashboard .access-name h3 {
     font-size: 14px;
   }
@@ -231,6 +214,11 @@
   }
   .dashboard .access-copy {
     padding-inline: 3px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .dashboard .access-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {

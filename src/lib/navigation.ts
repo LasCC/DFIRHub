@@ -5,6 +5,7 @@ import {
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   HOME_PATH,
+  LINUX_INDEX_PATH,
   REGISTRY_INDEX_PATH,
 } from "./routes";
 
@@ -13,6 +14,7 @@ interface NavItem {
     | "dashboard"
     | "home"
     | "artifacts"
+    | "linux"
     | "collections"
     | "registry"
     | "eventlogs"
@@ -50,6 +52,12 @@ export const NAV_ITEMS: NavItem[] = [
     key: "eventlogs",
     label: "Event logs",
     shortcut: "e",
+  },
+  {
+    href: LINUX_INDEX_PATH,
+    key: "linux",
+    label: "Linux artifacts",
+    shortcut: "l",
   },
   {
     href: COLLECTIONS_PATH,

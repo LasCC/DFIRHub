@@ -1,0 +1,52 @@
+---
+import { groupCatalog } from "../../components/artifacts/catalog";
+import Catalog from "../../components/artifacts/Catalog.astro";
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
+import CatalogPage from "../../components/artifacts/CatalogPage.astro";
+import { linuxArtifacts, linuxKeywords } from "../../content/linux";
+import { LINUX_INDEX_PATH, linuxPath } from "../../lib/routes";
+
+const groups = groupCatalog(
+  linuxArtifacts.map((artifact) => ({
+    name: artifact.name,
+    slug: artifact.slug,
+    href: linuxPath(artifact.slug),
+    category: artifact.category,
+    description: artifact.summary,
+    path: artifact.paths[0][0],
+    detail: artifact.format,
+    icon: artifact.icon,
+    count: `${artifact.paths.length} paths`,
+    keywords: `Linux ${linuxKeywords(artifact)}`,
+  })),
+  {}
+);
+---
+
+<CatalogPage
+  title="Linux forensic artifacts"
+  description="Find Linux logs, account files and scheduled jobs. Review evidence paths, field meanings, and live and offline shell queries."
+  breadcrumbs={[{ name: "Linux artifacts", path: LINUX_INDEX_PATH }]}
+  collection={{
+    name: "Linux forensic artifacts",
+    paths: linuxArtifacts.map(({ slug }) => linuxPath(slug)),
+  }}
+>
+  <CatalogHeading
+    slot="header"
+    source="linux"
+    count={linuxArtifacts.length}
+    title="Linux artifacts"
+  >
+    Trace logins, commands and persistence with file paths and shell queries for
+    live hosts and collected evidence.
+  </CatalogHeading>
+  <Catalog
+    id="linux"
+    basePath={LINUX_INDEX_PATH}
+    groups={groups}
+    label="Search Linux artifacts"
+    placeholder="Search by name, path or field"
+    noun="Linux artifacts"
+  />
+</CatalogPage>

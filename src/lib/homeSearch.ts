@@ -1,3 +1,4 @@
+import { linuxArtifacts, linuxKeywords } from "../content/linux";
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
@@ -8,9 +9,14 @@ import {
 } from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { toLivePath } from "./registryQueries";
-import { artifactPath, eventLogPath, registryPath } from "./routes";
+import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
 
-type HomeSearchKind = "Artifact" | "Registry" | "Event" | "Collection";
+type HomeSearchKind =
+  | "Artifact"
+  | "Registry"
+  | "Event"
+  | "Collection"
+  | "Linux";
 
 /** Short keys limit the size of the on-demand search index. */
 export interface HomeSearchItem {
@@ -80,5 +86,19 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
         }
       : undefined,
   }));
-  return [...artifacts, ...registry, ...events];
+  const linux = linuxArtifacts.map<HomeSearchItem>((artifact) => ({
+    h: linuxPath(artifact.slug),
+    k: "Linux",
+    n: artifact.name,
+    t: `Linux ${artifact.name} ${linuxKeywords(artifact)} ${artifact.summary}`,
+    w: artifact.paths[0][0],
+    detail: dev
+      ? {
+          category: artifact.category,
+          description: artifact.summary,
+          pathCount: artifact.paths.length,
+        }
+      : undefined,
+  }));
+  return [...artifacts, ...registry, ...events, ...linux];
 }

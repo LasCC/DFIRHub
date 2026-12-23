@@ -6,6 +6,7 @@ import satori from "satori";
 import type { Font } from "satori";
 import sharp from "sharp";
 
+import type { LinuxArtifact } from "../content/linux";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
 import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
@@ -240,6 +241,16 @@ export function renderRegistryCard(artifact: RegistryArtifact) {
   );
 }
 
+export function renderLinuxCard(artifact: LinuxArtifact) {
+  return referenceCard(
+    "linux",
+    "Linux artifact",
+    artifact.name,
+    artifact.category,
+    { category: artifact.icon }
+  );
+}
+
 export function renderEventLogCard(event: EventLogEvent) {
   return referenceCard(
     "eventlogs",
@@ -277,7 +288,7 @@ export function renderDefaultCard() {
           marginBottom: 36,
         }}
       >
-        <div>Windows forensic</div>
+        <div>Windows &amp; Linux</div>
         <div style={{ display: "flex", alignItems: "baseline" }}>
           <span>artifacts,</span>
           <span
@@ -326,7 +337,11 @@ export function renderSectionCard({
   caption: subtitle,
   category,
 }: SectionCard) {
-  return referenceCard(source, "Windows forensics", heading, subtitle, {
+  const sectionLabel =
+    source === "linux" || source === "dashboard"
+      ? "Digital forensics"
+      : "Windows forensics";
+  return referenceCard(source, sectionLabel, heading, subtitle, {
     category,
   });
 }
