@@ -29,7 +29,7 @@ describe("Linux forensic references", () => {
 
   it("publishes one searchable route per record without adding KAPE targets", () => {
     const paths = pages.map(({ props }) => props.page.path).toSorted();
-    expect(paths).toHaveLength(12);
+    expect(paths).toHaveLength(32);
     expect(new Set(paths).size).toBe(paths.length);
     expect(getSiteCounts().linuxCount).toBe(paths.length);
     expect(
@@ -57,6 +57,10 @@ describe("Linux forensic references", () => {
     for (const [term, slug] of [
       ["/var/log/secure", "ssh-logins"],
       ["/var/log/wtmp.db", "wtmpdb"],
+      ["transaction_history.sqlite", "dnf-history"],
+      ["moz_historyvisits", "firefox-history"],
+      ["sshd_config.d", "ssh-policy"],
+      ["rc.local", "sysv-init"],
       ["auid", "linux-audit"],
       ["_boot_id", "systemd-journal"],
       ["randomizeddelaysec", "systemd-timers"],
@@ -85,6 +89,16 @@ describe("Linux forensic references", () => {
   it("resolves every cross-link and includes evidence limits, sources and both query modes", () => {
     const slugs = new Set(linuxArtifacts.map(({ slug }) => slug));
     for (const artifact of linuxArtifacts) {
+      expect(artifact.summary.trim()).toBeTruthy();
+      expect(artifact.fields.every(([key, text]) => key && text)).toBe(true);
+      expect(artifact.sources.every(({ label }) => label?.trim())).toBe(true);
+      for (const query of [artifact.offline, artifact.live]) {
+        expect(query.every((part) => part.trim())).toBe(true);
+      }
+      expect(new Set(artifact.related).size).toBe(artifact.related.length);
+      expect(
+        linuxArtifacts.some((source) => source.related.includes(artifact.slug))
+      ).toBe(true);
       expect(artifact.slug).toMatch(/^[a-z0-9-]+$/u);
       expect(artifact.related).not.toContain(artifact.slug);
       expect(artifact.related.every((slug) => slugs.has(slug))).toBe(true);
@@ -100,7 +114,9 @@ describe("Linux forensic references", () => {
       );
       expect(artifact.offline[1]).toContain("./");
       expect(artifact.live[1]).not.toBe(artifact.offline[1]);
-      expect(categoryImage(artifact.category)).toBeDefined();
+      expect(existsSync(`public${categoryImage(artifact.category)}`)).toBe(
+        true
+      );
       expect(existsSync(`public${categoryImage(artifact.icon)}`)).toBe(true);
     }
   });

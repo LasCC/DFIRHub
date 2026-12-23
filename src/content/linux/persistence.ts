@@ -7,7 +7,7 @@ export const persistence: LinuxArtifact[] = [
     category: "Persistence",
     icon: "task-list",
     summary:
-      "Scheduled jobs identify commands a host is configured to run and the account that should run them. Compare the schedule with cron messages, process records and script metadata.",
+      "Find recurring jobs, their owners and the commands they schedule.",
     format: "Schedules and scripts",
     paths: [
       [
@@ -42,7 +42,7 @@ export const persistence: LinuxArtifact[] = [
       ],
       [
         "Owner",
-        "System schedules specify an account. Per-user crontabs omit that column. Check the owning user before interpreting the command.",
+        "System schedules include a user column. For a per-user crontab, check its owner.",
       ],
       [
         "Command and environment",
@@ -50,7 +50,7 @@ export const persistence: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "A scheduled job may have been skipped or disabled. Anacron can run overdue jobs later. A recorded job start cannot establish success.",
+      "Scheduled jobs can be skipped or delayed. Verify starts and outcomes in logs.",
     offline: [
       "Read a copied system crontab",
       "grep -Ev '^[[:space:]]*(#|$)' ./crontab",
@@ -61,7 +61,7 @@ export const persistence: LinuxArtifact[] = [
       "grep -Ev '^[[:space:]]*(#|$)' /etc/crontab\nls -la /etc/cron.d/",
       "Also check per-user schedules and anacron where installed. Some hosts rely entirely on systemd timers.",
     ],
-    related: ["systemd-timers", "systemd-services", "linux-audit"],
+    related: ["systemd-timers", "systemd-services", "linux-audit", "syslog"],
     sources: [
       {
         label: "Crontab format and special schedules",
@@ -83,13 +83,11 @@ export const persistence: LinuxArtifact[] = [
   },
   {
     slug: "systemd-services",
-    observation:
-      "On Debian 13 and Ubuntu 24.04, apt-daily.service was static while apt-daily.timer was enabled. A service can be activated by its timer without having its own enablement link.",
     name: "systemd services",
     category: "Persistence",
     icon: "services",
     summary:
-      "A service unit identifies a program systemd can launch, the account it should use and the conditions for starting it. Resolve overrides before comparing the command with journal activity.",
+      "Identify a service’s executable, account and configuration overrides.",
     format: "Unit files",
     paths: [
       [
@@ -112,7 +110,7 @@ export const persistence: LinuxArtifact[] = [
     fields: [
       [
         "ExecStart and User",
-        "Resolve the effective executable, arguments, working directory and account. Check commands that run before or after the main process.",
+        "Check the executable, arguments, working directory and user. Include pre-start and post-start commands.",
       ],
       [
         "FragmentPath and DropInPaths",
@@ -124,7 +122,9 @@ export const persistence: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "Files on disk can have changed since the manager loaded them. A disabled service can still be started manually or by another unit.",
+      "Loaded settings can differ from disk. Disabled services can still start on demand.",
+    observation:
+      "On Debian and Ubuntu, apt-daily.service was static and its timer was enabled.",
     offline: [
       "Inspect a copied unit file",
       "cat -- ./apt-daily.service",
@@ -135,7 +135,7 @@ export const persistence: LinuxArtifact[] = [
       "systemctl show apt-daily.service --no-pager -p FragmentPath -p DropInPaths -p ExecStart -p User -p UnitFileState -p ActiveState",
       "Replace apt-daily.service with the unit of interest. For the current user’s manager add --user.",
     ],
-    related: ["systemd-timers", "systemd-journal", "cron", "linux-audit"],
+    related: ["systemd-timers", "systemd-journal", "sysv-init", "linux-audit"],
     sources: [
       {
         label: "Unit search order, drop-ins and masks",
@@ -157,13 +157,10 @@ export const persistence: LinuxArtifact[] = [
   },
   {
     slug: "systemd-timers",
-    observation:
-      "On Debian 13 and Ubuntu 24.04, apt-daily.timer included two daily calendar times and a randomized delay of up to 12 hours. The scheduled times alone could not establish when the service started.",
     name: "systemd timers",
     category: "Persistence",
     icon: "history",
-    summary:
-      "A timer tells systemd when to activate another unit. Resolve the target and compare the timer’s trigger with the service’s own events to establish what actually ran.",
+    summary: "Identify the schedule and the unit a timer activates.",
     format: "Timer units",
     paths: [
       [
@@ -198,7 +195,9 @@ export const persistence: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "A timer firing does not imply a new process started. For example, the target service may already have been active. Inspect its journal and result.",
+      "The target may already be active when the timer fires. Check the service journal.",
+    observation:
+      "Both lab timers allowed a random delay of up to 12 hours after the scheduled time.",
     offline: [
       "Inspect a copied timer",
       "cat -- ./apt-daily.timer",
@@ -209,7 +208,7 @@ export const persistence: LinuxArtifact[] = [
       "systemctl list-timers --all --no-pager",
       "Compare LAST, NEXT and ACTIVATES. Add --user for the current user’s timers. Look up earlier triggers in the journal.",
     ],
-    related: ["systemd-services", "systemd-journal", "cron"],
+    related: ["systemd-services", "systemd-journal", "cron", "apt-dpkg"],
     sources: [
       {
         label: "systemd timer behavior",
@@ -226,6 +225,51 @@ export const persistence: LinuxArtifact[] = [
       {
         label: "Autoruns for Linux timer resolution",
         url: "https://github.com/microsoft/Autoruns-for-Linux/blob/5e1afe3e9efca7f53ff655c6af6ab149f5e9acd0/src/scanners/systemd_effective.rs#L438-L462",
+      },
+    ],
+  },
+  {
+    slug: "sysv-init",
+    name: "SysV init and rc.local",
+    category: "Persistence",
+    icon: "autoruns",
+    summary: "Trace a boot link to its script and check whether it ran.",
+    format: "Scripts and symlinks",
+    paths: [
+      ["/etc/init.d/", "Service scripts on Debian-based hosts."],
+      ["/etc/rc*.d/", "Runlevel links. Preserve symlink targets."],
+      ["/etc/rc.d/init.d/", "Alternative script location."],
+      [
+        "/etc/rc.local",
+        "Check permissions and compatibility units. Some systems use /etc/rc.d/rc.local.",
+      ],
+    ],
+    fields: [
+      ["S and K links", "Read the runlevel, action and target together."],
+      ["rc-local.service", "Look for a matching boot event and exit status."],
+    ],
+    limit: "Compatibility links can survive migration to systemd.",
+    observation:
+      "Both Debian and Ubuntu had an S01nginx link even though the lab VMs used a different init process.",
+    offline: [
+      "Review preserved links",
+      "ls -la -- ./rc*.d/",
+      "Use a copy that preserved symlinks. Check each target within the image.",
+    ],
+    live: [
+      "Locate installed runlevel links",
+      "find /etc/rc*.d/ -maxdepth 1 -type l -ls",
+      "Check rc.local separately. Some hosts have no runlevel directories.",
+    ],
+    related: ["systemd-services", "systemd-journal", "cron"],
+    sources: [
+      {
+        label: "Runlevel links",
+        url: "https://manpages.debian.org/trixie/init-system-helpers/update-rc.d.8.en.html",
+      },
+      {
+        label: "rc.local generator",
+        url: "https://manpages.debian.org/trixie/systemd/systemd-rc-local-generator.8.en.html",
       },
     ],
   },

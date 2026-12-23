@@ -2,84 +2,12 @@ import type { LinuxArtifact } from "./types";
 
 export const accounts: LinuxArtifact[] = [
   {
-    slug: "authorized-keys",
-    name: "SSH authorized keys",
-    category: "Accounts and access",
-    icon: "credentials",
-    summary:
-      "An authorized key identifies a public key that may grant access to an account. Match its fingerprint with a successful SSH log entry to investigate whether it was used.",
-    format: "OpenSSH text",
-    paths: [
-      [
-        "~/.ssh/authorized_keys",
-        "Resolve each home directory from the host’s account records. Include root and accounts outside /home.",
-      ],
-      [
-        "/root/.ssh/authorized_keys",
-        "Check root separately. Server policy may prohibit root logins.",
-      ],
-      [
-        "/etc/ssh/sshd_config",
-        "Check AuthorizedKeysFile, AuthorizedKeysCommand, Match blocks and any Include directives.",
-      ],
-      [
-        "/etc/ssh/sshd_config.d/*.conf",
-        "Common configuration fragments when included by the main file.",
-      ],
-    ],
-    fields: [
-      [
-        "Key fingerprint",
-        "Compare the SHA256 fingerprint with the one logged by the server, when available. The trailing comment can be edited.",
-      ],
-      [
-        "Options",
-        "Check source restrictions, forced commands and forwarding limits before describing what access was possible.",
-      ],
-      [
-        "Account and permissions",
-        "Identify the owning account and the effective server policy. Ownership or mode checks may prevent an otherwise valid key from working.",
-      ],
-    ],
-    limit:
-      "A provisioned key can be unused. A missing file does not exclude keys supplied by a central service or certificate authority. Only public key files are needed for this check.",
-    offline: [
-      "Fingerprint a copied public key list",
-      "ssh-keygen -l -E sha256 -f ./authorized_keys",
-      "Compare fingerprints rather than copying the full key into your case notes. Inspect the original options separately.",
-    ],
-    live: [
-      "Check the current account’s key list",
-      'ssh-keygen -l -E sha256 -f "$HOME/.ssh/authorized_keys"',
-      "This checks the current user’s default path. Review sshd configuration before applying the result to another account.",
-    ],
-    related: ["ssh-logins", "users-groups", "sudo"],
-    sources: [
-      {
-        label: "OpenSSH authorization and includes",
-        url: "https://manpages.debian.org/trixie/openssh-server/sshd_config.5.en.html",
-      },
-      {
-        label: "Authorized keys format",
-        url: "https://man.openbsd.org/sshd.8",
-      },
-      {
-        label: "ssh-keygen fingerprint options",
-        url: "https://man.openbsd.org/ssh-keygen.1",
-      },
-      {
-        label: "Dissect OpenSSH key reader",
-        url: "https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/apps/ssh/openssh.py",
-      },
-    ],
-  },
-  {
     slug: "users-groups",
     name: "Local users and groups",
     category: "Accounts and access",
     icon: "user-accounts",
     summary:
-      "Resolve numeric file owners, audit identities and group memberships using the host’s own account files. The home directory also tells you where to look for SSH keys and shell history.",
+      "Map numeric IDs to local accounts, groups, home directories and shells.",
     format: "Colon-delimited text",
     paths: [
       [
@@ -106,7 +34,7 @@ export const accounts: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "These are current local records. Network identities can come from other name services. Reconstruct historical membership using older copies and account-change logs.",
+      "These files show current local state. Check older copies and directory services for historical access.",
     offline: [
       "Read local identity records",
       "cut -d: -f1,3,4,6,7 ./passwd\ncut -d: -f1,3,4 ./group",
@@ -117,7 +45,7 @@ export const accounts: LinuxArtifact[] = [
       "cut -d: -f1,3,4,6,7 /etc/passwd\ncut -d: -f1,3,4 /etc/group",
       "Reads only the local files, so it avoids querying external name services.",
     ],
-    related: ["authorized-keys", "sudo", "linux-audit", "shell-history"],
+    related: ["authorized-keys", "sudo-policy", "last-login", "shell-startup"],
     sources: [
       {
         label: "Linux account file format",
@@ -134,70 +62,177 @@ export const accounts: LinuxArtifact[] = [
     ],
   },
   {
-    slug: "sudo",
-    name: "sudo and su activity",
+    slug: "authorized-keys",
+    name: "SSH authorized keys",
     category: "Accounts and access",
-    icon: "security",
-    summary:
-      "A sudo event can identify the invoking user, the requested command and the target account. A su session can show a switch between identities, with less detail about subsequent activity.",
-    format: "Syslog or journal",
+    icon: "credentials",
+    summary: "Identify public keys that may grant access to an account.",
+    format: "OpenSSH text",
     paths: [
       [
-        "/var/log/auth.log*",
-        "Check sudo, su and PAM messages, including rotated logs.",
+        "~/.ssh/authorized_keys",
+        "Resolve home directories from the host’s account records.",
       ],
       [
-        "/var/log/secure*",
-        "Common RHEL-family destination for authentication and privilege messages.",
+        "/root/.ssh/authorized_keys",
+        "Check root separately. Server policy may prohibit root logins.",
       ],
       [
-        "/var/log/journal/",
-        "Check unit and program identifiers. Also consider the runtime journal in /run/log/journal/.",
+        "/etc/ssh/sshd_config",
+        "Check AuthorizedKeysFile, AuthorizedKeysCommand, Match blocks and any Include directives.",
       ],
       [
-        "/var/log/sudo-io/",
-        "Possible session recordings if sudo I/O logging was configured. Handle as sensitive evidence.",
+        "/etc/ssh/sshd_config.d/*.conf",
+        "Common configuration fragments when included by the main file.",
       ],
     ],
     fields: [
       [
-        "TTY and PWD",
-        "Connect the requesting terminal and working directory to the surrounding session.",
+        "Key fingerprint",
+        "Compare the SHA256 fingerprint with the one logged by the server, when available. The trailing comment can be edited.",
       ],
       [
-        "USER and COMMAND",
-        "Distinguish the requested target account from the invoker. Check the message for a rejection or authentication failure.",
+        "Options",
+        "Check source restrictions, forced commands and forwarding limits before describing what access was possible.",
       ],
       [
-        "PAM session",
-        "Match session opening and closing messages with Audit records for the same login UID and time.",
+        "Account and permissions",
+        "Check ownership and permissions. The SSH server can reject an otherwise valid key.",
       ],
     ],
     limit:
-      "A logged request alone cannot establish exit status. A command that starts a shell does not list the commands later typed inside it.",
+      "A listed key can be unused. Other keys may come from a directory service or certificate authority.",
     offline: [
-      "Find account switches in a log copy",
-      "grep -E '(sudo|su)(\\[[0-9]+\\])?:' ./auth.log",
-      "Use a plain auth.log or secure file. Review adjacent PAM messages and any continued lines.",
+      "Fingerprint a copied public key list",
+      "ssh-keygen -l -E sha256 -f ./authorized_keys",
+      "Compare fingerprints rather than copying the full key into your case notes. Inspect the original options separately.",
     ],
     live: [
-      "Read journal messages from sudo and su",
-      "journalctl --no-pager --utc -t sudo -t su",
-      "Checks these two identifiers. An alternative syslog tag or remote sudo log server can hold additional records.",
+      "Check the current account’s key list",
+      'ssh-keygen -l -E sha256 -f "$HOME/.ssh/authorized_keys"',
+      "This checks the current user’s default path. Review sshd configuration before applying the result to another account.",
     ],
-    related: ["linux-audit", "users-groups", "shell-history", "ssh-logins"],
+    related: ["ssh-logins", "ssh-policy", "users-groups", "cloud-init"],
     sources: [
       {
-        label: "sudoers event and I/O logging",
+        label: "OpenSSH authorization and includes",
+        url: "https://manpages.debian.org/trixie/openssh-server/sshd_config.5.en.html",
+      },
+      {
+        label: "Authorized keys format",
+        url: "https://man.openbsd.org/sshd.8",
+      },
+      {
+        label: "ssh-keygen fingerprint options",
+        url: "https://man.openbsd.org/ssh-keygen.1",
+      },
+      {
+        label: "Dissect OpenSSH key reader",
+        url: "https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/apps/ssh/openssh.py",
+      },
+    ],
+  },
+  {
+    slug: "ssh-policy",
+    name: "SSH server policy",
+    category: "Accounts and access",
+    icon: "security",
+    summary:
+      "Check which authentication methods and key locations applied to a connection.",
+    format: "OpenSSH configuration",
+    paths: [
+      [
+        "/etc/ssh/sshd_config",
+        "Start here and follow Include directives in order.",
+      ],
+      [
+        "/etc/ssh/sshd_config.d/*.conf",
+        "Common include directory. Check the main file first.",
+      ],
+    ],
+    fields: [
+      ["Match", "Resolve user, group and source conditions for the session."],
+      [
+        "AuthorizedKeysFile",
+        "Expand paths for that account. Check external key providers too.",
+      ],
+      [
+        "AuthenticationMethods",
+        "Read alongside password and public key settings.",
+      ],
+    ],
+    limit:
+      "Current files can differ from the configuration used during a past login.",
+    offline: [
+      "Review the main file",
+      "grep -Ev '^[[:space:]]*(#|$)' ./sshd_config",
+      "Follow includes within the evidence copy. Avoid loading collected settings into the analyst’s SSH service.",
+    ],
+    live: [
+      "Show current settings",
+      "sshd -T | grep -E '^(authenticationmethods|authorizedkeysfile|passwordauthentication|pubkeyauthentication) '",
+      "Use the installed daemon with sufficient privileges. Match blocks require connection details via -C.",
+    ],
+    related: ["ssh-logins", "authorized-keys", "users-groups"],
+    sources: [
+      {
+        label: "Server directives and matching",
+        url: "https://manpages.debian.org/trixie/openssh-server/sshd_config.5.en.html",
+      },
+      {
+        label: "OpenSSH test mode",
+        url: "https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html",
+      },
+    ],
+  },
+  {
+    slug: "sudo-policy",
+    name: "Sudo policy",
+    category: "Accounts and access",
+    icon: "credentials",
+    summary:
+      "Check which commands a user or group could run as another account.",
+    format: "sudoers text",
+    paths: [
+      ["/etc/sudoers", "Read defaults, aliases, rules and includes in order."],
+      [
+        "/etc/sudoers.d/",
+        "Follow the configured include directory and its filename rules.",
+      ],
+    ],
+    fields: [
+      [
+        "User, host and run-as",
+        "Resolve groups and aliases as they existed at the time.",
+      ],
+      [
+        "Commands and tags",
+        "Check allowed arguments, exclusions and authentication requirements.",
+      ],
+    ],
+    limit:
+      "Permission alone cannot establish use. Directory services can supply other rules.",
+    observation:
+      "Debian 13 and Ubuntu 24.04 used @includedir. Fedora 43 used #includedir, which a blanket comment filter would hide.",
+    offline: [
+      "Read a copied policy",
+      "grep -Ev '^[[:space:]]*($|#[[:space:]])' ./sudoers",
+      "Keep #include, @include and numeric IDs. Follow included files separately.",
+    ],
+    live: [
+      "Check installed policy files",
+      "visudo -c",
+      "Checks syntax and includes. A successful check alone says nothing about a specific user’s access.",
+    ],
+    related: ["sudo", "users-groups", "linux-audit"],
+    sources: [
+      {
+        label: "sudoers rule evaluation",
         url: "https://manpages.debian.org/trixie/sudo/sudoers.5.en.html",
       },
       {
-        label: "su sessions and PAM",
-        url: "https://manpages.debian.org/trixie/util-linux/su.1.en.html",
-      },
-      {
-        label: "Dissect authentication log reader",
-        url: "https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/auth.py",
+        label: "visudo check mode",
+        url: "https://manpages.debian.org/trixie/sudo/visudo.8.en.html",
       },
     ],
   },

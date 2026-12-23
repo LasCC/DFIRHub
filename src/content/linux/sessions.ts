@@ -3,13 +3,11 @@ import type { LinuxArtifact } from "./types";
 export const sessions: LinuxArtifact[] = [
   {
     slug: "ssh-logins",
-    observation:
-      "On Debian 13 and Ubuntu 24.04, the offline query matched both sshd and sshd-session in a synthetic log. One entry recorded an accepted key and the other a failed password.",
     name: "SSH authentication",
     category: "Logins and sessions",
     icon: "remote-access",
     summary:
-      "SSH logs record the account, authentication method, outcome and peer address. Match a successful authentication with a session opening, then check whether the user received a shell.",
+      "Check the account, method and peer address for an SSH login attempt.",
     format: "Syslog or journal",
     paths: [
       [
@@ -33,11 +31,13 @@ export const sessions: LinuxArtifact[] = [
       ],
       [
         "User, address and port",
-        "Match peer, account, PID and time within the same host and boot. Compare a logged public key fingerprint with the authorized key.",
+        "Match peer, account and PID within one boot. Compare any logged key fingerprint with authorized keys.",
       ],
     ],
     limit:
-      "A VPN, jump host or NAT gateway can change the address the server sees. A successful authentication may lead to a file transfer instead of a shell.",
+      "An accepted key can lead to file transfer without a shell. Proxies can hide the original address.",
+    observation:
+      "On Debian 13 and Ubuntu 24.04, the query matched both sshd and sshd-session in a synthetic log.",
     offline: [
       "Search a copied auth log",
       "grep -E 'sshd(-session)?\\[' ./auth.log",
@@ -48,7 +48,7 @@ export const sessions: LinuxArtifact[] = [
       "journalctl --no-pager --utc -t sshd -t sshd-session",
       "Visibility depends on the journal permissions and retention policy.",
     ],
-    related: ["authorized-keys", "login-records", "wtmpdb", "sudo"],
+    related: ["authorized-keys", "ssh-policy", "login-records", "wtmpdb"],
     sources: [
       {
         label: "OpenSSH 9.8 logging changes",
@@ -70,13 +70,10 @@ export const sessions: LinuxArtifact[] = [
   },
   {
     slug: "login-records",
-    observation:
-      "On Ubuntu 24.04, last accepted an empty classic wtmp file. On Debian 13 with wtmpdb installed, /usr/bin/last resolved to wtmpdb. Check the reader before choosing an input file.",
     name: "utmp, wtmp and btmp",
     category: "Logins and sessions",
     icon: "timeline",
-    summary:
-      "Separate current sessions from earlier logins, logouts, boots and failed attempts. These binary records can link an account and terminal to a remote host.",
+    summary: "Compare active sessions, past logins and failed attempts.",
     format: "Binary utmp records",
     paths: [
       [
@@ -107,7 +104,9 @@ export const sessions: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "Some applications never update these files. An empty wtmp can coexist with active wtmpdb logging. Record layouts vary by platform.",
+      "Recording varies by service and platform. Check for wtmpdb if wtmp is empty.",
+    observation:
+      "Ubuntu 24.04 accepted a classic wtmp file. Debian 13 routed last to wtmpdb after installation.",
     offline: [
       "Read a classic wtmp copy",
       "last -F -w -f ./wtmp",
@@ -118,7 +117,7 @@ export const sessions: LinuxArtifact[] = [
       "who -u",
       "Reads current session accounting. Compare with SSH or PAM events to find sessions missing from utmp.",
     ],
-    related: ["wtmpdb", "ssh-logins", "systemd-journal"],
+    related: ["wtmpdb", "last-login", "ssh-logins", "systemd-journal"],
     sources: [
       {
         label: "Linux utmp record layout",
@@ -136,13 +135,11 @@ export const sessions: LinuxArtifact[] = [
   },
   {
     slug: "wtmpdb",
-    observation:
-      "In the Debian 13 VM, /var/lib/wtmpdb/wtmp.db was a symlink to /var/log/wtmp.db. The database reader also recovered a boot event from a separate test database.",
     name: "wtmpdb sessions",
     category: "Logins and sessions",
     icon: "storage",
     summary:
-      "wtmpdb keeps login and logout history in SQLite. Use it to reconstruct sessions on systems that have replaced traditional binary wtmp accounting.",
+      "Read login, logout and boot times from a wtmpdb session database.",
     format: "SQLite",
     paths: [
       [
@@ -169,7 +166,9 @@ export const sessions: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "Recording depends on the installed PAM stack and database configuration. lastlog2 keeps only the latest login per user and cannot replace a session history.",
+      "Coverage depends on PAM configuration. Lastlog2 stores only the latest login per user.",
+    observation:
+      "On Debian 13 both listed paths pointed to the same database. Count it once.",
     offline: [
       "Read a working copy",
       "wtmpdb last -F -f ./wtmp.db",
@@ -180,7 +179,7 @@ export const sessions: LinuxArtifact[] = [
       "wtmpdb last -F",
       "Check the PAM configuration for a custom database file. The command displays times using the reader’s time zone.",
     ],
-    related: ["login-records", "ssh-logins", "users-groups"],
+    related: ["login-records", "last-login", "ssh-logins", "users-groups"],
     sources: [
       {
         label: "wtmpdb project and schema",
@@ -197,6 +196,56 @@ export const sessions: LinuxArtifact[] = [
       {
         label: "Velociraptor session reader",
         url: "https://github.com/Velocidex/velociraptor/blob/a75893e0d58304ea705af08baf7efd3911d58013/artifacts/definitions/Linux/Sys/LastUserLogin.yaml",
+      },
+    ],
+  },
+  {
+    slug: "last-login",
+    name: "Last login per user",
+    category: "Logins and sessions",
+    icon: "user-activity",
+    summary: "Find an account’s last recorded login, terminal and source host.",
+    format: "lastlog or SQLite",
+    paths: [
+      [
+        "/var/lib/lastlog/lastlog2.db",
+        "SQLite database on hosts using lastlog2.",
+      ],
+      ["/var/log/lastlog", "Classic sparse file indexed by numeric UID."],
+    ],
+    fields: [
+      [
+        "Name or UID",
+        "Resolve the account against the host’s own user records.",
+      ],
+      [
+        "Time, TTY and RemoteHost",
+        "Compare with SSH and session logs at that time.",
+      ],
+    ],
+    limit:
+      "One record per user. Missing entries can reflect PAM configuration.",
+    observation:
+      "On ARM64, a 296-byte classic sample imported successfully. A 292-byte layout returned no entry.",
+    offline: [
+      "Read a lastlog2 copy",
+      "lastlog2 -d ./lastlog2.db",
+      "Use the lastlog2 reader only for SQLite. Keep any sidecar files.",
+    ],
+    live: [
+      "List recorded logins",
+      "lastlog2 -a",
+      "Requires a populated database. Use lastlog for the classic file.",
+    ],
+    related: ["login-records", "wtmpdb", "ssh-logins", "users-groups"],
+    sources: [
+      {
+        label: "lastlog2 reader and formats",
+        url: "https://manpages.debian.org/trixie/lastlog2/lastlog2.8.en.html",
+      },
+      {
+        label: "Classic lastlog",
+        url: "https://manpages.ubuntu.com/manpages/noble/en/man8/lastlog.8.html",
       },
     ],
   },

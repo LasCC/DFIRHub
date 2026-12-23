@@ -25,7 +25,7 @@ const groups = groupCatalog(
 
 <CatalogPage
   title="Linux forensic artifacts"
-  description="Find Linux logs, account files and scheduled jobs. Review evidence paths, field meanings, and live and offline shell queries."
+  description="Find Linux evidence in login records, logs, service files, package history, browsers and more. Copy commands for a live host or collected files."
   breadcrumbs={[{ name: "Linux artifacts", path: LINUX_INDEX_PATH }]}
   collection={{
     name: "Linux forensic artifacts",
@@ -38,8 +38,7 @@ const groups = groupCatalog(
     count={linuxArtifacts.length}
     title="Linux artifacts"
   >
-    Trace logins, commands and persistence with file paths and shell queries for
-    live hosts and collected evidence.
+    Find evidence paths and commands for live hosts or collected files.
   </CatalogHeading>
   <Catalog
     id="linux"

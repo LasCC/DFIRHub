@@ -39,7 +39,7 @@ export function sourceCards({
     ],
     linux: [
       `${linuxCount} artifacts`,
-      "Trace logins, commands and scheduled jobs with Linux paths and shell queries.",
+      "Trace logins, processes and file activity with paths and shell queries.",
     ],
     collections: [
       `${collectionCount} collections`,

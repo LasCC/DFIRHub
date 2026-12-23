@@ -3,13 +3,10 @@ import type { LinuxArtifact } from "./types";
 export const execution: LinuxArtifact[] = [
   {
     slug: "systemd-journal",
-    observation:
-      "In Debian 13 and Ubuntu 24.04 VMs running journald without a systemd manager, the test message appeared in /run/log/journal/ even though /var/log/journal/ existed. A copy of system.journal returned the same timestamp and message.",
     name: "systemd journal",
     category: "Logs and execution",
     icon: "logs",
-    summary:
-      "The journal connects messages from services, the kernel and user processes to a specific boot. Use it to place a login or service start on a timeline.",
+    summary: "Match service, kernel and login events within a single boot.",
     format: "Binary journal",
     paths: [
       [
@@ -40,7 +37,9 @@ export const execution: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "Storage can be volatile, disabled or forwarded. Rotation and rate limits can remove messages. The same event may also appear in syslog.",
+      "Volatile logs disappear on reboot. Rate limits and rotation can leave gaps.",
+    observation:
+      "Debian 13 and Ubuntu 24.04 used /run/log/journal/ with journald running alone. The copy retained the test timestamp.",
     offline: [
       "Inspect copied journal files",
       "journalctl --directory=./journal --utc --no-pager -o verbose -n 20",
@@ -51,12 +50,7 @@ export const execution: LinuxArtifact[] = [
       "journalctl --list-boots --utc --no-pager",
       "Compare boot IDs with the incident window. Permissions limit which entries are visible.",
     ],
-    related: [
-      "ssh-logins",
-      "systemd-services",
-      "systemd-timers",
-      "linux-audit",
-    ],
+    related: ["syslog", "ssh-logins", "systemd-services", "linux-audit"],
     sources: [
       {
         label: "systemd journal fields",
@@ -78,13 +72,11 @@ export const execution: LinuxArtifact[] = [
   },
   {
     slug: "linux-audit",
-    observation:
-      "In Debian 13 and Ubuntu 24.04 tests, ausearch skipped a malformed synthetic SYSCALL record. With a complete event it returned the SYSCALL and EXECVE records together.",
     name: "Linux Audit",
     category: "Logs and execution",
     icon: "threat-hunting",
     summary:
-      "Linux Audit can connect a login identity to a process, its arguments and the files it touched. Reconstruct the event from all records with the same timestamp and serial on one host.",
+      "Join records from one audit event to identify the account, process and outcome.",
     format: "Audit log",
     paths: [
       [
@@ -115,7 +107,9 @@ export const execution: LinuxArtifact[] = [
       ],
     ],
     limit:
-      "Rules determine coverage. Rotation and event loss can leave incomplete groups. Check the original log lines when a search returns no matches.",
+      "Rules control coverage. Check raw lines when a search returns no matches.",
+    observation:
+      "ausearch skipped a malformed test event on Debian and Ubuntu. A complete event returned both SYSCALL and EXECVE.",
     offline: [
       "Group recorded execution events",
       "ausearch -if ./audit.log -m EXECVE",
@@ -123,10 +117,10 @@ export const execution: LinuxArtifact[] = [
     ],
     live: [
       "Review today’s execution events",
-      "ausearch -ts today -m EXECVE",
-      "Uses the host’s local day. Access to the audit logs usually requires additional privileges.",
+      "ausearch --input-logs -ts today -m EXECVE",
+      "Reads the configured logs for the host’s local day. Check permissions if access fails.",
     ],
-    related: ["users-groups", "sudo", "shell-history", "systemd-journal"],
+    related: ["users-groups", "sudo", "shell-history", "atop"],
     sources: [
       {
         label: "ausearch event matching and filters",
@@ -147,70 +141,107 @@ export const execution: LinuxArtifact[] = [
     ],
   },
   {
-    slug: "shell-history",
-    name: "Shell history",
+    slug: "syslog",
+    name: "Syslog and kernel events",
     category: "Logs and execution",
-    icon: "terminal",
+    icon: "logs",
     summary:
-      "Bash, Zsh and fish histories can reveal commands entered in an interactive shell. Use them to find filenames and actions to check against process or file evidence.",
-    format: "Shell history files",
+      "Place device changes, crashes and service messages on the host timeline.",
+    format: "Text or journal",
     paths: [
       [
-        "~/.bash_history",
-        "Bash default. Check HISTFILE, including for root and service accounts.",
+        "/var/log/syslog*",
+        "Common Debian and Ubuntu destination with rsyslog.",
+      ],
+      ["/var/log/messages*", "Common on RPM-based hosts."],
+      ["/var/log/kern.log*", "Separate kernel stream when configured."],
+      ["/etc/rsyslog.d/", "Check routing, filters and remote forwarding."],
+    ],
+    fields: [
+      [
+        "Timestamp and host",
+        "Older syslog stamps omit year and offset. Check the original sender.",
       ],
       [
-        "~/.zsh_history",
-        "A common Zsh HISTFILE setting. The actual history location depends on the shell configuration.",
+        "Program and PID",
+        "Compare the message with the same boot in journald.",
       ],
+    ],
+    limit:
+      "Forwarded records can duplicate local events. A kernel message can exist only in the journal.",
+    offline: [
+      "Inspect a copied log",
+      "tail -n 50 -- ./syslog",
+      "Substitute an uncompressed messages or kern.log file if applicable.",
+    ],
+    live: [
+      "Read this boot’s kernel messages",
+      "journalctl -k -b --utc --no-pager -n 50",
+      "Requires a readable journal. This view excludes user services.",
+    ],
+    related: ["systemd-journal", "linux-audit", "ufw"],
+    sources: [
+      {
+        label: "rsyslog routing",
+        url: "https://manpages.debian.org/trixie/rsyslog/rsyslog.conf.5.en.html",
+      },
+      {
+        label: "Traditional syslog time",
+        url: "https://www.rfc-editor.org/rfc/rfc3164",
+      },
+      {
+        label: "Kernel journal filters",
+        url: "https://manpages.debian.org/trixie/systemd/journalctl.1.en.html",
+      },
+    ],
+  },
+  {
+    slug: "atop",
+    name: "Process samples",
+    category: "Logs and execution",
+    icon: "program-execution",
+    summary: "Recover processes and resource use recorded before collection.",
+    format: "atop raw log",
+    paths: [
+      ["/var/log/atop/atop_*", "Daily raw files when the recorder is enabled."],
       [
-        "~/.local/share/fish/fish_history",
-        "Default fish history under the user data directory. Check XDG_DATA_HOME and the selected history session.",
+        "/etc/default/atop",
+        "Check the interval and retention settings where present.",
       ],
     ],
     fields: [
       [
-        "Bash timestamps",
-        "A comment character followed by epoch digits can mark the next history entry. Multiline commands may span several lines.",
+        "PRG",
+        "Match command, PID, parent, account and start time within each sample.",
       ],
       [
-        "Zsh extended history",
-        "When enabled, the prefix carries a start time and elapsed seconds. Plain entries may have neither.",
-      ],
-      [
-        "fish cmd and when",
-        "Compare the recorded command and timestamp. Use a reader that understands escaping and multiline values.",
+        "CPU and memory",
+        "Compare intervals before treating a spike as sustained activity.",
       ],
     ],
     limit:
-      "History can be filtered, edited, unwritten or shared across sessions. A command in history does not prove that it ran successfully. The file modification time cannot date every command.",
+      "Short processes can fall between samples. Command lines may be truncated or sensitive.",
+    observation:
+      "Debian 13 and Ubuntu 24.04 both replayed two local samples with the native atop reader.",
     offline: [
-      "Inspect a copied Bash history",
-      "tail -n 80 -- ./.bash_history",
-      "Read as text. Do not execute or source collected history. Keep any timestamp markers with their entries.",
+      "Read process records",
+      "atop -r ./atop.raw -P PRG | head -n 30",
+      "Use a compatible atop version on the working copy.",
     ],
     live: [
-      "Inspect the current Bash user’s saved history",
-      'tail -n 80 -- "${HISTFILE:-$HOME/.bash_history}"',
-      "This reads the saved file only. If HISTFILE is unset or empty, the default path may contain older sessions.",
+      "Check recording files",
+      "ls -lh /var/log/atop/",
+      "Check which dates are present before reading the raw logs.",
     ],
-    related: ["linux-audit", "sudo", "users-groups"],
+    related: ["linux-audit", "systemd-journal", "shell-history"],
     sources: [
       {
-        label: "Bash history behavior",
-        url: "https://manpages.debian.org/trixie/bash/bash.1.en.html#HISTORY",
+        label: "atop recording and replay",
+        url: "https://manpages.debian.org/trixie/atop/atop.1.en.html",
       },
       {
-        label: "Zsh history options",
-        url: "https://zsh.sourceforge.io/Doc/Release/Options.html",
-      },
-      {
-        label: "fish history command",
-        url: "https://fishshell.com/docs/current/cmds/history.html",
-      },
-      {
-        label: "Dissect command history formats",
-        url: "https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/history.py",
+        label: "Dissect atop reader",
+        url: "https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/atop.py#L254-L291",
       },
     ],
   },
