@@ -1,0 +1,42 @@
+name: Test WSL 2 artifact collection
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/test-wsl.yml
+      - scripts/test-wsl.ts
+      - src/lib/generators.ts
+      - src/lib/kapeEntries.ts
+      - src/lib/lockedFiles.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Import Ubuntu Base into WSL 2
+        shell: pwsh
+        run: |
+          $image = Join-Path $env:RUNNER_TEMP ubuntu.tar.gz
+          $url = 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-amd64.tar.gz'
+          Invoke-WebRequest $url -OutFile $image
+          if ((Get-FileHash $image).Hash -ne 'e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86') {
+            throw 'Unexpected Ubuntu image checksum'
+          }
+          wsl.exe --import DFIRHubQA "$env:RUNNER_TEMP\DFIRHubQA" $image --version 2
+
+      - name: Run a generated script on a Windows drive and verify its output
+        run: bun scripts/test-wsl.ts
