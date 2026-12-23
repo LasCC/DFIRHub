@@ -21,13 +21,13 @@ import {
   CommandSuggestions,
 } from "@/components/ui/command";
 import { ConverterIcon } from "@/components/ui/ConverterIcon";
-import { useSigmaSearch } from "@/hooks/useSigmaSearch";
 import { techniqueTags, techniqueId } from "@/lib/sigma/metadata";
 import { loadSigmaRule } from "@/lib/sigma/sigma-search";
 import type { SigmaRuleEntry } from "@/lib/sigma/types";
 
+import { useSigmaSearch } from "./useSigmaSearch";
+
 interface SigmaSearchDialogProps {
-  open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (yaml: string) => void;
 }
@@ -231,7 +231,6 @@ const RuleDetails = ({
 };
 
 export const SigmaSearchDialog = ({
-  open,
   onOpenChange,
   onSelect,
 }: SigmaSearchDialogProps) => {
@@ -247,7 +246,7 @@ export const SigmaSearchDialog = ({
     failed,
     retry,
     flushSearch,
-  } = useSigmaSearch(open);
+  } = useSigmaSearch();
   const [activeId, setActiveId] = useState("");
   const [selection, setSelection] = useState<{
     entry: SigmaRuleEntry;
@@ -321,7 +320,7 @@ export const SigmaSearchDialog = ({
       onSelectionChange={setActiveId}
       selectedValue={activeRule?.id ?? activeId}
       onOpenChange={changeOpen}
-      open={open}
+      open
     >
       <CommandInput
         ref={searchInputRef}

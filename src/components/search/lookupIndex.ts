@@ -28,6 +28,10 @@ export function loadLookupIndex(): Promise<HomeSearchItem[] | null> {
   return indexPromise;
 }
 
+export function lookupKind({ k }: HomeSearchItem) {
+  return k === "Event" ? "EventLog" : k;
+}
+
 /** Lower is better. Infinity means no match. */
 function scoreItem(item: HomeSearchItem, needle: string): number {
   const name = item.n.toLowerCase();
@@ -77,7 +81,7 @@ export function searchDevIndex(
   const hits: SearchHit[] = [];
   let total = 0;
   for (const item of searchLookupIndex(index, query.toLowerCase())) {
-    const source = item.k === "Event" ? "EventLog" : item.k;
+    const source = lookupKind(item);
     const group = item.detail?.category ?? "";
     categoryCounts[group] = (categoryCounts[group] ?? 0) + 1;
     kindCounts[source] = (kindCounts[source] ?? 0) + 1;

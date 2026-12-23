@@ -255,13 +255,6 @@ export function getRegistryBatchInfo(): RegistryBatchInfo {
   };
 }
 
-export function getRegistryArtifactsByCategory(): Map<
-  string,
-  RegistryArtifact[]
-> {
-  return Map.groupBy(loadRegistryArtifacts(), (artifact) => artifact.category);
-}
-
 export function getRegistryArtifactBySlug(
   slug: string
 ): RegistryArtifact | undefined {

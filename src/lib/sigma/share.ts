@@ -1,6 +1,6 @@
 import LZString from "lz-string";
 
-export interface ShareState {
+interface ShareState {
   rule: string;
   backend: string;
   targets?: string[];
@@ -18,7 +18,19 @@ export function decodeShareState(hash: string): ShareState | null {
     if (!json) {
       return null;
     }
-    return JSON.parse(json) as ShareState;
+    const shared = JSON.parse(json) as Partial<ShareState> | null;
+    if (
+      typeof shared?.rule !== "string" ||
+      typeof shared.backend !== "string"
+    ) {
+      return null;
+    }
+    return {
+      rule: shared.rule,
+      backend: shared.backend,
+      pipeline: shared.pipeline,
+      targets: shared.targets,
+    };
   } catch {
     return null;
   }

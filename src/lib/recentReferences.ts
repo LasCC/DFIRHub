@@ -1,5 +1,5 @@
-import { isSearchHitKind } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
+import { isSearchHitKind } from "@/lib/references";
+import type { SearchSummary } from "@/lib/references";
 
 const STORAGE_KEY = "dfirhub-recent-artifacts";
 const VISIT_PREFIX = `${STORAGE_KEY}:`;

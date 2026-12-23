@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { loadRegistryArtifacts } from "../registry";
-import {
-  buildRegistryQueries,
-  getHiveInfo,
-  getRegeditPaths,
-} from "../registryQueries";
+import { getHiveInfo } from "../registryHives";
+import { buildRegistryQueries, getRegeditPaths } from "../registryQueries";
 
 const artifacts = loadRegistryArtifacts();
 const findArtifact = (slug: string) => {
@@ -15,20 +12,19 @@ const findArtifact = (slug: string) => {
   }
   return artifact;
 };
-const codeFor = (slug: string, label: string) =>
-  buildRegistryQueries(findArtifact(slug)).find(
-    (query) => query.label === label
-  )?.code;
+const codeFor = (slug: string, id: string) =>
+  buildRegistryQueries(findArtifact(slug)).find((query) => query.id === id)
+    ?.code;
 
 describe("buildRegistryQueries", () => {
   it("queries a user value live and in a collected NTUSER.DAT", () => {
-    expect(codeFor("pinned-taskbar-items", "reg query on a live system")).toBe(
+    expect(codeFor("pinned-taskbar-items", "live")).toBe(
       String.raw`reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\TaskBand" /v "Favorites"`
     );
-    expect(codeFor("pinned-taskbar-items", "PowerShell on a live system")).toBe(
+    expect(codeFor("pinned-taskbar-items", "powershell")).toBe(
       String.raw`Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\TaskBand' -Name 'Favorites'`
     );
-    expect(codeFor("pinned-taskbar-items", "Collected hive file")).toBe(
+    expect(codeFor("pinned-taskbar-items", "collected")).toBe(
       [
         String.raw`reg load HKLM\DFIR_NTUSER "D:\Evidence\NTUSER.DAT"`,
         String.raw`reg query "HKLM\DFIR_NTUSER\Software\Microsoft\Windows\CurrentVersion\Explorer\TaskBand" /v "Favorites"`,
@@ -38,10 +34,10 @@ describe("buildRegistryQueries", () => {
   });
 
   it("uses CurrentControlSet live and ControlSet001 offline", () => {
-    expect(codeFor("wdigest", "reg query on a live system")).toContain(
+    expect(codeFor("wdigest", "live")).toContain(
       String.raw`"HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest"`
     );
-    expect(codeFor("wdigest", "Collected hive file")).toContain(
+    expect(codeFor("wdigest", "collected")).toContain(
       String.raw`"HKLM\DFIR_SYSTEM\ControlSet001\Control\SecurityProviders\WDigest"`
     );
   });
@@ -76,11 +72,11 @@ describe("buildRegistryQueries", () => {
   });
 
   it("recurses from matched wildcard keys when the source requests it", () => {
-    expect(codeFor("stored-identities", "reg query on a live system")).toBe(
+    expect(codeFor("stored-identities", "live")).toBe(
       String.raw`reg query "HKU\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities" /s`
     );
     const path = String.raw`Registry::HKEY_USERS\.DEFAULT\Software\Microsoft\IdentityCRL\StoredIdentities\*\*`;
-    expect(codeFor("stored-identities", "PowerShell on a live system")).toBe(
+    expect(codeFor("stored-identities", "powershell")).toBe(
       [
         `Get-ItemProperty -Path '${path}'`,
         `Get-Item -Path '${path}' | Get-ChildItem -Recurse | Get-ItemProperty -ErrorAction SilentlyContinue`,
@@ -90,16 +86,13 @@ describe("buildRegistryQueries", () => {
 
   it("reads hives that Windows does not mount only offline", () => {
     const userassist = buildRegistryQueries(findArtifact("userassist"));
-    const offline = userassist.find(
-      (query) => query.label === "Collected hive file"
-    )?.code;
+    const offline = userassist.find((query) => query.id === "collected")?.code;
     expect(offline).toContain(
       String.raw`reg load HKLM\DFIR_USER "D:\Evidence\User.dat"`
     );
-    expect(
-      userassist.find((query) => query.label === "reg query on a live system")
-        ?.code
-    ).not.toContain("DFIR_USER");
+    expect(userassist.find((query) => query.id === "live")?.code).not.toContain(
+      "DFIR_USER"
+    );
     expect(getHiveInfo("SAM").liveRoot).toBeUndefined();
   });
 
@@ -112,12 +105,10 @@ describe("buildRegistryQueries", () => {
 
 describe("buildRegistryQueries grouping", () => {
   it("reads several values of one key with one command", () => {
-    expect(
-      codeFor("controlset-configuration", "reg query on a live system")
-    ).toBe(String.raw`reg query "HKLM\SYSTEM\Select"`);
-    expect(
-      codeFor("controlset-configuration", "PowerShell on a live system")
-    ).toBe(
+    expect(codeFor("controlset-configuration", "live")).toBe(
+      String.raw`reg query "HKLM\SYSTEM\Select"`
+    );
+    expect(codeFor("controlset-configuration", "powershell")).toBe(
       String.raw`Get-ItemProperty -Path 'HKLM:\SYSTEM\Select' -Name 'Current', 'Default', 'Failed', 'LastKnownGood'`
     );
   });

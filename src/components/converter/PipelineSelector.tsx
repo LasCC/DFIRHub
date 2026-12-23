@@ -2,8 +2,6 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { CircleSlash, FileText, Layers, SquareTerminal } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { PipelineInfo } from "@/lib/sigma/types";
-
 import { ConverterPicker, PickerChoice } from "./ConverterPicker";
 
 const PIPELINES: Record<string, { label: string; icon: ReactNode }> = {
@@ -34,7 +32,7 @@ const PIPELINES: Record<string, { label: string; icon: ReactNode }> = {
 interface PipelineSelectorProps {
   selectedPipeline: string;
   onPipelineChange: (pipeline: string) => void;
-  availablePipelines: PipelineInfo[];
+  availablePipelines: string[];
 }
 
 export const PipelineSelector = ({
@@ -44,7 +42,7 @@ export const PipelineSelector = ({
 }: PipelineSelectorProps) => {
   // The bundled pipelines can be selected while the Python engine starts.
   const names = availablePipelines.length
-    ? availablePipelines.map((pipeline) => pipeline.name).toSorted()
+    ? availablePipelines
     : Object.keys(PIPELINES);
 
   return (

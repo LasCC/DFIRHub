@@ -3,11 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerMessage } from "../types";
 import { VALIDATOR_PACKAGE } from "../worker/pyodide-packages";
 
-const registerWorker =
-  vi.fn<(handler: (msg: WorkerMessage) => Promise<unknown>) => void>();
 const loadPyodide = vi.fn();
 
-vi.mock("promise-worker/register", () => ({ default: registerWorker }));
 vi.mock("pyodide/pyodide.mjs", () => ({ loadPyodide }));
 vi.mock("../worker/pyodide-packages", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../worker/pyodide-packages")>()),
@@ -44,6 +41,7 @@ async function startWorker() {
     validate_json: vi.fn(() => JSON.stringify({ success: true, checks: [] })),
     load_validator_data_json: vi.fn(),
     refresh_plugins: vi.fn(),
+    pipelines_json: () => JSON.stringify(["sysmon"]),
   };
   loadPyodide.mockResolvedValue({
     lockfile: { packages },
@@ -53,7 +51,16 @@ async function startWorker() {
     runPython: vi.fn(),
   });
   await import("../worker/webWorker");
-  const [[send]] = registerWorker.mock.calls;
+  function send(data: WorkerMessage) {
+    const { port1, port2 } = new MessageChannel();
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    port1.onmessage = (event) => {
+      port1.close();
+      resolve(event.data);
+    };
+    self.onmessage?.(new MessageEvent("message", { data, ports: [port2] }));
+    return promise;
+  }
   return { send, loadPackage, loadedPackages, globals };
 }
 
@@ -79,9 +86,10 @@ describe("worker package installation", () => {
     expect(globals.validate_json).not.toHaveBeenCalled();
     expect(globals.load_validator_data_json).not.toHaveBeenCalled();
     await expect(check()).resolves.toEqual({ success: true, checks: [] });
+    fetchData.mockClear();
     await check();
     expect(globals.load_validator_data_json).toHaveBeenCalledOnce();
-    expect(fetchData).toHaveBeenCalledTimes(6);
+    expect(fetchData).not.toHaveBeenCalled();
   });
 
   it("shares failed downloads and retries a missing backend before conversion", async () => {

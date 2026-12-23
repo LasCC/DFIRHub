@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { escapeRegExp } from "./escapeRegExp";
+import { escapeRegExp } from "@/lib/escapeRegExp";
 
 interface HighlightedTextProps {
   query: string;

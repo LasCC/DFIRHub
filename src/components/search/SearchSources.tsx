@@ -2,10 +2,10 @@ import { LayoutGrid } from "lucide-react";
 
 import { NAV_ICONS } from "@/components/layout/navigationIcons";
 import { applicationIconForPath } from "@/lib/applicationIcons";
+import { RESULT_KINDS } from "@/lib/references";
+import type { SearchHitKind } from "@/lib/references";
 
 import type { CategoryCounts } from "./pagefindClient";
-import { RESULT_KINDS } from "./searchResult";
-import type { SearchHitKind } from "./searchResult";
 
 export const ResultIcon = ({
   kind,

@@ -1,17 +1,8 @@
-import type { DialogProps } from "@radix-ui/react-dialog";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { ArrowUpLeft, Loader2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
 
 import "@/components/search/palette.css";
 
@@ -52,7 +43,7 @@ function fitKeyboard(dialog: HTMLDivElement | null) {
 }
 
 interface CommandDialogProps extends Pick<
-  DialogProps,
+  Dialog.DialogProps,
   "open" | "onOpenChange" | "children"
 > {
   label: string;
@@ -80,73 +71,73 @@ const CommandDialog = ({
   useEffect(() => cancelHover, [cancelHover]);
 
   return (
-    <Dialog {...props}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent
-        aria-describedby={undefined}
-        ref={fitKeyboard}
-        className={cn(
-          "palette-dialog max-w-[43rem] rounded-2xl bg-card sm:top-[min(12dvh,7rem)] sm:max-h-[82dvh]",
-          className
-        )}
-        onOpenAutoFocus={() => {
-          previousFocus.current = getReturnFocus();
-        }}
-        onCloseAutoFocus={(event) => {
-          if (previousFocus.current?.isConnected) {
-            event.preventDefault();
-            previousFocus.current.focus({ preventScroll: true });
-          }
-        }}
-      >
-        <DialogTitle className="sr-only">{label}</DialogTitle>
-        <CommandPrimitive
-          className="flex min-h-0 flex-col"
-          disablePointerSelection
-          label={label}
-          loop
-          onPointerMove={(event) => {
-            // Crossing the list to reach a footer action must not change its target.
-            cancelHover();
-            if (
-              event.pointerType !== "mouse" ||
-              !(event.target instanceof Element)
-            ) {
-              return;
-            }
-            const item = event.target.closest<HTMLElement>(
-              '[cmdk-item]:not([aria-disabled="true"])'
-            );
-            const value = item?.dataset.value;
-            if (item && value && value !== selectedValue) {
-              hoverTimer.current = window.setTimeout(() => {
-                if (item.isConnected && item.matches(":hover")) {
-                  onSelectionChange(value);
-                }
-              }, 90);
+    <Dialog.Root {...props}>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-xs duration-150 dark:bg-black/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          ref={fitKeyboard}
+          className={`palette-dialog fixed left-1/2 z-50 flex -translate-x-1/2 flex-col overflow-hidden border border-overlay/15 text-foreground duration-150 data-[state=closed]:animate-out data-[state=open]:animate-in ${className ?? ""}`}
+          onOpenAutoFocus={() => {
+            previousFocus.current = getReturnFocus();
+          }}
+          onCloseAutoFocus={(event) => {
+            if (previousFocus.current?.isConnected) {
+              event.preventDefault();
+              previousFocus.current.focus({ preventScroll: true });
             }
           }}
-          onPointerLeave={cancelHover}
-          onPointerDownCapture={cancelHover}
-          onKeyDownCapture={(event) => {
-            cancelHover();
-            // Let controls and scrollable details handle their own keys.
-            if (
-              event.key !== "Tab" &&
-              event.key !== "Escape" &&
-              !(event.target instanceof HTMLInputElement)
-            ) {
-              event.stopPropagation();
-            }
-          }}
-          onValueChange={onSelectionChange}
-          shouldFilter={false}
-          value={selectedValue}
         >
-          {children}
-        </CommandPrimitive>
-      </DialogContent>
-    </Dialog>
+          <Dialog.Title className="sr-only">{label}</Dialog.Title>
+          <CommandPrimitive
+            className="flex min-h-0 flex-col"
+            disablePointerSelection
+            label={label}
+            loop
+            onPointerMove={(event) => {
+              // Crossing the list to reach a footer action must not change its target.
+              cancelHover();
+              if (
+                event.pointerType !== "mouse" ||
+                !(event.target instanceof Element)
+              ) {
+                return;
+              }
+              const item = event.target.closest<HTMLElement>(
+                '[cmdk-item]:not([aria-disabled="true"])'
+              );
+              const value = item?.dataset.value;
+              if (item && value && value !== selectedValue) {
+                hoverTimer.current = window.setTimeout(() => {
+                  if (item.isConnected && item.matches(":hover")) {
+                    onSelectionChange(value);
+                  }
+                }, 90);
+              }
+            }}
+            onPointerLeave={cancelHover}
+            onPointerDownCapture={cancelHover}
+            onKeyDownCapture={(event) => {
+              cancelHover();
+              // Let controls and scrollable details handle their own keys.
+              if (
+                event.key !== "Tab" &&
+                event.key !== "Escape" &&
+                !(event.target instanceof HTMLInputElement)
+              ) {
+                event.stopPropagation();
+              }
+            }}
+            onValueChange={onSelectionChange}
+            shouldFilter={false}
+            value={selectedValue}
+          >
+            {children}
+          </CommandPrimitive>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 
@@ -183,7 +174,7 @@ const CommandInput = ({
         <X aria-hidden="true" className="size-4" />
       </button>
     )}
-    <DialogClose
+    <Dialog.Close
       aria-keyshortcuts="Escape"
       className="focus-ring h-10 shrink-0 rounded-sm text-console-accent text-sm hover:text-foreground sm:h-6 sm:border sm:border-overlay/10 sm:px-1.5 sm:text-muted-foreground sm:text-xs sm:hover:bg-overlay/5"
     >
@@ -193,14 +184,11 @@ const CommandInput = ({
       <span className="sm:hidden">
         Cancel<span className="sr-only"> search</span>
       </span>
-    </DialogClose>
+    </Dialog.Close>
   </div>
 );
 
-const CommandList = ({
-  className,
-  ...props
-}: ComponentProps<typeof CommandPrimitive.List>) => {
+const CommandList = (props: ComponentProps<typeof CommandPrimitive.List>) => {
   const listRef = useRef<HTMLDivElement>(null);
   const selection = useCommandState((state) => state.value);
   const query = useCommandState((state) => state.search);
@@ -231,10 +219,7 @@ const CommandList = ({
   return (
     <CommandPrimitive.List
       ref={listRef}
-      className={cn(
-        "scrollbar-thin fade-y fade-size-y-[1rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2",
-        className
-      )}
+      className="scrollbar-thin fade-y [--fade-depth:1rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2"
       {...props}
     />
   );
@@ -257,10 +242,7 @@ const CommandItem = ({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Item>) => (
   <CommandPrimitive.Item
-    className={cn(
-      "group flex min-h-11 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 sm:min-h-10",
-      className
-    )}
+    className={`group flex min-h-11 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 sm:min-h-10 ${className ?? ""}`}
     {...props}
   />
 );

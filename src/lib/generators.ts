@@ -3,7 +3,7 @@ import type { EntryGroup } from "./kapeEntries";
 import { stripTrailingBackslashes, USER_PROFILE_VARIABLE } from "./kapeEntries";
 import { isLockedOnLiveSystem } from "./lockedFiles";
 
-export interface ScriptTarget extends EntryGroup {
+interface ScriptTarget extends EntryGroup {
   name: string;
 }
 

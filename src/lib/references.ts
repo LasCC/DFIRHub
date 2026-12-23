@@ -1,5 +1,15 @@
+import {
+  ARTIFACTS_PATH,
+  REGISTRY_INDEX_PATH,
+  EVENTLOG_INDEX_PATH,
+  COLLECTIONS_PATH,
+} from "./routes";
+
 export const RESULT_KINDS = {
   Artifact: {
+    singular: "Artifact",
+    path: ARTIFACTS_PATH,
+    browse: "Browse artifacts",
     action: "Open artifact",
     unit: "path",
     locationLabel: "path",
@@ -7,6 +17,9 @@ export const RESULT_KINDS = {
     label: "Artifacts",
   },
   Registry: {
+    singular: "Registry",
+    path: REGISTRY_INDEX_PATH,
+    browse: "Browse registry artifacts",
     action: "Open registry artifact",
     unit: "key",
     locationLabel: "key",
@@ -14,6 +27,9 @@ export const RESULT_KINDS = {
     label: "Registry",
   },
   EventLog: {
+    singular: "Event log",
+    path: EVENTLOG_INDEX_PATH,
+    browse: "Browse event logs",
     action: "Open event",
     unit: "field",
     locationLabel: "log file",
@@ -21,6 +37,9 @@ export const RESULT_KINDS = {
     label: "Event logs",
   },
   Collection: {
+    singular: "Collection",
+    path: COLLECTIONS_PATH,
+    browse: "Browse collections",
     action: "Open collection",
     unit: "path",
     locationLabel: "path",

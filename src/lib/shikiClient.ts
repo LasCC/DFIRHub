@@ -5,22 +5,18 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { SHIKI_THEMES, shikiLanguage } from "./highlightShared";
 import { luceneGrammar } from "./sigma/luceneGrammar";
 
-// The full "shiki" bundle loads a 600 KB WebAssembly regex engine and a chunk
-// for every language. In the browser, use the JavaScript engine (same output
-// for these grammars) and load only the languages the tools emit.
+// Only load grammars emitted by interactive tools. The full bundle includes a WASM engine.
 const LANGUAGES: Partial<Record<string, () => LanguageInput>> = {
-  bash: () => import("@shikijs/langs/bash"),
-  bat: () => import("@shikijs/langs/bat"),
-  javascript: () => import("@shikijs/langs/javascript"),
-  json: () => import("@shikijs/langs/json"),
-  kusto: () => import("@shikijs/langs/kusto"),
+  bash: () => import("shiki/langs/bash.mjs"),
+  bat: () => import("shiki/langs/bat.mjs"),
+  javascript: () => import("shiki/langs/javascript.mjs"),
+  json: () => import("shiki/langs/json.mjs"),
+  kusto: () => import("shiki/langs/kusto.mjs"),
   lucene: () => luceneGrammar,
-  powershell: () => import("@shikijs/langs/powershell"),
-  python: () => import("@shikijs/langs/python"),
-  splunk: () => import("@shikijs/langs/splunk"),
-  sql: () => import("@shikijs/langs/sql"),
-  xml: () => import("@shikijs/langs/xml"),
-  yaml: () => import("@shikijs/langs/yaml"),
+  powershell: () => import("shiki/langs/powershell.mjs"),
+  python: () => import("shiki/langs/python.mjs"),
+  splunk: () => import("shiki/langs/splunk.mjs"),
+  sql: () => import("shiki/langs/sql.mjs"),
 };
 
 let highlighterPromise: Promise<HighlighterCore> | null = null;

@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Clock3,
   Database,
-  Keyboard,
   Menu,
   PanelLeft,
   X,
@@ -15,14 +14,15 @@ import { useEffect, useState } from "react";
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
 import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
+import { RESULT_KINDS } from "@/lib/references";
 import { DASHBOARD_PATH, HOME_PATH } from "@/lib/routes";
 import { GITHUB_URL } from "@/lib/site";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
+import { useLibraryState } from "../reference/library";
 import { Search } from "../search/Search";
-import { RESULT_KINDS } from "../search/searchResult";
+import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { NAV_ICONS } from "./navigationIcons";
-import { useLibraryState } from "./referenceActions";
 import { ThemeToggle } from "./ThemeToggle";
 
 import "./shell.css";
@@ -361,21 +361,12 @@ export function Header(props: HeaderProps) {
             </>
           )}
           <div className="bar-tools">
-            <Search currentPath={currentPath} />
-            {!landing && (
-              <button
-                type="button"
-                className="chrome-action shortcut-action"
-                aria-label="Keyboard shortcuts"
-                title="Keyboard shortcuts (?)"
-                onClick={() =>
-                  document.dispatchEvent(new Event("dfirhub:shortcuts"))
-                }
-              >
-                <Keyboard size={18} />
-                <span>Shortcuts</span>
-              </button>
-            )}
+            <Search
+              currentPath={currentPath}
+              bookmarks={library.bookmarks}
+              recent={library.recent}
+            />
+            <KeyboardShortcuts showButton={!landing} />
             <ThemeToggle />
             {landing && (
               <a className="launch-dashboard" href={DASHBOARD_PATH}>

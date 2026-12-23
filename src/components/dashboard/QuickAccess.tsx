@@ -10,30 +10,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
 import type { Reference } from "@/lib/dashboard";
+import { RESULT_KINDS } from "@/lib/references";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
-import { RESULT_KINDS } from "../search/searchResult";
-import { AccessCards, sourceCards } from "./AccessCards";
+import { AccessCards, sourceCards, resolveCards } from "./AccessCards";
 import type { Shortcut } from "./AccessCards";
 
 const PINS = "dfirhub-quick-links";
 const VISIBILITY = "dfirhub-quick";
-
-// Reconcile removed bookmarks and changes to the site navigation. Only links
-// resolved from the current index can become shortcuts.
-export function resolveCards(
-  order: string[],
-  defaults: Shortcut[],
-  saved: Shortcut[]
-) {
-  const available = new Map(
-    [...defaults, ...saved].map((item) => [item.href, item])
-  );
-  const urls = new Set([...order, ...defaults.map((item) => item.href)]);
-  return [...urls]
-    .flatMap((url) => available.get(url) ?? [])
-    .slice(0, defaults.length);
-}
 
 function Editor({
   cards,

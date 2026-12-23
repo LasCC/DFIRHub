@@ -1,8 +1,7 @@
+import { escapeRegExp } from "@/lib/escapeRegExp";
+import { isSearchHitKind } from "@/lib/references";
+import type { SearchHitKind, SearchSummary } from "@/lib/references";
 import { stripHtmlExtension } from "@/lib/routes";
-
-import { escapeRegExp } from "./escapeRegExp";
-import { isSearchHitKind } from "./searchResult";
-import type { SearchHitKind, SearchSummary } from "./searchResult";
 
 export type CategoryCounts = Record<string, number>;
 

@@ -1,6 +1,7 @@
 ---
-import { getCategoryIcon } from "../../lib/categoryIcons";
-import { categoryImage, categoryTint } from "./catalog";
+import { LayoutGrid } from "lucide-react";
+
+import { categoryImage, categoryTint } from "../../lib/categoryArtwork";
 
 interface Props {
   source: string;
@@ -8,7 +9,6 @@ interface Props {
 
 const { source } = Astro.props;
 const image = categoryImage(source);
-const Icon = getCategoryIcon(source);
 ---
 
 <span
@@ -20,7 +20,7 @@ const Icon = getCategoryIcon(source);
     <img alt="" src={image} width="56" height="56" />
   ) : (
     <span class="category-key">
-      <Icon />
+      <LayoutGrid />
     </span>
   )}
 </span>

@@ -542,6 +542,12 @@
   line-height: 1.55;
 }
 .reference-detail .trace-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--muted-foreground);
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background-color: var(--secondary);
   font-size: 0.715rem;
   font-weight: 500;
   line-height: 1.55;

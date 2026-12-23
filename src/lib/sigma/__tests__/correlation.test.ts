@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getBackend } from "../backends";
+import { DEFAULT_BACKEND_ID, getBackend } from "../backends";
 import { findCorrelationProblem, readCorrelations } from "../correlation";
 import { cveExamples } from "../cve-examples";
 import { detectRuleInput } from "../input-kind";
@@ -61,23 +61,23 @@ describe("findCorrelationProblem", () => {
     ).toBeNull();
   });
 
-  it("lets the correlation example convert on the default target", () => {
+  it("accepts the correlation example for the default target", () => {
     const example = sigmaExamples.find((e) => e.yaml.includes("correlation:"));
     expect(example).toBeDefined();
     expect(
-      findCorrelationProblem(example?.yaml ?? "", backend("splunk"))
+      findCorrelationProblem(example?.yaml ?? "", backend(DEFAULT_BACKEND_ID))
     ).toBeNull();
   });
 });
 
 describe("CVE examples", () => {
-  it("each converts on the default target without a correlation problem", () => {
-    expect(cveExamples.length).toBeGreaterThanOrEqual(5);
-    for (const example of cveExamples) {
-      expect(detectRuleInput(example.yaml).kind).toBe("sigma");
+  it.each(cveExamples)(
+    "$title is recognized as Sigma with a supported correlation",
+    ({ yaml }) => {
+      expect(detectRuleInput(yaml).kind).toBe("sigma");
       expect(
-        findCorrelationProblem(example.yaml, backend("splunk"))
+        findCorrelationProblem(yaml, backend(DEFAULT_BACKEND_ID))
       ).toBeNull();
     }
-  });
+  );
 });

@@ -66,10 +66,9 @@ function entryIdentity(entry: ScriptEntry): string {
   ].join("|");
 }
 
-export function collectMatchingNodes<Node>(
+export function collectLeafTargets<Node extends EntryGroup>(
   roots: readonly Node[],
-  childrenOf: (node: Node) => readonly Node[],
-  include: (node: Node) => boolean
+  childrenOf: (node: Node) => readonly Node[]
 ): Node[] {
   const matches: Node[] = [];
   const visited = new Set<Node>();
@@ -78,7 +77,7 @@ export function collectMatchingNodes<Node>(
       return;
     }
     visited.add(node);
-    if (include(node)) {
+    if (node.entries.length) {
       matches.push(node);
     }
     for (const child of childrenOf(node)) {
@@ -89,17 +88,6 @@ export function collectMatchingNodes<Node>(
     visit(root);
   }
   return matches;
-}
-
-export function collectLeafTargets<Node extends EntryGroup>(
-  roots: readonly Node[],
-  childrenOf: (node: Node) => readonly Node[]
-): Node[] {
-  return collectMatchingNodes(
-    roots,
-    childrenOf,
-    (node) => node.entries.length > 0
-  );
 }
 
 export function collectUniqueEntries<Entry extends ScriptEntry>(

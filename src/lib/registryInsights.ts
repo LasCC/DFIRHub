@@ -1,4 +1,4 @@
-export interface RegistryInsight {
+interface RegistryInsight {
   answer: string;
   check: string[];
   attackerUse?: string;

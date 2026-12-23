@@ -17,9 +17,9 @@ import {
   useState,
 } from "react";
 
+import { useSearchShortcut } from "@/components/layout/useSearchShortcut";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
-import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
   trackConverterInputRejected,
   trackSigmaRuleImported,
@@ -54,7 +54,6 @@ const SigmaSearchDialog = lazy(() =>
 
 const INPUT_REJECTED_TRACK_DELAY_MS = 1500;
 
-// Names what the user pasted instead of a Sigma rule, for analytics.
 function rejectedInputName(input: RuleInputKind): string | null {
   if (input.kind === "query") {
     return input.language;
@@ -416,7 +415,6 @@ export const ConverterLayout = () => {
               importRule(yaml, "sigmahq");
               setShowSigmaSearch(false);
             }}
-            open={showSigmaSearch}
           />
         )}
       </Suspense>

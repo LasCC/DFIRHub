@@ -3,9 +3,9 @@ import MiniSearch from "minisearch";
 import { SIGMA_RULES_DATA_PATH, SIGMA_RULES_INDEX_PATH } from "./paths";
 import type { SigmaRuleEntry } from "./types";
 
-export const RESULT_LIMIT = 50;
+const RESULT_LIMIT = 50;
 
-export interface SigmaFilters {
+interface SigmaFilters {
   level: string;
   product: string;
 }

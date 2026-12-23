@@ -43,18 +43,6 @@ export type CorrelationType =
   | "temporal"
   | "temporal_ordered";
 
-export interface ExportPackageOptions {
-  rule: string;
-  conversions: Map<string, string>;
-  metadata: {
-    title: string;
-    level: string;
-    mitre?: string[];
-    description?: string;
-    author?: string;
-  };
-}
-
 export interface SigmaRuleEntry {
   id: string;
   title: string;
@@ -72,18 +60,16 @@ export interface SigmaRuleEntry {
   filename: string;
 }
 
-export interface WorkerStatus {
-  stage: string;
-  progress: number;
-  ready: boolean;
-}
+export type WorkerStatus =
+  | { type: "loading"; stage: string; progress: number }
+  | { type: "ready"; pipelines: string[] }
+  | { type: "failed"; error: string };
 
 export interface ConvertParams {
   ruleYaml: string;
   target: string;
   packageName: string;
   pipelineNames?: string[];
-  outputFormat?: string;
 }
 
 export interface ConvertResult {
@@ -99,16 +85,6 @@ export interface ValidateResult {
   error?: string;
 }
 
-export interface PipelineInfo {
-  name: string;
-  description: string;
-}
-
 export type WorkerMessage =
   | { type: "convert"; payload: ConvertParams }
-  | { type: "validate"; payload: { ruleYaml: string } }
-  | { type: "get_pipelines"; payload: { backend?: string } };
-
-export interface StatusUpdate extends WorkerStatus {
-  type: "status_update";
-}
+  | { type: "validate"; payload: { ruleYaml: string } };

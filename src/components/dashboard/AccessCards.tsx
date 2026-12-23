@@ -107,3 +107,19 @@ export function AccessCards({
     </div>
   );
 }
+
+// Reconcile removed bookmarks and changes to the site navigation. Only links
+// resolved from the current index can become shortcuts.
+export function resolveCards(
+  order: string[],
+  defaults: Shortcut[],
+  saved: Shortcut[]
+) {
+  const available = new Map(
+    [...defaults, ...saved].map((item) => [item.href, item])
+  );
+  const urls = new Set([...order, ...defaults.map((item) => item.href)]);
+  return [...urls]
+    .flatMap((url) => available.get(url) ?? [])
+    .slice(0, defaults.length);
+}

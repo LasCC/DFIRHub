@@ -8,15 +8,15 @@ import {
 } from "lucide-react";
 
 import { NAV_ICONS } from "@/components/layout/navigationIcons";
-import { toggleBookmark } from "@/components/layout/referenceActions";
+import { toggleBookmark } from "@/components/reference/library";
 import { useIsMac } from "@/hooks/useIsMac";
+import { categoryLabel, RESULT_KINDS } from "@/lib/references";
+import type { SearchSummary } from "@/lib/references";
 
 import { HighlightedText } from "./HighlightedText";
 import type { SearchHit } from "./pagefindClient";
 import type { matchingDestinations } from "./searchActions";
 import { getReferenceCopy } from "./searchActions";
-import { categoryLabel, RESULT_KINDS } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
 import { ResultIcon } from "./SearchSources";
 
 export const pageIcons = { ...NAV_ICONS, saved: Bookmark, recent: Clock3 };

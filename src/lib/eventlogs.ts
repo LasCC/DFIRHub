@@ -155,7 +155,7 @@ function getEventLogCategory(channel: string): string {
   );
 }
 
-function getEventLogFileName(channel: string): string {
+export function getEventLogFileName(channel: string): string {
   return `${channel.replaceAll("/", "%4")}.evtx`;
 }
 
@@ -491,10 +491,6 @@ export function loadEventLogEvents(): EventLogEvent[] {
 export function getEventLogEventsById(): ReadonlyMap<number, EventLogEvent[]> {
   eventsById ??= Map.groupBy(loadEventLogEvents(), (event) => event.eventId);
   return eventsById;
-}
-
-export function getEventLogEventsByCategory(): Map<string, EventLogEvent[]> {
-  return Map.groupBy(loadEventLogEvents(), (event) => event.category);
 }
 
 export function getEventBySlug(slug: string): EventLogEvent | undefined {

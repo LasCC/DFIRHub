@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-fade";
 @import "@fontsource-variable/instrument-sans";
 
 /* Dark variant follows the in-app theme class on <html>, not the OS
@@ -361,13 +360,6 @@
     }
   }
 
-  /* Cards and panels */
-  .glass-subtle {
-    background: var(--card);
-    border: 1px solid var(--border);
-  }
-
-  /* Stacked card: tinted shell, header strip, inset card (see Panel.astro / Panel.tsx) */
   .panel {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -476,18 +468,10 @@
     opacity: 0.5;
   }
 
-  /* Dialogs, command palette, mobile menu */
-  .glass-strong {
-    background: var(--popover);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg);
-  }
-
   kbd[data-shortcut]::before {
     content: attr(data-shortcut);
   }
 
-  /* Focus ring utility */
   .focus-ring {
     transition:
       box-shadow 0.15s ease,
@@ -554,28 +538,6 @@
     background-color: var(--scrollbar-thumb-hover);
   }
 
-  .scrollbar-hide {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Horizontal scroll shadow indicator (wrapper approach) */
-  .scroll-shadow-x {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-
-  .scroll-shadow-x > * {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Animation utilities */
   .page-enter {
     animation-name: page-enter;
     animation-duration: 0.4s;
@@ -644,7 +606,7 @@
 }
 
 /* Use the same ink while scripts load, for long plain-text samples, and
-   for styled code. Each Shiki span carries both theme colors. */
+   for styled code. */
 :where(.reference-detail, .converter, .shiki-wrapper) pre {
   color: var(--editor-foreground);
   background: var(--editor);
@@ -749,4 +711,51 @@
 [data-copied] .copy-icon-done,
 [data-copied] .copy-action-done {
   display: inline;
+}
+
+@property --fade-top {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-top {
+  to {
+    --fade-top: var(--fade-depth, min(12%, 3rem));
+  }
+}
+@keyframes fade-bottom {
+  from {
+    --fade-bottom: var(--fade-depth, min(12%, 3rem));
+  }
+}
+
+.fade-y {
+  --fade-top: var(--fade-depth, min(12%, 3rem));
+  --fade-bottom: var(--fade-depth, min(12%, 3rem));
+  mask-image: linear-gradient(
+    transparent,
+    black var(--fade-top),
+    black calc(100% - var(--fade-bottom)),
+    transparent
+  );
+}
+
+@supports (animation-timeline: scroll()) {
+  .fade-y {
+    --fade-top: 0px;
+    --fade-bottom: 0px;
+    animation:
+      fade-top linear both,
+      fade-bottom linear both;
+    animation-timeline: scroll(self y);
+    animation-range:
+      0.1px min(2rem, 100%),
+      max(0%, 100% - 2rem) calc(100% - 0.1px);
+  }
 }

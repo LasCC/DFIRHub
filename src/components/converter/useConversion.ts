@@ -74,7 +74,7 @@ export function useConversion(
   const hasAutoConverted = useRef(false);
   const convert = useCallback(
     async (trigger: "initial" | "automatic" | "manual" = "manual") => {
-      if (!request || !converter?.isReady()) {
+      if (!request || !converter) {
         return false;
       }
       if (timer.current !== null) {
@@ -127,7 +127,6 @@ export function useConversion(
   }, [request, autoConvert, convert, current]);
 
   const results = current?.results ?? EMPTY_RESULTS;
-  // Gather all successful conversions for export
   const exportConversions = useMemo(() => {
     const queries = new Map<string, string>();
     for (const [backend, result] of results) {

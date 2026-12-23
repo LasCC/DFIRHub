@@ -1,86 +1,49 @@
+import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { DetectionPackageExporter } from "../export";
+import { buildDownload } from "../export";
+import { parseRule } from "../parse-rule";
 
-const VALID_SIGMA_RULE = `title: Test Rule
-status: test
-logsource:
-    category: process_creation
-    product: windows
-detection:
-    selection:
-        CommandLine|contains: 'test'
-    condition: selection
-level: medium`;
-
-describe("detectionPackageExporter", () => {
-  it("should generate ZIP with original rule", async () => {
-    const exporter = new DetectionPackageExporter();
-    const zip = await exporter.generate({
-      rule: VALID_SIGMA_RULE,
-      conversions: new Map([["splunk", "index=main"]]),
-      metadata: { title: "Test Rule", level: "medium" },
-    });
-    const files = Object.keys(zip.files);
-    expect(files).toContain("rule.yml");
-  });
-
-  it("should include converted queries for each backend", async () => {
-    const exporter = new DetectionPackageExporter();
-    const zip = await exporter.generate({
-      rule: VALID_SIGMA_RULE,
-      conversions: new Map([
+describe("detection package download", () => {
+  it("round-trips the rule, queries and notes as UTF-8 files", async () => {
+    const rule = parseRule(`title: Test Rule
+description: Detect an unusual process
+author: Zoë
+level: high
+tags: [attack.t1059.001]`);
+    const { blob, filename } = buildDownload(
+      rule,
+      new Map([
         ["splunk", "index=main"],
         ["kusto", "SecurityEvent"],
-      ]),
-      metadata: { title: "Test Rule", level: "medium" },
-    });
-    const files = Object.keys(zip.files);
-    expect(files).toContain("query-splunk.spl");
-    expect(files).toContain("query-kusto.kql");
+      ])
+    );
+    expect(filename).toBe("test-rule.zip");
+    expect(blob.type).toBe("application/zip");
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    const text = (path: string) => strFromU8(files[path]);
+    expect(text("rule.yml")).toBe(rule.text);
+    expect(text("query-splunk.spl")).toBe("index=main");
+    expect(text("query-kusto.kql")).toBe("SecurityEvent");
+    expect(text("test-cases.md")).toContain("Test Cases: Test Rule");
+    const readme = text("README.md");
+    for (const value of [
+      "Test Rule",
+      "Zoë",
+      "Detect an unusual process",
+      "T1059.001",
+      "query-splunk.spl",
+      "query-kusto.kql",
+    ]) {
+      expect(readme).toContain(value);
+    }
   });
 
-  it("should generate README with metadata", async () => {
-    const exporter = new DetectionPackageExporter();
-    const zip = await exporter.generate({
-      rule: VALID_SIGMA_RULE,
-      conversions: new Map([["splunk", "index=main"]]),
-      metadata: {
-        title: "Test Rule",
-        level: "medium",
-        mitre: ["attack.t1059"],
-      },
-    });
-    const readme = await zip.file("README.md")?.async("string");
-    expect(readme).toContain("Test Rule");
-    expect(readme).toContain("T1059");
-  });
-
-  it("should include test case template", async () => {
-    const exporter = new DetectionPackageExporter();
-    const zip = await exporter.generate({
-      rule: VALID_SIGMA_RULE,
-      conversions: new Map([["splunk", "index=main"]]),
-      metadata: { title: "Test Rule", level: "medium" },
-    });
-    const files = Object.keys(zip.files);
-    expect(files).toContain("test-cases.md");
-  });
-
-  it("should include author and description in README", async () => {
-    const exporter = new DetectionPackageExporter();
-    const zip = await exporter.generate({
-      rule: VALID_SIGMA_RULE,
-      conversions: new Map([["splunk", "index=main"]]),
-      metadata: {
-        title: "Test Rule",
-        level: "high",
-        author: "Test Author",
-        description: "Test description of the rule",
-      },
-    });
-    const readme = await zip.file("README.md")?.async("string");
-    expect(readme).toContain("Test Author");
-    expect(readme).toContain("Test description");
+  it("preserves multi-document rules without a single title", async () => {
+    const rule = parseRule("title: First\n---\ntitle: Second");
+    const { blob, filename } = buildDownload(rule, new Map());
+    expect(filename).toBe("sigma-rule.zip");
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    expect(strFromU8(files["rule.yml"])).toBe(rule.text);
   });
 });

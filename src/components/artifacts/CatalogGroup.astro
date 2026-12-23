@@ -1,13 +1,13 @@
 ---
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, LayoutGrid } from "lucide-react";
 
 import { referenceIcon } from "../../lib/applicationIcons";
+import { categoryImage, categoryTint } from "../../lib/categoryArtwork";
 import {
   ARTIFACTS_PATH,
   categoryPath,
   filteredListPath,
 } from "../../lib/routes";
-import { categoryImage, categoryTint } from "./catalog";
 import type { CatalogSection } from "./catalog";
 import CategoryArt from "./CategoryArt.astro";
 
@@ -79,9 +79,11 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
                     loading="lazy"
                   />
                 ) : (
-                  <svg aria-hidden="true" width="16" height="16">
-                    <use href={`#glyph-${id}`} />
-                  </svg>
+                  <LayoutGrid
+                    aria-hidden="true"
+                    size={16}
+                    color={categoryTint(id)}
+                  />
                 ))}
               {item.name}
             </span>

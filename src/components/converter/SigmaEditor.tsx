@@ -162,14 +162,12 @@ export const SigmaEditor = ({
       );
     };
 
-    // Initial validation
     const previous = lastRule.current;
     lastRule.current = rule;
     if (!previous || previous === rule) {
       validate();
       return;
     }
-    // Validate on content change with debounce
     const timer = setTimeout(validate, 300);
     return () => clearTimeout(timer);
   }, [instance, rule, engineDiagnostics]);

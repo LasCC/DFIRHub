@@ -48,7 +48,7 @@ Open the [Sigma converter](https://dfirhub.com/converter) and search for `PowerS
 
 ## Run locally
 
-Use Node 26 and Bun 1.4.3. The Git submodules contain the reference data.
+Use Node 26 and Bun 1.5.0. The Git submodules contain the reference data.
 
 ```bash
 git clone https://github.com/LasCC/DFIRHub.git
@@ -58,7 +58,7 @@ bun install
 bun run dev
 ```
 
-Open [localhost:4321](http://localhost:4321). Run `bun run test` to check your changes.
+Open [localhost:4321](http://localhost:4321). Run `bun run test` for unit tests and `bun run typecheck` to check TypeScript and Astro components. The latter runs Astro’s pinned TypeScript content mapper. Use `bun run test:e2e` to test the production preview without generating every share card.
 
 ## Sources
 

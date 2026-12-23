@@ -226,11 +226,10 @@
   transform: rotate(180deg);
 }
 
-.converter-picker {
+.converter-menu {
   z-index: 50;
-  width: max(15rem, var(--radix-dropdown-menu-trigger-width));
   max-width: calc(100vw - 1.5rem);
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  max-height: min(27rem, var(--radix-dropdown-menu-content-available-height));
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 0.25rem;
@@ -240,9 +239,22 @@
   box-shadow:
     0 8px 26px rgb(0 0 0 / 16%),
     0 2px 6px rgb(0 0 0 / 8%);
+  border-radius: var(--radius-lg);
+  padding: 0.375rem;
+  user-select: none;
+}
+
+.converter-menu [role^="menuitem"] {
+  cursor: pointer;
+  border-radius: var(--radius-inner);
+  outline: none;
+}
+
+.converter-picker {
+  width: max(15rem, var(--radix-dropdown-menu-trigger-width));
+  max-height: var(--radix-dropdown-menu-content-available-height);
   border-radius: 16px;
   padding: 0.25rem;
-  user-select: none;
 }
 
 .picker-label {
@@ -268,9 +280,6 @@
   align-items: center;
   min-height: 2rem;
   padding: 0.25rem 0.625rem;
-  border-radius: var(--radius-inner);
-  cursor: pointer;
-  outline: none;
 }
 
 .converter-picker [aria-checked="true"] {
@@ -278,29 +287,29 @@
   font-weight: 500;
 }
 
-.converter-picker [data-highlighted] {
+.converter-menu [data-highlighted] {
   background: color-mix(in srgb, var(--overlay) 11%, transparent);
   color: var(--foreground);
 }
 
-.keyboard-navigation .converter-picker [role^="menuitem"]:focus-visible {
+.keyboard-navigation .converter-menu [role^="menuitem"]:focus-visible {
   outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
 
 @media (forced-colors: active) {
-  .converter-picker [data-highlighted] {
+  .converter-menu [data-highlighted] {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
 }
 
-.converter-picker [data-disabled] {
+.converter-menu [data-disabled] {
   color: var(--muted-foreground);
   cursor: not-allowed;
 }
 
-.converter-picker [data-disabled] img {
+.converter-menu [data-disabled] img {
   opacity: 0.55;
 }
 

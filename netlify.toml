@@ -8,7 +8,7 @@ package = "/netlify/plugins/indexnow"
 [build.environment]
 # Keep this version in sync with .nvmrc.
 NODE_VERSION = "26"
-BUN_VERSION = "1.4.3"
+BUN_VERSION = "1.5.0"
 
 # Note on trailing slashes: do NOT add `from = "/foo/"` rules here.
 # Netlify treats /foo and /foo/ as equivalent on the match side, so a rule

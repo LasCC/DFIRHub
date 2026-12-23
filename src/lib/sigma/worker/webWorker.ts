@@ -1,4 +1,3 @@
-import registerPromiseWorker from "promise-worker/register";
 import type * as Pyodide from "pyodide";
 
 import {
@@ -8,8 +7,7 @@ import {
 import sigmaConverterPy from "../python/sigma_converter.py?raw";
 import type {
   ConvertResult,
-  PipelineInfo,
-  StatusUpdate,
+  WorkerStatus,
   ValidateResult,
   WorkerMessage,
 } from "../types";
@@ -44,23 +42,17 @@ function standardLibraryUrl() {
   return new URL(PYTHON_STDLIB_PATH, self.location.origin).href;
 }
 
-function sendStatus(stage: string, progress: number, ready = false) {
-  const update: StatusUpdate = {
-    type: "status_update",
-    stage,
-    progress,
-    ready,
-  };
-  self.postMessage(update, {});
+function report(status: WorkerStatus) {
+  self.postMessage(status, {});
 }
 
 async function initPyodide() {
-  sendStatus("Loading Python", 0.1);
+  report({ type: "loading", stage: "Loading Python", progress: 0.1 });
 
   const { loadPyodide }: typeof Pyodide = await import(
     /* @vite-ignore */ `${PYODIDE_CDN_BASE}pyodide.mjs`
   );
-  sendStatus("Starting Python", 0.4);
+  report({ type: "loading", stage: "Starting Python", progress: 0.4 });
   const pyodide = await loadPyodide({
     indexURL: PYODIDE_CDN_BASE,
     stdLibURL: standardLibraryUrl(),
@@ -68,22 +60,20 @@ async function initPyodide() {
     packages: CORE_PACKAGES,
   });
 
-  sendStatus("Loading pySigma", 0.8);
+  report({ type: "loading", stage: "Loading pySigma", progress: 0.8 });
   pyodide.runPython(sigmaConverterPy);
 
   const engine = {
     pyodide,
     convert: pyodide.globals.get("convert_json") as (params: string) => string,
     validate: pyodide.globals.get("validate_json") as (rule: string) => string,
-    pipelines: pyodide.globals.get("pipelines_json") as (
-      backend: string
-    ) => string,
     loadValidatorData: pyodide.globals.get("load_validator_data_json") as (
       data: string
     ) => void,
     refreshPlugins: pyodide.globals.get("refresh_plugins") as () => void,
   };
-  sendStatus("Ready", 1, true);
+  const pipelines = pyodide.globals.get("pipelines_json") as () => string;
+  report({ type: "ready", pipelines: JSON.parse(pipelines()) });
   return engine;
 }
 
@@ -155,14 +145,16 @@ function installPackage(engine: Engine, packageName: string): Promise<void> {
 }
 
 const initPromise = initPyodide();
-initPromise.catch((error: Error) => {
-  sendStatus(`Error: ${error.message}`, 0);
+initPromise.catch((error: unknown) => {
+  report({
+    type: "failed",
+    error: error instanceof Error ? error.message : String(error),
+  });
 });
 
-registerPromiseWorker<
-  WorkerMessage,
-  ConvertResult | ValidateResult | PipelineInfo[]
->(async (msg) => {
+async function handle(
+  msg: WorkerMessage
+): Promise<ConvertResult | ValidateResult> {
   const engine = await initPromise;
   switch (msg.type) {
     case "convert": {
@@ -192,10 +184,25 @@ registerPromiseWorker<
         engine.validate(msg.payload.ruleYaml)
       ) as ValidateResult;
     }
-    case "get_pipelines": {
-      return JSON.parse(
-        engine.pipelines(msg.payload.backend ?? "")
-      ) as PipelineInfo[];
-    }
   }
-});
+}
+
+self.onmessage = async ({
+  data,
+  ports: [reply],
+}: MessageEvent<WorkerMessage>) => {
+  try {
+    reply.postMessage(await handle(data), []);
+  } catch (error) {
+    reply.postMessage(
+      {
+        success: false,
+        errorType: "WorkerError",
+        error: error instanceof Error ? error.message : String(error),
+      },
+      []
+    );
+  } finally {
+    reply.close();
+  }
+};

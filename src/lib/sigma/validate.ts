@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../escapeRegExp";
 import { isMapping } from "./parse-rule";
 import type { ParsedRule } from "./parse-rule";
 
@@ -21,24 +22,13 @@ const VALID_STATUSES = [
 ];
 const VALID_LEVELS = ["informational", "low", "medium", "high", "critical"];
 
-const keyRegexCache = new Map<string, RegExp>();
-
-function getKeyRegex(key: string): RegExp {
-  let re = keyRegexCache.get(key);
-  if (!re) {
-    re = new RegExp(`^${key}\\s*:`, "u");
-    keyRegexCache.set(key, re);
-  }
-  return re;
+export function findKeyLine(lines: string[], key: string): number {
+  const pattern = new RegExp(`^${escapeRegExp(key)}\\s*:`, "u");
+  const index = lines.findIndex((line) => pattern.test(line));
+  return index === -1 ? 1 : index + 1;
 }
 
-function findKeyLine(lines: string[], key: string): number {
-  const regex = getKeyRegex(key);
-  const idx = lines.findIndex((l) => regex.test(l));
-  return idx === -1 ? 1 : idx + 1;
-}
-
-function diagnostic(
+export function diagnostic(
   message: string,
   severity: SigmaDiagnostic["severity"],
   line = 1,
@@ -87,28 +77,21 @@ export function validateSigmaRule(rule: ParsedRule): SigmaDiagnostic[] {
   }
 
   const doc = rule.document ?? {};
-  // 2. Required fields
-  for (const field of REQUIRED_FIELDS) {
-    if (!(field in doc)) {
-      diagnostics.push(
-        diagnostic(`Missing required field: '${field}'`, "error", 1, 1)
-      );
+  for (const [fields, label, severity] of [
+    [REQUIRED_FIELDS, "required", "error"],
+    [RECOMMENDED_FIELDS, "recommended", "warning"],
+  ] as const) {
+    for (const field of fields) {
+      if (!(field in doc)) {
+        diagnostics.push(
+          diagnostic(`Missing ${label} field: '${field}'`, severity, 1, 1)
+        );
+      }
     }
   }
 
-  // 3. Recommended fields
-  for (const field of RECOMMENDED_FIELDS) {
-    if (!(field in doc)) {
-      diagnostics.push(
-        diagnostic(`Missing recommended field: '${field}'`, "warning", 1, 1)
-      );
-    }
-  }
-
-  // Split lines once for all findKeyLine calls
   const lines = rule.text.split("\n");
 
-  // 4. detection must have 'condition'
   if (
     doc.detection &&
     typeof doc.detection === "object" &&
@@ -123,7 +106,6 @@ export function validateSigmaRule(rule: ParsedRule): SigmaDiagnostic[] {
     );
   }
 
-  // 5. logsource validation
   if (doc.logsource && typeof doc.logsource === "object") {
     const logsource = doc.logsource as Record<string, unknown>;
     if (!(logsource.category || logsource.product || logsource.service)) {
@@ -137,8 +119,6 @@ export function validateSigmaRule(rule: ParsedRule): SigmaDiagnostic[] {
     }
   }
 
-  // 6. Validate status enum
-  // 7. Validate level enum
   for (const [field, values] of [
     ["status", VALID_STATUSES],
     ["level", VALID_LEVELS],

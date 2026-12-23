@@ -14,9 +14,9 @@ import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import { trackReferenceCopy } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
+import type { SearchSummary } from "@/lib/references";
 
 import { getReferenceCopy } from "./searchActions";
-import type { SearchSummary } from "./searchResult";
 
 interface SearchFooterProps {
   reference?: SearchSummary;

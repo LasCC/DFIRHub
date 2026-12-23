@@ -5,19 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
 import { referenceImage } from "@/lib/applicationIcons";
 import type { HomeSearchItem } from "@/lib/homeSearch";
+import { RESULT_KINDS } from "@/lib/references";
 import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
 
 import { HighlightedText } from "./HighlightedText";
-import { loadLookupIndex, searchLookupIndex } from "./lookupIndex";
+import { lookupKind, loadLookupIndex, searchLookupIndex } from "./lookupIndex";
 
 import "./palette.css";
-
-const sourceIcons = {
-  Artifact: "artifacts",
-  Collection: "collections",
-  Event: "eventlogs",
-  Registry: "registry",
-};
 
 const MAX_SUGGESTIONS = 8;
 
@@ -225,7 +219,10 @@ export const HomeSearch = () => {
                       width="24"
                       height="24"
                       className="row-span-2"
-                      src={referenceImage(item.h, sourceIcons[item.k])}
+                      src={referenceImage(
+                        item.h,
+                        RESULT_KINDS[lookupKind(item)].nav
+                      )}
                     />
                     <span
                       className="truncate text-sm font-medium text-foreground"

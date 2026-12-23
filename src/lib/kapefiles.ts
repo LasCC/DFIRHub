@@ -4,10 +4,11 @@ import path from "node:path";
 import * as yaml from "js-yaml";
 
 import type { KapeTargetEntry } from "./kapeEntries";
-import { collectLeafTargets, collectUniqueEntries } from "./kapeEntries";
-
-export type { KapeTargetEntry } from "./kapeEntries";
-
+import {
+  collectLeafTargets,
+  collectUniqueEntries,
+  joinPathAndMask,
+} from "./kapeEntries";
 import {
   KAPEFILES_DIRECTORY,
   KAPE_DISABLED_FOLDER,
@@ -38,6 +39,19 @@ export interface KapeTarget {
   entries: KapeTargetEntry[];
   referencedTargets: string[];
   documentation: string[];
+}
+
+// Prefer a current Windows path over the XP-era profile folder.
+const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
+
+export function describeTargetLocation(target: KapeTarget): string {
+  const first =
+    target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
+    target.entries[0];
+  if (!first) {
+    return "";
+  }
+  return joinPathAndMask(first.path, first.fileMask);
 }
 
 interface RawKapeTarget {

@@ -4,17 +4,10 @@ import { InfoHint } from "./InfoHint";
 interface Props extends astroHTML.JSX.HTMLAttributes {
   headingId?: string;
   hint?: { label: string; text: string };
-  headingTag?: "h2" | "h4";
   class?: string;
 }
 
-const {
-  headingId,
-  hint,
-  headingTag: Heading = "h2",
-  class: className,
-  ...rest
-} = Astro.props;
+const { headingId, hint, class: className, ...rest } = Astro.props;
 
 const hasSubtitle = Astro.slots.has("subtitle");
 const hasActions = Astro.slots.has("actions");
@@ -30,9 +23,9 @@ const footer = (await Astro.slots.render("footer"))?.trim();
   <header class="panel-header" data-pagefind-ignore>
     <div class="min-w-0">
       <div class="flex items-center gap-1">
-        <Heading id={headingId} class="panel-title">
+        <h2 id={headingId} class="panel-title">
           <slot name="title" />
-        </Heading>
+        </h2>
         {hint && headingId && <InfoHint id={`${headingId}-hint`} {...hint} />}
       </div>
       {hasSubtitle && (

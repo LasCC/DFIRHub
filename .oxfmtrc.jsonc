@@ -21,6 +21,8 @@
     "!/*.ts",
     "!/*.mjs",
     "/src/content/",
+    // These rules are imported verbatim into the editor and exports.
+    "/src/lib/sigma/examples/cve/",
   ],
   "experimentalSortPackageJson": true,
   "experimentalSortImports": {

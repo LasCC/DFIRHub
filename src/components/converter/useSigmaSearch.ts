@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { createSearchTracker, trackSearchUnavailable } from "../lib/analytics";
-import type { SigmaIndex } from "../lib/sigma/sigma-search";
-import { loadSigmaIndex } from "../lib/sigma/sigma-search";
+import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
+import type { SigmaIndex } from "@/lib/sigma/sigma-search";
+import { loadSigmaIndex } from "@/lib/sigma/sigma-search";
 
 const ALL_RULES = { level: "", product: "" };
 
-export function useSigmaSearch(enabled: boolean) {
+export function useSigmaSearch() {
   const tracking = useMemo(() => createSearchTracker("sigmahq"), []);
   const [filters, setFilters] = useState(ALL_RULES);
   const [query, setQuery] = useState("");
@@ -15,7 +15,7 @@ export function useSigmaSearch(enabled: boolean) {
   const searchTerm = query.trim();
 
   useEffect(() => {
-    if (!enabled || loaded !== null) {
+    if (loaded !== null) {
       return;
     }
     let cancelled = false;
@@ -32,7 +32,7 @@ export function useSigmaSearch(enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, loaded]);
+  }, [loaded]);
 
   const { results, total } = useMemo(
     () => index?.search(searchTerm, filters) ?? { results: [], total: 0 },
@@ -40,11 +40,11 @@ export function useSigmaSearch(enabled: boolean) {
   );
 
   useEffect(() => {
-    if (enabled && index && searchTerm) {
+    if (index && searchTerm) {
       tracking.schedule(searchTerm, total);
     }
     return tracking.cancel;
-  }, [enabled, index, searchTerm, total, tracking]);
+  }, [index, searchTerm, total, tracking]);
 
   return {
     filters,

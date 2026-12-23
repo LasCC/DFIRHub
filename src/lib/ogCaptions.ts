@@ -1,4 +1,4 @@
-import { collectionTopic } from "../components/artifacts/collectionRow";
+import { collectionScopes } from "./collectionScopes";
 import { getEventFields } from "./eventFields";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
@@ -64,7 +64,7 @@ export function artifactCaption(target: KapeTarget): string {
     return caption;
   }
   if (target.isCompound) {
-    const topic = collectionTopic(target);
+    const topic = collectionScopes[target.slug]?.[0];
     return topic && fits(topic, target.name)
       ? topic
       : count(target.referencedTargets.length, "artifact");

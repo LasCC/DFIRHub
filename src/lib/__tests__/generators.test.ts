@@ -1,7 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,11 +10,6 @@ import { toScriptEntry } from "../kapeEntries";
 import { getResolvedEntries } from "../kapefiles";
 import type { KapeTarget } from "../kapefiles";
 
-// Fixture mirroring the real AnyDesk.tkape — covers:
-//   * %user% expansion (multi-user iteration)
-//   * trailing-backslash vs. no-trailing-backslash on Path
-//   * entries with and without FileMask
-//   * entries with special-character Names (spaces, dashes, dots)
 const anyDesk: KapeTarget = {
   author: "Andrew Rathbun, Scott Hanson, and Nicole Jao",
   category: "Apps",
@@ -156,21 +148,20 @@ describe("generatePowerShell — AnyDesk", () => {
   });
 
   it("collapses underscore runs in folder names", () => {
-    // original generator produced "AnyDesk_Logs___User_Profile_____trace"
     expect(script).not.toContain("___");
     expect(script).not.toMatch(/_ _/u);
   });
 
   it("preserves Path vs. FileMask relationship for trailing-slash-less paths", () => {
-    // chat dir (no trailing \) + *.txt
-    expect(script).toMatch(/AppData\\Roaming\\AnyDesk\\chat/u);
-    // file_transfer path (no trailing \) + file_transfer_trace.txt
-    expect(script).toMatch(/AppData\\Roaming\\AnyDesk/u);
+    expect(script).toMatch(
+      /AnyDesk\\chat'\s+Collect-Artifact .* -FileMask '\*\.txt'/u
+    );
+    expect(script).toMatch(
+      /Roaming\\AnyDesk'\s+Collect-Artifact .* -FileMask 'file_transfer_trace\.txt'/u
+    );
   });
 
   it("flattens a compound target into copy commands for resolved paths", () => {
-    // Mirrors what [slug].astro does: server-side flatten via
-    // `getResolvedEntries`, then hand the flat target to the generator.
     const flat = { ...compound, entries: getResolvedEntries(compound) };
     const out = generatePowerShell(flat, defaultOpts);
     expect(out).toContain("Collect-Artifact");
@@ -213,24 +204,20 @@ describe("wildcard expansion in path segments", () => {
     // matches first via Get-Item and loop with foreach.
     expect(out).toContain("Get-Item -Path $SourceDir");
     expect(out).toContain("foreach ($src in $sources)");
-    // robocopy receives the resolved FullName, never the raw wildcarded path.
     expect(out).toContain("robocopy $src.FullName");
     expect(out).not.toContain("Test-Path -LiteralPath");
   });
 
   it("Batch shells out to PowerShell for wildcarded source paths", () => {
     const out = generateBatch(wildcardTarget, defaultOpts);
-    // Wildcarded entry uses for /F + powershell Get-Item enumeration.
     expect(out).toContain('for /F "usebackq delims="');
     expect(out).toContain("powershell -NoProfile");
     expect(out).toContain("Get-Item -Path");
-    // robocopy operates on the per-iteration variable, not the raw pattern.
     expect(out).toMatch(/robocopy "%%D\\"/u);
   });
 
   it("Batch keeps simple if-exist + robocopy for non-wildcarded paths", () => {
     const out = generateBatch(anyDesk, defaultOpts);
-    // AnyDesk has no wildcards in non-user paths, so the original form stays.
     expect(out).not.toContain("powershell -NoProfile");
     expect(out).toContain('if exist "C:\\ProgramData\\AnyDesk\\"');
   });
@@ -240,20 +227,7 @@ describe("wildcard expansion in path segments", () => {
     expect(out).toContain('compgen -G "$src_pattern"');
     expect(out).toContain("mapfile -t matches");
     expect(out).toContain(`for src in "\${matches[@]}"`);
-    // The raw `find "$src_dir"` form is gone — find now runs on each match.
     expect(out).not.toContain('find "$src_dir"');
-  });
-
-  it("WSL passes bash syntax check with wildcarded paths", () => {
-    const out = generateWsl(wildcardTarget, defaultOpts);
-    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-wc-"));
-    const file = path.join(dir, "collect.sh");
-    writeFileSync(file, out, "utf-8");
-    try {
-      execFileSync("bash", ["-n", file], { stdio: "pipe" });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 
@@ -310,32 +284,16 @@ describe("generateWsl — AnyDesk", () => {
     });
     expect(mounted).toContain('SRC="/mnt/e"');
   });
+});
 
-  it("passes bash -n syntax check", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-"));
-    const file = path.join(dir, "collect.sh");
-    writeFileSync(file, script, "utf-8");
-    try {
-      execFileSync("bash", ["-n", file], { stdio: "pipe" });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("parses the compound variant without syntax errors", () => {
-    const out = generateWsl(
-      { ...compound, entries: getResolvedEntries(compound) },
-      defaultOpts
-    );
-    const dir = mkdtempSync(path.join(tmpdir(), "dfirhub-wsl-"));
-    const file = path.join(dir, "collect.sh");
-    writeFileSync(file, out, "utf-8");
-    try {
-      execFileSync("bash", ["-n", file], { stdio: "pipe" });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+it.each([
+  anyDesk,
+  wildcardTarget,
+  { ...compound, entries: getResolvedEntries(compound) },
+])("generates a nonempty, parseable Bash script for $name", (target) => {
+  const script = generateWsl(target, defaultOpts);
+  expect(script).toMatch(/^\s*copy_artifact /mu);
+  execFileSync("bash", ["-n"], { input: script });
 });
 
 const mixedTarget: KapeTarget = {
@@ -411,8 +369,21 @@ describe("Recursive and regex file masks", () => {
 
 describe("dollar signs in KAPE paths", () => {
   it("keeps $MFT and $Recycle.Bin literal instead of expanding them as variables", () => {
-    const ps = generatePowerShell(mixedTarget, defaultOpts);
-    const wsl = generateWsl(mixedTarget, defaultOpts);
+    const target = {
+      ...mixedTarget,
+      entries: [
+        ...mixedTarget.entries,
+        {
+          category: "FileSystem",
+          name: "Recycle bin",
+          path: "C:\\$Recycle.Bin",
+        },
+      ],
+    };
+    const ps = generatePowerShell(target, defaultOpts);
+    const wsl = generateWsl(target, defaultOpts);
+    expect(ps).toContain("'C:\\$Recycle.Bin'");
+    expect(wsl).toContain("'/mnt/c/$Recycle.Bin'");
     expect(ps).toContain("-FileMask '$MFT'");
     expect(ps).not.toContain('"$MFT"');
     expect(wsl).toContain("'$MFT'");

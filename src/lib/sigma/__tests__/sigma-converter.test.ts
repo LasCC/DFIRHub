@@ -1,191 +1,157 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// Mock the worker API module
-const mockConvert = vi.fn();
-const mockGetPipelines = vi.fn();
-const mockDestroyWorker = vi.fn();
-
-vi.mock("../worker/workerApi", () => ({
-  addStatusListener: vi.fn(
-    (
-      cb: (status: { stage: string; progress: number; ready: boolean }) => void
-    ) => {
-      // Simulate immediate ready
-      setTimeout(() => cb({ stage: "Ready", progress: 1, ready: true }), 0);
-      return () => {
-        // unsubscribe no-op
-      };
-    }
-  ),
-  convert: (...args: unknown[]) => mockConvert(...args),
-  destroyWorker: () => mockDestroyWorker(),
-  getAvailablePipelines: (...args: unknown[]) => mockGetPipelines(...args),
-}));
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SigmaConverter } from "../sigma-converter";
+import type { WorkerMessage, WorkerStatus } from "../types";
 
-const VALID_SIGMA_RULE = `
-title: Suspicious Process Creation
-status: test
-logsource:
-    category: process_creation
-    product: windows
-detection:
-    selection:
-        CommandLine|contains:
-            - 'powershell -enc'
-            - 'cmd /c whoami'
-    condition: selection
-level: medium
-`;
+const request = {
+  targets: ["splunk", "kusto"],
+  correlations: null,
+  params: { ruleYaml: "title: Test", pipelineNames: ["sysmon"] },
+};
 
-describe("sigmaConverter", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+function start() {
+  const Worker = vi.fn(
+    class {
+      terminate = vi.fn();
+      postMessage =
+        vi.fn<(message: WorkerMessage, ports: MessagePort[]) => void>();
+      onmessage = vi.fn<(event: { data: WorkerStatus }) => void>();
+      onerror = vi.fn<(event: { message: string }) => void>();
+    }
+  );
+  vi.stubGlobal("Worker", Worker);
+  const progress = vi.fn();
+  const failure = vi.fn();
+  const converter = new SigmaConverter(progress, failure);
+  const worker = Worker.mock.instances[0];
+  const ready = () =>
+    worker.onmessage({ data: { type: "ready", pipelines: ["sysmon"] } });
+  return { converter, worker, progress, failure, ready };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("Sigma converter", () => {
+  it("reports progress, waits for the pipelines and isolates concurrent replies", async () => {
+    const { converter, worker, progress, ready } = start();
+    worker.onmessage({
+      data: { type: "loading", progress: 0.4, stage: "Python" },
+    });
+    expect(progress).toHaveBeenCalledWith(0.4, "Python");
+    const results = converter.convertTargets(request);
+    const validation = converter.validate("title: Test");
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    worker.postMessage.mockImplementation((message, [reply]) => {
+      if (message.type === "validate") {
+        reply.postMessage({ success: true, checks: [] }, []);
+      } else {
+        reply.postMessage(
+          { success: true, query: message.payload.target + " query" },
+          []
+        );
+      }
+      reply.close();
+    });
+    ready();
+    await expect(converter.ready).resolves.toEqual(["sysmon"]);
+    await expect(validation).resolves.toEqual([]);
+    const queries = await results;
+    expect(queries.get("splunk")?.query).toBe("splunk query");
+    expect(queries.get("kusto")?.query).toBe("kusto query");
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      {
+        type: "convert",
+        payload: {
+          ...request.params,
+          target: "splunk",
+          packageName: "pySigma-backend-splunk",
+        },
+      },
+      expect.any(Array)
+    );
+    converter.destroy();
   });
 
-  describe("initialize", () => {
-    it("should initialize and report ready state", async () => {
-      const converter = new SigmaConverter();
-      expect(converter.isReady()).toBeFalsy();
-      await converter.initialize();
-      expect(converter.isReady()).toBeTruthy();
+  it("does not start another backend once the request is superseded", async () => {
+    const { converter, worker, ready } = start();
+    const owner = new AbortController();
+    worker.postMessage.mockImplementation((_, [reply]) => {
+      owner.abort();
+      reply.postMessage({ success: true, query: "first" }, []);
+      reply.close();
     });
-
-    it("should not fail on double initialize", async () => {
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      await converter.initialize();
-      expect(converter.isReady()).toBeTruthy();
-    });
-
-    it("should reject with timeout if worker never responds", async () => {
-      vi.useFakeTimers();
-
-      // Override the mock to never call the callback (worker hangs)
-      const workerApi = await import("../worker/workerApi");
-      const addStatusSpy = vi.spyOn(workerApi, "addStatusListener");
-      addStatusSpy.mockImplementationOnce(() => () => {
-        // unsubscribe no-op
-      });
-
-      const converter = new SigmaConverter();
-      const initPromise = converter.initialize();
-
-      // Fast-forward past the 60s timeout
-      vi.advanceTimersByTime(61_000);
-
-      await expect(initPromise).rejects.toThrow("Initialization timed out");
-      converter.destroy();
-      addStatusSpy.mockRestore();
-
-      vi.useRealTimers();
-    });
+    ready();
+    const results = await converter.convertTargets(request, owner.signal);
+    expect([...results.keys()]).toEqual(["splunk"]);
+    expect(worker.postMessage).toHaveBeenCalledOnce();
+    converter.destroy();
   });
 
-  describe("convert", () => {
-    it("should convert a valid Sigma rule via worker", async () => {
-      mockConvert.mockResolvedValue({
-        success: true,
-        query: 'CommandLine="*powershell -enc*"',
-      });
-
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      const result = await converter.convert(VALID_SIGMA_RULE, "splunk");
-      expect(result.success).toBeTruthy();
-      expect(result.query).toContain("powershell -enc");
-      expect(result.backend).toBe("splunk");
+  it("rejects unknown targets without loading a package", async () => {
+    const { converter, worker, ready } = start();
+    ready();
+    const results = await converter.convertTargets({
+      ...request,
+      targets: ["unknown"],
     });
-
-    it("passes the selected built-in pipeline to the worker", async () => {
-      mockConvert.mockResolvedValue({ success: true, query: "test output" });
-
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      await converter.convert(VALID_SIGMA_RULE, "splunk", ["sysmon"]);
-      expect(mockConvert).toHaveBeenCalledWith({
-        packageName: "pySigma-backend-splunk",
-        pipelineNames: ["sysmon"],
-        ruleYaml: VALID_SIGMA_RULE,
-        target: "splunk",
-      });
+    expect(results.get("unknown")).toMatchObject({
+      success: false,
+      error: "Unknown backend: unknown",
     });
-
-    it("should return error for unknown backend", async () => {
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      const result = await converter.convert(VALID_SIGMA_RULE, "nonexistent");
-      expect(result.success).toBeFalsy();
-      expect(result.error).toContain("nonexistent");
-    });
-
-    it("should return error if not initialized", async () => {
-      const converter = new SigmaConverter();
-      const result = await converter.convert(VALID_SIGMA_RULE, "splunk");
-      expect(result.success).toBeFalsy();
-      expect(result.error).toContain("not initialized");
-    });
-
-    it("should handle worker errors gracefully", async () => {
-      mockConvert.mockRejectedValue(new Error("Worker crashed"));
-
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      const result = await converter.convert(VALID_SIGMA_RULE, "splunk");
-      expect(result.success).toBeFalsy();
-      expect(result.error).toContain("Worker crashed");
-    });
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    converter.destroy();
   });
 
-  describe("convertMulti", () => {
-    it("should convert to multiple backends", async () => {
-      mockConvert
-        .mockResolvedValueOnce({ success: true, query: "splunk query" })
-        .mockResolvedValueOnce({ success: true, query: "kusto query" });
-
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      const results = await converter.convertMulti(VALID_SIGMA_RULE, [
-        "splunk",
-        "kusto",
-      ]);
-      expect(results.size).toBe(2);
-      expect(results.get("splunk")?.success).toBeTruthy();
-      expect(results.get("kusto")?.success).toBeTruthy();
-    });
+  it("stops a stalled worker and lets a new instance start", async () => {
+    vi.useFakeTimers();
+    const { converter, worker } = start();
+    vi.advanceTimersByTime(60_000);
+    await expect(converter.ready).rejects.toThrow("Initialization timed out");
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    const retry = start();
+    retry.ready();
+    await expect(retry.converter.ready).resolves.toEqual(["sysmon"]);
+    retry.converter.destroy();
   });
 
-  describe("destroy", () => {
-    it("should reset ready state after destroy", async () => {
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      expect(converter.isReady()).toBeTruthy();
-      converter.destroy();
-      expect(converter.isReady()).toBeFalsy();
-      expect(mockDestroyWorker).toHaveBeenCalledWith();
+  it("rejects an initialization failure immediately", async () => {
+    const { converter, worker } = start();
+    worker.onmessage({
+      data: { type: "failed", error: "Package unavailable" },
     });
+    await expect(converter.ready).rejects.toThrow("Package unavailable");
+    expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
-  describe("onProgress", () => {
-    it("should call progress callback during initialization", async () => {
-      const progressFn = vi.fn();
-      const converter = new SigmaConverter();
-      converter.onProgress(progressFn);
-      await converter.initialize();
-      expect(progressFn).toHaveBeenCalledWith(1, "Ready");
+  it("settles in-flight work when the worker fails", async () => {
+    const { converter, worker, ready, failure } = start();
+    ready();
+    await converter.ready;
+    worker.postMessage.mockImplementation((_, [reply]) => {
+      reply.close();
+      worker.onerror({ message: "Worker crashed" });
     });
+    const results = await converter.convertTargets(request);
+    expect(results.get("splunk")).toMatchObject({
+      success: false,
+      error: "Worker crashed",
+      errorType: "WorkerError",
+    });
+    expect(failure).toHaveBeenCalledOnce();
+    await expect(converter.validate("title: Test")).resolves.toBeNull();
   });
 
-  describe("getAvailablePipelines", () => {
-    it("should delegate to worker API", async () => {
-      const pipelines = [{ name: "windows", description: "Windows" }];
-      mockGetPipelines.mockResolvedValue(pipelines);
-
-      const converter = new SigmaConverter();
-      await converter.initialize();
-      const result = await converter.getAvailablePipelines();
-      expect(result).toStrictEqual(pipelines);
-    });
+  it("destroying one converter does not interrupt another", async () => {
+    const first = start();
+    const other = start();
+    first.converter.destroy();
+    other.ready();
+    await expect(first.converter.ready).rejects.toThrow("Converter destroyed");
+    await expect(other.converter.ready).resolves.toEqual(["sysmon"]);
+    expect(other.worker.terminate).not.toHaveBeenCalled();
+    other.converter.destroy();
   });
 });

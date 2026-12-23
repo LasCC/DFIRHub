@@ -1,6 +1,5 @@
 import type { Reference } from "@/lib/dashboard";
-
-import { isSearchHitKind } from "../search/searchResult";
+import { isSearchHitKind } from "@/lib/references";
 
 const columns = ["name", "category", "kind", "location"] as const;
 export type SortColumn = (typeof columns)[number];

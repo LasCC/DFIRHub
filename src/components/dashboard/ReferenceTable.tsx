@@ -22,17 +22,16 @@ import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { announce } from "@/lib/announce";
 import { referenceImage } from "@/lib/applicationIcons";
 import type { Reference } from "@/lib/dashboard";
+import { isSearchHitKind, RESULT_KINDS } from "@/lib/references";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
 import {
-  refreshLibrary,
+  clearHistory,
   toggleBookmark,
   useLibraryState,
-} from "../layout/referenceActions";
-import { isSearchHitKind, RESULT_KINDS } from "../search/searchResult";
-import { clearRecentArtifacts } from "../search/useRecentArtifacts";
+} from "../reference/library";
 import {
   filterDirectory,
   initialQuery,
@@ -43,13 +42,6 @@ import type { DirectoryQuery, SortColumn } from "./directory";
 import { QuickAccess } from "./QuickAccess";
 
 const PAGE_SIZE = 10;
-const kinds = {
-  Artifact: { label: "Artifact", field: "path" },
-  Registry: { label: "Registry", field: "key" },
-  EventLog: { label: "Event log", field: "log file" },
-  Collection: { label: "Collection", field: "collection link" },
-};
-
 const headings: [SortColumn, string][] = [
   ["name", "Reference"],
   ["kind", "Type"],
@@ -203,8 +195,7 @@ export function ReferenceTable({
     }
   };
   const clear = () => {
-    if (clearRecentArtifacts()) {
-      refreshLibrary();
+    if (clearHistory()) {
       announce("Recent references cleared");
       change(initialQuery);
     } else {
@@ -359,8 +350,13 @@ export function ReferenceTable({
               {visible.map((row, index) => {
                 const { url, name, category, location, kind, description } =
                   row;
-                const { label, field } = kinds[kind];
-                const icon = RESULT_KINDS[kind].nav;
+                const {
+                  singular: label,
+                  nav: icon,
+                  locationLabel,
+                } = RESULT_KINDS[kind];
+                const field =
+                  kind === "Collection" ? "collection link" : locationLabel;
                 const saved = bookmarks.includes(url);
                 const open = expanded === url;
                 const copyLabel = copied === url ? "Copied" : `Copy ${field}`;

@@ -14,7 +14,6 @@ from inspect import isclass
 
 import yaml
 
-# Patch: alias C extensions to pure-Python equivalents
 if not hasattr(yaml, "CSafeLoader"):
     yaml.CSafeLoader = yaml.SafeLoader
 if not hasattr(yaml, "CDumper"):
@@ -36,7 +35,6 @@ def _mock_load_mitre_attack_data():
 sigma.data.mitre_attack._load_mitre_attack_data = _mock_load_mitre_attack_data
 sigma.data.mitre_attack._cached_data = None
 
-# Create module-level attributes that backends try to import
 sigma.data.mitre_attack.mitre_attack_tactics = {}
 sigma.data.mitre_attack.mitre_attack_techniques = {}
 sigma.data.mitre_attack.mitre_attack_groups = {}
@@ -59,45 +57,13 @@ def refresh_plugins():
     backends = plugins.backends
 
 
-def get_available_pipelines(backend=""):
-    """Get available pipeline info, optionally filtered by backend compatibility."""
-    try:
-        available_pipelines = ProcessingPipelineResolver(plugins.pipelines).list_pipelines()
-
-        results = []
-        for name, pipeline in available_pipelines:
-            if backend and pipeline.allowed_backends and backend not in pipeline.allowed_backends:
-                continue
-            results.append({
-                "name": name,
-                "description": getattr(pipeline, "name", name),
-            })
-        return results
-    except Exception:
-        return []
+def pipelines_json():
+    return json.dumps(sorted(plugins.pipelines))
 
 
-def convert_rule(
-    rule_yaml,
-    target,
-    pipeline_names=None,
-    output_format="default",
-    skip_unsupported=False,
-):
-    """Convert a Sigma rule YAML string to a target query language.
-
-    Args:
-        rule_yaml: The Sigma rule as a YAML string
-        target: Backend identifier (autodiscovery key, e.g. 'splunk', 'log_scale')
-        pipeline_names: List of built-in pipeline names to apply
-        output_format: Output format name (default: 'default')
-        skip_unsupported: Skip rules that can't be handled by the backend
-
-    Returns:
-        The converted rule output
-    """
+def convert_rule(rule_yaml, target, pipeline_names=None):
     rule_collection = SigmaCollection.from_yaml(rule_yaml)
-    backend_kwargs = {"collect_errors": skip_unsupported}
+    backend_kwargs = {"collect_errors": False}
     if pipeline_names:
         # Restrict shared links to installed pipelines. The resolver also accepts files.
         if any(name not in plugins.pipelines for name in pipeline_names):
@@ -108,7 +74,6 @@ def convert_rule(
         except Exception as e:
             raise SigmaError(f"Error loading pipelines {pipeline_names}: {str(e)}")
 
-    # Resolve backend class
     try:
         backend_class = backends[target]
     except KeyError:
@@ -119,17 +84,8 @@ def convert_rule(
 
     backend_instance: Backend = backend_class(**backend_kwargs)
 
-    # Validate output format
-    if output_format not in backend_class.formats.keys():
-        raise SigmaError(
-            f"Output format '{output_format}' is not supported by backend '{target}'."
-        )
-
-    # Convert
-    result = backend_instance.convert(rule_collection, output_format)
-
-    # Process errors
-    if backend_instance.errors and not skip_unsupported:
+    result = backend_instance.convert(rule_collection, "default")
+    if backend_instance.errors:
         error_list = [
             f"{str(rule.source)}: {str(error)}"
             for rule, error in backend_instance.errors
@@ -137,7 +93,6 @@ def convert_rule(
         if error_list:
             raise SigmaError("\n".join(error_list))
 
-    # Format result
     if isinstance(result, str):
         return result
     elif isinstance(result, list) and all(isinstance(item, str) for item in result):
@@ -315,7 +270,6 @@ def convert_json(params_json):
             rule_yaml=params["ruleYaml"],
             target=params["target"],
             pipeline_names=params.get("pipelineNames"),
-            output_format=params.get("outputFormat", "default"),
         )
         if isinstance(output, bytes):
             output = output.decode("utf-8")
@@ -335,10 +289,6 @@ def validate_json(rule_yaml):
         return json.dumps({"success": True, "checks": validate_rule(rule_yaml)})
     except Exception as error:
         return json.dumps({"success": False, "error": str(error)})
-
-
-def pipelines_json(backend):
-    return json.dumps(get_available_pipelines(backend))
 
 
 def load_validator_data_json(data_json):

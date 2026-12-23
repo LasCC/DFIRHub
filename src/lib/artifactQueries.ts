@@ -1,5 +1,6 @@
 import type { ReferenceQuery } from "./commandText";
 import { EVIDENCE_FOLDER, quotePowerShell } from "./commandText";
+import { EVENTLOG_FOLDER, getEventLogFileName } from "./eventlogs";
 import type { ScriptEntry } from "./kapeEntries";
 import { joinPathAndMask, stripTrailingBackslashes } from "./kapeEntries";
 import type { KapeTarget } from "./kapefiles";
@@ -65,8 +66,8 @@ function exampleEntry(target: KapeTarget, channel?: string): ScriptEntry {
   if (channel) {
     return {
       name: channel,
-      path: String.raw`C:\Windows\System32\winevt\Logs`,
-      fileMask: `${channel.replaceAll("/", "%4")}.evtx`,
+      path: EVENTLOG_FOLDER,
+      fileMask: getEventLogFileName(channel),
     };
   }
   const current = target.entries.filter(
@@ -140,12 +141,12 @@ function listFiles(folder: string, entry: ScriptEntry): string {
 }
 
 function exportLog(channel: string): ReferenceQuery {
-  const file = channel.replaceAll("/", "%4");
+  const file = getEventLogFileName(channel);
   return {
     id: "wevtutil",
     label: "Export one live event log in PowerShell",
     language: "powershell",
-    code: `wevtutil epl '${channel}' '${EVIDENCE_FOLDER}\\${file}.evtx'`,
+    code: `wevtutil epl '${channel}' '${EVIDENCE_FOLDER}\\${file}'`,
     note: "Create the destination folder first. This exports one channel. Use the offline file if you need the original log.",
   };
 }

@@ -1,3 +1,4 @@
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   Check,
   ChevronDown,
@@ -9,16 +10,12 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { trackConverterExport, trackConverterShareLink } from "@/lib/analytics";
 import { getBackend, queryFileName } from "@/lib/sigma/backends";
-import { DetectionPackageExporter } from "@/lib/sigma/export";
 import type { ParsedRule } from "@/lib/sigma/parse-rule";
+
+import { ConverterMenu } from "./ConverterPicker";
 
 interface ExportDialogProps {
   rule: ParsedRule;
@@ -27,7 +24,9 @@ interface ExportDialogProps {
 }
 
 const itemClass =
-  "focus-ring flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm hover:bg-overlay/[0.05] disabled:opacity-50 [&>svg]:shrink-0 [&>svg]:text-muted-foreground";
+  "flex items-center gap-2.5 px-3 py-2 text-sm [&>svg]:shrink-0 [&>svg]:text-muted-foreground";
+
+const loadExporter = () => import("@/lib/sigma/export");
 
 function downloadFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -53,7 +52,6 @@ export const ExportDialog = ({
       filename,
       new Blob([text], { type: "text/plain;charset=utf-8" })
     );
-    setOpen(false);
     trackConverterExport(format, format === "yaml" ? 0 : 1);
   }
 
@@ -61,8 +59,8 @@ export const ExportDialog = ({
     setExporting(true);
     setError("");
     try {
-      const { blob, filename } =
-        await new DetectionPackageExporter().buildDownload(rule, conversions);
+      const { buildDownload } = await loadExporter();
+      const { blob, filename } = buildDownload(rule, conversions);
       downloadFile(filename, blob);
       setOpen(false);
       trackConverterExport("zip", conversions.size);
@@ -85,57 +83,55 @@ export const ExportDialog = ({
   }
 
   const queryFiles = [...conversions].map(([id, query]) => (
-    <button
+    <Menu.Item
       key={id}
       className={itemClass}
-      onClick={() => saveFile(queryFileName(id), query, "query")}
-      type="button"
+      onSelect={() => saveFile(queryFileName(id), query, "query")}
     >
       <SquareTerminal aria-hidden="true" size={16} />
       {getBackend(id)?.name ?? id} query
       <span className="ml-auto font-mono text-muted-foreground text-xs">
         .{getBackend(id)?.extension ?? "txt"}
       </span>
-    </button>
+    </Menu.Item>
   ));
 
   return (
-    <Popover
+    <Menu.Root
+      modal={false}
       open={open}
       onOpenChange={(next) => {
         setError("");
         setOpen(next);
       }}
     >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="converter-utility"
-          aria-label="Export"
-          title="Export"
-        >
-          <Download aria-hidden="true" size={15} />
-          <span className="converter-action-label">Export</span>
-          <ChevronDown
-            aria-hidden="true"
-            className="converter-action-label"
-            size={13}
-          />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
+      <Menu.Trigger
+        className="converter-utility"
+        aria-label="Export"
+        title="Export"
+      >
+        <Download aria-hidden="true" size={15} />
+        <span className="converter-action-label">Export</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="converter-action-label"
+          size={13}
+        />
+      </Menu.Trigger>
+      <ConverterMenu
         align="end"
-        collisionPadding={{ top: 64, bottom: 12, left: 12, right: 12 }}
         aria-label="Export rule and queries"
-        className="scrollbar-thin max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5"
+        className="w-80"
       >
         {conversions.size === 1 && queryFiles}
         {conversions.size > 0 && (
-          <button
+          <Menu.Item
             className={itemClass}
             disabled={exporting}
-            onClick={savePackage}
-            type="button"
+            onSelect={(event) => {
+              event.preventDefault();
+              savePackage();
+            }}
           >
             <FileArchive aria-hidden="true" size={16} />
             <span>
@@ -149,25 +145,26 @@ export const ExportDialog = ({
             <span className="ml-auto font-mono text-muted-foreground text-xs">
               .zip
             </span>
-          </button>
+          </Menu.Item>
         )}
-        <button
+        <Menu.Item
           className={itemClass}
-          onClick={() => saveFile("rule.yml", rule.text, "yaml")}
-          type="button"
+          onSelect={() => saveFile("rule.yml", rule.text, "yaml")}
         >
           <FileCode2 aria-hidden="true" size={16} />
           Sigma rule
           <span className="ml-auto font-mono text-muted-foreground text-xs">
             .yml
           </span>
-        </button>
+        </Menu.Item>
         {conversions.size > 1 && queryFiles}
-        <hr className="mx-2 my-1 border-border" />
-        <button
+        <Menu.Separator className="picker-divider" />
+        <Menu.Item
           className={itemClass}
-          onClick={copyLink}
-          type="button"
+          onSelect={(event) => {
+            event.preventDefault();
+            copyLink();
+          }}
           title="Include the rule, target and pipeline in a link"
         >
           {copied ? (
@@ -178,13 +175,13 @@ export const ExportDialog = ({
           <span aria-live="polite">
             {copied ? "Link copied" : "Copy rule link"}
           </span>
-        </button>
+        </Menu.Item>
         {error && (
           <p className="px-3 py-2 text-destructive text-xs" role="alert">
             {error}
           </p>
         )}
-      </PopoverContent>
-    </Popover>
+      </ConverterMenu>
+    </Menu.Root>
   );
 };

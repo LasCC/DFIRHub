@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clearRecentArtifacts, recentArtifacts } from "../useRecentArtifacts";
+import { clearRecentArtifacts, recentArtifacts } from "../recentReferences";
 
 const KEY = "dfirhub-recent-artifacts";
 const artifact = (title: string) => ({

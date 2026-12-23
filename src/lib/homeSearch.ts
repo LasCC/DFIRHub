@@ -1,16 +1,18 @@
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
-import { joinPathAndMask } from "./kapeEntries";
-import type { KapeTarget } from "./kapefiles";
-import { getResolvedEntries, loadAllTargets } from "./kapefiles";
+import {
+  describeTargetLocation,
+  getResolvedEntries,
+  loadAllTargets,
+} from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { toLivePath } from "./registryQueries";
 import { artifactPath, eventLogPath, registryPath } from "./routes";
 
 type HomeSearchKind = "Artifact" | "Registry" | "Event" | "Collection";
 
-/** One row of the home search. Short keys keep the inlined index small. */
+/** Short keys limit the size of the on-demand search index. */
 export interface HomeSearchItem {
   /** Name */
   n: string;
@@ -24,19 +26,6 @@ export interface HomeSearchItem {
   t: string;
   /** Details for the command palette before Pagefind runs at build time. */
   detail?: { category: string; pathCount: number; description?: string };
-}
-
-// Prefer a current Windows path over the XP-era profile folder.
-const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
-
-export function describeTargetLocation(target: KapeTarget): string {
-  const first =
-    target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
-    target.entries[0];
-  if (!first) {
-    return "";
-  }
-  return joinPathAndMask(first.path, first.fileMask);
 }
 
 export function buildHomeSearchIndex(): HomeSearchItem[] {

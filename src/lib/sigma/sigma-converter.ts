@@ -1,23 +1,16 @@
 import { getBackend } from "./backends";
 import { explainConversionError } from "./conversion-errors";
 import type { CorrelationSummary } from "./correlation";
-import { findCorrelationProblem, readCorrelations } from "./correlation";
+import { findCorrelationProblem } from "./correlation";
 import type {
   ConversionResult,
   ConvertParams,
-  PipelineInfo,
+  ConvertResult,
   RuleCheck,
+  ValidateResult,
+  WorkerMessage,
   WorkerStatus,
 } from "./types";
-import {
-  addStatusListener,
-  destroyWorker,
-  convert as workerConvert,
-  getAvailablePipelines as workerGetPipelines,
-  validate as workerValidate,
-} from "./worker/workerApi";
-
-type ProgressCallback = (progress: number, stage: string) => void;
 
 export interface ConversionRequest {
   targets: string[];
@@ -28,57 +21,84 @@ export interface ConversionRequest {
 const INIT_TIMEOUT_MS = 60_000;
 
 export class SigmaConverter {
-  private ready = false;
-  private progressCallbacks: ProgressCallback[] = [];
-  private initializing: Promise<void> | null = null;
-  private cancelInitialization?: () => void;
-
-  onProgress(callback: ProgressCallback): void {
-    this.progressCallbacks.push(callback);
-  }
-
-  isReady(): boolean {
-    return this.ready;
-  }
-
-  async initialize(): Promise<void> {
-    if (this.ready) {
-      return;
+  private readonly worker = new Worker(
+    new URL("worker/webWorker.ts", import.meta.url),
+    {
+      type: "module",
     }
-    this.initializing ??= this.startWorker();
-    await this.initializing;
-  }
+  );
+  private readonly lifetime = new AbortController();
+  readonly ready: Promise<string[]>;
 
-  private async startWorker() {
-    const { promise, resolve, reject } = Promise.withResolvers<WorkerStatus>();
-    this.cancelInitialization = () => reject(new Error("Converter destroyed"));
+  constructor(
+    onProgress: (progress: number, stage: string) => void,
+    onFailure: (message: string) => void
+  ) {
+    const { promise, resolve, reject } = Promise.withResolvers<string[]>();
     const timeout = setTimeout(() => {
-      reject(
+      this.destroy(
         new Error(
           "Initialization timed out after 60 seconds. Check your network connection and try again."
         )
       );
     }, INIT_TIMEOUT_MS);
+    this.ready = promise.finally(() => clearTimeout(timeout));
+    const { signal } = this.lifetime;
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
 
-    let unsubscribe: VoidFunction | undefined;
+    let started = false;
+    this.worker.onmessage = ({ data }: MessageEvent<WorkerStatus>) => {
+      if (data.type === "ready") {
+        started = true;
+        resolve(data.pipelines);
+      } else if (data.type === "failed") {
+        this.destroy(new Error(data.error));
+      } else {
+        onProgress(data.progress, data.stage);
+      }
+    };
+    this.worker.onerror = (event) => {
+      const error = new Error(
+        event.message || "The conversion worker stopped."
+      );
+      this.destroy(error);
+      if (started) {
+        onFailure(error.message);
+      }
+    };
+  }
+
+  destroy(reason = new Error("Converter destroyed")) {
+    this.worker.terminate();
+    this.lifetime.abort(reason);
+  }
+
+  // A dedicated reply port keeps concurrent validation and conversion independent.
+  private request(
+    message: Extract<WorkerMessage, { type: "convert" }>
+  ): Promise<ConvertResult>;
+  private request(
+    message: Extract<WorkerMessage, { type: "validate" }>
+  ): Promise<ValidateResult>;
+  private async request(message: WorkerMessage) {
+    await this.ready;
+    const { signal } = this.lifetime;
+    signal.throwIfAborted();
+    const { port1, port2 } = new MessageChannel();
+    const { promise, resolve, reject } = Promise.withResolvers<
+      ConvertResult | ValidateResult
+    >();
+    const cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel);
+    port1.onmessage = ({ data }) => resolve(data);
     try {
-      unsubscribe = addStatusListener((status) => {
-        for (const notify of this.progressCallbacks) {
-          notify(status.progress, status.stage);
-        }
-        if (status.ready) {
-          resolve(status);
-        } else if (status.stage.startsWith("Error:")) {
-          reject(new Error(status.stage));
-        }
-      });
-      await promise;
-      this.ready = true;
+      this.worker.postMessage(message, [port2]);
+      return await promise;
     } finally {
-      clearTimeout(timeout);
-      unsubscribe?.();
-      this.cancelInitialization = undefined;
-      this.initializing = null;
+      port1.close();
+      signal.removeEventListener("abort", cancel);
     }
   }
 
@@ -86,10 +106,6 @@ export class SigmaConverter {
     { params, correlations }: ConversionRequest,
     backend: string
   ): Promise<ConversionResult> {
-    if (!this.ready) {
-      return { success: false, error: "Converter not initialized", backend };
-    }
-
     const config = getBackend(backend);
     if (!config) {
       return { success: false, error: `Unknown backend: ${backend}`, backend };
@@ -106,10 +122,13 @@ export class SigmaConverter {
     }
 
     try {
-      const result = await workerConvert({
-        ...params,
-        target: config.id,
-        packageName: config.package,
+      const result = await this.request({
+        type: "convert",
+        payload: {
+          ...params,
+          target: config.id,
+          packageName: config.package,
+        },
       });
 
       return {
@@ -131,62 +150,29 @@ export class SigmaConverter {
 
   async convertTargets(request: ConversionRequest, signal?: AbortSignal) {
     const results = new Map<string, ConversionResult>();
-    await request.targets.reduce(async (previous, target) => {
-      await previous;
-      if (!signal?.aborted) {
-        results.set(target, await this.convertTarget(request, target));
+    for (const target of request.targets) {
+      if (signal?.aborted) {
+        break;
       }
-    }, Promise.resolve());
+      // pySigma loads plugins into one interpreter. Finish each target before the next.
+      // oxlint-disable-next-line no-await-in-loop
+      results.set(target, await this.convertTarget(request, target));
+    }
     return results;
   }
 
-  convert(
-    rule: string,
-    backend: string,
-    pipelineNames?: string[]
-  ): Promise<ConversionResult> {
-    return this.convertTarget(
-      {
-        targets: [backend],
-        correlations: readCorrelations(rule),
-        params: { ruleYaml: rule, pipelineNames },
-      },
-      backend
-    );
-  }
-
-  convertMulti(
-    rule: string,
-    backendIds: string[],
-    pipelineNames?: string[]
-  ): Promise<Map<string, ConversionResult>> {
-    return this.convertTargets({
-      targets: backendIds,
-      correlations: readCorrelations(rule),
-      params: { ruleYaml: rule, pipelineNames },
-    });
-  }
-
   async validate(rule: string): Promise<RuleCheck[] | null> {
-    if (!(this.ready && rule.trim())) {
+    if (!rule.trim()) {
       return null;
     }
     try {
-      const result = await workerValidate(rule);
+      const result = await this.request({
+        type: "validate",
+        payload: { ruleYaml: rule },
+      });
       return result.success && result.checks ? result.checks : null;
     } catch {
       return null;
     }
-  }
-
-  async getAvailablePipelines(backend?: string): Promise<PipelineInfo[]> {
-    return this.ready ? workerGetPipelines(backend) : [];
-  }
-
-  destroy(): void {
-    this.ready = false;
-    this.progressCallbacks = [];
-    this.cancelInitialization?.();
-    destroyWorker();
   }
 }

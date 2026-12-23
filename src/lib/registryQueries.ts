@@ -3,8 +3,6 @@ import { EVIDENCE_FOLDER, quotePowerShell } from "./commandText";
 import type { RegistryArtifact, RegistryEntry } from "./registry";
 import { getHiveInfo } from "./registryHives";
 
-export { getHiveInfo } from "./registryHives";
-
 type RegistryQuery = ReferenceQuery & {
   id: "live" | "powershell" | "collected";
 };

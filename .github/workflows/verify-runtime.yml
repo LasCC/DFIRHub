@@ -10,6 +10,7 @@ on:
       - netlify.toml
       - netlify/plugins/**
       - package.json
+      - tsconfig*.json
   workflow_dispatch:
 
 permissions:
@@ -45,5 +46,4 @@ jobs:
 
       - run: bun install --frozen-lockfile
       - run: bun run test
-      - run: bun run astro sync
-      - run: bun run tsc --noEmit
+      - run: bun run typecheck

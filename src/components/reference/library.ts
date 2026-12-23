@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 
 import { announce } from "@/lib/announce";
+import { recentArtifacts, clearRecentArtifacts } from "@/lib/recentReferences";
+import { isSearchHitKind } from "@/lib/references";
+import type { SearchSummary } from "@/lib/references";
 import { stripHtmlExtension } from "@/lib/routes";
-
-import { isSearchHitKind } from "../search/searchResult";
-import type { SearchSummary } from "../search/searchResult";
-import { recentArtifacts } from "../search/useRecentArtifacts";
 
 const BOOKMARK_PREFIX = "dfirhub-bookmark:";
 const CHANGE = "dfirhub:library";
 const REFERENCE = /^\/(?:artifact|registry|eventlogs)\/[\w-]+(?:\/[\w-]+)?$/u;
 
-export function readBookmarks(): string[] {
+function readBookmarks(): string[] {
   try {
     return Object.keys(window.localStorage)
       .filter((key) => key.startsWith(BOOKMARK_PREFIX))
@@ -22,8 +21,16 @@ export function readBookmarks(): string[] {
   }
 }
 
-export function refreshLibrary() {
+function refreshLibrary() {
   window.dispatchEvent(new Event(CHANGE));
+}
+
+export function clearHistory() {
+  if (!clearRecentArtifacts()) {
+    return false;
+  }
+  refreshLibrary();
+  return true;
 }
 
 // Each reference has its own entry so tabs saving different pages can't
@@ -50,6 +57,15 @@ export function toggleBookmark(url: string) {
   }
 }
 
+function subscribe(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener(CHANGE, update);
+  return () => {
+    window.removeEventListener("storage", update);
+    window.removeEventListener(CHANGE, update);
+  };
+}
+
 export function useLibraryState() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [recent, setRecent] = useState<SearchSummary[]>([]);
@@ -61,12 +77,10 @@ export function useLibraryState() {
       setView(new URLSearchParams(location.search).get("view"));
     };
     update();
-    window.addEventListener("storage", update);
-    window.addEventListener(CHANGE, update);
+    const unsubscribe = subscribe(update);
     document.addEventListener("astro:page-load", update);
     return () => {
-      window.removeEventListener("storage", update);
-      window.removeEventListener(CHANGE, update);
+      unsubscribe();
       document.removeEventListener("astro:page-load", update);
     };
   }, []);
@@ -116,21 +130,12 @@ export function installReferenceActions() {
     };
     update();
     button.onclick = () => {
-      if (toggleBookmark(url)) {
-        update();
-      } else {
+      if (!toggleBookmark(url)) {
         label.textContent = "Storage unavailable";
       }
     };
-    window.addEventListener("storage", update);
-    window.addEventListener(CHANGE, update);
-    document.addEventListener(
-      "astro:before-swap",
-      () => {
-        window.removeEventListener("storage", update);
-        window.removeEventListener(CHANGE, update);
-      },
-      { once: true }
-    );
+    document.addEventListener("astro:before-swap", subscribe(update), {
+      once: true,
+    });
   });
 }

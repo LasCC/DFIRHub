@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import JSZip from "jszip";
+import { strFromU8, unzipSync } from "fflate";
 
 import { parseRule, isMapping } from "../src/lib/sigma/parse-rule";
 import {
@@ -57,7 +57,6 @@ async function getLatestRelease(): Promise<{
     assets: { name: string; browser_download_url: string }[];
   }[];
 
-  // Find latest release with tag pattern r* that has a core+ zip
   for (const release of releases) {
     if (!release.tag_name.startsWith("r")) {
       continue;
@@ -68,9 +67,7 @@ async function getLatestRelease(): Promise<{
     );
     const archive =
       archives.find((asset) => asset.name.includes("sigma_all_rules")) ??
-      // Fallback: any zip asset with "core+" or "core" in the name
       archives.find((asset) => asset.name.includes("core")) ??
-      // Last fallback: first zip asset
       archives[0];
     if (archive) {
       return { tag: release.tag_name, zipUrl: archive.browser_download_url };
@@ -149,12 +146,6 @@ async function downloadValidatorData(): Promise<void> {
   console.log(`Validator data written to ${VALIDATOR_DATA_DIR}`);
 }
 
-async function* readRules(files: [string, JSZip.JSZipObject][]) {
-  for (const [name, file] of files) {
-    yield file.async("text").then((content) => [name, content] as const);
-  }
-}
-
 async function main() {
   await downloadValidatorData();
 
@@ -162,7 +153,6 @@ async function main() {
   const { tag, zipUrl } = await getLatestRelease();
   console.log(`Found release: ${tag}`);
 
-  // Check if we already have this version
   const existingMeta = await checkExistingMeta();
   if (existingMeta?.releaseTag === tag) {
     console.log(`Already up to date (${tag}). Skipping.`);
@@ -180,16 +170,17 @@ async function main() {
     `Downloaded ${(zipBuffer.byteLength / 1024 / 1024).toFixed(1)}MB`
   );
 
-  const zip = await JSZip.loadAsync(zipBuffer);
+  const archive = unzipSync(new Uint8Array(zipBuffer), {
+    filter: ({ name }) => name.endsWith(".yml"),
+  });
   const index: SigmaRuleEntry[] = [];
   const rules: Record<string, string> = {};
 
-  const files = Object.entries(zip.files).filter(
-    ([name, file]) => name.endsWith(".yml") && !file.dir
-  );
+  const files = Object.entries(archive);
   console.log(`Processing ${files.length} YAML files...`);
 
-  for await (const [name, content] of readRules(files)) {
+  for (const [name, bytes] of files) {
+    const content = strFromU8(bytes);
     const entry = indexEntry(content, name);
     if (entry) {
       index.push(entry);
@@ -201,7 +192,6 @@ async function main() {
     `Processed: ${index.length}, Skipped: ${files.length - index.length}`
   );
 
-  // Sort by title for consistent output
   index.sort((a, b) => a.title.localeCompare(b.title));
 
   const meta: SigmaMeta = {

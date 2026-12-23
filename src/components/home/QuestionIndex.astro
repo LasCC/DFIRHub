@@ -1,5 +1,16 @@
 ---
-import { ChevronDown, ChevronRight, Files, Globe, LogIn, Monitor, Power, SquareTerminal, Usb } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Files,
+  Globe,
+  LogIn,
+  Monitor,
+  Power,
+  SquareTerminal,
+  Usb,
+} from "lucide-react";
+
 import type { QuestionRow } from "../../lib/homepage";
 
 interface Props {
@@ -19,7 +30,9 @@ const icons = {
 ---
 
 <section aria-labelledby="questions-heading">
-  <h2 id="questions-heading" class="section-title">Investigation questions</h2>
+  <h2 id="questions-heading" class="section-title">
+    Investigation questions
+  </h2>
   <div class="answers">
     {questions.map((row, i) => {
       const Icon = icons[row.topic];
@@ -28,14 +41,21 @@ const icons = {
           <summary class="flex items-center gap-3">
             <Icon className="topic-icon size-4.5 shrink-0" aria-hidden="true" />
             <span class="grow">{row.question}</span>
-            <ChevronDown className="down size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronDown
+              className="down size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </summary>
           <div class="answer">
             <p class="text-muted-foreground">{row.note}</p>
             <ul class="mt-4 flex flex-wrap gap-2">
               {row.links.map((link) => (
                 <li>
-                  <a class="inline-flex items-center gap-1 text-sm text-console-accent hover:underline" href={link.href} title={link.kind}>
+                  <a
+                    class="inline-flex items-center gap-1 text-sm text-console-accent hover:underline"
+                    href={link.href}
+                    title={link.kind}
+                  >
                     {link.name}
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </a>
@@ -50,18 +70,31 @@ const icons = {
 </section>
 
 <style>
-  details { border-bottom: 1px solid var(--border); }
+  details {
+    border-bottom: 1px solid var(--border);
+  }
   summary {
     cursor: pointer;
     font-size: 1rem;
     font-weight: 500;
-    padding: .9rem 0;
+    padding: 0.9rem 0;
     list-style: none;
   }
 
-  summary::-webkit-details-marker { display: none; }
-  summary :global(.topic-icon) { color: var(--muted-foreground); }
-  summary:hover, details[open] :global(.topic-icon) { color: var(--console-accent); }
-  details[open] :global(.down) { transform: rotate(180deg); }
-  .answer { padding: 0 1rem 1.4rem 1.9rem; }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary :global(.topic-icon) {
+    color: var(--muted-foreground);
+  }
+  summary:hover,
+  details[open] :global(.topic-icon) {
+    color: var(--console-accent);
+  }
+  details[open] :global(.down) {
+    transform: rotate(180deg);
+  }
+  .answer {
+    padding: 0 1rem 1.4rem 1.9rem;
+  }
 </style>

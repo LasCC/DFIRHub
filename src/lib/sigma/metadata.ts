@@ -1,5 +1,4 @@
 import type { ParsedRule } from "./parse-rule";
-import type { ExportPackageOptions } from "./types";
 
 export function techniqueTags(tags: unknown): string[] {
   return Array.isArray(tags)
@@ -14,10 +13,7 @@ export function techniqueId(tag: string) {
   return tag.replace("attack.", "").toUpperCase();
 }
 
-export function packageMetadata({
-  document,
-}: ParsedRule): ExportPackageOptions["metadata"] {
-  // If parsing fails, use defaults
+export function packageMetadata({ document }: ParsedRule) {
   return {
     author: typeof document?.author === "string" ? document.author : undefined,
     description:

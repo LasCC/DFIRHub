@@ -27,19 +27,39 @@ const DEFAULT_SETTINGS: ConverterSettings = {
   selectedPipeline: "windows-audit",
 };
 
+// An empty comparison is intentional. Unknown targets in older links use the saved defaults.
+function availableTargets(value: unknown) {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const targets = [
+    ...new Set(
+      value.filter(
+        (id): id is string => typeof id === "string" && Boolean(getBackend(id))
+      )
+    ),
+  ];
+  return targets.length || !value.length ? targets : undefined;
+}
+
 function loadSettings(): ConverterSettings {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      // Only restore settings that still have a control in the converter.
       const saved: Partial<ConverterSettings> = JSON.parse(stored);
       return {
-        autoConvert: saved.autoConvert ?? DEFAULT_SETTINGS.autoConvert,
-        multiMode: saved.multiMode ?? DEFAULT_SETTINGS.multiMode,
+        autoConvert:
+          typeof saved.autoConvert === "boolean"
+            ? saved.autoConvert
+            : DEFAULT_SETTINGS.autoConvert,
+        multiMode:
+          typeof saved.multiMode === "boolean"
+            ? saved.multiMode
+            : DEFAULT_SETTINGS.multiMode,
         selectedBackend: toAvailableBackendId(saved.selectedBackend ?? ""),
-        selectedMulti: Array.isArray(saved.selectedMulti)
-          ? saved.selectedMulti.filter((id) => getBackend(id))
-          : DEFAULT_SETTINGS.selectedMulti,
+        selectedMulti:
+          availableTargets(saved.selectedMulti) ??
+          DEFAULT_SETTINGS.selectedMulti,
         selectedPipeline:
           typeof saved.selectedPipeline === "string"
             ? saved.selectedPipeline
@@ -47,12 +67,11 @@ function loadSettings(): ConverterSettings {
       };
     }
   } catch {
-    // Ignore parse errors
+    return DEFAULT_SETTINGS;
   }
   return DEFAULT_SETTINGS;
 }
 
-// Restore state from shared URL hash
 function initialSession() {
   const settings = loadSettings();
   const encoded = new URLSearchParams(window.location.hash.slice(1)).get("s");
@@ -60,18 +79,13 @@ function initialSession() {
   if (!shared) {
     return { rule: sigmaExamples[0].yaml, settings, shared: false };
   }
-  const targets = Array.isArray(shared.targets)
-    ? [...new Set(shared.targets.filter((id) => getBackend(id)))]
-    : null;
-  // An empty selection is intentional. Keep the fallback for unknown targets.
-  const compare =
-    targets !== null && (targets.length > 0 || shared.targets?.length === 0);
+  const targets = availableTargets(shared.targets);
   return {
     rule: shared.rule,
     settings: {
       ...settings,
-      multiMode: compare,
-      selectedMulti: compare ? targets : settings.selectedMulti,
+      multiMode: Boolean(targets),
+      selectedMulti: targets ?? settings.selectedMulti,
       selectedBackend: toAvailableBackendId(shared.backend),
       selectedPipeline:
         typeof shared.pipeline === "string" ? shared.pipeline : "",
@@ -84,18 +98,16 @@ export function useConverterSettings() {
   const [session, setSession] = useState(initialSession);
   const { rule, settings, shared } = session;
 
-  // Persist settings to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {
-      // Ignore storage errors
+      // The session remains usable when storage is disabled.
     }
   }, [settings]);
 
   useEffect(() => {
     if (shared) {
-      // Clean up the URL hash after restoring
       window.history.replaceState(null, "", window.location.pathname);
       trackSigmaRuleImported("share");
     }

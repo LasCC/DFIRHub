@@ -1,10 +1,8 @@
 import { NAV_SHORTCUTS } from "@/lib/navigation";
+import { RESULT_KINDS } from "@/lib/references";
+import type { SearchSummary } from "@/lib/references";
 import {
-  ARTIFACTS_PATH,
-  COLLECTIONS_PATH,
   DASHBOARD_PATH,
-  EVENTLOG_INDEX_PATH,
-  REGISTRY_INDEX_PATH,
   artifactPath,
   eventLogPath,
   registryPath,
@@ -13,21 +11,11 @@ import {
 } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
-import { RESULT_KINDS } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
-
-const CATALOGS = {
-  Artifact: { path: ARTIFACTS_PATH, label: "Browse artifacts" },
-  Collection: { path: COLLECTIONS_PATH, label: "Browse collections" },
-  EventLog: { path: EVENTLOG_INDEX_PATH, label: "Browse event logs" },
-  Registry: { path: REGISTRY_INDEX_PATH, label: "Browse registry artifacts" },
-};
-
 export function getBrowseAction(
   query: string,
   kind: SearchSummary["kind"] = "Artifact"
 ) {
-  const { path, label } = CATALOGS[kind];
+  const { path, browse: label } = RESULT_KINDS[kind];
   return { href: searchListPath(path, query), label };
 }
 

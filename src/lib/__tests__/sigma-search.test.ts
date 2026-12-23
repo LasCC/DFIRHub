@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSigmaIndex, RESULT_LIMIT } from "../sigma/sigma-search";
+import { buildSigmaIndex } from "../sigma/sigma-search";
 import type { SigmaRuleEntry } from "../sigma/types";
 
 function rule(
@@ -39,13 +39,13 @@ describe("SigmaHQ discovery", () => {
       level: "high",
     });
     const index = buildSigmaIndex([
-      ...Array.from({ length: RESULT_LIMIT }, (_, i) => rule(String(i))),
+      ...Array.from({ length: 100 }, (_, i) => rule(String(i))),
       rule("high", { level: "high" }),
       linux,
     ]);
     const all = index.search("audit", { level: "", product: "" });
-    expect(all.total).toBe(RESULT_LIMIT + 2);
-    expect(all.results).toHaveLength(RESULT_LIMIT);
+    expect(all.total).toBe(102);
+    expect(all.results).toHaveLength(50);
     expect(index.search("audit", { level: "high", product: "linux" })).toEqual({
       results: [linux],
       total: 1,

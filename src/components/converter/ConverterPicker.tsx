@@ -1,6 +1,6 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown } from "lucide-react";
-import type { FocusEvent, ReactNode } from "react";
+import type { ComponentProps, FocusEvent, ReactNode } from "react";
 
 interface ConverterPickerProps {
   children: ReactNode;
@@ -29,6 +29,25 @@ function focusSelection(event: FocusEvent<HTMLDivElement>) {
   }
 }
 
+export function ConverterMenu({
+  className,
+  ...props
+}: ComponentProps<typeof Menu.Content>) {
+  return (
+    <Menu.Portal>
+      <Menu.Content
+        aria-labelledby={undefined}
+        className={`converter-menu scrollbar-thin ${className ?? ""}`}
+        collisionPadding={{ top: 64, bottom: 12, left: 12, right: 12 }}
+        loop
+        onKeyDown={(event) => event.stopPropagation()}
+        sideOffset={6}
+        {...props}
+      />
+    </Menu.Portal>
+  );
+}
+
 export const ConverterPicker = ({
   children,
   icon,
@@ -48,21 +67,14 @@ export const ConverterPicker = ({
       </span>
       <ChevronDown aria-hidden="true" size={16} />
     </Menu.Trigger>
-    <Menu.Portal>
-      <Menu.Content
-        align={label === "Target" ? "start" : "end"}
-        aria-label={`${label}s`}
-        aria-labelledby={undefined}
-        className="converter-picker scrollbar-thin"
-        collisionPadding={{ top: 64, bottom: 12, left: 12, right: 12 }}
-        loop
-        onFocus={focusSelection}
-        onKeyDown={(event) => event.stopPropagation()}
-        sideOffset={6}
-      >
-        {children}
-      </Menu.Content>
-    </Menu.Portal>
+    <ConverterMenu
+      align={label === "Target" ? "start" : "end"}
+      aria-label={`${label}s`}
+      className="converter-picker"
+      onFocus={focusSelection}
+    >
+      {children}
+    </ConverterMenu>
   </Menu.Root>
 );
 

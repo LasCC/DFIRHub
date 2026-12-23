@@ -16,6 +16,22 @@ async function openSearch(page: Page, sigma = false) {
   return { dialog, input, list, selected, trigger };
 }
 
+test("keyboard help on the landing page stays closed while typing in search", async ({
+  page,
+}) => {
+  const { input, dialog, trigger } = await openSearch(page);
+  const help = page.getByRole("dialog", { name: "Keyboard Shortcuts" });
+  await input.press("?");
+  await expect(input).toHaveValue("?");
+  await expect(help).toBeHidden();
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  await trigger.press("?");
+  await expect(help).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(help).toBeHidden();
+});
+
 test("filter results, recover from an empty category and reopen a recent item", async ({
   page,
 }) => {

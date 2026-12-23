@@ -1,6 +1,6 @@
 // @ts-check
 
-import path from "node:path";
+import { availableParallelism } from "node:os";
 
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
@@ -11,18 +11,16 @@ import { eventLogRedirects } from "./src/integrations/eventLogRedirects.ts";
 import { serializePage } from "./src/integrations/sitemap.ts";
 import { SITE_URL } from "./src/lib/site.ts";
 
-const __dirname = import.meta.dirname;
-
-// https://astro.build/config
 export default defineConfig({
-  // Emit flat .html files (e.g. dist/converter.html) rather than directory
-  // indices (dist/converter/index.html). Combined with trailingSlash: "never"
-  // this avoids a Netlify edge canonicalization loop: directory indices
-  // canonicalize to the trailing-slash form, which the netlify.toml rules
-  // force back to no-slash, producing ERR_TOO_MANY_REDIRECTS on /converter,
-  // /artifacts, and /collections.
   build: {
+    // Share cards are CPU-bound. Standard Netlify builders have three CPUs.
+    concurrency: Math.min(
+      availableParallelism(),
+      process.env.NETLIFY === "true" ? 3 : 8
+    ),
+    // Directory indexes fight Netlify's no-slash redirects.
     format: "file",
+    inlineStylesheets: "never",
   },
 
   integrations: [
@@ -34,34 +32,23 @@ export default defineConfig({
     }),
   ],
 
-  output: "static",
-
   site: SITE_URL,
 
   trailingSlash: "never",
 
   vite: {
     build: {
-      rollupOptions: {
-        external: ["/pagefind/pagefind.js"],
-      },
+      reportCompressedSize: false,
     },
     optimizeDeps: {
       // Avoid a second optimization pass that invalidates modules on first load.
       include: [
         "lucide-react",
         "cmdk",
-        // The converter loads this from its worker after the initial scan.
-        "promise-worker/register",
         "astro/virtual-modules/transitions-*.js",
       ],
     },
     plugins: [tailwindcss()],
-    resolve: {
-      alias: {
-        "@": path.resolve(__dirname, "./src"),
-      },
-    },
     worker: { format: "es" },
   },
 });

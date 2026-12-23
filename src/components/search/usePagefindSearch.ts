@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 
+import type { SearchHitKind } from "@/lib/references";
+
 import { loadLookupIndex, searchDevIndex } from "./lookupIndex";
 import { loadPagefind, runPagefindSearch } from "./pagefindClient";
 import type { SearchOutcome } from "./pagefindClient";
-import type { SearchHitKind } from "./searchResult";
 
-export type SearchStatus = "idle" | "loading" | "ready" | "unavailable";
+type SearchStatus = "idle" | "loading" | "ready" | "unavailable";
 
 interface SearchState extends SearchOutcome {
   query: string;

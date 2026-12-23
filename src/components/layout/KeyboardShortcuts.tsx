@@ -7,12 +7,12 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useIsMac } from "../../hooks/useIsMac";
 import { useModalDialog } from "../../hooks/useModalDialog";
 import { NAV_SHORTCUTS } from "../../lib/navigation";
-import { plainShortcutKey } from "./keyboardNavigation";
+import { hasOpenDialog, plainShortcutKey } from "./keyboardNavigation";
 
 interface ShortcutGroup {
   title: string;
@@ -22,7 +22,6 @@ interface ShortcutGroup {
   }[];
 }
 
-// Map keyboard glyphs to their lucide icon equivalents.
 const keyIcons: Record<string, LucideIcon> = {
   "↑": ArrowUp,
   "↓": ArrowDown,
@@ -75,7 +74,6 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
       ref={dialogRef}
       style={{ animationDuration: "200ms" }}
     >
-      {/* Header */}
       <div className="flex items-center justify-between border-border border-b px-5 py-4">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
@@ -95,7 +93,6 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
         </button>
       </div>
 
-      {/* Content */}
       <div className="scrollbar-thin fade-y max-h-[60vh] overflow-y-auto p-5">
         <div className="grid gap-6 sm:grid-cols-2">
           {shortcutGroups.map((group) => (
@@ -152,7 +149,6 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
         </div>
       </div>
 
-      {/* Footer */}
       <div className="border-border border-t bg-secondary/20 px-5 py-3">
         <p className="text-center text-muted-foreground text-xs">
           Press <kbd className="kbd kbd-compact">?</kbd> to toggle this help
@@ -162,36 +158,35 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const KeyboardShortcuts = () => {
+export function KeyboardShortcuts({ showButton }: { showButton: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    const toggleOnQuestionMark = (e: KeyboardEvent) => {
-      if (
-        plainShortcutKey(e) === "?" &&
-        !document.querySelector(
-          'dialog[open]:not([aria-labelledby="keyboard-shortcuts-title"]), [role="dialog"][data-state="open"]'
-        )
-      ) {
-        e.preventDefault();
-        setIsOpen((prev) => !prev);
+    const toggle = (event: KeyboardEvent) => {
+      if (plainShortcutKey(event) === "?" && (isOpen || !hasOpenDialog())) {
+        event.preventDefault();
+        setIsOpen(!isOpen);
       }
     };
+    document.addEventListener("keydown", toggle);
+    return () => document.removeEventListener("keydown", toggle);
+  }, [isOpen]);
 
-    const open = () => setIsOpen(true);
-    document.addEventListener("dfirhub:shortcuts", open);
-    document.addEventListener("keydown", toggleOnQuestionMark);
-    return () => {
-      document.removeEventListener("dfirhub:shortcuts", open);
-      document.removeEventListener("keydown", toggleOnQuestionMark);
-    };
-  }, []);
-
-  const close = useCallback(() => setIsOpen(false), []);
-
-  if (!isOpen) {
-    return null;
-  }
-
-  return <KeyboardShortcutsDialog onClose={close} />;
-};
+  return (
+    <>
+      {showButton && (
+        <button
+          type="button"
+          className="chrome-action shortcut-action"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          onClick={() => setIsOpen(true)}
+        >
+          <Keyboard size={18} />
+          <span>Shortcuts</span>
+        </button>
+      )}
+      {isOpen && <KeyboardShortcutsDialog onClose={() => setIsOpen(false)} />}
+    </>
+  );
+}

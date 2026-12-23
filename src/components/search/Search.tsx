@@ -3,10 +3,8 @@ import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
-import {
-  toggleBookmark,
-  useLibraryState,
-} from "@/components/layout/referenceActions";
+import { useSearchShortcut } from "@/components/layout/useSearchShortcut";
+import { toggleBookmark } from "@/components/reference/library";
 import {
   CommandDialog,
   CommandEmpty,
@@ -17,13 +15,14 @@ import {
   CommandSuggestions,
 } from "@/components/ui/command";
 import { useIsMac } from "@/hooks/useIsMac";
-import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import {
   createSearchTracker,
   trackCategoryFilterUsed,
   trackSearchUnavailable,
 } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
+import { categoryLabel, RESULT_KINDS } from "@/lib/references";
+import type { SearchHitKind, SearchSummary } from "@/lib/references";
 
 import { CategoryFilter } from "./CategoryFilter";
 import { CommandResults } from "./CommandResults";
@@ -40,12 +39,9 @@ import {
   matchingDestinations,
 } from "./searchActions";
 import { SearchFooter } from "./SearchFooter";
-import { categoryLabel, RESULT_KINDS } from "./searchResult";
-import type { SearchHitKind, SearchSummary } from "./searchResult";
 import { SearchResultItem } from "./SearchResultItem";
 import { SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
-import { recentArtifacts } from "./useRecentArtifacts";
 
 const SearchTrigger = (props: ComponentProps<"button">) => {
   const isMac = useIsMac();
@@ -69,7 +65,13 @@ const SearchTrigger = (props: ComponentProps<"button">) => {
   );
 };
 
-export const Search = ({ currentPath }: { currentPath: string }) => {
+interface SearchProps {
+  currentPath: string;
+  bookmarks: string[];
+  recent: SearchSummary[];
+}
+
+export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   const tracking = useMemo(() => createSearchTracker("global"), []);
   const handleCopied = tracking.flush;
   const [open, setOpen] = useState(false);
@@ -86,7 +88,6 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
     status,
     total,
   } = usePagefindSearch();
-  const { recent, bookmarks } = useLibraryState();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const trimmedQuery = query.trim();
@@ -196,9 +197,6 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
     const url = typeof selection === "string" ? selection : selection.url;
     if (hasQuery) {
       tracking.select(url, typeof selection === "string" ? "browse" : "result");
-    }
-    if (typeof selection !== "string") {
-      recentArtifacts(selection);
     }
     setOpen(false);
     announce("Navigating to result");
@@ -445,7 +443,7 @@ export const Search = ({ currentPath }: { currentPath: string }) => {
             ))}
             {showBrowseAll && (
               <CommandItem
-                className="font-medium text-console-accent text-sm"
+                className="font-medium text-console-accent"
                 onSelect={() => handleSelect(browse.href)}
                 value={BROWSE_ALL_VALUE}
               >

@@ -1,12 +1,13 @@
+import { escapeRegExp } from "../escapeRegExp";
 import type {
   RuleCheck,
   RuleCheckDetailValue,
   RuleCheckSeverity,
 } from "./types";
+import { diagnostic, findKeyLine } from "./validate";
 import type { SigmaDiagnostic } from "./validate";
 
 const FIRST_LINE = 1;
-const WHOLE_LINE_END_COLUMN = 1000;
 
 const SEVERITY_ORDER: Record<RuleCheckSeverity, number> = {
   error: 0,
@@ -46,17 +47,9 @@ const NESTED_KEY_BY_CODE_FRAGMENT: [RegExp, string][] = [
   [/Condition|Them|OfSelection|OfThem/u, "condition"],
 ];
 
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-}
-
 function findLine(lines: string[], pattern: RegExp): number | null {
   const index = lines.findIndex((line) => pattern.test(line));
   return index === -1 ? null : index + 1;
-}
-
-function findTopLevelKeyLine(lines: string[], key: string): number | null {
-  return findLine(lines, new RegExp(`^${escapeRegExp(key)}\\s*:`, "u"));
 }
 
 function findNestedKeyLine(lines: string[], key: string): number | null {
@@ -119,7 +112,7 @@ function locateFromCode(lines: string[], check: RuleCheck): number | null {
   const topLevelMatch = TOP_LEVEL_KEY_BY_CODE_FRAGMENT.find(([pattern]) =>
     pattern.test(check.code)
   );
-  return topLevelMatch ? findTopLevelKeyLine(lines, topLevelMatch[1]) : null;
+  return topLevelMatch ? findKeyLine(lines, topLevelMatch[1]) : null;
 }
 
 function locateRuleCheckLine(lines: string[], check: RuleCheck) {
@@ -177,12 +170,11 @@ export function locateRuleChecks(
 export function toEditorDiagnostics(
   checks: LocatedRuleCheck[]
 ): SigmaDiagnostic[] {
-  return checks.map((check) => ({
-    endCol: WHOLE_LINE_END_COLUMN,
-    endLine: check.resolvedLine,
-    message: `${check.summary} [pySigma ${check.code}]`,
-    severity: DIAGNOSTIC_SEVERITY[check.severity],
-    startCol: 1,
-    startLine: check.resolvedLine,
-  }));
+  return checks.map((check) =>
+    diagnostic(
+      `${check.summary} [pySigma ${check.code}]`,
+      DIAGNOSTIC_SEVERITY[check.severity],
+      check.resolvedLine
+    )
+  );
 }

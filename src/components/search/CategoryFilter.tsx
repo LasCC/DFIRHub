@@ -1,7 +1,8 @@
 import { ChevronDown, ListFilter } from "lucide-react";
 
+import { categoryLabel } from "@/lib/references";
+
 import type { CategoryCounts } from "./pagefindClient";
-import { categoryLabel } from "./searchResult";
 
 interface CategoryFilterProps {
   activeCategory: string | null;

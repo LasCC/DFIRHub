@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 
 import { trackConverterEngineFailed } from "@/lib/analytics";
 import { SigmaConverter } from "@/lib/sigma/sigma-converter";
-import type { PipelineInfo } from "@/lib/sigma/types";
 
 interface EngineState {
   converter: SigmaConverter | null;
   progress: number;
   stage: string;
   error?: string;
-  pipelines: PipelineInfo[];
+  pipelines: string[];
 }
 
 const LOADING: EngineState = {
@@ -22,43 +21,40 @@ const LOADING: EngineState = {
 export function useSigmaEngine() {
   const [engine, setEngine] = useState(LOADING);
 
-  const failed = Boolean(engine.error && !engine.converter);
+  const failed = Boolean(engine.error);
   useEffect(() => {
     if (failed) {
       return;
     }
-    const converter = new SigmaConverter();
     let active = true;
-    converter.onProgress((progress, stage) => {
+    let converter: SigmaConverter | undefined;
+    function failure(message: string) {
       if (active) {
-        setEngine({ ...LOADING, progress, stage });
+        trackConverterEngineFailed(message);
+        setEngine({ ...LOADING, error: message });
       }
-    });
-
+    }
     async function start() {
       try {
-        await converter.initialize();
-        if (!active) {
-          return;
-        }
-        setEngine({ converter, progress: 1, stage: "Ready", pipelines: [] });
-        const pipelines = await converter.getAvailablePipelines();
+        converter = new SigmaConverter((progress, stage) => {
+          if (active) {
+            setEngine({ ...LOADING, progress, stage });
+          }
+        }, failure);
+        const pipelines = await converter.ready;
         if (active) {
-          setEngine((state) => ({ ...state, pipelines }));
+          setEngine({ converter, progress: 1, stage: "Ready", pipelines });
         }
       } catch (error) {
-        if (active) {
-          const message =
-            error instanceof Error ? error.message : "Failed to initialize";
-          trackConverterEngineFailed(message);
-          setEngine((state) => ({ ...state, error: message }));
-        }
+        failure(
+          error instanceof Error ? error.message : "Failed to initialize"
+        );
       }
     }
     start();
     return () => {
       active = false;
-      converter.destroy();
+      converter?.destroy();
     };
   }, [failed]);
 

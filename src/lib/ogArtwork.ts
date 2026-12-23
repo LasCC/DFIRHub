@@ -111,7 +111,7 @@ function applicationTile(path: string) {
 
 // Reuse the app's original SVGs. Rasterize each stack once, even when
 // hundreds of records use the same category art.
-async function layer([name, x, y, size, angle = 0]: Layer) {
+async function renderLayer([name, x, y, size, angle = 0]: Layer) {
   const path = name.startsWith("/")
     ? `public${name}`
     : `public/sources/${name}.svg`;
@@ -130,6 +130,18 @@ async function layer([name, x, y, size, angle = 0]: Layer) {
   };
 }
 
+const overlays = new Map<string, ReturnType<typeof renderLayer>>();
+function layer(spec: Layer) {
+  const key = JSON.stringify(spec);
+  let result = overlays.get(key);
+  if (!result) {
+    result = renderLayer(spec);
+    overlays.set(key, result);
+  }
+  return result;
+}
+
+let logo: Promise<Buffer> | undefined;
 async function backdrop(art: Artwork, category?: string, icon?: string) {
   const color = accent(art);
   const scene =
@@ -158,11 +170,12 @@ async function backdrop(art: Artwork, category?: string, icon?: string) {
     </g>
     <rect x="18" y="18" width="1164" height="594" rx="40" stroke="#ffffff" stroke-opacity=".15" stroke-width="2" fill="none"/>
   </svg>`);
+  logo ??= sharp("public/icon-192.png").resize(64).toBuffer();
   const artLayers = await Promise.all(layers(art, category, icon).map(layer));
   return sharp(scene)
     .composite([
       {
-        input: await sharp("public/icon-192.png").resize(64).toBuffer(),
+        input: await logo,
         left: 75,
         top: 72,
       },

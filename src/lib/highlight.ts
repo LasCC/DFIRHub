@@ -1,23 +1,41 @@
 import { codeToHtml } from "shiki";
 
+import { codePalette } from "./highlightPalette";
 import { SHIKI_THEMES, shikiLanguage } from "./highlightShared";
 
-/** Build-time highlighting for Astro pages. The browser uses shikiClient.ts. */
-export async function highlightCodeToHtml(
+// XML and command samples repeat the same pairs of colors thousands of times.
+// Only compact exact matches so additional Shiki styles pass through intact.
+const classes = new Map<string, string>();
+for (const name of Object.keys(
+  codePalette.dark
+) as (keyof typeof codePalette.dark)[]) {
+  const style = `--shiki-dark:${codePalette.dark[name]};--shiki-light:${codePalette.light[name]}`;
+  classes.set(style, `tok-${name}`);
+}
+export const tokenStyles = Array.from(
+  classes,
+  ([style, name]) => `.shiki .${name}{${style}}`
+).join("");
+
+export function highlightCodeToHtml(
   code: string,
   language: string,
   scrollableParent = false
 ): Promise<string> {
   const lang = shikiLanguage(language);
-  return await codeToHtml(code, {
+  return codeToHtml(code, {
     defaultColor: false,
     lang,
     themes: SHIKI_THEMES,
+    tabindex: scrollableParent ? false : 0,
     transformers: [
       {
-        pre(node) {
-          // The XML sample has a scrollable parent with its own tab stop.
-          node.properties.tabindex = scrollableParent ? undefined : 0;
+        span(node) {
+          const name = classes.get(String(node.properties.style).toLowerCase());
+          if (name) {
+            delete node.properties.style;
+            node.properties.class = name;
+          }
         },
       },
     ],

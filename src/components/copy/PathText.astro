@@ -16,7 +16,10 @@ const SEGMENT_PATTERN =
 const segments: { text: string; type: SegmentType }[] = [];
 for (const match of path.matchAll(SEGMENT_PATTERN)) {
   const groups = match.groups ?? {};
-  const type = (Object.keys(groups) as SegmentType[]).find((key) => groups[key] !== undefined) ?? "name";
+  const type =
+    (Object.keys(groups) as SegmentType[]).find(
+      (key) => groups[key] !== undefined
+    ) ?? "name";
   segments.push({ text: match[0], type });
 }
 
@@ -29,4 +32,20 @@ const SEGMENT_CLASS: Record<SegmentType, string> = {
 };
 ---
 
-<code class:list={["block font-mono text-[13px] leading-6 [overflow-wrap:anywhere]", className]}>{segments.map((segment) => segment.type === "separator" ? <><span class={SEGMENT_CLASS.separator}>{segment.text}</span><wbr /></> : <span class={SEGMENT_CLASS[segment.type]}>{segment.text}</span>)}</code>
+<code
+  class:list={[
+    "block font-mono text-[13px] leading-6 [overflow-wrap:anywhere]",
+    className,
+  ]}
+>
+  {segments.map((segment) =>
+    segment.type === "separator" ? (
+      <>
+        <span class={SEGMENT_CLASS.separator}>{segment.text}</span>
+        <wbr />
+      </>
+    ) : (
+      <span class={SEGMENT_CLASS[segment.type]}>{segment.text}</span>
+    )
+  )}
+</code>

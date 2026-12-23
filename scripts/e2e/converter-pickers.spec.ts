@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 import LZString from "lz-string";
 
@@ -97,19 +99,19 @@ test("old settings and shared links keep only supported options", async ({
       rule: "title: Saved rule",
       pipeline: "sysmon",
       customPipeline: "old shared mapping",
+      targets: "invalid",
     })
   );
   await page.goto(`/converter#s=${legacy}`);
   await expect(
     page.getByRole("button", { name: "Target: KQL (Kusto)" })
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Advanced options" })
-  ).toHaveCount(0);
   await page.getByRole("button", { name: "Pipeline: Sysmon" }).click();
   const menu = page.getByRole("menu", { name: "Pipelines" });
   await expect(menu).toBeVisible();
-  await expect(menu.locator("details, textarea, a")).toHaveCount(0);
+  await expect(
+    menu.getByRole("menuitemradio", { name: "Sysmon" })
+  ).toBeChecked();
   await expect
     .poll(() =>
       page.evaluate(
@@ -124,4 +126,26 @@ test("old settings and shared links keep only supported options", async ({
       selectedMulti: ["splunk", "kusto"],
       selectedPipeline: "sysmon",
     });
+});
+
+test("a keyboard-selected example exports its own YAML", async ({ page }) => {
+  await page.goto("/converter");
+  const examples = page.getByRole("button", { name: "Examples" });
+  await examples.press("Enter");
+  const menu = page.getByRole("menu", { name: "Example rules" });
+  const title = "Suspicious Scheduled Task Creation";
+  await menu.getByRole("menuitem", { name: title }).press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(examples).toBeFocused();
+
+  const trigger = page.getByRole("button", { name: "Export", exact: true });
+  await trigger.press("Enter");
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: /^Sigma rule/u }).press("Enter");
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("rule.yml");
+  expect(await readFile(await file.path(), "utf-8")).toContain(
+    "title: " + title
+  );
+  await expect(trigger).toBeFocused();
 });

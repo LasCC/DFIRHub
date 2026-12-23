@@ -4,7 +4,6 @@ import { ClientRouter } from "astro:transitions";
 
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
-import { KeyboardShortcuts } from "../components/layout/KeyboardShortcuts";
 import PostHog from "../components/PostHog.astro";
 import { LIVE_ANNOUNCER_ID } from "../lib/announce";
 import { sectionMeta } from "../lib/ogSections";
@@ -86,7 +85,6 @@ const fullTitle =
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
 
-    <!-- Theme (theme-color is kept in sync by the bootstrap script below) -->
     <meta name="theme-color" content="#101011" />
     <meta name="color-scheme" content="light dark" />
 
@@ -189,17 +187,14 @@ const fullTitle =
       })();
     </script>
 
-    <!-- Primary Meta Tags -->
     <title>{fullTitle}</title>
     <meta name="title" content={fullTitle} />
     <meta name="description" content={description} />
     <meta name="author" content={SITE_NAME} />
     {noindex && <meta name="robots" content="noindex, follow" />}
 
-    <!-- Canonical URL -->
     <link rel="canonical" href={canonicalUrl} />
 
-    <!-- Open Graph / Facebook -->
     <meta property="og:type" content={type} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={fullTitle} />
@@ -212,7 +207,6 @@ const fullTitle =
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:locale" content="en_US" />
 
-    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content={canonicalUrl} />
     <meta name="twitter:title" content={fullTitle} />
@@ -220,39 +214,32 @@ const fullTitle =
     <meta name="twitter:image" content={`${SITE_URL}${image}`} />
     <meta name="twitter:image:alt" content={imageAlt} />
 
-    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <!-- Structured Data (JSON-LD) -->
     <script
       is:inline
       type="application/ld+json"
       set:html={serializeJsonForScript(structuredData)}
     />
 
-    <!-- Analytics -->
     <PostHog />
 
-    <!-- Page-specific head content -->
     <slot name="head" />
 
-    <!-- View Transitions for smooth page navigation -->
     <ClientRouter />
   </head>
   <body
     id="top"
     class="min-h-screen bg-background text-foreground antialiased scrollbar-thin overflow-x-hidden"
   >
-    <!-- Skip Link for Accessibility -->
     <a href="#main-content" class="skip-link">
       {" "}
       Skip to main content{" "}
     </a>
 
-    <!-- Live Region for Screen Reader Announcements -->
     <div
       id={LIVE_ANNOUNCER_ID}
       class="sr-only"
@@ -279,19 +266,14 @@ const fullTitle =
       />
     </div>
 
-    <!-- Keyboard Shortcuts Help Modal -->
-    <KeyboardShortcuts client:load />
-
-    <!-- Global Keyboard Shortcuts Handler -->
     <script>
       import { installKeyboardNavigation } from "../components/layout/keyboardNavigation";
-      import { installReferenceActions } from "../components/layout/referenceActions";
+      import { installReferenceActions } from "../components/reference/library";
 
       installKeyboardNavigation();
       installReferenceActions();
     </script>
 
-    <!-- Keyboard navigation styles -->
     <style is:global>
       body.keyboard-navigation *:focus-visible {
         outline: 2px solid var(--primary);

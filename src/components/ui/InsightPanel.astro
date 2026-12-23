@@ -18,30 +18,56 @@ const checkItems = check.map((item) => {
 ---
 
 <section class="reading" aria-labelledby={headingId}>
-  <h2 class="panel-title" id={headingId}>What to check</h2>
+  <h2 class="panel-title" id={headingId}>
+    What to check
+  </h2>
   <ul>
     {checkItems.map((item) => (
       <li>
-        {item.term && <strong>{item.term}: </strong>}{item.rest}
+        {item.term && <strong>{item.term}: </strong>}
+        {item.rest}
       </li>
     ))}
   </ul>
-  {attackerUse && <p class="detail-note"><strong>Signs of misuse. </strong>{attackerUse}</p>}
+  {attackerUse && (
+    <p class="detail-note">
+      <strong>Signs of misuse. </strong>
+      {attackerUse}
+    </p>
+  )}
   {notes.map((note) => (
-    <p><strong>{note.label}. </strong>{note.text}</p>
+    <p>
+      <strong>{note.label}. </strong>
+      {note.text}
+    </p>
   ))}
 </section>
 
 <style>
   .reading {
     color: color-mix(in srgb, var(--foreground) 38%, var(--muted-foreground));
-    font-size: .975rem;
+    font-size: 0.975rem;
     line-height: 1.6;
   }
-  .reading strong { font-weight: 560; color: var(--foreground); }
-  ul { margin-top: 1rem; padding-left: 1.1rem; list-style: square; }
-  li { padding-left: .25rem; }
-  li::marker { color: var(--primary); }
-  li + li { margin-top: .6rem; }
-  p { margin-top: 1.15rem; }
+  .reading strong {
+    font-weight: 560;
+    color: var(--foreground);
+  }
+  ul {
+    margin-top: 1rem;
+    padding-left: 1.1rem;
+    list-style: square;
+  }
+  li {
+    padding-left: 0.25rem;
+  }
+  li::marker {
+    color: var(--primary);
+  }
+  li + li {
+    margin-top: 0.6rem;
+  }
+  p {
+    margin-top: 1.15rem;
+  }
 </style>

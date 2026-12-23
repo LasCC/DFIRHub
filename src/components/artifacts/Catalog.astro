@@ -7,8 +7,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import { getCategoryIcon } from "../../lib/categoryIcons";
-import { categoryImage, categoryTint } from "./catalog";
 import type { CatalogSection } from "./catalog";
 import CatalogGroup from "./CatalogGroup.astro";
 import CatalogResults from "./CatalogResults.astro";
@@ -27,29 +25,9 @@ const { id, basePath, groups, label, placeholder, noun } = Astro.props;
 const prefix = id === "artifacts" ? "" : `${id}-`;
 const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
 const itemName = id === "eventlogs" ? "event" : "artifact";
-const glyphs =
-  id === "eventlogs" ? [] : groups.filter((group) => !categoryImage(group.id));
 ---
 
 <div class="catalog-browser" data-catalog={basePath} data-noun={noun}>
-  {glyphs.length > 0 && (
-    <svg aria-hidden="true" width="0" height="0" class="absolute">
-      <defs>
-        {glyphs.map((group) => {
-          const Icon = getCategoryIcon(group.id);
-          return (
-            <symbol
-              id={`glyph-${group.id}`}
-              viewBox="0 0 24 24"
-              color={categoryTint(group.id)}
-            >
-              <Icon />
-            </symbol>
-          );
-        })}
-      </defs>
-    </svg>
-  )}
   <div data-catalog-toolbar>
     <SearchInput
       id={`${id}-search`}

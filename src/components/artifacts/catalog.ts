@@ -1,13 +1,13 @@
 import { shortenWindowsPath } from "../../lib/artifactEvidence";
-import { describeTargetLocation } from "../../lib/homeSearch";
 import { joinPathAndMask } from "../../lib/kapeEntries";
+import { describeTargetLocation } from "../../lib/kapefiles";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { artifactPath } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
 import { collectionRow } from "./collectionRow";
 import { targetRow } from "./targetRow";
 
-export interface CatalogEntry {
+interface CatalogEntry {
   category: string;
   slug: string;
   href: string;
@@ -98,5 +98,3 @@ export function groupCatalog(
 }
 
 export type CatalogSection = ReturnType<typeof groupCatalog>[number];
-
-export { categoryImage, categoryTint } from "../../lib/categoryArtwork";

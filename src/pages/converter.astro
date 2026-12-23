@@ -4,66 +4,99 @@ import { MonitorCheck } from "lucide-react";
 import { ConverterLayout } from "../components/converter/ConverterLayout";
 import { InfoHint } from "../components/ui/InfoHint";
 import SourceIcon from "../components/ui/SourceIcon.astro";
-import ToolLayout from "../layouts/ToolLayout.astro";
-import { CONVERTER_PATH } from "../lib/routes";
+import Layout from "../layouts/Layout.astro";
+import { CONVERTER_PATH, HOME_PATH } from "../lib/routes";
+import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../lib/seo";
 import { backends } from "../lib/sigma/backends";
 import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
+import { SITE_NAME, SITE_URL } from "../lib/site";
 
 import "../components/converter/converter.css";
 
-const heading = "Sigma rule converter";
-const seoDescription =
+const title = "Sigma Rule Converter";
+const image = "/og-converter.png";
+const description =
   "Free Sigma rule converter. Convert Sigma detection rules to Splunk, Kusto, Lucene and other SIEM queries in your browser.";
+const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+  { name: "Home", path: HOME_PATH },
+  { name: "Sigma Converter", path: CONVERTER_PATH },
+]);
+const applicationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  applicationCategory: "SecurityApplication",
+  description,
+  image: `${SITE_URL}${image}`,
+  isAccessibleForFree: true,
+  name: title,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  operatingSystem: "Web",
+  provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+  url: `${SITE_URL}${CONVERTER_PATH}`,
+};
 ---
 
-<ToolLayout
-  title="Sigma Rule Converter"
-  description={seoDescription}
-  image="/og-converter.png"
+<Layout
+  title={title}
+  description={description}
+  image={image}
   imageAlt="Sigma rule converter with Splunk, KQL, Elastic and more"
-  path={CONVERTER_PATH}
-  breadcrumb="Sigma Converter"
-  heading={heading}
 >
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(breadcrumbJsonLd)}
+    slot="head"
+  />
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(applicationJsonLd)}
+    slot="head"
+  />
   <link
     slot="head"
     rel="preconnect"
     href={new URL(PYODIDE_CDN_BASE).origin}
     crossorigin="anonymous"
   />
-  <header slot="heading" class="converter-heading">
-    <SourceIcon source="converter" size={44} />
-    <div>
-      <div class="flex items-center gap-1">
-        <h1>{heading}</h1>
-        <InfoHint
-          id="sigma-settings-hint"
-          label="About targets and pipelines"
-          text="Target sets the output language. A pipeline adapts the rule to a log source such as Sysmon. Choose None to skip that step, or Compare to see several outputs."
-        />
-      </div>
-      <p>
-        Translate a Sigma rule into queries for {backends.length} SIEM and EDR
-        targets.
-      </p>
+  <main id="main-content" class="relative min-w-0 flex-1" tabindex="-1">
+    <div class="workspace-page tool-page">
+      <header class="converter-heading">
+        <SourceIcon source="converter" size={44} />
+        <div>
+          <div class="flex items-center gap-1">
+            <h1>Sigma rule converter</h1>
+            <InfoHint
+              id="sigma-settings-hint"
+              label="About targets and pipelines"
+              text="Target sets the output language. A pipeline adapts the rule to a log source such as Sysmon. Choose None to skip that step, or Compare to see several outputs."
+            />
+          </div>
+          <p>
+            Translate a Sigma rule into queries for {backends.length} SIEM and
+            EDR targets.
+          </p>
+        </div>
+        <span>
+          <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
+        </span>
+      </header>
+      <ConverterLayout client:only="react">
+        <div slot="fallback" class="converter-placeholder" role="status">
+          Loading editor…
+        </div>
+      </ConverterLayout>
     </div>
-    <span>
-      <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
-    </span>
-  </header>
-  <ConverterLayout client:only="react">
-    <div slot="fallback" class="converter-placeholder" role="status">
-      Loading editor…
-    </div>
-  </ConverterLayout>
+  </main>
   <script>
     import "../components/ui/infoHints";
   </script>
-  <script is:inline slot="scripts">
+  <script is:inline>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // SW registration is best-effort; ignore failures
       });
     }
   </script>
-</ToolLayout>
+</Layout>

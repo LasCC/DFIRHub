@@ -1,6 +1,9 @@
 import { SITE_URL } from "../site";
+import { queryFileName } from "./backends";
 import { techniqueId } from "./metadata";
-import type { ExportPackageOptions } from "./types";
+import type { packageMetadata } from "./metadata";
+
+type Metadata = ReturnType<typeof packageMetadata>;
 
 const MITRE_ATTACK_BASE = "https://attack.mitre.org/techniques";
 
@@ -12,8 +15,10 @@ function mitreTechniqueUrl(technique: string): string {
   return `${MITRE_ATTACK_BASE}/${base}/`;
 }
 
-export function generateReadme(options: ExportPackageOptions): string {
-  const { metadata, conversions } = options;
+export function generateReadme(
+  metadata: Metadata,
+  conversions: Map<string, string>
+): string {
   const backends = [...conversions.keys()];
 
   let readme = `# ${metadata.title}\n\n`;
@@ -31,7 +36,7 @@ export function generateReadme(options: ExportPackageOptions): string {
     readme += `| **Author** | ${metadata.author} |\n`;
   }
 
-  if (metadata.mitre && metadata.mitre.length > 0) {
+  if (metadata.mitre.length > 0) {
     const techniques = metadata.mitre
       .map((tag) => {
         const id = techniqueId(tag);
@@ -45,14 +50,14 @@ export function generateReadme(options: ExportPackageOptions): string {
   readme += `This package contains queries for ${backends.length} backend(s):\n\n`;
 
   for (const backend of backends) {
-    readme += `- \`query-${backend}.*\`\n`;
+    readme += `- \`${queryFileName(backend)}\`\n`;
   }
 
   readme += "\n## Files\n\n";
   readme += "- `rule.yml` - Original Sigma rule\n";
 
   for (const backend of backends) {
-    readme += `- \`query-${backend}.*\` - ${backend} query\n`;
+    readme += `- \`${queryFileName(backend)}\` - ${backend} query\n`;
   }
 
   readme += "- `test-cases.md` - Test case template\n";
@@ -61,9 +66,7 @@ export function generateReadme(options: ExportPackageOptions): string {
   return readme;
 }
 
-export function generateTestCases(options: ExportPackageOptions): string {
-  const { metadata } = options;
-
+export function generateTestCases(metadata: Metadata): string {
   let content = `# Test Cases: ${metadata.title}\n\n`;
   content += "## Detection Validation\n\n";
   content += "### True Positive\n\n";

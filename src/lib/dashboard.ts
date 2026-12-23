@@ -1,10 +1,13 @@
-import type { SearchHitKind } from "@/components/search/searchResult";
+import type { SearchHitKind } from "@/lib/references";
 
 import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
-import { describeTargetLocation } from "./homeSearch";
-import { loadAllTargets, referenceName } from "./kapefiles";
+import {
+  describeTargetLocation,
+  loadAllTargets,
+  referenceName,
+} from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
 import { toLivePath } from "./registryQueries";

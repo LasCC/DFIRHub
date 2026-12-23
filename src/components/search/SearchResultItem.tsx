@@ -1,9 +1,9 @@
 import { CommandItem } from "@/components/ui/command";
+import { categoryLabel, RESULT_KINDS } from "@/lib/references";
+import type { SearchSummary } from "@/lib/references";
 
 import { HighlightedText } from "./HighlightedText";
 import type { SearchHit } from "./pagefindClient";
-import { categoryLabel, RESULT_KINDS } from "./searchResult";
-import type { SearchSummary } from "./searchResult";
 import { ResultIcon } from "./SearchSources";
 
 interface SearchResultItemProps {

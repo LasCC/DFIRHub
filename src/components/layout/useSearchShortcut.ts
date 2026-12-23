@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { hasOpenDialog } from "./keyboardNavigation";
+
 interface SearchShortcut {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,13 +29,7 @@ export function useSearchShortcut({
       // Capture before Monaco handles Cmd+Shift+K as Delete Line.
       event.preventDefault();
       event.stopPropagation();
-      if (
-        event.repeat ||
-        (!open &&
-          document.querySelector(
-            'dialog[open], [role="dialog"][data-state="open"]'
-          ))
-      ) {
+      if (event.repeat || (!open && hasOpenDialog())) {
         return;
       }
       onOpenChange(!open);

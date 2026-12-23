@@ -1,4 +1,4 @@
-export interface EventFieldInfo {
+interface EventFieldInfo {
   /** One or two short sentences: what the field holds and why an analyst cares. */
   meaning: string;
   /** Optional code -> meaning table, e.g. LogonType "10" -> "RemoteInteractive: RDP or Remote Assistance". */

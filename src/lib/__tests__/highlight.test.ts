@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { highlightCodeToHtml } from "../highlight";
+import { highlightCodeToHtml, tokenStyles } from "../highlight";
 import { codePalette } from "../highlightPalette";
 import { highlightOnClient } from "../shikiClient";
 import { getBackend } from "../sigma/backends";
@@ -34,12 +34,24 @@ describe("code highlighting", () => {
   it("uses the same PowerShell colors at build time and in the browser", async () => {
     const source = 'Get-ChildItem -LiteralPath "$env:SystemRoot\\Prefetch"';
     const html = await highlightCodeToHtml(source, "powershell");
-    expect(await highlightOnClient(source, "powershell")).toBe(html);
-    for (const [mode, ink] of Object.entries(codePalette)) {
-      for (const color of [ink.command, ink.variable, ink.string]) {
-        expect(html.toLowerCase()).toContain(`--shiki-${mode}:${color}`);
-      }
+    const client = (
+      await highlightOnClient(source, "powershell")
+    ).toLowerCase();
+    for (const token of ["command", "variable", "string"] as const) {
+      expect(html).toContain(`class="tok-${token}"`);
+      const colors = `--shiki-dark:${codePalette.dark[token]};--shiki-light:${codePalette.light[token]}`;
+      expect(tokenStyles).toContain(`.tok-${token}{${colors}}`);
+      expect(client).toContain(colors);
     }
+  });
+
+  it("has one keyboard scroll target and escapes XML content", async () => {
+    const xml = "<Event><Data>test</Data></Event>";
+    const nested = await highlightCodeToHtml(xml, "xml", true);
+    expect(nested).not.toContain("tabindex");
+    expect(nested).not.toContain("<Event>");
+    expect(nested).toContain("test");
+    expect(await highlightCodeToHtml(xml, "xml")).toContain('tabindex="0"');
   });
 
   it("highlights Splunk fields, operators, numbers and strings as SPL", async () => {

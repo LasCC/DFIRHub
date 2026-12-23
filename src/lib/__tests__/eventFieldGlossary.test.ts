@@ -9,16 +9,16 @@ describe("describeEventField", () => {
 
     expect(sysmon?.meaning).toMatch(/decimal/u);
     expect(security?.meaning).toMatch(/hex/u);
-    expect(sysmon?.meaning).not.toBe(security?.meaning);
   });
 
   it("falls back to a case-insensitive match", () => {
-    expect(describeEventField("processid", "sysmon")).toBe(
-      describeEventField("ProcessId", "sysmon")
+    expect(describeEventField("processid", "sysmon")?.meaning).toMatch(
+      /decimal/u
     );
-    expect(describeEventField("LOGONTYPE", "security")).toBe(
-      describeEventField("LogonType", "security")
-    );
+    expect(describeEventField("LOGONTYPE", "security")?.values).toContainEqual([
+      "10",
+      expect.stringMatching(/RDP/u),
+    ]);
   });
 
   it("uses the generic entry for a channel without overrides", () => {

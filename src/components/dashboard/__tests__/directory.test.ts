@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Reference } from "@/lib/dashboard";
 
+import { resolveCards } from "../AccessCards";
 import { filterDirectory, initialQuery, parseQuery } from "../directory";
-import { resolveCards } from "../QuickAccess";
 
 const event: Reference = {
   kind: "EventLog",

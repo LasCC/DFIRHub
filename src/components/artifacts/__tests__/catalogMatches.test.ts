@@ -28,7 +28,11 @@ describe("catalogMatches", () => {
     expect(catalogMatches(targets, "PreFetch").map(({ slug }) => slug)).toEqual(
       ["prefetch", "trace", "alias"]
     );
-    expect(catalogMatches(targets, "")).toEqual(targets);
+    expect(catalogMatches(targets, "").map(({ slug }) => slug)).toEqual([
+      "alias",
+      "trace",
+      "prefetch",
+    ]);
   });
 
   it("matches separate search terms across fields and preserves category limits", () => {

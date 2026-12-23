@@ -4,7 +4,7 @@ import type { HomeSearchItem } from "@/lib/homeSearch";
 import { SITE_URL } from "@/lib/site";
 
 import { searchDevIndex, searchLookupIndex } from "../lookupIndex";
-import { getReferenceCopy, SUGGESTED_REFERENCES } from "../searchActions";
+import { getReferenceCopy } from "../searchActions";
 
 const index: HomeSearchItem[] = [
   {
@@ -71,19 +71,32 @@ describe("lookup index", () => {
 });
 
 describe("reference copy action", () => {
-  it("uses the location shown by each suggestion and the canonical link for collections without a path", () => {
-    const actions = SUGGESTED_REFERENCES.map(getReferenceCopy);
-    expect(actions.map(({ label }) => label)).toEqual([
-      "path",
-      "key",
-      "log file",
-      "link",
-    ]);
-    expect(actions.map(({ value }) => value)).toEqual(
-      SUGGESTED_REFERENCES.map(
-        (entry) => entry.location ?? SITE_URL + entry.url
-      )
-    );
+  it.each([
+    ["Artifact", "path", "C:\\Windows\\Prefetch"],
+    ["Registry", "key", "HKCU\\Software"],
+    ["EventLog", "log file", "Security.evtx"],
+  ] as const)("copies the displayed %s location", (kind, label, location) => {
+    const item = {
+      kind,
+      category: "Windows",
+      title: "Test",
+      location,
+      url: "/artifact/test",
+    };
+    expect(getReferenceCopy(item)).toEqual({ kind, label, value: location });
+  });
+
+  it("falls back to the collection link for a blank location", () => {
+    const url = "/artifact/kapetriage";
+    expect(
+      getReferenceCopy({
+        kind: "Collection",
+        title: "KapeTriage",
+        category: "Compound",
+        location: " ",
+        url,
+      })
+    ).toEqual({ kind: "link", label: "link", value: SITE_URL + url });
   });
 
   it("copies a canonical reference link for earlier visits with no location", () => {
