@@ -30,6 +30,7 @@ import { detectRuleInput } from "@/lib/sigma/input-kind";
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
 import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
+import { PYSIGMA_VERSIONS } from "@/lib/sigma/worker/pyodide-packages";
 
 import { ConverterInspector } from "./ConverterInspector";
 import { ConverterPanes } from "./ConverterPanes";
@@ -68,8 +69,14 @@ function rejectedInputName(input: RuleInputKind): string | null {
 }
 
 export const ConverterLayout = () => {
-  const { rule, setRule, settings, updateSettings, shareUrl } =
-    useConverterSettings();
+  const {
+    rule,
+    setRule,
+    settings,
+    updateSettings,
+    shareUrl,
+    providerPipelines,
+  } = useConverterSettings();
   const {
     selectedBackend,
     selectedPipeline,
@@ -77,8 +84,10 @@ export const ConverterLayout = () => {
     multiMode,
     autoConvert,
   } = settings;
+  const targets = multiMode ? selectedMulti : [selectedBackend];
+  const runtime = getBackend(targets[0] ?? selectedBackend)?.runtime ?? "v2";
   const { converter, pipelines, progress, stage, error, retry } =
-    useSigmaEngine();
+    useSigmaEngine(runtime);
   const isReady = Boolean(converter);
 
   const [showSigmaSearch, setShowSigmaSearch] = useState(false);
@@ -106,7 +115,8 @@ export const ConverterLayout = () => {
     );
   const { checks, engineDiagnostics, isChecking, retryChecks } = useRuleChecks(
     converter,
-    isSigmaInput ? parsed : null
+    isSigmaInput ? parsed : null,
+    runtime
   );
 
   useSearchShortcut({
@@ -181,6 +191,12 @@ export const ConverterLayout = () => {
   const targetName = multiMode
     ? `${selectedMulti.length} ${selectedMulti.length === 1 ? "target" : "targets"}`
     : (backendConfig?.name ?? selectedBackend);
+  const outputContext = {
+    rule: parsed,
+    onRevealLine: handleRevealLine,
+    onRetry: handleConvertClick,
+  };
+  const flowTarget = targets.length === 1 ? targets[0] : undefined;
   const canConvert = isReady && !isConverting && isSigmaInput && hasTargets;
   const hasQueries =
     results.size > 0 && results.size === exportConversions.size;
@@ -204,11 +220,11 @@ export const ConverterLayout = () => {
     if (ruleInput.kind !== "sigma") {
       return (
         <InputGuide
+          target={flowTarget}
           input={ruleInput}
           onLoadExample={() => importRule(sigmaExamples[0].yaml, "example")}
           onReplaceRule={setRule}
           onSearchSigma={() => setShowSigmaSearch(true)}
-          targetName={targetName}
         />
       );
     }
@@ -216,6 +232,8 @@ export const ConverterLayout = () => {
     if (!isReady) {
       engineStatus = (
         <EngineStatus
+          target={flowTarget}
+          version={PYSIGMA_VERSIONS[runtime]}
           error={error}
           onRetry={retry}
           progress={progress}
@@ -226,6 +244,7 @@ export const ConverterLayout = () => {
     if (multiMode) {
       return (
         <DiffView
+          context={outputContext}
           engineStatus={engineStatus}
           exportMenu={exportMenu}
           targets={selectedMulti}
@@ -236,6 +255,7 @@ export const ConverterLayout = () => {
     }
     return (
       <OutputPanel
+        context={outputContext}
         engineStatus={engineStatus}
         exportMenu={exportMenu}
         backendId={selectedBackend}
@@ -262,6 +282,7 @@ export const ConverterLayout = () => {
           />
           <PipelineSelector
             availablePipelines={pipelines}
+            providerPipelines={providerPipelines}
             onPipelineChange={(name) =>
               updateSettings({ selectedPipeline: name })
             }
@@ -356,21 +377,16 @@ export const ConverterLayout = () => {
                 <button
                   aria-keyshortcuts="Control+Shift+K Meta+Shift+K"
                   aria-label="Search SigmaHQ rules"
-                  className="converter-utility"
+                  className="converter-utility converter-search-rules"
                   onClick={() => setShowSigmaSearch(true)}
-                  title={`Search SigmaHQ rules (${isMac ? "⌘⇧K" : "Ctrl+Shift+K"})`}
+                  title={`Search SigmaHQ rules (${isMac ? "Command + Shift + K" : "Ctrl + Shift + K"})`}
                   type="button"
                 >
-                  <Search aria-hidden="true" size={15} />
+                  <Search aria-hidden="true" size={16} strokeWidth={2.2} />
                   <span>
                     <span className="converter-action-label">Search </span>
                     SigmaHQ
                   </span>
-                  <kbd
-                    aria-hidden="true"
-                    className="kbd kbd-compact converter-shortcut"
-                    data-shortcut={isMac ? "⌘⇧K" : "Ctrl+⇧K"}
-                  />
                 </button>
                 <RuleImportMenu
                   onExampleSelect={(yaml) => importRule(yaml, "example")}

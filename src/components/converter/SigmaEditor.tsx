@@ -1,5 +1,14 @@
 import type { Monaco, OnMount } from "@monaco-editor/react";
 import Editor from "@monaco-editor/react";
+import * as Menu from "@radix-ui/react-context-menu";
+import {
+  ClipboardPaste,
+  Copy,
+  Scissors,
+  TextSelect,
+  SquareTerminal,
+  X,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -19,6 +28,7 @@ import { registerEditorThemes } from "./editorTheme";
 
 const EDITOR_OPTIONS = {
   automaticLayout: true,
+  contextmenu: false,
   ariaLabel: "Sigma rule YAML",
   fontFamily: "'OpenMono', monospace",
   fontSize: 13,
@@ -49,30 +59,76 @@ export interface LineRevealRequest {
 
 type CodeEditor = Parameters<OnMount>[0];
 
-const PASTE_COMMAND_ID = "editor.action.clipboardPasteAction";
-
-async function pasteFromClipboard(editor: CodeEditor) {
-  editor.focus();
-  try {
-    const text = await navigator.clipboard.readText();
-    if (text) {
-      editor.trigger("contextmenu", "paste", { text });
-    }
-  } catch {
-    const shortcut = detectMacPlatform() ? "⌘V" : "Ctrl+V";
-    editor
-      .getContribution<{
-        dispose: () => void;
-        showMessage: (
-          message: string,
-          position: ReturnType<CodeEditor["getPosition"]>
-        ) => void;
-      }>("editor.contrib.messageController")
-      ?.showMessage(
-        `The browser blocked clipboard access. Press ${shortcut} to paste.`,
-        editor.getPosition()
-      );
+function EditorMenu({
+  editor,
+  onManualPaste,
+}: {
+  editor: CodeEditor;
+  onManualPaste: () => void;
+}) {
+  function run(command: string) {
+    editor.focus();
+    editor.trigger("keyboard", command, null);
   }
+
+  async function paste() {
+    // Read under the menu's user gesture, before focus leaves the document.
+    const model = editor.getModel();
+    const version = model?.getVersionId();
+    try {
+      const text = await navigator.clipboard.readText();
+      if (
+        !text ||
+        !model ||
+        model.isDisposed() ||
+        model.getVersionId() !== version
+      ) {
+        onManualPaste();
+        return;
+      }
+      editor.focus();
+      editor.trigger("keyboard", "paste", { text });
+    } catch {
+      onManualPaste();
+    }
+  }
+
+  return (
+    <Menu.Portal>
+      <Menu.Content
+        aria-label="Rule editor"
+        className="converter-menu converter-picker converter-context"
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        loop
+      >
+        <Menu.Item onSelect={() => run("editor.action.clipboardCutAction")}>
+          <Scissors size={15} aria-hidden="true" />
+          Cut
+        </Menu.Item>
+        <Menu.Item onSelect={() => run("editor.action.clipboardCopyAction")}>
+          <Copy size={15} aria-hidden="true" />
+          Copy
+        </Menu.Item>
+        <Menu.Item onSelect={paste}>
+          <ClipboardPaste size={15} aria-hidden="true" />
+          Paste
+        </Menu.Item>
+        <Menu.Separator className="picker-divider" />
+        <Menu.Item onSelect={() => run("editor.action.selectAll")}>
+          <TextSelect size={15} aria-hidden="true" />
+          Select all
+        </Menu.Item>
+        <Menu.Item onSelect={() => run("editor.action.changeAll")}>
+          <TextSelect size={15} aria-hidden="true" />
+          Change all occurrences
+        </Menu.Item>
+        <Menu.Item onSelect={() => run("editor.action.quickCommand")}>
+          <SquareTerminal size={15} aria-hidden="true" />
+          Command palette
+        </Menu.Item>
+      </Menu.Content>
+    </Menu.Portal>
+  );
 }
 
 function toMonacoMarkers(monaco: Monaco, diagnostics: SigmaDiagnostic[]) {
@@ -108,19 +164,17 @@ export const SigmaEditor = ({
   const [editingPlainText, setEditingPlainText] = useState(false);
   const runConvert = useEffectEvent(() => onConvert?.());
 
+  const [manualPaste, setManualPaste] = useState(false);
+  const pasteField = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (!instance) {
-      return;
+    if (manualPaste) {
+      pasteField.current?.focus();
     }
-    const { editor, monaco } = instance;
-    // Monaco's context-menu Paste only runs while the editor text has
-    // focus, but the open menu takes focus, so it did nothing. The newest
-    // registration of a command id wins, so this replaces it.
-    const paste = monaco.editor.registerCommand(PASTE_COMMAND_ID, () =>
-      pasteFromClipboard(editor)
-    );
-    return () => paste.dispose();
-  }, [instance]);
+  }, [manualPaste]);
+  function closePaste() {
+    setManualPaste(false);
+    instance?.editor.focus();
+  }
 
   useEffect(() => {
     if (!instance) {
@@ -249,17 +303,65 @@ export const SigmaEditor = ({
           <span className="text-sm text-primary">Drop .yml file here</span>
         </div>
       )}
-      <Editor
-        beforeMount={registerEditorThemes}
-        defaultLanguage="yaml"
-        height="100%"
-        loading={null}
-        onChange={(val) => onChange(val ?? "")}
-        onMount={handleEditorMount}
-        options={EDITOR_OPTIONS}
-        theme={`dfirhub-${theme}`}
-        value={rule.text}
-      />
+      <Menu.Root modal={false}>
+        <Menu.Trigger asChild disabled={!instance || editingPlainText}>
+          <div className="h-full">
+            <Editor
+              beforeMount={registerEditorThemes}
+              defaultLanguage="yaml"
+              height="100%"
+              loading={null}
+              onChange={(val) => onChange(val ?? "")}
+              onMount={handleEditorMount}
+              options={EDITOR_OPTIONS}
+              theme={`dfirhub-${theme}`}
+              value={rule.text}
+            />
+          </div>
+        </Menu.Trigger>
+        {instance && (
+          <EditorMenu
+            editor={instance.editor}
+            onManualPaste={() => setManualPaste(true)}
+          />
+        )}
+      </Menu.Root>
+      {manualPaste && instance && (
+        <div className="converter-paste">
+          <label htmlFor="native-rule-paste">
+            Paste here with right-click or{" "}
+            {detectMacPlatform() ? "⌘V" : "Ctrl+V"}.
+          </label>
+          <button
+            type="button"
+            className="converter-utility"
+            onClick={closePaste}
+            aria-label="Cancel paste"
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
+          <textarea
+            id="native-rule-paste"
+            ref={pasteField}
+            rows={2}
+            placeholder="Paste Sigma YAML"
+            spellCheck={false}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                closePaste();
+              }
+            }}
+            onPaste={(event) => {
+              event.preventDefault();
+              const text = event.clipboardData.getData("text/plain");
+              if (text) {
+                closePaste();
+                instance.editor.trigger("keyboard", "paste", { text });
+              }
+            }}
+          />
+        </div>
+      )}
       {/* Accept input immediately. Don't replace a focused editor mid-paste. */}
       {(!instance || editingPlainText) && (
         <textarea

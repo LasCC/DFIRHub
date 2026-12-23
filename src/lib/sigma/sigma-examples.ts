@@ -10,7 +10,7 @@ export const sigmaExamples: SigmaExample[] = [
     description:
       "Detects encoded PowerShell execution commonly used by attackers",
     yaml: `title: Suspicious PowerShell Encoded Command
-id: 1ada60c6-624a-58ef-b22f-8cc61779b3ba
+id: 3afa0b74-8cec-4eae-ad76-611611acd6e6
 status: experimental
 description: Detects execution of PowerShell with encoded commands
 author: DFIRHub
@@ -35,7 +35,7 @@ tags:
     title: "LSASS Memory Dump via Procdump",
     description: "Detects LSASS credential dumping using Sysinternals Procdump",
     yaml: `title: LSASS Memory Dump via Procdump
-id: 50551224-6048-5d5a-98e2-eac99364191d
+id: 3b670393-1a18-412a-9de8-eb3885b15403
 status: experimental
 description: Detects usage of procdump to dump LSASS memory for credential theft
 author: DFIRHub
@@ -58,7 +58,7 @@ tags:
     title: "Suspicious Scheduled Task Creation",
     description: "Detects creation of scheduled tasks via command line",
     yaml: `title: Suspicious Scheduled Task Creation
-id: a7d5a9d4-afeb-5b85-88e1-bca2cc982360
+id: 8a1d5b07-f038-4513-92f1-97366326df4f
 status: experimental
 description: Detects creation of scheduled tasks which is a common persistence technique
 author: DFIRHub
@@ -80,7 +80,7 @@ tags:
     title: "Registry Run Key Modification",
     description: "Detects modifications to registry Run keys for persistence",
     yaml: `title: Registry Run Key Modification
-id: ced3edb1-9310-5955-93c0-2ea0890ea313
+id: fedfd221-1a9c-4b58-988b-5fd76fe95966
 status: experimental
 description: Detects modification of Run and RunOnce registry keys
 author: DFIRHub
@@ -103,7 +103,7 @@ tags:
     title: "Certutil Download Cradle",
     description: "Detects use of certutil to download files from the internet",
     yaml: `title: Certutil Download Cradle
-id: f209b093-8552-5636-82f0-63bf5485a511
+id: ec990cb6-b168-46cf-a82c-271e5cf6bebd
 status: experimental
 description: Detects certutil.exe being used to download remote files
 author: DFIRHub
@@ -128,7 +128,7 @@ tags:
     description: "A correlation rule with the rule it counts, separated by ---",
     yaml: `title: Failed Logon
 name: failed_logon
-id: 4e2a7c1d-8b3f-5a6e-9c0d-1f2e3a4b5c6d
+id: 70ee4b71-7c54-4443-8c70-880af1547753
 status: experimental
 description: A logon attempt failed
 author: DFIRHub
@@ -143,7 +143,7 @@ detection:
 level: low
 ---
 title: Many Failed Logons From One Source
-id: 7b1c9d2e-3f4a-5b6c-8d7e-9f0a1b2c3d4e
+id: 6a1ad8ca-d0dd-4b99-8ec1-cf60e8331d36
 status: experimental
 description: Ten or more failed logons from the same source address in five minutes
 author: DFIRHub

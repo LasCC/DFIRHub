@@ -6,6 +6,7 @@ import {
   getBackend,
   toAvailableBackendId,
 } from "@/lib/sigma/backends";
+import { sharedPipelines, targetPipelines } from "@/lib/sigma/pipelines";
 import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
 
@@ -94,9 +95,28 @@ function initialSession() {
   };
 }
 
+function optionsFor(settings: ConverterSettings) {
+  return targetPipelines(
+    settings.multiMode ? settings.selectedMulti : [settings.selectedBackend]
+  );
+}
+
+function normalize(settings: ConverterSettings) {
+  const { selectedPipeline } = settings;
+  return !selectedPipeline ||
+    sharedPipelines.includes(selectedPipeline) ||
+    Object.hasOwn(optionsFor(settings), selectedPipeline)
+    ? settings
+    : { ...settings, selectedPipeline: "" };
+}
+
 export function useConverterSettings() {
-  const [session, setSession] = useState(initialSession);
-  const { rule, settings, shared } = session;
+  const [session, setSession] = useState(() => {
+    const initial = initialSession();
+    return { ...initial, settings: normalize(initial.settings) };
+  });
+  const { rule, shared, settings } = session;
+  const providerPipelines = optionsFor(settings);
 
   useEffect(() => {
     try {
@@ -116,7 +136,7 @@ export function useConverterSettings() {
   function updateSettings(changes: Partial<ConverterSettings>) {
     setSession((current) => ({
       ...current,
-      settings: { ...current.settings, ...changes },
+      settings: normalize({ ...current.settings, ...changes }),
     }));
   }
 
@@ -134,5 +154,12 @@ export function useConverterSettings() {
     return `${window.location.origin}${window.location.pathname}#s=${encoded}`;
   }
 
-  return { rule, setRule, settings, updateSettings, shareUrl };
+  return {
+    rule,
+    setRule,
+    settings,
+    updateSettings,
+    shareUrl,
+    providerPipelines,
+  };
 }

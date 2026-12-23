@@ -1,0 +1,273 @@
+{
+  "info": {
+    "abi_version": "2026_0",
+    "arch": "wasm32",
+    "platform": "emscripten_5_0_3",
+    "python": "3.14.2"
+  },
+  "packages": {
+    "certifi": {
+      "depends": [],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/certifi-2026.4.22-py3-none-any.whl",
+      "imports": [
+        "certifi"
+      ],
+      "install_dir": "site",
+      "name": "certifi",
+      "package_type": "package",
+      "sha256": "c2c0091986db798df5fd84582d289496f31244a898ec032b7015278c2d82c80c",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "2026.4.22"
+    },
+    "charset-normalizer": {
+      "depends": [],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/charset_normalizer-3.4.7-py3-none-any.whl",
+      "imports": [
+        "charset_normalizer"
+      ],
+      "install_dir": "site",
+      "name": "charset-normalizer",
+      "package_type": "package",
+      "sha256": "9e437ef92fa51f06eedeb1ef092c0a887bd24fe0d40b1e900191117ce1653121",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "3.4.7"
+    },
+    "diskcache-community": {
+      "name": "diskcache-community",
+      "version": "5.8.5",
+      "file_name": "diskcache_community-5.8.5-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "a4f603839e2f802fb49a29f7239206017b12e001eb1e26a696af4fa0290cd7df",
+      "imports": [
+        "diskcache_community"
+      ],
+      "depends": []
+    },
+    "google-re2": {
+      "name": "google-re2",
+      "version": "1.1.20261208",
+      "file_name": "google_re2-1.1.20261208-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "install_dir": "site",
+      "sha256": "5cf9e77b359f81641e88cc5f4797625627cc80efb59e684d47fda62314468028",
+      "imports": [
+        "_re2",
+        "re2"
+      ],
+      "depends": []
+    },
+    "idna": {
+      "depends": [],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/idna-3.11-py3-none-any.whl",
+      "imports": [
+        "idna"
+      ],
+      "install_dir": "site",
+      "name": "idna",
+      "package_type": "package",
+      "sha256": "1619419bc899f07c7a608a12e8238e5e0bc15bb25fec90cfe20a86bb849ba0d8",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "3.11"
+    },
+    "jinja2": {
+      "depends": [
+        "markupsafe"
+      ],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/jinja2-3.1.6-py3-none-any.whl",
+      "imports": [
+        "jinja2"
+      ],
+      "install_dir": "site",
+      "name": "Jinja2",
+      "package_type": "package",
+      "sha256": "9330ec9cf2241fb8fc352928ea5e72016bf82de1d3d3b71ffea52a093a3ebab8",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "3.1.6"
+    },
+    "jq": {
+      "name": "jq",
+      "version": "1.13.0",
+      "file_name": "jq-1.13.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "install_dir": "site",
+      "sha256": "551eeb75be91549075115a223144dfbfe67d1b292e25f5bc8815017ce8b00390",
+      "imports": [
+        "jq"
+      ],
+      "depends": []
+    },
+    "markupsafe": {
+      "depends": [],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/markupsafe-3.0.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "imports": [
+        "markupsafe"
+      ],
+      "install_dir": "site",
+      "name": "MarkupSafe",
+      "package_type": "package",
+      "sha256": "b44c364dc0d19e4210ce68ab77833c2b5d608f78fe6966263add4fc1fa667d97",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "3.0.3"
+    },
+    "packaging": {
+      "name": "packaging",
+      "version": "26.4",
+      "file_name": "packaging-26.4-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "imports": [],
+      "depends": []
+    },
+    "pyparsing": {
+      "name": "pyparsing",
+      "version": "3.2.5",
+      "file_name": "pyparsing-3.2.5-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "e38a4f02064cf41fe6593d328d0512495ad1f3d8a91c4f73fc401b3079a59a5e",
+      "imports": [],
+      "depends": []
+    },
+    "pysigma": {
+      "name": "pySigma",
+      "version": "2.5.0",
+      "file_name": "pysigma-2.5.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "47ef8f75db750514ea11d0dea72f427f3878d26bdb9499dddd4991eff9426f10",
+      "imports": [],
+      "depends": [
+        "diskcache-community",
+        "google-re2",
+        "jinja2",
+        "jq",
+        "packaging",
+        "pyparsing",
+        "pyyaml",
+        "requests"
+      ]
+    },
+    "pysigma-backend-crowdstrike": {
+      "name": "pysigma-backend-crowdstrike",
+      "version": "4.0.0",
+      "file_name": "pysigma_backend_crowdstrike-4.0.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "a2a6a340dce6e5645361fecd08dbab6bd20d177e07a2d945f1e26eba16b88704",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-backend-elasticsearch": {
+      "name": "pySigma-backend-elasticsearch",
+      "version": "2.3.0",
+      "file_name": "pysigma_backend_elasticsearch-2.3.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "8e6e514a3a5db372a883f3a8f588a0887e2171e1074bc77f1ffd59607bcc1ba1",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-backend-opensearch": {
+      "name": "pySigma-backend-opensearch",
+      "version": "2.2.0",
+      "file_name": "pysigma_backend_opensearch-2.2.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "76d7b3f795efa578fa5315611dc1a03d643f141d9a499ae7cc9d51a2bc1d8a23",
+      "imports": [],
+      "depends": [
+        "pysigma",
+        "pysigma-backend-elasticsearch"
+      ]
+    },
+    "pysigma-backend-splunk": {
+      "name": "pysigma-backend-splunk",
+      "version": "3.3.0",
+      "file_name": "pysigma_backend_splunk-3.3.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "f8a905e4e8bd0a21ed3ed1034557fe4ff5156f75276e602ad21c486d348a0a64",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-pipeline-sysmon": {
+      "name": "pysigma-pipeline-sysmon",
+      "version": "3.1.0",
+      "file_name": "pysigma_pipeline_sysmon-3.1.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "13a9bd75cf19fc4fd3694ba7dc412b59eadca4fbd0e169eb9221e935ab2d9b2d",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-pipeline-windows": {
+      "name": "pysigma-pipeline-windows",
+      "version": "3.1.0",
+      "file_name": "pysigma_pipeline_windows-3.1.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "541bc6ba8539828b40866fc31fb5dbe5bb886ad5c7986ac0cf18321ff561729f",
+      "imports": [],
+      "depends": [
+        "pysigma"
+      ]
+    },
+    "pysigma-validators-sigmahq": {
+      "name": "pySigma-validators-sigmahq",
+      "version": "0.30.0",
+      "file_name": "pysigma_validators_sigmahq-0.30.0-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "0054bddb979c77f7efa2764c4a93f3d5f8f309919b95899e161ca80db2330399",
+      "imports": [],
+      "depends": [
+        "diskcache-community",
+        "pysigma"
+      ]
+    },
+    "pyyaml": {
+      "name": "PyYAML",
+      "version": "6.0.5",
+      "file_name": "pyyaml-6.0.5-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "install_dir": "site",
+      "sha256": "502f38b12df2138094efaebb7c3bb39a84bb2e884140e1030dffbd4f14686c5e",
+      "imports": [
+        "_yaml",
+        "yaml"
+      ],
+      "depends": []
+    },
+    "requests": {
+      "name": "requests",
+      "version": "2.34.2",
+      "file_name": "requests-2.34.2-py3-none-any.whl",
+      "install_dir": "site",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "imports": [
+        "requests"
+      ],
+      "depends": [
+        "certifi",
+        "charset-normalizer",
+        "idna",
+        "urllib3"
+      ]
+    },
+    "urllib3": {
+      "depends": [],
+      "file_name": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/urllib3-2.6.3-py3-none-any.whl",
+      "imports": [
+        "urllib3"
+      ],
+      "install_dir": "site",
+      "name": "urllib3",
+      "package_type": "package",
+      "sha256": "86b7c1af060597b115bcde5e36798039ca50b221afe14aa03d3437ac09b02a75",
+      "tool": {},
+      "unvendored_tests": false,
+      "version": "2.6.3"
+    }
+  }
+}

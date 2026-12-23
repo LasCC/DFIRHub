@@ -11,8 +11,9 @@ vi.mock("../worker/pyodide-packages", async (importOriginal) => ({
   PYODIDE_CDN_BASE: "pyodide/",
 }));
 
-async function startWorker() {
+async function startWorker(runtime = "v2") {
   vi.stubGlobal("self", {
+    name: runtime,
     location: { origin: "https://example.test" },
     postMessage: vi.fn(),
   });
@@ -131,4 +132,22 @@ describe("worker package installation", () => {
     await expect(check()).resolves.toMatchObject({ success: true });
     expect(loadedPackages.pySigma).toBeDefined();
   });
+
+  it.each(["v1", "v2"])(
+    "loads the matching %s package lock for a named worker",
+    async (name) => {
+      await startWorker(name);
+      await vi.waitFor(() =>
+        expect(self.postMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "ready" }),
+          {}
+        )
+      );
+      expect(loadPyodide).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lockFileURL: `https://example.test/sigma-packages/pyodide-${name}-lock.json`,
+        })
+      );
+    }
+  );
 });

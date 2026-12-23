@@ -2,15 +2,9 @@ import { getBackend } from "./backends";
 import { explainConversionError } from "./conversion-errors";
 import type { CorrelationSummary } from "./correlation";
 import { findCorrelationProblem } from "./correlation";
-import type {
-  ConversionResult,
-  ConvertParams,
-  ConvertResult,
-  RuleCheck,
-  ValidateResult,
-  WorkerMessage,
-  WorkerStatus,
-} from "./types";
+import { EngineWorker } from "./engine-worker";
+import type { ConversionResult, ConvertParams, RuleCheck } from "./types";
+import type { SigmaRuntime } from "./worker/pyodide-packages";
 
 export interface ConversionRequest {
   targets: string[];
@@ -18,88 +12,55 @@ export interface ConversionRequest {
   params: Omit<ConvertParams, "target" | "packageName">;
 }
 
-const INIT_TIMEOUT_MS = 60_000;
-
+// Different pySigma majors install modules under the same Python names.
+// Give each its own interpreter and only start one until a target needs both.
 export class SigmaConverter {
-  private readonly worker = new Worker(
-    new URL("worker/webWorker.ts", import.meta.url),
-    {
-      type: "module",
-    }
-  );
-  private readonly lifetime = new AbortController();
+  private readonly engines = new Map<SigmaRuntime, EngineWorker>();
+  private destroyed = false;
   readonly ready: Promise<string[]>;
 
+  private readonly onProgress: (progress: number, stage: string) => void;
+  private readonly onFailure: (message: string) => void;
+  private readonly initial: SigmaRuntime;
   constructor(
     onProgress: (progress: number, stage: string) => void,
-    onFailure: (message: string) => void
+    onFailure: (message: string) => void,
+    initial: SigmaRuntime = "v2"
   ) {
-    const { promise, resolve, reject } = Promise.withResolvers<string[]>();
-    const timeout = setTimeout(() => {
-      this.destroy(
-        new Error(
-          "Initialization timed out after 60 seconds. Check your network connection and try again."
-        )
-      );
-    }, INIT_TIMEOUT_MS);
-    this.ready = promise.finally(() => clearTimeout(timeout));
-    const { signal } = this.lifetime;
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-
-    let started = false;
-    this.worker.onmessage = ({ data }: MessageEvent<WorkerStatus>) => {
-      if (data.type === "ready") {
-        started = true;
-        resolve(data.pipelines);
-      } else if (data.type === "failed") {
-        this.destroy(new Error(data.error));
-      } else {
-        onProgress(data.progress, data.stage);
-      }
-    };
-    this.worker.onerror = (event) => {
-      const error = new Error(
-        event.message || "The conversion worker stopped."
-      );
-      this.destroy(error);
-      if (started) {
-        onFailure(error.message);
-      }
-    };
+    this.initial = initial;
+    this.onProgress = onProgress;
+    this.onFailure = onFailure;
+    this.ready = this.engine(initial).ready;
   }
 
-  destroy(reason = new Error("Converter destroyed")) {
-    this.worker.terminate();
-    this.lifetime.abort(reason);
-  }
-
-  // A dedicated reply port keeps concurrent validation and conversion independent.
-  private request(
-    message: Extract<WorkerMessage, { type: "convert" }>
-  ): Promise<ConvertResult>;
-  private request(
-    message: Extract<WorkerMessage, { type: "validate" }>
-  ): Promise<ValidateResult>;
-  private async request(message: WorkerMessage) {
-    await this.ready;
-    const { signal } = this.lifetime;
-    signal.throwIfAborted();
-    const { port1, port2 } = new MessageChannel();
-    const { promise, resolve, reject } = Promise.withResolvers<
-      ConvertResult | ValidateResult
-    >();
-    const cancel = () => reject(signal.reason);
-    signal.addEventListener("abort", cancel);
-    port1.onmessage = ({ data }) => resolve(data);
-    try {
-      this.worker.postMessage(message, [port2]);
-      return await promise;
-    } finally {
-      port1.close();
-      signal.removeEventListener("abort", cancel);
+  private engine(runtime: SigmaRuntime) {
+    if (this.destroyed) {
+      throw new Error("Converter destroyed");
     }
+    const current = this.engines.get(runtime);
+    if (current) {
+      return current;
+    }
+    const engine = new EngineWorker(
+      runtime,
+      (progress, stage) => {
+        if (runtime === this.initial) {
+          this.onProgress(progress, stage);
+        }
+      },
+      this.onFailure
+    );
+    this.engines.set(runtime, engine);
+    engine.ready.catch(() => this.engines.delete(runtime));
+    return engine;
+  }
+
+  destroy() {
+    this.destroyed = true;
+    for (const engine of this.engines.values()) {
+      engine.destroy();
+    }
+    this.engines.clear();
   }
 
   private async convertTarget(
@@ -122,7 +83,7 @@ export class SigmaConverter {
     }
 
     try {
-      const result = await this.request({
+      const result = await this.engine(config.runtime).request({
         type: "convert",
         payload: {
           ...params,
@@ -154,19 +115,22 @@ export class SigmaConverter {
       if (signal?.aborted) {
         break;
       }
-      // pySigma loads plugins into one interpreter. Finish each target before the next.
+      // Serialize plugin discovery and stop superseded comparisons between targets.
       // oxlint-disable-next-line no-await-in-loop
       results.set(target, await this.convertTarget(request, target));
     }
     return results;
   }
 
-  async validate(rule: string): Promise<RuleCheck[] | null> {
+  async validate(
+    rule: string,
+    runtime = this.initial
+  ): Promise<RuleCheck[] | null> {
     if (!rule.trim()) {
       return null;
     }
     try {
-      const result = await this.request({
+      const result = await this.engine(runtime).request({
         type: "validate",
         payload: { ruleYaml: rule },
       });

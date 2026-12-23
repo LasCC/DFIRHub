@@ -4,7 +4,7 @@ import { SigmaConverter } from "../sigma-converter";
 import type { WorkerMessage, WorkerStatus } from "../types";
 
 const request = {
-  targets: ["splunk", "kusto"],
+  targets: ["splunk", "esql"],
   correlations: null,
   params: { ruleYaml: "title: Test", pipelineNames: ["sysmon"] },
 };
@@ -26,7 +26,7 @@ function start() {
   const worker = Worker.mock.instances[0];
   const ready = () =>
     worker.onmessage({ data: { type: "ready", pipelines: ["sysmon"] } });
-  return { converter, worker, progress, failure, ready };
+  return { converter, worker, progress, failure, ready, Worker };
 }
 
 afterEach(() => {
@@ -60,7 +60,7 @@ describe("Sigma converter", () => {
     await expect(validation).resolves.toEqual([]);
     const queries = await results;
     expect(queries.get("splunk")?.query).toBe("splunk query");
-    expect(queries.get("kusto")?.query).toBe("kusto query");
+    expect(queries.get("esql")?.query).toBe("esql query");
     expect(worker.postMessage).toHaveBeenCalledWith(
       {
         type: "convert",
@@ -73,6 +73,40 @@ describe("Sigma converter", () => {
       expect.any(Array)
     );
     converter.destroy();
+  });
+
+  it("loads the second runtime only for targets that require it, then reuses it", async () => {
+    const { converter, worker, ready, Worker } = start();
+    ready();
+    expect(Worker).toHaveBeenCalledExactlyOnceWith(expect.any(URL), {
+      type: "module",
+      name: "v2",
+    });
+    worker.postMessage.mockImplementation((_, [reply]) => {
+      reply.postMessage({ success: true, query: "v2" }, []);
+      reply.close();
+    });
+    const mixed = { ...request, targets: ["splunk", "kusto"] };
+    const pending = converter.convertTargets(mixed);
+    await vi.waitFor(() => expect(Worker).toHaveBeenCalledTimes(2));
+    expect(Worker).toHaveBeenLastCalledWith(expect.any(URL), {
+      type: "module",
+      name: "v1",
+    });
+    const legacy = Worker.mock.instances[1];
+    legacy.postMessage.mockImplementation((_, [reply]) => {
+      reply.postMessage({ success: true, query: "v1" }, []);
+      reply.close();
+    });
+    legacy.onmessage({ data: { type: "ready", pipelines: [] } });
+    expect((await pending).get("kusto")?.query).toBe("v1");
+    expect((await converter.convertTargets(mixed)).get("splunk")?.query).toBe(
+      "v2"
+    );
+    expect(Worker).toHaveBeenCalledTimes(2);
+    converter.destroy();
+    expect(legacy.terminate).toHaveBeenCalledOnce();
+    expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
   it("does not start another backend once the request is superseded", async () => {

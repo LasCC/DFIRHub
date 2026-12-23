@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, WrapText } from "lucide-react";
+import { Check, Copy, WrapText } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -6,11 +6,21 @@ import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { useHighlightedCode } from "@/hooks/useHighlightedCode";
 import { trackConverterQueryCopied } from "@/lib/analytics";
 import { getBackend } from "@/lib/sigma/backends";
+import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { ConversionResult } from "@/lib/sigma/types";
 
+import { Converting } from "./ConversionFlow";
+import { ConversionProblem } from "./ConversionProblem";
 import { TargetIcon } from "./TargetIcon";
 
+export interface OutputContext {
+  rule: ParsedRule;
+  onRevealLine: (line: number) => void;
+  onRetry: () => void;
+}
+
 interface OutputPanelProps {
+  context: OutputContext;
   backendId: string;
   engineStatus?: ReactNode;
   exportMenu?: ReactNode;
@@ -21,6 +31,7 @@ interface OutputPanelProps {
 
 export const OutputPanel = ({
   backendId,
+  context,
   engineStatus,
   exportMenu,
   result,
@@ -30,9 +41,9 @@ export const OutputPanel = ({
   const config = getBackend(backendId);
   const backend = config?.name ?? backendId;
   const language = config?.highlightLanguage ?? "text";
-  const query = result?.success ? (result.query ?? "") : "";
+  const query = !isLoading && result?.success ? (result.query ?? "") : "";
   const [wrap, setWrap] = useState(true);
-  const error = result?.error;
+  const error = !isLoading && result?.error;
   const [feedback, showFeedback] = useCopyFeedbackKeyed<{
     query: string;
     success: boolean;
@@ -79,27 +90,19 @@ export const OutputPanel = ({
           </button>
         </div>
       </div>
-      {engineStatus ?? (
+      {engineStatus}
+      {!engineStatus && isLoading && !multiMode && (
+        <Converting target={backendId} name={`to ${backend}`} />
+      )}
+      {error && result && (
+        <ConversionProblem
+          compact={multiMode}
+          context={context}
+          result={result}
+        />
+      )}
+      {!(engineStatus || isLoading || error) && (
         <div className="min-w-0 flex-1 p-4 wrap-anywhere">
-          {isLoading && !multiMode && (
-            <output className="converter-converting text-sm font-medium">
-              Converting rule…
-            </output>
-          )}
-          {error && (
-            <div
-              className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-destructive text-sm"
-              role="alert"
-            >
-              <AlertTriangle
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0"
-              />
-              <p className="whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]">
-                {error}
-              </p>
-            </div>
-          )}
           {feedback?.query === query && !feedback.success && (
             <p className="mb-2 text-destructive text-sm" role="alert">
               Clipboard access failed. Select the query and copy it manually.
@@ -120,7 +123,7 @@ export const OutputPanel = ({
               )}
             </div>
           )}
-          {!(query || error || isLoading) && (
+          {!query && (
             <output className="text-muted-foreground text-sm">
               {result
                 ? "The converter returned no query."

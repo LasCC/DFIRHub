@@ -24,6 +24,7 @@ export interface BackendConfig {
   name: string;
   category: "siem" | "edr";
   package: string;
+  runtime: "v1" | "v2";
   extension: string;
   highlightLanguage:
     | "lucene"
@@ -33,7 +34,7 @@ export interface BackendConfig {
     | "python"
     | "javascript"
     | "json";
-  // Correlation rule types the backend converts, checked against pySigma 1.3.3.
+  // Correlation rule types the backend converts, checked against the bundled backend.
   correlationTypes?: CorrelationType[];
 }
 

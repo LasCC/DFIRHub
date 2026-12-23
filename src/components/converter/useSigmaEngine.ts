@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { trackConverterEngineFailed } from "@/lib/analytics";
 import { SigmaConverter } from "@/lib/sigma/sigma-converter";
+import type { SigmaRuntime } from "@/lib/sigma/worker/pyodide-packages";
 
 interface EngineState {
   converter: SigmaConverter | null;
@@ -18,7 +19,9 @@ const LOADING: EngineState = {
   pipelines: [],
 };
 
-export function useSigmaEngine() {
+export function useSigmaEngine(runtime: SigmaRuntime) {
+  // Switching targets should reuse interpreters. On retry, start with the current target.
+  const initialRuntime = useEffectEvent(() => runtime);
   const [engine, setEngine] = useState(LOADING);
 
   const failed = Boolean(engine.error);
@@ -36,11 +39,15 @@ export function useSigmaEngine() {
     }
     async function start() {
       try {
-        converter = new SigmaConverter((progress, stage) => {
-          if (active) {
-            setEngine({ ...LOADING, progress, stage });
-          }
-        }, failure);
+        converter = new SigmaConverter(
+          (progress, stage) => {
+            if (active) {
+              setEngine({ ...LOADING, progress, stage });
+            }
+          },
+          failure,
+          initialRuntime()
+        );
         const pipelines = await converter.ready;
         if (active) {
           setEngine({ converter, progress: 1, stage: "Ready", pipelines });

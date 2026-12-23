@@ -1,0 +1,21 @@
+# Converter packages
+
+The converter uses separate Pyodide workers because both versions of pySigma import as `sigma`. Each target starts its compatible worker on demand. A comparison only offers pipelines shared by all selected targets.
+
+| Engine | Targets | Windows and Sysmon pipelines |
+| --- | --- | --- |
+| pySigma 2.5.0 | Splunk, Elastic ES\|QL, Lucene and EQL, OpenSearch Lucene and PPL, CrowdStrike LogScale | 3.1.0 and 3.1.0 |
+| pySigma 1.5.1 | Kusto, Google SecOps, Sumo Logic, Carbon Black, Cortex XDR, SentinelOne | 2.0.1 and 2.0.0 |
+
+The [target list](../../src/lib/sigma/backends.ts) determines which worker runs. See the [package builder](../../scripts/build-sigma-packages.ts) for pinned plugins and the [worker configuration](../../src/lib/sigma/worker/pyodide-packages.ts) for engine versions.
+
+## Rebuild
+
+Run `bun install --frozen-lockfile` followed by `bun run sigma:packages` from the repository root. The builder resolves each environment separately, writes both lockfiles and retains the wheels used by either engine. The locks record SHA-256 digests. Check the [pipeline names](../../src/lib/sigma/pipelines.ts) against the updated plugins and test both an individual query and a mixed comparison in the browser.
+
+## WebAssembly builds
+
+The native wheels come from [Detection Studio’s Pyodide builds](https://github.com/northsh/detection.studio/tree/15569ebd08e02dd0ba4bdc0ca221458449d370a6/packages/pysigma-node/src/wheels). Their sources and build instructions are in that directory. Keep the wheels compatible with CPython 3.14 and the Emscripten 2026.0 ABI when updating Pyodide. Check the published hashes before rebuilding.
+
+- jq 1.13.0 with [jq notices](JQ-LICENSES.txt)
+- google-re2 1.1.20261208 and PyYAML 6.0.5 with [RE2 and PyYAML notices](RE2-PYYAML-LICENSES.txt)

@@ -64,6 +64,6 @@ Open [localhost:4321](http://localhost:4321). Run `bun run test` for unit tests 
 
 - [Eric Zimmerman](https://github.com/EricZimmerman) and contributors maintain [KapeFiles](https://github.com/EricZimmerman/KapeFiles), [RECmd](https://github.com/EricZimmerman/RECmd) and the [EvtxECmd maps](https://github.com/EricZimmerman/evtx/tree/master/evtx/Maps) ([MIT](https://github.com/EricZimmerman/evtx/blob/master/LICENSE)).
 - [Andrew Rathbun and the DFIRBatch contributors](https://github.com/EricZimmerman/RECmd/blob/master/BatchExamples/DFIRBatch.md) maintain [DFIRBatch.reb](https://github.com/EricZimmerman/RECmd/blob/master/BatchExamples/DFIRBatch.reb) ([MIT](https://github.com/EricZimmerman/RECmd/blob/master/LICENSE)), the source for the registry entries.
-- The converter runs [pySigma](https://github.com/SigmaHQ/pySigma) in your browser and can import rules from [SigmaHQ](https://github.com/SigmaHQ/sigma).
+- The converter imports rules from [SigmaHQ](https://github.com/SigmaHQ/sigma) and runs [pySigma](https://github.com/SigmaHQ/pySigma) in your browser. It selects pySigma 2.x or 1.x for each target. Compare loads both engines only when needed. See [converter packages](public/sigma-packages/README.md) for versions and build instructions.
 
 [Dashboard design notes](docs/dashboard-design.md) · [Application icon sources](docs/application-icons.md) · [MIT license](LICENSE)

@@ -14,15 +14,16 @@ import type {
 import {
   CORE_PACKAGES,
   PYODIDE_CDN_BASE,
-  PYSIGMA_VERSION,
+  PYSIGMA_VERSIONS,
   PYTHON_STDLIB_PATH,
-  SIGMA_LOCK_FILE,
+  sigmaLockFile,
   SIGMA_PACKAGES_PATH,
   VALIDATOR_PACKAGE,
   toLockPackageName,
 } from "./pyodide-packages";
 
-const SIGMA_LOCK_URL = `${self.location.origin}${SIGMA_PACKAGES_PATH}${SIGMA_LOCK_FILE}`;
+const runtime = self.name === "v1" ? "v1" : "v2";
+const SIGMA_LOCK_URL = `${self.location.origin}${SIGMA_PACKAGES_PATH}${sigmaLockFile(runtime)}`;
 
 const ignoreMessage = () => null;
 
@@ -107,7 +108,7 @@ async function loadPackage(engine: Engine, packageName: string): Promise<void> {
   const entry = packages[packageName];
   if (!entry) {
     throw new Error(
-      `${packageName} does not work with pySigma ${PYSIGMA_VERSION} in the browser`
+      `${packageName} does not work with pySigma ${PYSIGMA_VERSIONS[runtime]} in the browser`
     );
   }
 

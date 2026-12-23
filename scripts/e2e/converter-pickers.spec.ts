@@ -32,6 +32,13 @@ test("the keyboard selects targets and built-in pipelines", async ({
     "Sysmon",
     "Windows audit",
     "Windows log sources",
+    "ECS · Windows",
+    "ECS · Elastic Defend",
+    "ECS · Windows (legacy)",
+    "ECS · Zeek Beats",
+    "ECS · Zeek Corelight",
+    "ECS · Kubernetes",
+    "ECS · macOS ESF",
   ]);
   await expect(
     menu.getByRole("menuitemradio", { checked: true })
@@ -148,4 +155,87 @@ test("a keyboard-selected example exports its own YAML", async ({ page }) => {
     "title: " + title
   );
   await expect(trigger).toBeFocused();
+});
+
+test("Compare clears pipelines that do not apply to every selected target", async ({
+  page,
+}) => {
+  await page.goto("/converter");
+  const pipeline = page.getByRole("button", { name: /^Pipeline:/u });
+  await pipeline.click();
+  await page.getByRole("menuitemradio", { name: "Splunk CIM" }).click();
+  await expect(pipeline).toHaveAccessibleName("Pipeline: Splunk CIM");
+  await page.getByRole("button", { name: "Compare backends" }).click();
+  await expect(pipeline).toHaveAccessibleName("Pipeline: None");
+  await pipeline.click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Compare backends" }).click();
+  await page.getByRole("button", { name: /^Target:/u }).click();
+  await page.getByRole("menuitemradio", { name: "KQL (Kusto)" }).click();
+  await pipeline.click();
+  await page
+    .getByRole("menuitemradio", { name: "Microsoft Defender XDR" })
+    .click();
+  await expect(pipeline).toHaveAccessibleName(
+    "Pipeline: Microsoft Defender XDR"
+  );
+});
+
+test("right-click Paste replaces the selection and has a native fallback", async ({
+  page,
+}) => {
+  // Exercise the real editor without downloading Monaco or touching the system clipboard.
+  await page.route(
+    "https://cdn.jsdelivr.net/npm/monaco-editor@*/min/vs/**",
+    (route) => {
+      const { pathname } = new URL(route.request().url());
+      const asset = pathname.slice(pathname.indexOf("/min/vs/"));
+      return route.fulfill({
+        path: "node_modules/monaco-editor" + asset,
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    }
+  );
+  await page.addInitScript(() => {
+    let allowed = true;
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        readText() {
+          if (!allowed) {
+            throw new DOMException("Clipboard blocked", "NotAllowedError");
+          }
+          allowed = false;
+          return Promise.resolve("first-paste");
+        },
+      },
+    });
+  });
+  await page.goto("/converter");
+  const lines = page.locator(".monaco-editor .view-lines").first();
+  // Select all can scroll the virtualized lines to the end of the document.
+  const editor = page.locator(".monaco-editor").first();
+  const position = { x: 62, y: 24 };
+  const paste = async () => {
+    await editor.click({ position });
+    await page.keyboard.press("ControlOrMeta+a");
+    await editor.click({ button: "right", position });
+    await page.getByRole("menuitem", { name: "Paste", exact: true }).click();
+  };
+  await paste();
+  await expect(lines).toHaveText("first-paste");
+  await paste();
+  const native = page.locator("#native-rule-paste");
+  await expect(native).toBeFocused();
+  await native.evaluate((field) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "second-paste");
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: clipboardData });
+    field.dispatchEvent(event);
+  });
+  await expect(native).toBeHidden();
+  await expect(lines).toHaveText("second-paste");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lines).toHaveText("first-paste");
 });

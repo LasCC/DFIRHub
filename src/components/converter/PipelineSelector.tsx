@@ -2,6 +2,8 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { CircleSlash, FileText, Layers, SquareTerminal } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { sharedPipelines } from "@/lib/sigma/pipelines";
+
 import { ConverterPicker, PickerChoice } from "./ConverterPicker";
 
 const PIPELINES: Record<string, { label: string; icon: ReactNode }> = {
@@ -33,23 +35,29 @@ interface PipelineSelectorProps {
   selectedPipeline: string;
   onPipelineChange: (pipeline: string) => void;
   availablePipelines: string[];
+  providerPipelines: Record<string, string>;
 }
 
 export const PipelineSelector = ({
   selectedPipeline,
   onPipelineChange,
   availablePipelines,
+  providerPipelines,
 }: PipelineSelectorProps) => {
   // The bundled pipelines can be selected while the Python engine starts.
   const names = availablePipelines.length
     ? availablePipelines
-    : Object.keys(PIPELINES);
+    : sharedPipelines;
 
   return (
     <ConverterPicker
       icon={<Layers aria-hidden="true" size={16} />}
       label="Pipeline"
-      value={PIPELINES[selectedPipeline]?.label ?? (selectedPipeline || "None")}
+      value={
+        PIPELINES[selectedPipeline]?.label ??
+        providerPipelines[selectedPipeline] ??
+        (selectedPipeline || "None")
+      }
     >
       <Menu.RadioGroup
         onValueChange={onPipelineChange}
@@ -72,6 +80,22 @@ export const PipelineSelector = ({
             </Menu.RadioItem>
           );
         })}
+        {Object.keys(providerPipelines).length > 0 && (
+          <>
+            <Menu.Separator className="picker-divider" />
+            <Menu.Label className="px-2.5 py-1.5 text-xs text-muted-foreground">
+              Target pipelines
+            </Menu.Label>
+            {Object.entries(providerPipelines).map(([id, name]) => (
+              <Menu.RadioItem value={id} key={id}>
+                <PickerChoice
+                  name={name}
+                  icon={<Layers aria-hidden="true" size={16} />}
+                />
+              </Menu.RadioItem>
+            ))}
+          </>
+        )}
       </Menu.RadioGroup>
     </ConverterPicker>
   );
