@@ -59,6 +59,8 @@ describe("Linux forensic references", () => {
       ["/var/log/wtmp.db", "wtmpdb"],
       ["transaction_history.sqlite", "dnf-history"],
       ["moz_historyvisits", "firefox-history"],
+      ["/.config/mozilla/firefox", "firefox-history"],
+      ["/.mozilla/firefox", "firefox-history"],
       ["sshd_config.d", "ssh-policy"],
       ["rc.local", "sysv-init"],
       ["auid", "linux-audit"],

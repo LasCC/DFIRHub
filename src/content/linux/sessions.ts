@@ -37,7 +37,7 @@ export const sessions: LinuxArtifact[] = [
     limit:
       "An accepted key can lead to file transfer without a shell. Proxies can hide the original address.",
     observation:
-      "On Debian 13 and Ubuntu 24.04, the query matched both sshd and sshd-session in a synthetic log.",
+      "On Debian 13, sshd-session logged the accepted key in both the journal and auth.log.",
     offline: [
       "Search a copied auth log",
       "grep -E 'sshd(-session)?\\[' ./auth.log",

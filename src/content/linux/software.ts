@@ -144,6 +144,8 @@ export const software: LinuxArtifact[] = [
     ],
     limit:
       "Removed containers may be absent. A restart can replace earlier state. Metadata can contain secrets.",
+    observation:
+      "Four of five short test runs showed FinishedAt just before StartedAt. Check the logs before inferring duration.",
     offline: [
       "Read selected metadata",
       "jq '{ID,Name,image:.Config.Image,start:.State.StartedAt,end:.State.FinishedAt}' ./config.v2.json",
@@ -210,7 +212,7 @@ export const software: LinuxArtifact[] = [
     live: [
       "Check local initialization",
       "cloud-init status --long",
-      "A status of not started does not describe previous boots.",
+      "Check extended_status. Exit code 2 means provisioning finished with recoverable errors.",
     ],
     related: ["users-groups", "authorized-keys", "systemd-journal", "docker"],
     sources: [

@@ -94,7 +94,7 @@ export const files: LinuxArtifact[] = [
     limit:
       "A download row does not establish execution. Preserve the database and matching journal or WAL files.",
     observation:
-      "A disposable Chromium profile recorded one visit and a separate 17-byte download. Both were readable in Debian.",
+      "On Debian 13, Chromium recorded a local visit and the 17-byte download in separate tables.",
     offline: [
       "Read visits and download targets",
       "sqlite3 -readonly ./History \"SELECT datetime(v.visit_time/1000000-11644473600,'unixepoch'), u.url FROM visits v JOIN urls u ON u.id=v.url ORDER BY v.visit_time DESC LIMIT 10;\nSELECT target_path,received_bytes,state FROM downloads ORDER BY start_time DESC LIMIT 10;\"",
@@ -102,7 +102,7 @@ export const files: LinuxArtifact[] = [
     ],
     live: [
       "Locate profile databases",
-      'find "${XDG_CONFIG_HOME:-$HOME/.config}" -maxdepth 3 -name History -type f -print',
+      'find "${XDG_CONFIG_HOME:-$HOME/.config}" -maxdepth 4 -name History -type f -print',
       "Check custom user data directories and sandboxed installations separately.",
     ],
     related: ["firefox-history", "desktop-files", "ext4-timeline"],
@@ -136,8 +136,12 @@ export const files: LinuxArtifact[] = [
     format: "SQLite",
     paths: [
       [
+        "~/.config/mozilla/firefox/<profile>/places.sqlite",
+        "Check XDG_CONFIG_HOME if set. Use profiles.ini to locate the profile.",
+      ],
+      [
         "~/.mozilla/firefox/<profile>/places.sqlite",
-        "Find the profile through profiles.ini.",
+        "Existing profiles can keep this older location.",
       ],
       [
         "~/snap/firefox/common/.mozilla/firefox/<profile>/places.sqlite",
@@ -161,7 +165,7 @@ export const files: LinuxArtifact[] = [
     limit:
       "URLs may survive through bookmarks or sync. Preserve matching SQLite sidecars before analysis.",
     observation:
-      "A disposable Firefox profile recorded the page visit as type 1 and the test download as type 7.",
+      "On Debian 13, Firefox ESR used ~/.config/mozilla/firefox/ and recorded the visit as type 1 and the download as type 7.",
     offline: [
       "Read recent visits",
       "sqlite3 -readonly ./places.sqlite \"SELECT datetime(v.visit_date/1000000,'unixepoch'),v.visit_type,p.url FROM moz_historyvisits v JOIN moz_places p ON p.id=v.place_id ORDER BY v.visit_date DESC LIMIT 20;\"",
@@ -169,7 +173,7 @@ export const files: LinuxArtifact[] = [
     ],
     live: [
       "Find standard profile databases",
-      'find "$HOME/.mozilla/firefox" -name places.sqlite -type f -print',
+      'for root in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "$HOME/.mozilla/firefox"; do\n  if [ -d "$root" ]; then find "$root" -name places.sqlite -type f -print; fi\ndone',
       "Check the Snap and Flatpak paths separately.",
     ],
     related: ["chromium-history", "desktop-files", "ext4-timeline"],
@@ -177,6 +181,10 @@ export const files: LinuxArtifact[] = [
       {
         label: "Mozilla profile contents",
         url: "https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data",
+      },
+      {
+        label: "Firefox profile directory selection",
+        url: "https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/xre/nsXREDirProvider.cpp",
       },
       {
         label: "Places database schema",
