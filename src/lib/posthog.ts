@@ -1,5 +1,3 @@
-// Load the recorder and Web Vitals with the production-only client.
-import "posthog-js/dist/posthog-recorder";
 import "posthog-js/dist/web-vitals-with-attribution";
 import {
   AnalyticsExtensions,
@@ -7,6 +5,8 @@ import {
   SessionReplayExtensions,
 } from "posthog-js/dist/extension-bundles";
 import posthog from "posthog-js/dist/module.slim";
+// Vite bundles and minifies this standalone script. PostHog runs it on the page.
+import recorderUrl from "posthog-js/dist/posthog-recorder.js?worker&url";
 
 import { CONVERTER_PATH, stripHtmlExtension } from "./routes";
 
@@ -17,6 +17,18 @@ const client = posthog.init("phc_uy3TYyzZOkZhuJOgUF0XR6r8FRiXACJkRoRQuGA24yB", {
   api_host: "/ingest",
   ui_host: "https://eu.posthog.com",
   defaults: "2026-08-30",
+  prepare_external_dependency_script(script) {
+    // Keep integrity-pinned scripts and the SDK's unversioned fallback on the EU proxy.
+    if (
+      !script.integrity &&
+      /\/static\/[^/]+\/(?:lazy-)?recorder\.js$/u.test(
+        new URL(script.src).pathname
+      )
+    ) {
+      script.src = recorderUrl;
+    }
+    return script;
+  },
   __extensionClasses: {
     ...ErrorTrackingExtensions,
     ...SessionReplayExtensions,

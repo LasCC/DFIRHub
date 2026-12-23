@@ -193,6 +193,12 @@ from = "/*"
 to = "/404.html"
 status = 404
 
+# Astro gives each compiled asset a new URL when its contents change.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [[headers]]
   for = "/sigma-packages/*.whl"
   [headers.values]
