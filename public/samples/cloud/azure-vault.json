@@ -1,0 +1,71 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "OperationName",
+          "type": "string"
+        },
+        {
+          "name": "HttpStatusCode",
+          "type": "long"
+        },
+        {
+          "name": "CallerIpAddress",
+          "type": "string"
+        },
+        {
+          "name": "CorrelationId",
+          "type": "string"
+        },
+        {
+          "name": "_ResourceId",
+          "type": "string"
+        },
+        {
+          "name": "Id",
+          "type": "string"
+        },
+        {
+          "name": "Identity",
+          "type": "dynamic"
+        }
+      ],
+      "rows": [
+        [
+          "2026-03-01T10:00:00Z",
+          "SecretGet",
+          403,
+          "192.0.2.18",
+          "c6",
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/lab",
+          "https://vault.example.invalid/secrets/demo",
+          {
+            "claims": {
+              "oid": "sp-1"
+            }
+          }
+        ],
+        [
+          "2026-03-01T10:00:00Z",
+          "SecretGet",
+          200,
+          "192.0.2.18",
+          null,
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/lab",
+          "https://vault.example.invalid/secrets/demo",
+          {
+            "claims": {
+              "oid": "sp-1"
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

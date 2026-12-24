@@ -1,0 +1,38 @@
+name: Compute Engine snapshots
+slug: gcp-snapshot
+category: Storage
+icon: storage
+order: 250
+
+summary: Identify retained disk snapshots and distinguish reused disk names with the source disk ID.
+format: Compute Engine snapshots.list JSON
+keywords: GCP Google Cloud persistent disk Compute Engine snapshot sourceDiskId creationTimestamp evidence
+
+locations:
+  - kind: api
+    locator: GET /compute/v1/projects/{project}/global/snapshots
+    note: Collect all pages for each in-scope project. This example covers the global snapshots collection. Check separately for other backup or snapshot products.
+
+fields:
+  - name: sourceDisk and sourceDiskId
+    meaning: Compare the source URI with its numeric ID. A new disk can reuse the old resource name.
+  - name: id, creationTimestamp and status
+    meaning: Keep the snapshot ID as a string. Check readiness and the corresponding compute audit activity.
+
+limit: Snapshot metadata alone cannot identify the operator or recover memory. The creation time of a copy may differ from the incident time.
+
+samples: [gcp-snapshots.json]
+offline:
+  label: List snapshot provenance
+  command: jq -c '.items[]? | {id,name,creationTimestamp,status,sourceDisk,sourceDiskId,storageLocations}' gcp-snapshots.json
+  note: Use the REST list response. Preserve nextPageToken and any warnings. A missing items array needs a scope check.
+
+related: [gcp-activity, linux/cloud-init, aws-ebs, azure-snapshot]
+
+sources:
+  - label: Compute Engine snapshot resources
+    url: https://docs.cloud.google.com/compute/docs/reference/rest/v1/snapshots/list
+  - label: Compute Engine audit operations
+    url: https://docs.cloud.google.com/compute/docs/logging/audit-logging
+  - label: Compute incident response
+    url: https://docs.cloud.google.com/security-command-center/docs/respond-compute-engine-threats

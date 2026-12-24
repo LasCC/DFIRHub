@@ -1,0 +1,50 @@
+name: Azure Kubernetes Service audit
+slug: azure-aks
+category: Workloads
+icon: services
+order: 160
+
+summary: Trace an AKS API request through the cluster’s recorded audit stages.
+format: Log Analytics query response JSON
+keywords: AKS Kubernetes AKSAudit AKSAuditAdmin kube-audit-admin kube-audit resource-specific audit Azure Monitor
+
+locations:
+  - kind: export
+    locator: AKSAudit
+    note: Check cluster diagnostic settings and resource-specific mode. Preserve the cluster resource ID with each row.
+  - kind: export
+    locator: AKSAuditAdmin
+    note: This narrower table excludes get and list. Record which category was routed before interpreting a gap.
+
+fields:
+  - name: AuditId, Stage and ResponseStatus
+    meaning: Group stages by cluster and audit ID. Check the final code when available.
+  - name: Verb, ObjectRef and User
+    meaning: Check verb and subresource together. Resolve node, service account and user identities separately.
+
+limit: The admin subset can miss read requests. The audit stream alone does not provide an interactive session transcript.
+
+samples: [azure-aks.json]
+offline:
+  label: Review cluster API activity
+  command: |-
+    jq -c '.tables[] | .columns as $cols | .rows[] as $r |
+    (reduce range(0; $cols|length) as $i ({}; .[$cols[$i].name]=$r[$i])) |
+    def dynamic: if type=="string" then fromjson else . end;
+     (.User,.ObjectRef,.ResponseStatus) |= dynamic |
+     {TimeGenerated,cluster:._ResourceId,AuditId,Stage,Verb,
+     user:.User.username,resource:.ObjectRef.resource,ns:.ObjectRef.namespace,
+     name:.ObjectRef.name,subresource:.ObjectRef.subresource,code:.ResponseStatus.code}' azure-aks.json
+  note: Use Log Analytics REST results. The query accepts dynamic columns as objects or JSON strings.
+
+related: [kubernetes/api-audit, kubernetes/pod-status, azure-activity, entra-signins]
+
+sources:
+  - label: AKSAudit schema
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aksaudit
+  - label: AKSAuditAdmin filtering
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aksauditadmin
+  - label: AKS resource logs
+    url: https://learn.microsoft.com/en-us/azure/aks/monitor-aks-reference
+  - label: Log Analytics query response format
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/response-format

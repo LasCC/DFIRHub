@@ -10,6 +10,9 @@
 .catalog-page[data-section="/kubernetes"] {
   --catalog-color: var(--kubernetes);
 }
+.catalog-page[data-section="/cloud"] {
+  --catalog-color: var(--cloud);
+}
 .catalog-page[data-section="/linux"] {
   --catalog-color: var(--linux);
 }
@@ -915,7 +918,8 @@ button.catalog-picker {
     grid-template-rows: auto 1fr;
     column-gap: clamp(1.25rem, 1.2cqi, 2rem);
   }
-  [data-catalog]:has([data-default][hidden]) .catalog-picker {
+  [data-catalog]:has([data-default][hidden])
+    .catalog-picker:has([data-category-select]) {
     display: none;
   }
   [data-catalog]:has([data-default][hidden]) .catalog-categories {
@@ -1065,6 +1069,34 @@ button.catalog-picker {
   }
   .catalog-status {
     line-height: 1.35;
+  }
+}
+
+@container catalog (max-width: 48rem) {
+  [data-catalog="/cloud"] [data-catalog-toolbar] {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  [data-catalog="/cloud"] .catalog-search {
+    flex-basis: calc(100% - 6rem);
+  }
+  [data-catalog="/cloud"] .catalog-picker {
+    order: 1;
+    flex: 1 1 45%;
+    min-width: 0;
+  }
+  [data-catalog="/cloud"] .catalog-picker select {
+    color: inherit;
+    padding: 0 1.75rem 0 0.75rem;
+  }
+  [data-catalog="/cloud"] .catalog-picker svg:first-child {
+    display: none;
+  }
+  [data-catalog="/cloud"] .catalog-picker svg:last-child {
+    display: block;
+  }
+  [data-catalog="/cloud"] .catalog-columns {
+    top: calc(var(--bar-height) + 2 * var(--control-height) + 2.125rem);
   }
 }
 

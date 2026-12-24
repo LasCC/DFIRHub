@@ -1,5 +1,6 @@
 import {
   Blocks,
+  Cloud,
   Container,
   ShipWheel,
   FolderOpen,
@@ -25,5 +26,6 @@ export const NAV_ICONS = {
   linux: Terminal,
   containers: Container,
   kubernetes: ShipWheel,
+  cloud: Cloud,
   registry: Blocks,
 } satisfies Record<NavShortcut["key"], ComponentType<{ className?: string }>>;

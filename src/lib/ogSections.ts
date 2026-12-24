@@ -1,6 +1,7 @@
 import { getCategories } from "./kapefiles";
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   COLLECTIONS_PATH,
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
@@ -22,7 +23,8 @@ export interface SectionCard {
     | "eventlogs"
     | "linux"
     | "containers"
-    | "kubernetes";
+    | "kubernetes"
+    | "cloud";
   heading: string;
   caption: string;
   category?: string;
@@ -37,6 +39,7 @@ export function sectionCards(): SectionCard[] {
     linuxCount,
     containerCount,
     kubernetesCount,
+    cloudCount,
   } = getSiteCounts();
   return [
     {
@@ -68,6 +71,12 @@ export function sectionCards(): SectionCard[] {
       source: "kubernetes",
       heading: "Kubernetes artifacts",
       caption: `${kubernetesCount} forensic references`,
+    },
+    {
+      path: CLOUD_PATH,
+      source: "cloud",
+      heading: "Cloud artifacts",
+      caption: `${cloudCount} forensic references`,
     },
     {
       path: COLLECTIONS_PATH,

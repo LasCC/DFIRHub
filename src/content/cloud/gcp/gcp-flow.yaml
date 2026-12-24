@@ -1,0 +1,44 @@
+name: Google Cloud VPC Flow Logs
+slug: gcp-flow
+category: Network
+icon: network
+order: 230
+
+summary: Identify sampled network traffic and the side that reported each flow.
+format: Cloud Logging LogEntry array
+keywords: GCP VPC Flow Logs networkmanagement.googleapis.com compute.googleapis.com vpc_flows SRC DEST sampling
+
+locations:
+  - kind: api
+    locator: networkmanagement.googleapis.com/vpc_flows
+    note: Check Network Management API configurations and the project receiving the network records.
+  - kind: api
+    locator: compute.googleapis.com/vpc_flows
+    note: Also check subnet configurations created through the Compute Engine API. Preserve the active sampling and aggregation settings.
+
+fields:
+  - name: jsonPayload.connection and reporter
+    meaning: Use the network tuple and reporting side. Source and destination can each report an observation of the same exchange.
+  - name: start_time, end_time and bytes_sent
+    meaning: Use the flow interval and recorded byte count. Preserve large numeric strings as written.
+
+limit: Sampling and aggregation limit coverage. Summing both reporting sides can double count. Traffic records cannot establish file contents.
+
+samples: [gcp-logs.json]
+offline:
+  label: List reported flow intervals
+  command: |-
+    jq -c '.[] | select(.logName | test("/(networkmanagement|compute)[.]googleapis[.]com%2Fvpc_flows$";"i")) |
+     .jsonPayload as $p | {logName,insertId,reporter:$p.reporter,
+     start:$p.start_time,end:$p.end_time,connection:$p.connection,bytes:$p.bytes_sent}' gcp-logs.json
+  note: The query expects native VPC flow entries. Keep the two log names distinct.
+
+related: [gcp-activity, gcp-perimeter, aws-flow, azure-vnet]
+
+sources:
+  - label: VPC flow log names
+    url: https://docs.cloud.google.com/vpc/docs/access-flow-logs
+  - label: VPC flow record fields
+    url: https://docs.cloud.google.com/vpc/docs/about-flow-logs-records
+  - label: VPC flow sampling
+    url: https://docs.cloud.google.com/vpc/docs/flow-logs

@@ -21,7 +21,7 @@ import { buildHomeSearchIndex } from "../homeSearch";
 import { NAV_ITEMS } from "../navigation";
 import { getSiteCounts } from "../siteCounts";
 
-describe("Container and Kubernetes evidence", () => {
+describe("Container, Kubernetes and cloud evidence", () => {
   const counts = getSiteCounts();
   const index = buildHomeSearchIndex();
   const rows = buildDirectory();
@@ -30,6 +30,7 @@ describe("Container and Kubernetes evidence", () => {
   it.each([
     ["containers", "Container", counts.containerCount],
     ["kubernetes", "Kubernetes", counts.kubernetesCount],
+    ["cloud", "Cloud", counts.cloudCount],
   ] as const)(
     "connects every %s record to its catalog, search, dashboard and share card",
     (id, kind, count) => {
@@ -74,6 +75,11 @@ describe("Container and Kubernetes evidence", () => {
       ["pods/exec", "/kubernetes/api-audit"],
       ["k8s", "/kubernetes/cri-logs"],
       ["ownerreferences", "/kubernetes/owner-chain"],
+      ["assumerole", "/cloud/aws-sts"],
+      ["storagebloblogs", "/cloud/azure-blob"],
+      ["tabledataread", "/cloud/gcp-bigquery"],
+      ["gcp", "/cloud/gcp-activity"],
+      ["authn_event_id", "/cloud/snowflake-access"],
     ]) {
       expect(
         searchLookupIndex(index, term).some((hit) => hit.h === href),

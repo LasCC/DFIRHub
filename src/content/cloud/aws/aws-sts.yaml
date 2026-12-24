@@ -1,0 +1,48 @@
+name: AWS role sessions
+slug: aws-sts
+category: User accounts
+icon: credentials
+order: 20
+
+summary: Connect an STS role assumption to later requests made with the temporary identity.
+format: CloudTrail JSON
+keywords: AWS CloudTrail AssumeRole SAML WebIdentity STS sourceIdentity sessionIssuer accessKeyId role chaining
+
+locations:
+  - kind: export
+    locator: CloudTrail → sts.amazonaws.com
+    note: Include source and recipient accounts. Check the Region that served the STS endpoint.
+
+fields:
+  - name: requestParameters.roleArn and roleSessionName
+    meaning: Identify the requested role and caller-supplied label. Session names can repeat.
+  - name: responseElements.credentials.accessKeyId
+    meaning: Compare this temporary key identifier with userIdentity.accessKeyId on later actions. Keep the session token out of results.
+  - name: assumedRoleUser.arn and sourceIdentity
+    meaning: Check session context and federation records before linking an assumed role to a human.
+
+limit: An issued session does not establish later use. A failed cross-account request can be absent on the target side.
+
+samples: [aws-management.json]
+offline:
+  label: Locate session issuance and errors
+  command: |-
+    jq -c 'if has("Records") then .Records[]
+    elif has("Events") then .Events[].CloudTrailEvent | fromjson
+    else error("Expected Records or LookupEvents JSON") end |
+    select(.eventSource == "sts.amazonaws.com") |
+    select(.eventName | IN("AssumeRole","AssumeRoleWithSAML","AssumeRoleWithWebIdentity")) |
+    {at:.eventTime, eventID, caller:.userIdentity.arn,
+     role:.requestParameters.roleArn, session:.responseElements.assumedRoleUser.arn,
+     issued:.responseElements.credentials.accessKeyId, errorCode}' aws-management.json
+  note: Keep nulls for denied or incomplete responses. This query projects identifiers only.
+
+related: [aws-cloudtrail, aws-s3, aws-eks]
+
+sources:
+  - label: IAM and STS in CloudTrail
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html
+  - label: CloudTrail identities and session issuers
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html
+  - label: AWS incident response guide, part 2
+    url: https://aws.amazon.com/blogs/security/incident-response-guide-for-aws-cloudtrail-investigations-part-2/

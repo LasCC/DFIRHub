@@ -3,12 +3,14 @@ export const DASHBOARD_PATH = "/dashboard";
 export const ARTIFACTS_PATH = "/artifacts";
 export const CONTAINERS_PATH = "/containers";
 export const KUBERNETES_PATH = "/kubernetes";
+export const CLOUD_PATH = "/cloud";
 export const LINUX_INDEX_PATH = "/linux";
 export const COLLECTIONS_PATH = "/collections";
 export const REGISTRY_INDEX_PATH = "/registry";
 export const EVENTLOG_INDEX_PATH = "/eventlogs";
 export const CONVERTER_PATH = "/converter";
 export const CATEGORY_QUERY_PARAM = "category";
+export const PROVIDER_QUERY_PARAM = "provider";
 export const SEARCH_QUERY_PARAM = "q";
 
 const HTML_EXTENSION = /\.html(?=$|[?#])/u;

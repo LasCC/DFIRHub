@@ -1,0 +1,2 @@
+{"query_timestamp":"2026-03-01T10:00:00Z","account_id":"000000000000","region":"us-west-2","vpc_id":"vpc-sample","srcaddr":"192.0.2.1","srcids":{"instance":"i-sample"},"query_name":"app.example.invalid.","query_type":"A","rcode":"NOERROR","answers":[{"Rdata":"198.51.100.10","Type":"A"}]}
+{"query_timestamp":"2026-03-01T10:00:00Z","account_id":"000000000000","region":"us-west-2","vpc_id":"vpc-sample","srcaddr":"192.0.2.1","srcids":{"instance":"i-sample"},"query_name":"missing.example.invalid.","query_type":"A","rcode":"NXDOMAIN","answers":[]}

@@ -1,0 +1,40 @@
+name: Amazon EBS snapshots
+slug: aws-ebs
+category: Storage
+icon: storage
+order: 80
+
+summary: Identify retained disk copies and check which volume each snapshot can represent.
+format: DescribeSnapshots JSON
+keywords: AWS EC2 EBS snapshot copy encryption volume disk inventory EC2 acquisition
+
+locations:
+  - kind: api
+    locator: EC2 → Snapshots → Owned by me
+    note: Start with owned snapshots, then document other authorized scopes separately. Record account, Region and capture time.
+
+fields:
+  - name: SnapshotId, OwnerId and StartTime
+    meaning: Track the snapshot in its owning account and Region. Check the completion state before using a copy.
+  - name: VolumeId and Encrypted
+    meaning: Verify the source with CloudTrail and inventory history. A copied snapshot can carry an arbitrary volume ID.
+
+limit: Snapshot inventory is metadata. Disk contents exclude RAM and may miss buffered writes. Deleted snapshots can be absent.
+
+samples: [aws-ebs.json]
+offline:
+  label: Inventory existing snapshots
+  command: |-
+    jq -c '.Snapshots[] |
+    {OwnerId,SnapshotId,VolumeId,StartTime,State,VolumeSize,Encrypted}' aws-ebs.json
+  note: Use an inventory export from one Region. Keep the original account and Region alongside this projection.
+
+related: [aws-cloudtrail, aws-config, linux/cloud-init, azure-snapshot, gcp-snapshot]
+
+sources:
+  - label: EBS snapshot inventory
+    url: https://docs.aws.amazon.com/cli/latest/reference/ec2/describe-snapshots.html
+  - label: EBS snapshots
+    url: https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html
+  - label: Creating consistent EBS snapshots
+    url: https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html

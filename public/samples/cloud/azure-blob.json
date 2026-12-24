@@ -1,0 +1,75 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "OperationName",
+          "type": "string"
+        },
+        {
+          "name": "_ResourceId",
+          "type": "string"
+        },
+        {
+          "name": "AuthenticationType",
+          "type": "string"
+        },
+        {
+          "name": "RequesterObjectId",
+          "type": "string"
+        },
+        {
+          "name": "CallerIpAddress",
+          "type": "string"
+        },
+        {
+          "name": "StatusCode",
+          "type": "string"
+        },
+        {
+          "name": "ResponseBodySize",
+          "type": "long"
+        },
+        {
+          "name": "ObjectKey",
+          "type": "string"
+        },
+        {
+          "name": "Uri",
+          "type": "string"
+        }
+      ],
+      "rows": [
+        [
+          "2026-03-01T10:00:00Z",
+          "GetBlob",
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/lab",
+          "OAuth",
+          "u-1",
+          "192.0.2.18",
+          "206",
+          120,
+          "/lab/container/test.pdf",
+          "https://example.invalid/?sample-redacted"
+        ],
+        [
+          "2026-03-01T10:00:00Z",
+          "GetBlob",
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/lab",
+          "SAS",
+          null,
+          "192.0.2.18",
+          "403",
+          0,
+          "/lab/container/test.pdf",
+          "https://example.invalid/?sample-redacted"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "success": true,
+  "result": [
+    {
+      "id": "cf1",
+      "account": {
+        "id": "account1"
+      },
+      "action": {
+        "time": "2026-03-01T10:00:00Z",
+        "type": "create",
+        "result": "success"
+      },
+      "actor": {
+        "id": "u1",
+        "context": "dash",
+        "ip_address": "192.0.2.1"
+      },
+      "raw": {
+        "cf_ray_id": "ray1",
+        "uri": "sample-redacted"
+      },
+      "resource": {
+        "id": "user1",
+        "product": "members"
+      }
+    }
+  ]
+}

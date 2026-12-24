@@ -1,0 +1,43 @@
+name: Scaleway Audit Trail
+slug: scaleway-audit
+category: Control plane
+icon: history
+order: 330
+
+summary: Trace an API request to its project, principal and affected resources.
+format: Scaleway Audit Trail v1alpha1 ListEvents JSON
+keywords: Scaleway Audit Trail organization events request_id project_id recorded_at locality
+
+locations:
+  - kind: api
+    locator: GET /audit-trail/v1alpha1/regions/{region}/events
+    note: Query the relevant organization and regions. Check product coverage and any existing Object Storage exports.
+
+fields:
+  - name: id, recorded_at and request_id
+    meaning: Preserve the event ID, event time and service request ID separately. Capture the locality with each result.
+  - name: principal.id, method_name and resources
+    meaning: Keep every referenced resource ID. Some events have organization scope without a project ID.
+
+limit: API coverage varies by product. The response status alone cannot confirm an asynchronous task finished.
+
+samples: [scaleway-events.json]
+offline:
+  label: Find request scope and resources
+  command: |-
+    jq -c '.events[] | {id,recorded_at,locality,organization_id,project_id,
+     actor:.principal.id,source_ip,service_name,method_name,request_id,status_code,
+     resources:[.resources[]? | {id,type}]}' scaleway-events.json
+  note: Use native ListEvents responses. Keep original request bodies in the protected export.
+
+related: [oci-audit, aws-cloudtrail, azure-activity]
+
+sources:
+  - label: Scaleway Audit Trail FAQ
+    url: https://www.scaleway.com/en/docs/audit-trail/faq/
+  - label: Scaleway event concepts
+    url: https://www.scaleway.com/en/docs/audit-trail/concepts/
+  - label: Scaleway Audit Trail API
+    url: https://www.scaleway.com/en/developers/api/audit-trail
+  - label: Scaleway v1alpha1 event field names
+    url: https://pkg.go.dev/github.com/scaleway/scaleway-sdk-go/api/audit_trail/v1alpha1

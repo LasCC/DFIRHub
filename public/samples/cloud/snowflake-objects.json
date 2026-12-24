@@ -1,0 +1,10 @@
+[
+  {
+    "QUERY_ID": "q1",
+    "BASE_OBJECTS_ACCESSED": [
+      {
+        "objectName": "LAB.PUBLIC.TEST"
+      }
+    ]
+  }
+]

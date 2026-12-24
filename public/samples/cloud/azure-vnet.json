@@ -1,0 +1,42 @@
+{
+  "records": [
+    {
+      "flowLogVersion": 4,
+      "targetResourceID": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet",
+      "operationName": "FlowLogFlowEvent",
+      "flowRecords": {
+        "flows": [
+          {
+            "flowGroups": [
+              {
+                "rule": "demo",
+                "flowTuples": [
+                  "1772359200000,192.0.2.1,198.51.100.10,51000,443,6,O,B,NX,0,0,0,0"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "flowLogVersion": 5,
+      "targetResourceID": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet",
+      "operationName": "FlowLogFlowEvent",
+      "flowRecords": {
+        "flows": [
+          {
+            "flowGroups": [
+              {
+                "rule": "demo",
+                "flowTuples": [
+                  "1772359200001,192.0.2.12,198.51.100.11,51001,443,6,O,D,NX,0,0,0,0,,,"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

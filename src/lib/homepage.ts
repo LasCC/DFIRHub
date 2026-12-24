@@ -4,6 +4,7 @@ import { getTargetBySlug } from "./kapefiles";
 import { getRegistryArtifactBySlug } from "./registry";
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   LINUX_INDEX_PATH,
   artifactPath,
   eventLogPath,
@@ -28,7 +29,8 @@ interface Reference {
     | "registry"
     | "linux"
     | "containers"
-    | "kubernetes";
+    | "kubernetes"
+    | "cloud";
 }
 
 interface Activity {
@@ -38,10 +40,6 @@ interface Activity {
   note: string;
   sources: (Source & { clue: string })[];
 }
-
-export const plannedEnvironments = {
-  cloud: { name: "Cloud", icon: "/sources/cloud.svg" },
-};
 
 interface Topic {
   id: string;
@@ -69,15 +67,16 @@ const TOPICS: Topic[] = [
   },
   {
     id: "cloud",
-    title: "Cloud-init logs",
-    example: "cloud-init.log",
-    icon: plannedEnvironments.cloud.icon,
+    title: "Cloud artifacts",
+    example: "CloudTrail",
+    icon: "/sources/cloud.svg",
     tint: "#ad8aff",
+    catalog: CLOUD_PATH,
     examples: [
-      { evidence: "linux/cloud-init", label: "Cloud-init" },
-      { artifact: "developercloudcredentials", label: "AWS CLI" },
-      { registry: "onedrive" },
-      { artifact: "microsoftazurecopy", label: "AzCopy" },
+      { evidence: "cloud/aws-cloudtrail", label: "CloudTrail" },
+      { evidence: "cloud/entra-signins", label: "Entra sign-ins" },
+      { evidence: "cloud/gcp-bigquery", label: "BigQuery" },
+      { evidence: "cloud/aws-s3", label: "S3 access" },
     ],
   },
   {
@@ -261,6 +260,39 @@ const ACTIVITIES: Activity[] = [
       {
         evidence: "kubernetes/kubelet-journal",
         clue: "Node activity at the same time",
+      },
+    ],
+  },
+  {
+    topic: "Cloud storage",
+    icon: "cloud-storage",
+    question: "Who accessed a cloud file?",
+    note: "Check that read requests were logged at the time. Compare the identity, object and response. A successful request alone can’t prove a full download.",
+    sources: [
+      {
+        evidence: "cloud/aws-s3",
+        label: "Amazon S3",
+        clue: "GetObject requests and key IDs",
+      },
+      {
+        evidence: "cloud/azure-blob",
+        label: "Azure Blob",
+        clue: "Requester, status and response size",
+      },
+      {
+        evidence: "cloud/gcp-storage",
+        label: "Google Cloud Storage",
+        clue: "Data Access events and principals",
+      },
+      {
+        evidence: "cloud/workspace-activity",
+        label: "Google Drive",
+        clue: "File activity in Workspace reports",
+      },
+      {
+        evidence: "cloud/m365-audit",
+        label: "Microsoft 365",
+        clue: "SharePoint and OneDrive operations",
       },
     ],
   },

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "16991234456789533337",
+      "name": "snapshot-test",
+      "creationTimestamp": "2026-03-01T10:00:00Z",
+      "status": "READY",
+      "sourceDisk": "projects/demo/zones/us-central1-a/disks/lab",
+      "sourceDiskId": "9999999999999999999",
+      "storageLocations": [
+        "us"
+      ]
+    }
+  ]
+}

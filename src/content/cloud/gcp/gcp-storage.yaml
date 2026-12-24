@@ -1,0 +1,45 @@
+name: Google Cloud Storage object access
+slug: gcp-storage
+category: Cloud storage
+icon: cloud-storage
+order: 200
+
+summary: Identify logged object requests and compare the principal, operation and outcome.
+format: Cloud Logging LogEntry array
+keywords: GCP GCS DATA_READ DATA_WRITE storage.objects.get Cloud Audit Logs bucket object list rewrite
+
+locations:
+  - kind: api
+    locator: storage.googleapis.com → Data Access
+    note: Check read and write settings, principal exemptions and routing in the bucket’s project. Verify the destination retention.
+
+fields:
+  - name: resource.labels.bucket_name and protoPayload.resourceName
+    meaning: Retain the complete resource path. For copies or rewrites, inspect destination metadata and related operations.
+  - name: methodName, status and authenticationInfo
+    meaning: Check the operation, error status and identity separately. Caller details can be redacted.
+
+limit: Public access through allUsers or allAuthenticatedUsers can be absent even when Data Access is enabled. A single operation may generate several records.
+
+samples: [gcp-logs.json]
+offline:
+  label: Review Storage data events
+  command: |-
+    jq -c '.[] | select(.logName | test("%2Fdata_access$";"i")) |
+     .protoPayload as $p | select($p.serviceName=="storage.googleapis.com") |
+     {timestamp,insertId,bucket:.resource.labels.bucket_name,
+     method:$p.methodName,resource:$p.resourceName,code:$p.status.code,
+     actor:($p.authenticationInfo.principalEmail // $p.authenticationInfo.principalSubject)}' gcp-logs.json
+  note: This includes metadata and listing activity. Check the method and response before inferring an object read.
+
+related: [gcp-delegation, gcp-perimeter, aws-s3, azure-blob]
+
+sources:
+  - label: Cloud Storage audit coverage
+    url: https://docs.cloud.google.com/storage/docs/audit-logging
+  - label: Data Access configuration
+    url: https://docs.cloud.google.com/logging/docs/audit/configure-data-access
+  - label: Cloud Audit Logs defaults and visibility
+    url: https://docs.cloud.google.com/logging/docs/audit
+  - label: Cloud Logging bucket retention
+    url: https://docs.cloud.google.com/logging/quotas

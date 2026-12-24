@@ -1,0 +1,43 @@
+{
+  "items": [
+    {
+      "id": {
+        "time": "2026-03-01T10:00:00Z",
+        "uniqueQualifier": "w1",
+        "customerId": "ws",
+        "applicationName": "drive"
+      },
+      "actor": {
+        "email": "lab@example.invalid",
+        "profileId": "u1"
+      },
+      "ipAddress": "192.0.2.1",
+      "events": [
+        {
+          "name": "view",
+          "type": "access"
+        },
+        {
+          "name": "download",
+          "type": "access"
+        }
+      ]
+    },
+    {
+      "id": {
+        "time": "2026-03-01T10:00:00Z",
+        "uniqueQualifier": "w2",
+        "customerId": "ws",
+        "applicationName": "drive"
+      },
+      "actor": {},
+      "ipAddress": "192.0.2.1",
+      "events": [
+        {
+          "name": "view",
+          "type": "access"
+        }
+      ]
+    }
+  ]
+}

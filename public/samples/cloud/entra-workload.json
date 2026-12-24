@@ -1,0 +1,57 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "ServicePrincipalId",
+          "type": "string"
+        },
+        {
+          "name": "ResourceServicePrincipalId",
+          "type": "string"
+        },
+        {
+          "name": "ResourceDisplayName",
+          "type": "string"
+        },
+        {
+          "name": "IPAddress",
+          "type": "string"
+        },
+        {
+          "name": "CorrelationId",
+          "type": "string"
+        },
+        {
+          "name": "ResultType",
+          "type": "string"
+        }
+      ],
+      "rows": [
+        [
+          "2026-03-01T10:00:00Z",
+          "sp-1",
+          "rsp",
+          "Key Vault",
+          "192.0.2.18",
+          "c5",
+          "Success"
+        ],
+        [
+          "2026-03-01T10:00:00Z",
+          "sp-1",
+          "rsp",
+          "Key Vault",
+          null,
+          "c7",
+          "Failure"
+        ]
+      ]
+    }
+  ]
+}

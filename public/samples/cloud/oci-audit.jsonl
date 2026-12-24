@@ -1,0 +1,1 @@
+{"eventId":"oci1","eventTime":"2026-03-01T10:00:00Z","data":{"eventName":"UpdateBucket","compartmentId":"ocid1.compartment.example","resourceId":"ocid1.bucket.example","request":{"id":"req1"},"identity":{"principalId":"ocid1.user.example","ipAddress":"192.0.2.1"},"response":{"status":"200"}}}

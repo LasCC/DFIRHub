@@ -1,0 +1,39 @@
+{
+  "value": [
+    {
+      "id": "dir-1",
+      "activityDateTime": "2026-03-01T10:00:00Z",
+      "activityDisplayName": "Add member to group",
+      "initiatedBy": {
+        "user": {
+          "id": "u-1"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "g1",
+          "type": "Group"
+        },
+        {
+          "id": "u-1",
+          "type": "User"
+        }
+      ],
+      "correlationId": "c2",
+      "result": "success"
+    },
+    {
+      "id": "dir-2",
+      "activityDateTime": "2026-03-01T10:00:00Z",
+      "activityDisplayName": "Add member to group",
+      "initiatedBy": {
+        "app": {
+          "servicePrincipalId": "sp-1"
+        }
+      },
+      "targetResources": [],
+      "correlationId": "c2",
+      "result": "success"
+    }
+  ]
+}

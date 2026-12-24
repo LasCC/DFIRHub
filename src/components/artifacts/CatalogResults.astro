@@ -2,17 +2,18 @@
 import { ArrowDown, ArrowUpDown } from "lucide-react";
 
 type Column = [label: string, field: string];
-const evidenceColumns: Column[] = [
+const evidenceColumns = (detail = "Format"): Column[] => [
   ["Artifact", "entry-name"],
   ["Description", "entry-summary"],
   ["Location", "entry-path"],
-  ["Format", "entry-detail"],
+  [detail, "entry-detail"],
   ["Includes", "entry-count"],
 ];
 const columns = {
-  linux: evidenceColumns,
-  containers: evidenceColumns,
-  kubernetes: evidenceColumns,
+  linux: evidenceColumns(),
+  containers: evidenceColumns(),
+  kubernetes: evidenceColumns(),
+  cloud: evidenceColumns("Provider"),
   artifacts: [
     ["Artifact", "entry-name"],
     ["Location or scope", "entry-summary"],

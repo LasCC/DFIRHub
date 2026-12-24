@@ -8,6 +8,7 @@ import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
   DASHBOARD_PATH,
@@ -20,7 +21,7 @@ import {
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
-  "DFIRHub is a free digital forensics and incident response reference for Windows, Linux, containers and Kubernetes. It explains evidence paths, event IDs, registry keys, Linux logs and system configuration, with PowerShell and shell queries for analysis.";
+  "DFIRHub is a free digital forensics and incident response reference for Windows, Linux, containers, Kubernetes and cloud services. It explains evidence locations, log fields and collection limits, with PowerShell and shell queries for analysis.";
 
 const TOOLS = [
   {
@@ -55,6 +56,12 @@ const TOOLS = [
     name: "Kubernetes artifacts",
     path: KUBERNETES_PATH,
     description: "Trace API requests, pod status and node logs.",
+  },
+  {
+    name: "Cloud artifacts",
+    path: CLOUD_PATH,
+    description:
+      "Trace sign-ins, resource changes and data access with offline jq queries.",
   },
   {
     description: "Find collections by name or included artifact.",

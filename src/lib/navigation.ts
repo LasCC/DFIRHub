@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
   DASHBOARD_PATH,
@@ -19,6 +20,7 @@ interface NavItem {
     | "linux"
     | "containers"
     | "kubernetes"
+    | "cloud"
     | "collections"
     | "registry"
     | "eventlogs"
@@ -60,6 +62,13 @@ export const NAV_ITEMS: NavItem[] = [
     key: "kubernetes",
     label: "Kubernetes",
     shortcut: "k",
+  },
+  {
+    href: CLOUD_PATH,
+    key: "cloud",
+    label: "Cloud",
+    shortcut: "o",
+    quickLabel: "Cloud artifacts",
   },
   {
     href: REGISTRY_INDEX_PATH,

@@ -1,0 +1,40 @@
+name: Cloudflare account audit
+slug: cloudflare-audit
+category: Control plane
+icon: security
+order: 290
+
+summary: Identify account, membership or DNS changes and the actor context recorded by Cloudflare.
+format: Cloudflare Audit Logs v2 API JSON
+keywords: Cloudflare Account Audit Logs v2 zone dashboard API token cf_ray_id DNS
+
+locations:
+  - kind: api
+    locator: GET /accounts/{account_id}/logs/audit
+    note: The v2 interface limits UI queries to the most recent 90 days. Check the API for the full 18 months and follow all result pages.
+
+fields:
+  - name: action.time, action.type and action.result
+    meaning: Use the reported action outcome and the raw HTTP status together. Check the specific product and scope.
+  - name: actor.context, actor.id and raw.cf_ray_id
+    meaning: Distinguish dashboard from API activity. Keep the Ray ID with this control plane request.
+
+limit: This stream describes account actions. It cannot reconstruct end-user traffic to a site. Legacy and v2 coverage can differ.
+
+samples: [cloudflare-audit.json]
+offline:
+  label: Summarize account audit events
+  command: |-
+    jq -c '.result[] | {id,account:.account.id,at:.action.time,kind:.action.type,
+     result:.action.result,actor:.actor.id,context:.actor.context,
+     ip:.actor.ip_address,product:.resource.product,target:.resource.id,
+     ray:.raw.cf_ray_id}' cloudflare-audit.json
+  note: Use v2 account API responses. Preserve pagination and filters. Avoid sharing raw request and response bodies.
+
+related: [okta-system, entra-signins, aws-resolver]
+
+sources:
+  - label: Audit Logs v2 coverage and retention
+    url: https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/
+  - label: Cloudflare account audit API
+    url: https://developers.cloudflare.com/api/accounts/logs/audit/methods/list/

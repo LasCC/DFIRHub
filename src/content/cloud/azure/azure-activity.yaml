@@ -1,0 +1,40 @@
+name: Azure Activity Log
+slug: azure-activity
+category: Control plane
+icon: timeline
+order: 120
+
+summary: Find which identity requested a subscription change and whether it completed.
+format: Activity Logs REST response JSON
+keywords: Azure Resource Manager ARM subscription Activity Log Administrative RBAC roleAssignments write delete Microsoft.Compute
+
+locations:
+  - kind: api
+    locator: Azure Monitor → Activity log
+    note: Check every relevant subscription. Azure keeps native activity events for 90 days. Longer history requires another destination.
+
+fields:
+  - name: eventDataId, operationId and correlationId
+    meaning: Use the event ID for a record, operation ID for its lifecycle and correlation ID for related work.
+  - name: eventTimestamp, operationName.value and status.value
+    meaning: Pair a start with its final status where present. Check the target resource ID and caller context.
+
+limit: The Activity Log describes control plane activity. To investigate a blob read or a secret retrieval, inspect resource-specific logs.
+
+samples: [azure-activity.json]
+offline:
+  label: Keep operation stages and outcomes
+  command: |-
+    jq -c '.value[] | {eventDataId,eventTimestamp,subscriptionId,resourceId,caller,
+     operationId,correlationId,operation:.operationName.value,status:.status.value}' azure-activity.json
+  note: Use Activity Logs REST pages. Event Hub messages and AzureActivity workspace rows have different field layouts.
+
+related: [entra-audit, azure-snapshot, azure-blob, azure-key-vault, azure-aks]
+
+sources:
+  - label: Activity Log event schemas
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log-schema
+  - label: Azure Activity Log retention and scope
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log
+  - label: Collection of Azure resource logs
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/resource-logs?tabs=log-analytics

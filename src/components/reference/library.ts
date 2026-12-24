@@ -9,7 +9,7 @@ import { stripHtmlExtension } from "@/lib/routes";
 const BOOKMARK_PREFIX = "dfirhub-bookmark:";
 const CHANGE = "dfirhub:library";
 const REFERENCE =
-  /^\/(?:artifact|registry|eventlogs|linux|containers|kubernetes)\/[\w-]+(?:\/[\w-]+)?$/u;
+  /^\/(?:artifact|registry|eventlogs|linux|containers|kubernetes|cloud)\/[\w-]+(?:\/[\w-]+)?$/u;
 
 function readBookmarks(): string[] {
   try {

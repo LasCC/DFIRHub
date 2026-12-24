@@ -6,6 +6,7 @@ import { announce } from "../../lib/announce";
 import {
   ARTIFACTS_PATH,
   CATEGORY_QUERY_PARAM,
+  PROVIDER_QUERY_PARAM,
   SEARCH_QUERY_PARAM,
   searchListPath,
 } from "../../lib/routes";
@@ -28,6 +29,7 @@ function readRows(container: HTMLElement) {
     (row) => ({
       row,
       category: row.parentElement?.dataset.category,
+      provider: row.dataset.provider,
       eventId: row.dataset.eventId,
       name: find(row, ".entry-name").textContent.trim().toLowerCase(),
       search: row.dataset.search ?? "",
@@ -105,7 +107,19 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
   };
 }
 
-function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
+function selectFilter(select: HTMLSelectElement, value: string | null) {
+  select.value = value?.toLowerCase() ?? "";
+  if (select.selectedIndex === -1) {
+    select.value = "";
+  }
+  return select.selectedOptions[0]?.dataset.label;
+}
+
+function catalogFilter(
+  root: HTMLElement,
+  select: HTMLSelectElement,
+  provider: HTMLSelectElement | null
+) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
   const groups = find(root, "[data-default]");
   const results = find(root, "[data-results]");
@@ -131,23 +145,22 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
 
   return (value: string, params: URLSearchParams) => {
     const query = value.trim();
-    select.value = (
+    const categoryLabel = selectFilter(
+      select,
       params.get(CATEGORY_QUERY_PARAM) ||
-      (isArtifacts && params.get("filter")) ||
-      ""
-    ).toLowerCase();
-    if (select.selectedIndex === -1) {
-      select.value = "";
-    }
+        (isArtifacts ? params.get("filter") : null)
+    );
+    const providerLabel =
+      provider && selectFilter(provider, params.get(PROVIDER_QUERY_PARAM));
+    const scope = [providerLabel, categoryLabel].filter(Boolean).join(" · ");
     const category = select.value;
     const pickerFocused = document.activeElement === select;
-    const categoryLabel = select.selectedOptions[0]?.dataset.label;
     const scenarioId = isArtifacts ? params.get("scenario") : null;
     const scenario =
       scenarioId && Object.hasOwn(scenarios, scenarioId)
         ? scenarios[scenarioId]
         : undefined;
-    const filtering = Boolean(query || category || scenario);
+    const filtering = Boolean(query || category || provider?.value || scenario);
     const list = filtering || params.get("view") === "list";
     root.toggleAttribute("data-filtering", filtering);
     for (const button of views) {
@@ -176,12 +189,18 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
     if (pickerFocused && option.checkVisibility()) {
       option.focus();
     }
-    const matches = list ? catalogMatches(rows, query, category, scenario) : [];
+    const scopedRows = provider?.value
+      ? rows.filter((entry) => entry.provider === provider.value)
+      : rows;
+    const matches = list
+      ? catalogMatches(scopedRows, query, category, scenario)
+      : [];
     results.classList.toggle("hidden", !matches.length);
     empty.classList.toggle("hidden", !list || Boolean(matches.length));
     render(matches);
 
-    const suffix = categoryLabel ? ` in ${categoryLabel}` : "";
+    const suffix = scope ? ` in ${scope}` : "";
+    find(empty, "[data-empty-match]").hidden = !query;
     find(empty, "[data-empty-query]").textContent = query;
     find(empty, "[data-empty-category]").textContent = suffix;
     status.textContent = filtering
@@ -189,7 +208,7 @@ function catalogFilter(root: HTMLElement, select: HTMLSelectElement) {
       : `${rows.length} ${root.dataset.noun}`;
     find(results, "[data-result-label]").textContent = query
       ? `Results for “${query}”${suffix}`
-      : (categoryLabel ?? scenario?.label ?? "All results");
+      : scope || scenario?.label || "All results";
     return matches.length;
   };
 }
@@ -236,7 +255,12 @@ function bindSearch(root: HTMLElement) {
     ? find<HTMLSelectElement>(root, "[data-category-select]")
     : null;
   const toolbar = find(root, "[data-catalog-toolbar]");
-  const apply = select ? catalogFilter(root, select) : listFilter(root);
+  const provider = root.querySelector<HTMLSelectElement>(
+    "[data-provider-select]"
+  );
+  const apply = select
+    ? catalogFilter(root, select, provider)
+    : listFilter(root);
   const tracking = createSearchTracker("catalog");
   let appliedQuery = "";
   let timer: number | undefined;
@@ -292,6 +316,9 @@ function bindSearch(root: HTMLElement) {
     if (select?.value) {
       url.searchParams.set(CATEGORY_QUERY_PARAM, select.value);
     }
+    if (provider?.value) {
+      url.searchParams.set(PROVIDER_QUERY_PARAM, provider.value);
+    }
     if (query) {
       url.searchParams.set(SEARCH_QUERY_PARAM, query);
     } else {
@@ -323,6 +350,10 @@ function bindSearch(root: HTMLElement) {
       if (!select) {
         return;
       }
+      if (provider && target === provider) {
+        submit(true);
+        return;
+      }
       const fromList =
         target instanceof HTMLInputElement && target.type === "radio";
       if (fromList) {
@@ -351,6 +382,9 @@ function bindSearch(root: HTMLElement) {
     () => {
       if (select) {
         select.value = "";
+      }
+      if (provider) {
+        provider.value = "";
       }
       reset();
     },
@@ -456,6 +490,19 @@ function bindSearch(root: HTMLElement) {
     },
     { once: true }
   );
+  // The new page can accept input before astro:page-load. Preserve an early
+  // edit without replacing filters already present in the incoming URL.
+  for (const [control, key] of [
+    [input, SEARCH_QUERY_PARAM],
+    [provider, PROVIDER_QUERY_PARAM],
+    [select, CATEGORY_QUERY_PARAM],
+  ] as const) {
+    if (control?.value && document.activeElement === control) {
+      const url = new URL(window.location.href);
+      url.searchParams.set(key, control.value);
+      history.replaceState(history.state, "", url);
+    }
+  }
   refresh();
 }
 

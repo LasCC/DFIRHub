@@ -1,0 +1,17 @@
+[
+  {
+    "@timestamp": 1772359200000,
+    "_document_id": "g1",
+    "action": "team.add_member",
+    "actor_id": 1,
+    "org_id": 10
+  },
+  {
+    "@timestamp": 1772359210000,
+    "_document_id": "g2",
+    "action": "git.clone",
+    "actor_id": 2,
+    "org_id": 10,
+    "repo_id": 100
+  }
+]

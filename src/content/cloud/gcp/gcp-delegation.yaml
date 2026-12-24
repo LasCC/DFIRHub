@@ -1,0 +1,52 @@
+name: Google Cloud service account delegation
+slug: gcp-delegation
+category: User accounts
+icon: credentials
+order: 190
+
+summary: Compare short-lived credential requests with the delegation chain on later service calls.
+format: Cloud Logging LogEntry array
+keywords: GCP IAM Credentials GenerateAccessToken GenerateIdToken impersonation serviceAccountDelegationInfo service accounts
+
+locations:
+  - kind: api
+    locator: iamcredentials.googleapis.com
+    note: Check Data Access logging for IAM credentials in the service account’s project. Include the project that owns the target resource.
+  - kind: export
+    locator: protoPayload.authenticationInfo.serviceAccountDelegationInfo
+    note: Review downstream audit events for recorded delegates. Some services omit the initiating identity.
+
+fields:
+  - name: principalEmail and principalSubject
+    meaning: Record the caller on issuance and the acting service account on use. A federated principal may be represented by a subject.
+  - name: resource.labels.email_id and request.name
+    meaning: Resolve the target service account on the issuance event. Check status and time against downstream actions.
+
+limit: A credential request can fail. Multiple tokens can exist for the same service account, so matching identities cannot identify a unique token.
+
+samples: [gcp-logs.json]
+offline:
+  label: Find issuance or delegated activity
+  command: |-
+    jq -c '.[] | .protoPayload as $p | $p.authenticationInfo as $a |
+     select(($p.serviceName=="iamcredentials.googleapis.com" and
+     (($p.methodName // "") | test("(^|[.])(GenerateAccessToken|GenerateIdToken)$")))
+     or (($a.serviceAccountDelegationInfo | length)>0)) |
+     {timestamp,logName,insertId,method:$p.methodName,code:$p.status.code,
+     actor:($a.principalEmail // $a.principalSubject),
+     target:(.resource.labels.email_id // $p.request.name // $p.resourceName),
+     chain:[$a.serviceAccountDelegationInfo[]? |
+     (.firstPartyPrincipal.principalEmail // .principalSubject)]}' gcp-logs.json
+  note: Use native audit entries. Preserve missing delegates and check the original for third-party identities.
+
+related: [gcp-activity, gcp-storage, gcp-bigquery]
+
+sources:
+  - label: Service account audit examples
+    url: https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts
+  - label: Data Access configuration
+    url: https://docs.cloud.google.com/logging/docs/audit/configure-data-access
+  - label: Cloud Audit Logs defaults and visibility
+    url: https://docs.cloud.google.com/logging/docs/audit
+  - label: Audit log structure
+    url: https://docs.cloud.google.com/logging/docs/audit/understanding-audit-logs

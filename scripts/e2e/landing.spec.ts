@@ -19,7 +19,15 @@ test("the featured icons update examples without replacing the search query", as
   ]);
   await expect(input).toHaveAttribute("placeholder", /\/var\/log\/auth\.log/u);
   await input.fill("auth.log");
-  await arc.getByRole("link", { name: "Cloud-init logs" }).hover();
+  const cloud = arc.getByRole("link", { name: "Cloud artifacts" });
+  await cloud.hover();
+  await expect(cloud).toHaveAttribute("href", "/cloud");
+  await expect(examples.getByRole("link")).toHaveText([
+    "CloudTrail",
+    "Entra sign-ins",
+    "BigQuery",
+    "S3 access",
+  ]);
   await expect(input).toHaveValue("auth.log");
   await input.press("Escape");
   await linux.press("ArrowRight");
@@ -66,7 +74,7 @@ test("the arc moves left and pauses for reading, input and reduced motion", asyn
   await expect(first).toHaveAttribute("data-topic", "cloud");
 });
 
-test("the library links published sources and separates planned coverage", async ({
+test("the library links published sources and the cloud storage guide", async ({
   page,
 }) => {
   await page.goto("/");
@@ -76,16 +84,23 @@ test("the library links published sources and separates planned coverage", async
   const linux = nav.getByRole("link", { name: "Linux artifacts" });
   await expect(linux).toHaveAttribute("href", "/linux");
   await expect(linux).toBeVisible();
+  await expect(
+    nav.getByRole("link", { name: "Cloud", exact: true })
+  ).toHaveAttribute("href", "/cloud");
   await page.keyboard.press("Escape");
   await expect(linux).toBeHidden();
 
-  const planned = page.getByRole("list", { name: "Planned coverage" });
-  await expect(planned.getByRole("listitem")).toHaveText(["Cloud"]);
-  await expect(planned.getByRole("link")).toHaveCount(0);
+  await expect(page.locator('.landing-cards a[href="/cloud"]')).toContainText(
+    "AWS"
+  );
   await nav.getByRole("link", { name: "By activity" }).click();
   await expect(
     page.getByRole("heading", { name: "Find evidence by activity" })
   ).toBeInViewport();
+  await page.getByText("Cloud storage", { exact: true }).click();
+  await expect(
+    page.locator('#guide-cloud-storage a[href="/cloud/gcp-storage"]')
+  ).toBeVisible();
 
   await library.click();
   await linux.click();

@@ -1,0 +1,44 @@
+name: Google Workspace activity reports
+slug: workspace-activity
+category: User activity
+icon: user-accounts
+order: 310
+
+summary: Expand each Workspace activity into its recorded events and retain the parent identity.
+format: Admin SDK Reports API activities.list JSON
+keywords: Google Admin Reports API activities.list login Drive admin OAuth token actor uniqueQualifier
+
+locations:
+  - kind: api
+    locator: GET /admin/reports/v1/activity/users/all/applications/{applicationName}
+    note: Collect login, admin, token and drive separately. Preserve nextPageToken and record the account or organizational scope.
+
+fields:
+  - name: id.time, id.uniqueQualifier and id.applicationName
+    meaning: Retain the complete activity key with the customer and application. A single activity may describe several events.
+  - name: actor and events[].parameters
+    meaning: Review account identifiers and nested parameters for the affected file or application. Actor email and client IP can be absent.
+
+limit: A login activity alone cannot establish file access. Workspace and Google Cloud have separate audit surfaces and different permissions.
+
+samples: [workspace-reports.json]
+offline:
+  label: Expand events without dropping the parent
+  command: |-
+    jq -c '.items[]? as $a | $a.events[] |
+     {at:$a.id.time,customer:$a.id.customerId,app:$a.id.applicationName,
+     qualifier:$a.id.uniqueQualifier,actor:$a.actor.email,
+     actorId:$a.actor.profileId,ip:$a.ipAddress,type,name}' workspace-reports.json
+  note: Use Reports API pages. Check for API errors and pagination even when items is absent. Keep nested parameters private.
+
+related: [gcp-activity, gcp-delegation, okta-system, m365-audit]
+
+sources:
+  - label: Reports API activity fields
+    url: https://developers.google.com/workspace/admin/reports/reference/rest/v1/activities/list
+  - label: Workspace login events
+    url: https://developers.google.com/workspace/admin/reports/v1/guides/manage-audit-login
+  - label: Drive activity report
+    url: https://developers.google.com/workspace/admin/reports/v1/guides/manage-audit-drive
+  - label: Workspace admin report
+    url: https://developers.google.com/workspace/admin/reports/v1/guides/manage-audit-admin

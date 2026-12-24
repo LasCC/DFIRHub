@@ -12,6 +12,7 @@ export function getSiteCounts(): {
   linuxCount: number;
   containerCount: number;
   kubernetesCount: number;
+  cloudCount: number;
   sigmaRuleCount: number;
 } {
   return {
@@ -22,6 +23,7 @@ export function getSiteCounts(): {
     linuxCount: catalogEntries("linux").length,
     containerCount: catalogEntries("containers").length,
     kubernetesCount: catalogEntries("kubernetes").length,
+    cloudCount: catalogEntries("cloud").length,
     sigmaRuleCount: sigmaMeta.ruleCount,
   };
 }

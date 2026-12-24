@@ -1,0 +1,49 @@
+name: Entra workload sign-ins
+slug: entra-workload
+category: User accounts
+icon: services
+order: 110
+
+summary: Identify an application or managed identity that authenticated to a resource.
+format: Log Analytics query response JSON
+keywords: Azure Entra AADServicePrincipalSignInLogs AADManagedIdentitySignInLogs application managed identity client credentials
+
+locations:
+  - kind: export
+    locator: AADServicePrincipalSignInLogs
+    note: Check the tenant diagnostic settings and workspace. Export a separate result for each requested table.
+  - kind: export
+    locator: AADManagedIdentitySignInLogs
+    note: Keep the table name with each export. A resource and the calling principal can have separate service principal IDs.
+
+fields:
+  - name: ServicePrincipalId and ResourceServicePrincipalId
+    meaning: Resolve the caller and target in the relevant tenant. Use object IDs to handle renamed applications.
+  - name: TimeGenerated, CorrelationId and ResultType
+    meaning: Retain the raw outcome. Check whether the sign-in view grouped multiple requests.
+
+limit: A workload identity can be shared across resources. Authentication cannot identify a human operator or prove a subsequent data read.
+
+samples: [entra-workload.json]
+offline:
+  label: Review workload sign-ins
+  command: |-
+    jq -c '.tables[] | .columns as $cols | .rows[] as $r |
+    (reduce range(0; $cols|length) as $i ({}; .[$cols[$i].name]=$r[$i])) |
+    {TimeGenerated,ServicePrincipalId,ResourceServicePrincipalId,
+     ResourceDisplayName,IPAddress,CorrelationId,ResultType}' entra-workload.json
+  note: Use one raw Log Analytics REST response with the listed columns. Record which of the two tables supplied it.
+
+related: [entra-audit, azure-key-vault, azure-blob]
+
+sources:
+  - label: Managed identity sign-in rows
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadmanagedidentitysigninlogs
+  - label: Service principal sign-in rows
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadserviceprincipalsigninlogs
+  - label: How Entra groups application sign-ins
+    url: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-service-principal-sign-ins
+  - label: Diagnostic settings
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/diagnostic-settings
+  - label: Log Analytics query response format
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/response-format

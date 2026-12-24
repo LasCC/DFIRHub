@@ -9,6 +9,7 @@ import { targetRow } from "./targetRow";
 
 interface CatalogEntry {
   category: string;
+  provider?: string;
   slug: string;
   href: string;
   name: string;

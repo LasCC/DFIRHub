@@ -1,0 +1,39 @@
+name: Okta System Log
+slug: okta-system
+category: User accounts
+icon: user-accounts
+order: 320
+
+summary: Follow an authentication sequence across transactions and related sessions.
+format: Okta System Log API JSON array
+keywords: Okta System Log IdP SSO externalSessionId rootSessionId transaction uuid eventType
+
+locations:
+  - kind: api
+    locator: GET /api/v1/logs
+    note: Check the correct Okta organization. Collect bounded time windows with their filters and follow the next link in the response headers.
+
+fields:
+  - name: uuid, published and eventType
+    meaning: Preserve the event ID and time. Polling delivery can differ from published order.
+  - name: transaction.id and authenticationContext
+    meaning: A request transaction can produce several records. Compare root and external session IDs separately. Failed events can lack a session ID.
+
+limit: An identity provider sign-in cannot prove a downstream application action. Compare the application audit log and its target account.
+
+samples: [okta-log.json]
+offline:
+  label: Link sign-ins and transactions
+  command: |-
+    jq -c '.[] | {uuid,published,eventType,actor:.actor.id,outcome:.outcome.result,
+     txn:.transaction.id,session:.authenticationContext.externalSessionId,
+     root:.authenticationContext.rootSessionId}' okta-log.json
+  note: Use API response arrays. Save the original Link headers separately and check the coverage of any earlier archive.
+
+related: [entra-signins, workspace-activity, cloudflare-audit]
+
+sources:
+  - label: System Log correlation and retention
+    url: https://developer.okta.com/docs/reference/system-log-query/
+  - label: Okta log event API
+    url: https://developer.okta.com/docs/api/openapi/okta-management/management/tags/systemlog

@@ -1,0 +1,18 @@
+{
+  "events": [
+    {
+      "logStreamName": "kube-apiserver-test",
+      "message": "non-audit line"
+    },
+    {
+      "logStreamName": "kube-apiserver-audit-test",
+      "eventId": "delivery-0",
+      "message": "{\"auditID\":\"k-1\",\"verb\":\"create\",\"user\":{\"username\":\"analyst@example.invalid\"},\"objectRef\":{\"resource\":\"pods\",\"name\":\"test\",\"namespace\":\"lab\",\"subresource\":\"exec\"},\"stageTimestamp\":\"2026-03-01T10:00:00Z\",\"stage\":\"RequestReceived\"}"
+    },
+    {
+      "logStreamName": "kube-apiserver-audit-test",
+      "eventId": "delivery-1",
+      "message": "{\"auditID\":\"k-1\",\"verb\":\"create\",\"user\":{\"username\":\"analyst@example.invalid\"},\"objectRef\":{\"resource\":\"pods\",\"name\":\"test\",\"namespace\":\"lab\",\"subresource\":\"exec\"},\"stageTimestamp\":\"2026-03-01T10:00:00Z\",\"stage\":\"ResponseStarted\",\"responseStatus\":{\"code\":101}}"
+    }
+  ]
+}

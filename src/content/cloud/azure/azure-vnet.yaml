@@ -1,0 +1,44 @@
+name: Azure virtual network flow logs
+slug: azure-vnet
+category: Network
+icon: network
+order: 150
+
+summary: Review connection tuples, traffic direction and allow or deny evidence.
+format: Virtual network flow log JSON
+keywords: Azure VNet Network Watcher flowTuples FlowLogFlowEvent flowLogVersion NSG
+
+locations:
+  - kind: export
+    locator: Network Watcher → Flow logs → Storage account
+    note: Preserve the target ID, flow log resource and blob path. Check which networks were covered. Keep legacy NSG records separate.
+
+fields:
+  - name: flowLogVersion and flowTuples
+    meaning: Decode the tuple using the producer version. Keep the raw epoch value and confirm the unit before aligning times.
+  - name: flowGroups.rule, direction and state
+    meaning: Check the rule and traffic direction. D means denied. B, C and E denote the beginning, continuation and end of a flow.
+
+limit: Flow records lack payloads. Counters and tuples can span several records. A permitted flow cannot identify an end user.
+
+samples: [azure-vnet.json]
+offline:
+  label: Extract the common prefix in the v4 and v5 sample formats
+  command: |-
+    jq -c '.records[] | . as $r |
+     if (.flowLogVersion | IN(4,5)) then .flowRecords.flows[]
+     else error("Check flow log version") end |
+     .flowGroups[] | .rule as $rule | .flowTuples[] | split(",") |
+     if length < 9 then error("Short tuple") else
+     {v:$r.flowLogVersion,target:$r.targetResourceID,rule:$rule,
+     epoch:.[0],src:.[1],dst:.[2],sport:.[3],dport:.[4],
+     protocol:.[5],direction:.[6],state:.[7]} end' azure-vnet.json
+  note: Use Network Watcher VNet files. This projection stops before optional and version-specific fields.
+
+related: [azure-activity, azure-blob, aws-flow, gcp-flow]
+
+sources:
+  - label: Virtual network tuples and versions
+    url: https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-overview
+  - label: NSG flow log retirement
+    url: https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-overview

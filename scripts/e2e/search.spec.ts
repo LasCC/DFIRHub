@@ -182,3 +182,17 @@ test("search the production index for Kubernetes and Docker fields", async ({
     .click();
   await expect(page).toHaveURL("/containers/image-identity");
 });
+
+test("search the production cloud index by provider field", async ({
+  page,
+}) => {
+  const { dialog, input, list } = await openSearch(page);
+  await input.fill("RequesterObjectId");
+  await dialog.getByRole("button", { name: /^Cloud\b/u }).click();
+  await list
+    .getByRole("option")
+    .filter({ hasText: "Azure Blob requests" })
+    .first()
+    .click();
+  await expect(page).toHaveURL("/cloud/azure-blob");
+});

@@ -1,0 +1,42 @@
+name: Oracle Cloud Infrastructure Audit
+slug: oci-audit
+category: Control plane
+icon: history
+order: 260
+
+summary: Attribute supported API calls to a principal and a resource in an OCI compartment.
+format: Native OCI Audit events as JSON lines
+keywords: Oracle OCI Audit CloudEvents tenancy compartment Object Storage opc-request-id
+
+locations:
+  - kind: api
+    locator: OCI → Observability & Management → Audit
+    note: Search each relevant region and compartment. OCI retains audit events for 365 days. Check historical compartment membership.
+
+fields:
+  - name: eventId, eventTime and data.request.id
+    meaning: Keep the event identifier separate from the service request ID. Look for the request ID in service responses.
+  - name: data.identity and data.response.status
+    meaning: Resolve the principal OCID in the tenancy. Review source IP, event name and service response together.
+
+limit: Object Storage Audit covers bucket actions. It leaves individual object access unanswered. A successful configuration change does not establish a download.
+
+samples: [oci-audit.jsonl]
+offline:
+  label: List OCI request evidence
+  command: |-
+    jq -c '.data as $d | {id:(.eventId // .eventID),eventTime,
+     action:$d.eventName,compartment:$d.compartmentId,resource:$d.resourceId,
+     request:$d.request.id,actor:$d.identity.principalId,ip:$d.identity.ipAddress,
+     status:$d.response.status}' oci-audit.jsonl
+  note: Use native camelCase event objects. Unwrap service envelopes first. CLI output with hyphenated keys requires a different mapping.
+
+related: [aws-cloudtrail, azure-activity, gcp-activity]
+
+sources:
+  - label: OCI Audit scope
+    url: https://docs.oracle.com/en-us/iaas/Content/Audit/Concepts/auditoverview.htm
+  - label: OCI audit retention
+    url: https://docs.oracle.com/en-us/iaas/Content/Audit/Tasks/settingretentionperiod.htm
+  - label: OCI Audit event fields
+    url: https://docs.oracle.com/en-us/iaas/Content/Audit/Reference/logeventreference.htm

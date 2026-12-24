@@ -54,6 +54,7 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
       return (
         <li
           data-order={item.order}
+          data-provider={item.provider}
           data-event-id={item.eventId}
           data-slug={isArtifacts ? item.slug : undefined}
           data-search={item.search}

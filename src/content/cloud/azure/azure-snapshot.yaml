@@ -1,0 +1,41 @@
+name: Azure managed disk snapshots
+slug: azure-snapshot
+category: Storage
+icon: storage
+order: 170
+
+summary: Locate existing disk copies and check the recorded source and provisioning state.
+format: Azure Compute Snapshots List JSON
+keywords: Azure VM snapshot Microsoft.Compute/snapshots managed disk evidence collection creationData
+
+locations:
+  - kind: api
+    locator: Microsoft.Compute/snapshots
+    note: List accessible snapshots in each subscription and retain nextLink pages. Record the original disk inventory and VM attachments separately.
+
+fields:
+  - name: id and properties.creationData
+    meaning: Look for the recorded source and creation method. The immediate source may be another snapshot.
+  - name: properties.timeCreated and provisioningState
+    meaning: Record the time and state of the snapshot resource. Correlate with Azure Activity Log and the source disk.
+
+limit: A snapshot describes one disk. It cannot cover RAM or every attached disk. Its current resource record alone does not identify the requester.
+
+samples: [azure-snapshots.json]
+offline:
+  label: Inventory snapshot sources
+  command: |-
+    jq -c '.value[] | .properties as $p |
+     {id,location,at:$p.timeCreated,state:$p.provisioningState,
+     method:$p.creationData.createOption,source:$p.creationData.sourceResourceId}' azure-snapshots.json
+  note: Use the Azure Compute REST list response. Keep missing source IDs unresolved.
+
+related: [azure-activity, linux/cloud-init, aws-ebs, gcp-snapshot]
+
+sources:
+  - label: Snapshot inventory response
+    url: https://learn.microsoft.com/en-us/rest/api/compute/snapshots/list?view=rest-compute-2026-03-02
+  - label: Managed disk snapshot scope
+    url: https://learn.microsoft.com/en-us/azure/virtual-machines/snapshot-copy-managed-disk?tabs=portal
+  - label: Azure VM forensic architecture
+    url: https://learn.microsoft.com/en-us/azure/architecture/example-scenario/forensics

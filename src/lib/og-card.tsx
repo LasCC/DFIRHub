@@ -340,6 +340,7 @@ export function renderSectionCard({
     "linux",
     "containers",
     "kubernetes",
+    "cloud",
     "dashboard",
   ].includes(source)
     ? "Digital forensics"

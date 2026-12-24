@@ -1,0 +1,13 @@
+{
+  "configurationItems": [
+    {
+      "accountId": "000000000000",
+      "awsRegion": "us-west-2",
+      "resourceType": "AWS::S3::Bucket",
+      "resourceId": "fictional-bucket",
+      "configurationItemCaptureTime": "2026-03-01T10:00:00Z",
+      "configurationItemStatus": "OK",
+      "configurationStateId": "1780000000000"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Azure Key Vault audit
+slug: azure-key-vault
+category: Security
+icon: security
+order: 140
+
+summary: Distinguish a vault configuration change from a recorded key or secret operation.
+format: Log Analytics query response JSON
+keywords: Microsoft Azure Key Vault AZKVAuditLogs AuditEvent SecretGet KeyGet Certificates AzureDiagnostics
+
+locations:
+  - kind: export
+    locator: AZKVAuditLogs
+    note: Check AuditEvent diagnostic settings, the destination and the time logging began. AzureDiagnostics requires a different mapping.
+
+fields:
+  - name: OperationName and HttpStatusCode
+    meaning: Check the exact operation, target and response. Listing secret metadata differs from reading a value.
+  - name: Identity, CallerIpAddress and CorrelationId
+    meaning: Inspect token claims in the restricted original. Compare the principal with Entra workload sign-ins. CorrelationId can be supplied by the client.
+
+limit: A successful retrieval does not demonstrate downstream use. Keep secret values, tokens and raw request URLs out of shared summaries.
+
+samples: [azure-vault.json]
+offline:
+  label: Summarize vault operations and status
+  command: |-
+    jq -c '.tables[] | .columns as $cols | .rows[] as $r |
+    (reduce range(0; $cols|length) as $i ({}; .[$cols[$i].name]=$r[$i])) |
+    {TimeGenerated,OperationName,HttpStatusCode,CallerIpAddress,CorrelationId,
+     vault:._ResourceId}' azure-vault.json
+  note: Use the Log Analytics REST response. Retain the protected Id and Identity columns for separate review.
+
+related: [entra-workload, entra-audit, azure-activity]
+
+sources:
+  - label: Key Vault audit fields
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azkvauditlogs
+  - label: Key Vault audit operations
+    url: https://learn.microsoft.com/en-us/azure/key-vault/general/logging
+  - label: Key Vault logging configuration
+    url: https://learn.microsoft.com/en-us/azure/key-vault/general/howto-logging
+  - label: Collection of Azure resource logs
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/resource-logs?tabs=log-analytics
+  - label: Log Analytics query response format
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/response-format

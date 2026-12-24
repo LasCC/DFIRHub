@@ -50,10 +50,10 @@ function scoreItem(item: HomeSearchItem, needle: string): number {
   if (item.w.toLowerCase().includes(needle)) {
     return 4;
   }
-  if (item.t.toLowerCase().includes(needle)) {
-    return 5;
-  }
-  return Number.POSITIVE_INFINITY;
+  // Evidence keywords precede secondary fields in the search text. Prefer
+  // them when a native record and a cloud export share a field name.
+  const offset = item.t.toLowerCase().indexOf(needle);
+  return offset === -1 ? Number.POSITIVE_INFINITY : 5 + offset;
 }
 
 export function searchLookupIndex(

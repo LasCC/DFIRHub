@@ -1,0 +1,45 @@
+name: Google Kubernetes Engine audit
+slug: gcp-gke
+category: Workloads
+icon: services
+order: 240
+
+summary: Find which Kubernetes API actions Cloud Audit Logs recorded for a GKE cluster.
+format: Cloud Logging LogEntry array
+keywords: Google Cloud GCP GKE k8s.io k8s_cluster pods exec Kubernetes API server
+
+locations:
+  - kind: api
+    locator: resource.type="k8s_cluster" AND protoPayload.serviceName="k8s.io"
+    note: Check both Admin Activity and Data Access. GKE audit policy determines coverage. Cluster management uses a different service.
+
+fields:
+  - name: resource.labels and methodName
+    meaning: Keep project, location and cluster name with the Kubernetes method and resource path.
+  - name: authenticationInfo and status
+    meaning: Check the API identity and outcome. Compare the pod UID and timestamps against node evidence if available.
+
+limit: Read-only calls can be missing. Cloud Logging wraps Kubernetes activity in a provider schema, and some callers have incomplete delegation details.
+
+samples: [gcp-logs.json]
+offline:
+  label: List Kubernetes API activity only
+  command: |-
+    jq -c '.[] | .protoPayload as $p |
+     select(.resource.type=="k8s_cluster" and $p.serviceName=="k8s.io") |
+     {timestamp,insertId,logName,cluster:.resource.labels,
+     method:$p.methodName,target:$p.resourceName,code:$p.status.code,
+     actor:($p.authenticationInfo.principalEmail // $p.authenticationInfo.principalSubject)}' gcp-logs.json
+  note: Check container.googleapis.com independently for control plane changes to GKE resources.
+
+related: [kubernetes/api-audit, kubernetes/pod-status, gcp-activity, gcp-delegation]
+
+sources:
+  - label: GKE audit policy
+    url: https://docs.cloud.google.com/kubernetes-engine/docs/concepts/audit-policy
+  - label: GKE log routing and service names
+    url: https://docs.cloud.google.com/kubernetes-engine/docs/how-to/audit-logging
+  - label: Cloud Logging investigation examples
+    url: https://docs.cloud.google.com/logging/docs/view/query-library
+  - label: Service account audit examples
+    url: https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts

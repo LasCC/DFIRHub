@@ -1,0 +1,44 @@
+name: Amazon EKS API audit
+slug: aws-eks
+category: Workloads
+icon: services
+order: 70
+
+summary: Find which Kubernetes identity requested a pod or role change in an EKS cluster.
+format: CloudWatch FilterLogEvents JSON
+keywords: AWS EKS Kubernetes kube-apiserver CloudWatch audit stage exec pods cluster authenticator
+
+locations:
+  - kind: export
+    locator: /aws/eks/{cluster}/cluster
+    note: Select audit streams from the cluster log group. Check audit export and retention. Authenticator output is a separate stream.
+
+fields:
+  - name: auditID, stage and responseStatus.code
+    meaning: Group records for one API request within this cluster. A request can appear at more than one stage.
+  - name: user.username, impersonatedUser and objectRef
+    meaning: Distinguish principal, impersonation and target. Look for an independent identity mapping in authenticator records.
+
+limit: EKS control plane export is off by default. A successful exec upgrade does not reveal what ran in the session.
+
+samples: [aws-eks.json]
+offline:
+  label: Decode cluster audit messages
+  command: |-
+    jq -c '.events[] | select(.logStreamName | startswith("kube-apiserver-audit")) |
+     .eventId as $delivery | (.message | fromjson) |
+     {delivery:$delivery,auditID,stage,stageTimestamp,verb,
+     user:.user.username,asUser:.impersonatedUser.username,
+     ns:.objectRef.namespace,object:.objectRef.name,resource:.objectRef.resource,
+     subresource:.objectRef.subresource,code:.responseStatus.code}' aws-eks.json
+  note: Use FilterLogEvents JSON with complete, untruncated messages. Check actual stream names before applying the prefix.
+
+related: [kubernetes/api-audit, kubernetes/pod-status, aws-sts, aws-cloudtrail]
+
+sources:
+  - label: EKS control plane settings
+    url: https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html
+  - label: EKS log groups and streams
+    url: https://docs.aws.amazon.com/prescriptive-guidance/latest/amazon-eks-observability-best-practices/log-types.html
+  - label: CloudWatch Logs event envelope
+    url: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_FilterLogEvents.html

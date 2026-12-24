@@ -1,0 +1,4 @@
+version account-id interface-id srcaddr dstaddr srcport dstport protocol packets bytes start end action log-status
+2 000000000000 eni-lab 192.0.2.1 198.51.100.10 51000 443 6 8 1234 1772359200 1772359240 ACCEPT OK
+2 000000000000 eni-lab - - - - - - - 1772359300 1772359359 - SKIPDATA
+2 000000000000 eni-lab - - - - - - - 1772359360 1772359419 - NODATA

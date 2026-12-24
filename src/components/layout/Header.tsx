@@ -79,7 +79,8 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
     counts.eventLogCount +
     counts.linuxCount +
     counts.containerCount +
-    counts.kubernetesCount;
+    counts.kubernetesCount +
+    counts.cloudCount;
   const breakdown = [
     {
       key: "artifacts",
@@ -116,6 +117,12 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
       type: "Kubernetes",
       label: "Kubernetes",
       count: counts.kubernetesCount,
+    },
+    {
+      key: "cloud",
+      type: "Cloud",
+      label: "Cloud",
+      count: counts.cloudCount,
     },
     {
       key: "collections",

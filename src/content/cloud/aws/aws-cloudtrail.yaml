@@ -1,0 +1,57 @@
+name: AWS CloudTrail management events
+slug: aws-cloudtrail
+category: Control plane
+icon: timeline
+order: 10
+
+summary: Find who requested a change, in which account and Region, and how the service responded.
+format: CloudTrail file or LookupEvents JSON
+keywords: AWS IAM management ConsoleLogin sign-in CloudTrail LookupEvents control plane CreateUser logging
+
+locations:
+  - kind: api
+    locator: CloudTrail → Event history
+    note: Search each relevant account and Region. Event history covers 90 days of management events. Check the sign-in endpoint for ConsoleLogin.
+  - kind: export
+    locator: CloudTrail → trail → S3 log files
+    note: Check selectors, dates and delivery. Keep the original compressed files and any associated digests.
+
+fields:
+  - name: eventTime, eventID and sharedEventID
+    meaning: Order by event time. Retain each recipient’s event ID when linking copies across accounts.
+  - name: userIdentity and recipientAccountId
+    meaning: Separate the acting identity and session issuer from the account receiving the event.
+  - name: errorCode and responseElements
+    meaning: A request can fail. For asynchronous changes, confirm the resulting resource state.
+
+limit: Event history cannot establish object reads. A role session can represent a service or a person.
+
+samples: [aws-management.json]
+offline:
+  label: Review management requests
+  command: |-
+    jq -c 'if has("Records") then .Records[]
+    elif has("Events") then .Events[].CloudTrailEvent | fromjson
+    else error("Expected Records or LookupEvents JSON") end |
+    select(.eventCategory == "Management" or .managementEvent == true) |
+    {at:.eventTime, eventID, sharedEventID, recipientAccountId, awsRegion,
+     actor:(.userIdentity.arn // .userIdentity.principalId // .userIdentity.onBehalfOf.userId),
+     session:.userIdentity.accessKeyId, eventSource, eventName,
+     result:.responseElements.ConsoleLogin, errorCode}' aws-management.json
+  note: Use a decompressed trail file or paginated LookupEvents JSON. This filter requires a management marker.
+
+related: [aws-sts, aws-config, aws-s3, aws-ebs]
+
+sources:
+  - label: CloudTrail history scope and limits
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html
+  - label: CloudTrail event fields
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html
+  - label: CloudTrail identities and session issuers
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html
+  - label: Native CloudTrail files
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-examples.html
+  - label: LookupEvents response format
+    url: https://docs.aws.amazon.com/cli/latest/reference/cloudtrail/lookup-events.html
+  - label: Console sign-in Regions
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html

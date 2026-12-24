@@ -287,7 +287,7 @@ test.describe("touch references", () => {
   });
 });
 
-for (const platform of ["containers", "kubernetes"]) {
+for (const platform of ["containers", "kubernetes", "cloud"]) {
   for (const file of globSync(
     `src/content/${platform}/**/*.{yaml,yml}`
   ).toSorted()) {

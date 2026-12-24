@@ -1,6 +1,6 @@
 .access-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 1vw, 18px);
 }
 .access-card {
@@ -178,13 +178,7 @@
   }
 }
 .landing-cards {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
-}
-@media (min-width: 761px) and (max-width: 999px) {
-  .landing-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 .landing-cards .access-copy {
   padding: 14px;

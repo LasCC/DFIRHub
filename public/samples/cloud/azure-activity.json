@@ -1,0 +1,34 @@
+{
+  "value": [
+    {
+      "eventTimestamp": "2026-03-01T10:00:00Z",
+      "eventDataId": "ed1",
+      "subscriptionId": "demo",
+      "resourceId": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Compute/disks/os",
+      "caller": "lab@example.invalid",
+      "correlationId": "c3",
+      "operationId": "op-1",
+      "status": {
+        "value": "Started"
+      },
+      "operationName": {
+        "value": "Microsoft.Compute/disks/write"
+      }
+    },
+    {
+      "eventTimestamp": "2026-03-01T10:00:00Z",
+      "eventDataId": "ed2",
+      "subscriptionId": "demo",
+      "resourceId": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Compute/disks/os",
+      "caller": "lab@example.invalid",
+      "correlationId": "c3",
+      "operationId": "op-1",
+      "status": {
+        "value": "Succeeded"
+      },
+      "operationName": {
+        "value": "Microsoft.Compute/disks/write"
+      }
+    }
+  ]
+}

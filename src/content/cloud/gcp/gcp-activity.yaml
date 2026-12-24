@@ -1,0 +1,49 @@
+name: Google Cloud resource changes
+slug: gcp-activity
+category: Control plane
+icon: timeline
+order: 180
+
+summary: Separate administrative actions from system-generated events and check who requested a change.
+format: Cloud Logging LogEntry array
+keywords: GCP Cloud Audit Logs gcloud logging read SetIamPolicy Admin Activity System Event IAM bindings
+
+locations:
+  - kind: api
+    locator: cloudaudit.googleapis.com/activity
+    note: Search Logs Explorer for the affected resource and its parent hierarchy. Inspect policy changes in the relevant project, folder or organization.
+  - kind: api
+    locator: cloudaudit.googleapis.com/system_event
+    note: Compare system actions in the same window. Both streams are retained in the originating resource’s _Required bucket for 400 days.
+
+fields:
+  - name: logName, timestamp and insertId
+    meaning: Preserve project scope, event time and identifier. Check operation.id and first or last markers for long-running work.
+  - name: protoPayload.methodName and authenticationInfo
+    meaning: Distinguish principalEmail from a federated principalSubject. Check the actual policy difference when reviewing SetIamPolicy.
+
+limit: A role grant cannot establish later use. A system action near a user request can still be independent.
+
+samples: [gcp-logs.json]
+offline:
+  label: Separate resource changes and system actions
+  command: |-
+    jq -c '.[] | select(.logName | test("%2F(activity|system_event)$";"i")) |
+     .protoPayload as $p | {timestamp,logName,insertId,operation,
+     principal:($p.authenticationInfo.principalEmail // $p.authenticationInfo.principalSubject),
+     service:$p.serviceName,method:$p.methodName,target:$p.resourceName,code:$p.status.code}' gcp-logs.json
+  note: Use native Cloud Logging entries in a JSON array, such as gcloud logging read with JSON output. Check status and completion markers in the original. A missing code is not an explicit error.
+
+related: [gcp-delegation, gcp-storage, gcp-snapshot, gcp-gke]
+
+sources:
+  - label: Cloud Audit Logs defaults and visibility
+    url: https://docs.cloud.google.com/logging/docs/audit
+  - label: Cloud Logging bucket retention
+    url: https://docs.cloud.google.com/logging/quotas
+  - label: Audit log structure
+    url: https://docs.cloud.google.com/logging/docs/audit/understanding-audit-logs
+  - label: IAM policy change history
+    url: https://docs.cloud.google.com/iam/docs/review-iam-policy-history
+  - label: Reading Cloud Logging entries
+    url: https://docs.cloud.google.com/sdk/gcloud/reference/logging/read

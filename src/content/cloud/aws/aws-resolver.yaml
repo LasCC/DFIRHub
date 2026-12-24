@@ -1,0 +1,41 @@
+name: AWS Route 53 Resolver queries
+slug: aws-resolver
+category: Network
+icon: server
+order: 60
+
+summary: Associate DNS lookups with a VPC source and check the recorded response.
+format: Resolver JSON lines
+keywords: AWS VPC DNS Route 53 Resolver query logging Firewall rcode domain NXDOMAIN resolver query logs
+
+locations:
+  - kind: export
+    locator: Route 53 → Resolver → Query logging
+    note: Confirm the VPC was associated with a logging configuration. Check its selected destination.
+
+fields:
+  - name: query_timestamp, query_name and rcode
+    meaning: Compare query type, response code and answers. A successful response may have no address record.
+  - name: vpc_id, srcaddr and srcids.instance
+    meaning: Relate the source address to the VPC and instance at that time. A forwarder can mask the original client.
+
+limit: Resolver cache hits can leave no additional query entry. A lookup alone cannot show a connection.
+
+samples: [aws-resolver.jsonl]
+offline:
+  label: List DNS requests with source context
+  command: |-
+    jq -c '{at:.query_timestamp, account_id, region, vpc_id, srcaddr,
+     instance:.srcids.instance, query_name, query_type, rcode,
+     answers:[.answers[]?.Rdata]}' aws-resolver.jsonl
+  note: Use raw Resolver messages, one per line. Retain records with empty answer lists.
+
+related: [aws-flow, aws-config]
+
+sources:
+  - label: Resolver query log fields
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs-format.html
+  - label: VPC Resolver caching
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html
+  - label: Resolver JSON example
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs-example-json.html

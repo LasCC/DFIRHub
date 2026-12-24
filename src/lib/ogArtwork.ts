@@ -17,6 +17,7 @@ const tints = {
   linux: "#ff916f",
   containers: "#38daba",
   kubernetes: "#738eff",
+  cloud: "#ad8aff",
   collections: "#ffbe39",
   converter: "#37dbb8",
 } as const;
@@ -81,6 +82,7 @@ function layers(art: Artwork, category?: string, icon?: string): Layer[] {
     case "linux":
     case "containers":
     case "kubernetes":
+    case "cloud":
     case "eventlogs":
     case "artifacts": {
       return [

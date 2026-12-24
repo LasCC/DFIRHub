@@ -1,0 +1,38 @@
+name: GitHub Enterprise Cloud audit
+slug: github-audit
+category: User activity
+icon: history
+order: 340
+
+summary: Separate Git operations from repository administration and membership changes.
+format: Enterprise audit log REST JSON array
+keywords: GitHub enterprise cloud git.clone git.fetch git.push audit log REST API include git all team.add_member
+
+locations:
+  - kind: api
+    locator: GET /enterprises/{enterprise}/audit-log?include=all
+    note: The REST default is web events. Request Git events explicitly or use all. Preserve filters, page links and any external stream.
+
+fields:
+  - name: '@timestamp, _document_id and action'
+    meaning: Keep the event time in milliseconds and the document ID. Distinguish git.clone from git.fetch, git.push and permission changes.
+  - name: actor_id, org_id and repo_id
+    meaning: Use stable identifiers where available. Resolve renamed accounts and repositories against historical records.
+
+limit: The native window for Git events is only seven days. A clone event alone cannot establish what the recipient subsequently did with the files.
+
+samples: [github-events.json]
+offline:
+  label: Review Git and web audit events
+  command: jq -c '.[] | {ms:.["@timestamp"],id:._document_id,action,actor_id,actor,org_id,org,repo_id,repo}' github-events.json
+  note: Use enterprise REST pages. Actor and repository fields vary by event. Retain the original streaming or API envelope.
+
+related: [okta-system, entra-signins, workspace-activity]
+
+sources:
+  - label: GitHub Enterprise Cloud audit log
+    url: https://docs.github.com/en/enterprise-cloud%40latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/accessing-the-audit-log-for-your-enterprise
+  - label: Enterprise audit log API filters
+    url: https://docs.github.com/en/enterprise-cloud%40latest/rest/enterprise-admin/audit-log?apiVersion=2022-11-28
+  - label: Enterprise event types and fields
+    url: https://docs.github.com/en/enterprise-cloud%40latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise

@@ -1,0 +1,50 @@
+name: Amazon S3 object activity
+slug: aws-s3
+category: Cloud storage
+icon: cloud-storage
+order: 30
+
+summary: Separate object reads, writes and deletes from changes to the bucket itself.
+format: CloudTrail data event file
+keywords: AWS CloudTrail GetObject DeleteObjects PutObject CopyObject data events S3 object access
+
+locations:
+  - kind: export
+    locator: CloudTrail → Data events → AWS::S3::Object
+    note: Check the bucket or prefix, read and write selectors, and when they took effect. Event history excludes these records.
+  - kind: export
+    locator: S3 → Server access logging
+    note: If already enabled, use the separate request log for HTTP status and transfer details. Its delivery is best effort.
+
+fields:
+  - name: eventName and requestParameters
+    meaning: Keep the bucket, key and version where present. A copy can have a different source.
+  - name: requestID, userIdentity and errorCode
+    meaning: Distinguish a rejected call from a completed read. Compare the request ID with server access logs if available.
+
+limit: An API event does not establish full transfer or use of the object. Batch requests can generate several events.
+
+samples: [aws-data.json]
+offline:
+  label: Review selected object operations
+  command: |-
+    jq -c '.Records[] | select(.eventCategory == "Data" and .eventSource == "s3.amazonaws.com") |
+    select(.eventName | IN("GetObject","PutObject","CopyObject","DeleteObject","DeleteObjects")) |
+    {at:.eventTime, requestID, eventName, keyId:.userIdentity.accessKeyId,
+     bucket:.requestParameters.bucketName, key:.requestParameters.key,
+     version:.requestParameters.versionId, errorCode}' aws-data.json
+  note: Use native trail JSON. Expand the operation list for multipart or other APIs. A bulk delete may lack a single key.
+
+related: [aws-cloudtrail, aws-sts, azure-blob, gcp-storage]
+
+sources:
+  - label: CloudTrail data event selectors
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html
+  - label: S3 API coverage
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html
+  - label: CloudTrail event fields
+    url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html
+  - label: S3 server access delivery
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html
+  - label: S3 access log format
+    url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/LogFormat.html

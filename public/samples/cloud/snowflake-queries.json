@@ -1,0 +1,15 @@
+[
+  {
+    "QUERY_ID": "q1",
+    "START_TIME": "2026-03-01T10:00:00Z",
+    "AUTHN_EVENT_ID": "9100000000000000222",
+    "QUERY_TEXT": "sample-redacted",
+    "EXECUTION_STATUS": "success"
+  },
+  {
+    "QUERY_ID": "q2",
+    "START_TIME": "2026-03-01T10:00:00Z",
+    "AUTHN_EVENT_ID": "unknown",
+    "EXECUTION_STATUS": "fail"
+  }
+]

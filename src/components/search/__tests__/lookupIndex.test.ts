@@ -41,6 +41,19 @@ const request = {
 };
 
 describe("lookup index", () => {
+  it("ranks primary keywords ahead of incidental field mentions", () => {
+    const native = { ...index[0], n: "Kubernetes", t: "auditID audit stage" };
+    const hosted = {
+      ...index[0],
+      n: "Amazon EKS",
+      t: "CloudWatch logs auditID",
+    };
+    expect(searchLookupIndex([hosted, native], "auditid")).toEqual([
+      native,
+      hosted,
+    ]);
+  });
+
   it("ranks names ahead of member references and searches evidence paths", () => {
     expect(searchLookupIndex(index, "prefetch")).toEqual([index[1], index[0]]);
     expect(searchLookupIndex(index, "*.pf")).toEqual([index[1]]);

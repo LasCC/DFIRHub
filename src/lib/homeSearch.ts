@@ -19,7 +19,8 @@ type HomeSearchKind =
   | "Collection"
   | "Linux"
   | "Container"
-  | "Kubernetes";
+  | "Kubernetes"
+  | "Cloud";
 
 /** Short keys limit the size of the on-demand search index. */
 export interface HomeSearchItem {

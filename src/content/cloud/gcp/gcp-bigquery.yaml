@@ -1,0 +1,44 @@
+name: BigQuery table reads
+slug: gcp-bigquery
+category: User activity
+icon: task-list
+order: 210
+
+summary: Connect a table read to a BigQuery job without displaying query text or returned data.
+format: Cloud Logging LogEntry array
+keywords: GCP BigQueryAuditMetadata TableDataRead jobName reason jobChange dataset data access SQL
+
+locations:
+  - kind: api
+    locator: bigquery.googleapis.com → BigQueryAuditMetadata
+    note: Start in the data project. Check the job project as well. BigQuery generates Data Access logs by default. Storage exclusions and retention still apply.
+
+fields:
+  - name: metadata.tableDataRead.reason and jobName
+    meaning: Look for the complete job URI when present. Follow it to job records, including child jobs for scripts.
+  - name: resourceName and authenticationInfo
+    meaning: Identify the table and acting principal. Cross-project redaction can limit attribution.
+
+limit: Cached results can lack a new table read. Failed jobs and some other operations also have gaps. A table read does not prove external transfer.
+
+samples: [gcp-logs.json]
+offline:
+  label: Project table reads and job references
+  command: |-
+    jq -c '.[] | .protoPayload as $p | $p.metadata.tableDataRead as $r |
+     select($p.serviceName=="bigquery.googleapis.com" and $r!=null) |
+     {timestamp,insertId,table:$p.resourceName,
+     actor:$p.authenticationInfo.principalEmail,job:$r.jobName,reason:$r.reason}' gcp-logs.json
+  note: Use native BigQueryAuditMetadata entries. The legacy AuditData schema and routed BigQuery sink columns need other mappings.
+
+related: [gcp-storage, gcp-delegation, gcp-perimeter]
+
+sources:
+  - label: BigQuery log streams and exclusions
+    url: https://docs.cloud.google.com/bigquery/docs/reference/auditlogs
+  - label: BigQueryAuditMetadata reference
+    url: https://docs.cloud.google.com/bigquery/docs/reference/auditlogs/rest/Shared.Types/BigQueryAuditMetadata
+  - label: Cloud Audit Logs defaults and visibility
+    url: https://docs.cloud.google.com/logging/docs/audit
+  - label: Cloud Logging bucket retention
+    url: https://docs.cloud.google.com/logging/quotas

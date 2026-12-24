@@ -27,6 +27,7 @@ const queryExamples = {
   EventLog: ["4624", "4688", "7045"],
   Container: ["Docker events", "crictl", "RepoDigests"],
   Kubernetes: ["auditID", "pod UID", "kubelet"],
+  Cloud: ["CloudTrail", "Entra", "BigQuery"],
   Linux: ["SSH", "wtmpdb", "systemd"],
   Registry: ["UserAssist", "RunMRU", "USBSTOR"],
 };
@@ -117,6 +118,7 @@ export function ReferenceInspector({
 }
 
 const pageGuides = {
+  cloud: "Check cloud audit coverage, identity changes and data access.",
   containers:
     "Check Docker mounts, image identity and container runtime records.",
   kubernetes:

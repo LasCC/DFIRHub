@@ -1,0 +1,13 @@
+{
+  "Snapshots": [
+    {
+      "OwnerId": "000000000000",
+      "SnapshotId": "snap-lab",
+      "VolumeId": "vol-lab",
+      "State": "completed",
+      "StartTime": "2026-03-01T10:00:00Z",
+      "VolumeSize": 12,
+      "Encrypted": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+name: IBM Cloud Activity Tracker
+slug: ibm-activity
+category: Control plane
+icon: timeline
+order: 280
+
+summary: Review actions, initiators and outcomes from the configured audit event destination.
+format: Activity Tracker event objects as JSON lines
+keywords: IBM Cloud Activity Tracker Event Routing CADF correlationId initiator target CRN
+
+locations:
+  - kind: config
+    locator: Activity Tracker Event Routing → Routes and targets
+    note: Inventory global and regional routes. Record the target, routing changes and destination retention before interpreting gaps.
+  - kind: export
+    locator: Target archive or log service
+    note: Extract the original event from the delivery wrapper. Retain the storage path and delivery metadata separately.
+
+fields:
+  - name: initiator.id and target.id
+    meaning: Use the stable service or user identifier and target resource ID. Resolve account and region from the original event.
+  - name: correlationId, eventTime and outcome
+    meaning: Group related events in account scope. Look for later success or failure when the outcome is pending.
+
+limit: Route configuration today cannot establish prior delivery. One missing region or a different destination can change the timeline.
+
+samples: [ibm-events.jsonl]
+offline:
+  label: Check request outcomes
+  command: jq -c '{eventTime,correlationId,action,outcome,actor:.initiator.id,target:.target.id}' ibm-events.jsonl
+  note: Use unwrapped Activity Tracker events. Preserve the native event timestamp before normalizing time zones.
+
+related: [oci-audit, aws-cloudtrail, azure-activity]
+
+sources:
+  - label: Activity Tracker event fields
+    url: https://cloud.ibm.com/docs/atracker?topic=atracker-event
+  - label: IBM event routes and destinations
+    url: https://cloud.ibm.com/docs/atracker?topic=atracker-route_v2
+  - label: Activity Tracker common questions
+    url: https://cloud.ibm.com/docs/atracker?topic=atracker-faq

@@ -43,6 +43,9 @@
 :is(.palette-icon, .palette-sources button)[data-source="kubernetes"] {
   --ink: var(--kubernetes);
 }
+:is(.palette-icon, .palette-sources button)[data-source="cloud"] {
+  --ink: var(--cloud);
+}
 :is(.palette-icon, .palette-sources button)[data-source="linux"] {
   --ink: var(--linux);
 }

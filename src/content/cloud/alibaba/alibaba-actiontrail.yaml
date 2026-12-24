@@ -1,0 +1,39 @@
+name: Alibaba Cloud ActionTrail
+slug: alibaba-actiontrail
+category: Control plane
+icon: timeline
+order: 270
+
+summary: Trace a management operation to a RAM identity, account and region.
+format: Native management events as JSON lines
+keywords: Alibaba Cloud Aliyun ActionTrail RAM userIdentity eventId OSS Simple Log Service
+
+locations:
+  - kind: api
+    locator: ActionTrail → Event Query
+    note: Check the affected account, selected regions and the 90-day management history. Look for any separate data event trails and delivery targets.
+
+fields:
+  - name: userIdentity.type, principalId and accountId
+    meaning: Keep the identity type with the principal ID. Federated and system events can lack a principal ID.
+  - name: eventId, eventName, serviceName and acsRegion
+    meaning: Keep the original event ID with its service, error fields and target. A shared IP can represent several identities.
+
+limit: Management event history cannot answer object-level access questions. Check the trail configuration and delivery window for data events.
+
+samples: [alibaba-events.jsonl]
+offline:
+  label: List ActionTrail management identities
+  command: |-
+    jq -c '{eventTime,eventId,eventName,service:(.serviceName // .eventSource),acsRegion,sourceIpAddress,
+     type:.userIdentity.type,actor:.userIdentity.principalId,
+     account:.userIdentity.accountId,errorCode}' alibaba-events.jsonl
+  note: Use decoded event objects. An absent error field alone is insufficient to confirm completion.
+
+related: [aws-cloudtrail, oci-audit]
+
+sources:
+  - label: ActionTrail management and data coverage
+    url: https://www.alibabacloud.com/help/en/actiontrail/product-overview/what-is-actiontrail
+  - label: ActionTrail management event schema
+    url: https://www.alibabacloud.com/help/en/actiontrail/user-guide/management-event-structure

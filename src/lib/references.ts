@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   CONTAINERS_PATH,
   KUBERNETES_PATH,
   LINUX_INDEX_PATH,
@@ -68,6 +69,16 @@ export const RESULT_KINDS = {
     locationLabel: "location",
     nav: "kubernetes",
     label: "Kubernetes",
+  },
+  Cloud: {
+    singular: "Cloud artifact",
+    path: CLOUD_PATH,
+    browse: "Browse cloud artifacts",
+    action: "Open cloud artifact",
+    unit: "location",
+    locationLabel: "location",
+    nav: "cloud",
+    label: "Cloud",
   },
   Collection: {
     singular: "Collection",

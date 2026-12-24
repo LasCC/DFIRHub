@@ -1,0 +1,47 @@
+name: Microsoft Entra sign-ins
+slug: entra-signins
+category: User accounts
+icon: user-accounts
+order: 90
+
+summary: Identify the account, client, target resource and sign-in result.
+format: Microsoft Graph signIns JSON
+keywords: Azure AD Entra Microsoft Graph interactive non-interactive conditionalAccessStatus MFA signInLogs
+
+locations:
+  - kind: api
+    locator: GET /v1.0/auditLogs/signIns
+    note: Use the resource tenant and follow every page. Check licensing and sign-in categories. Interactive user results can omit other sign-in types.
+  - kind: export
+    locator: Entra ID → Monitoring & health → Sign-in logs
+    note: Check non-interactive users, service principals and managed identities separately. Standard sign-in retention is 7 days on Free and 30 on P1/P2.
+
+fields:
+  - name: id, userId and appId
+    meaning: Preserve the immutable identifiers and tenant context. The app ID identifies the client, which can differ from the resource.
+  - name: status.errorCode and conditionalAccessStatus
+    meaning: Check the sign-in outcome and policy evaluation separately. Missing policy details can reflect permissions.
+
+limit: A successful sign-in alone cannot establish a later operation. A source IP can represent a proxy. Graph downloads require eligible licensing and access.
+
+samples: [entra-signins.json]
+offline:
+  label: Separate sign-in outcomes and policy results
+  command: |-
+    jq -c '.value[] | {id,createdDateTime,userId,appId,resourceId,isInteractive,
+     ipAddress,correlationId,error:.status.errorCode,conditionalAccessStatus}' entra-signins.json
+  note: Use Graph response pages as JSON. Preserve false and null separately. Check @odata.nextLink before concluding the export is complete.
+
+related: [entra-audit, entra-workload, azure-activity, m365-audit]
+
+sources:
+  - label: Microsoft Graph sign-in list
+    url: https://learn.microsoft.com/en-us/graph/api/signin-list?view=graph-rest-1.0
+  - label: Sign-in event schema and licensing
+    url: https://learn.microsoft.com/en-us/graph/api/resources/signin
+  - label: Entra log retention and start of collection
+    url: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention
+  - label: Entra sign-in categories
+    url: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins
+  - label: Graph beta sign-in type filters
+    url: https://learn.microsoft.com/en-us/graph/api/signin-list?view=graph-rest-beta

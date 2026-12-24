@@ -1,0 +1,46 @@
+name: Azure Blob requests
+slug: azure-blob
+category: Cloud storage
+icon: cloud-storage
+order: 130
+
+summary: Check which requests reached Blob Storage and how the service authenticated them.
+format: Log Analytics query response JSON
+keywords: Azure StorageBlobLogs GetBlob PutBlob ListBlobs SAS OAuth AccountKey StorageRead StorageWrite StorageDelete
+
+locations:
+  - kind: export
+    locator: StorageBlobLogs
+    note: Check the blob service diagnostic settings, selected categories and destination. Use the resource-specific table for this query.
+
+fields:
+  - name: OperationName, StatusCode and ResponseBodySize
+    meaning: Review the API, HTTP status and size together. A range read may cover only part of a blob.
+  - name: AuthenticationType and RequesterObjectId
+    meaning: Check OAuth identity when available. Shared keys and signed URLs may provide no individual identity.
+
+limit: A successful request does not prove a person viewed the contents. A URL may contain sensitive parameters. Preserve the full record privately.
+
+samples: [azure-blob.json]
+offline:
+  label: Review requests without exposing URLs
+  command: |-
+    jq -c '.tables[] | .columns as $cols | .rows[] as $r |
+    (reduce range(0; $cols|length) as $i ({}; .[$cols[$i].name]=$r[$i])) |
+    {TimeGenerated,account:._ResourceId,OperationName,AuthenticationType,RequesterObjectId,
+     CallerIpAddress,StatusCode,ResponseBodySize,ObjectKey}' azure-blob.json
+  note: Use the REST query result before converting it to CSV. Include ObjectKey and the resource ID in your protected export.
+
+related: [azure-activity, entra-signins, entra-workload, aws-s3, gcp-storage]
+
+sources:
+  - label: Blob request fields
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/storagebloblogs
+  - label: Blob investigations
+    url: https://learn.microsoft.com/en-us/azure/storage/blobs/blob-storage-monitoring-scenarios
+  - label: Blob resource log collection
+    url: https://learn.microsoft.com/en-us/azure/storage/blobs/monitor-blob-storage
+  - label: Collection of Azure resource logs
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/platform/resource-logs?tabs=log-analytics
+  - label: Log Analytics query response format
+    url: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/response-format

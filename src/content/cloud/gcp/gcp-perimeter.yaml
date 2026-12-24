@@ -1,0 +1,43 @@
+name: VPC Service Controls violations
+slug: gcp-perimeter
+category: Security
+icon: security
+order: 220
+
+summary: Check whether a perimeter reported a dry-run violation or blocked a request.
+format: Cloud Logging LogEntry array
+keywords: Google Cloud GCP VPC Service Controls VPC SC Policy Denied dryRun violationReason vpcServiceControlsUniqueId
+
+locations:
+  - kind: api
+    locator: cloudaudit.googleapis.com/policy
+    note: Search for VpcServiceControlAuditMetadata in the protected resource project. Check storage exclusions and log routing.
+
+fields:
+  - name: metadata.dryRun and status.code
+    meaning: A dry-run violation can accompany a permitted request. Keep unknown values separate from false and confirm the service response.
+  - name: metadata.violationReason and vpcServiceControlsUniqueId
+    meaning: Use the violation identifier to correlate the report with a client error. Keep any troubleshooting token private.
+
+limit: This stream covers perimeter checks. It is not a complete record of IAM denials or successful access.
+
+samples: [gcp-logs.json]
+offline:
+  label: Distinguish reported violations
+  command: |-
+    jq -c '.[] | .protoPayload as $p | $p.metadata as $m |
+     select($m["@type"]=="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata") |
+     {timestamp,insertId,service:$p.serviceName,method:$p.methodName,
+     unique:$m.vpcServiceControlsUniqueId,reason:$m.violationReason,
+     dryRun:$m.dryRun,code:$p.status.code}' gcp-logs.json
+  note: Use native Cloud Logging records. Review the enforcement mode and outcome together.
+
+related: [gcp-activity, gcp-storage, gcp-bigquery]
+
+sources:
+  - label: VPC Service Controls violation fields
+    url: https://docs.cloud.google.com/vpc-service-controls/docs/audit-logging
+  - label: Correlating denied requests
+    url: https://docs.cloud.google.com/vpc-service-controls/docs/retrieve-troubleshoot-errors
+  - label: Cloud Audit Logs defaults and visibility
+    url: https://docs.cloud.google.com/logging/docs/audit

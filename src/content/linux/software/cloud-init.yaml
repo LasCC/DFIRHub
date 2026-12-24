@@ -35,7 +35,7 @@ live:
     cloud-init status --long
   note: Check extended_status. Exit code 2 means provisioning finished with recoverable errors.
 
-related: [users-groups, authorized-keys, systemd-journal, docker]
+related: [users-groups, authorized-keys, systemd-journal, docker, cloud/aws-cloudtrail, cloud/azure-activity, cloud/gcp-activity]
 
 sources:
   - label: Log files and locations

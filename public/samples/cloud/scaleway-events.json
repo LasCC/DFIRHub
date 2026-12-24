@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "id": "scw1",
+      "recorded_at": "2026-03-01T10:00:00Z",
+      "locality": "fr-par",
+      "organization_id": "org-1",
+      "project_id": "project-1",
+      "principal": {
+        "id": "u1"
+      },
+      "source_ip": "192.0.2.1",
+      "service_name": "instance",
+      "method_name": "ListServers",
+      "request_id": "req-1",
+      "status_code": 200,
+      "resources": [
+        {
+          "id": "res1",
+          "type": "instance_server"
+        }
+      ],
+      "request_body": {
+        "private": "sample-redacted"
+      }
+    }
+  ]
+}

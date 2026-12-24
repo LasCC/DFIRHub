@@ -14,6 +14,9 @@
 .reference-detail[data-source="kubernetes"] {
   --detail-color: var(--kubernetes);
 }
+.reference-detail[data-source="cloud"] {
+  --detail-color: var(--cloud);
+}
 .reference-detail[data-source="linux"] {
   --detail-color: var(--linux);
 }

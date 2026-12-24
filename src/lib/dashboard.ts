@@ -34,6 +34,7 @@ const featured = [
   linuxPath("ssh-logins"),
   "/containers/docker-events",
   "/kubernetes/pod-status",
+  "/cloud/aws-cloudtrail",
   artifactPath("amcache"),
   artifactPath("kapetriage"),
   eventLogPath("security/4688"),

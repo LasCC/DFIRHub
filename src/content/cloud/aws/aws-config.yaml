@@ -1,0 +1,44 @@
+name: AWS Config history
+slug: aws-config
+category: Control plane
+icon: history
+order: 40
+
+summary: Compare recorded resource states before and after a suspected change.
+format: GetResourceConfigHistory JSON
+keywords: AWS Config configurationItems configuration history security group public access before after deletion recorder
+
+locations:
+  - kind: api
+    locator: AWS Config → Resource timeline
+    note: Check the recorder, resource types, recording frequency and Region for the incident window.
+  - kind: export
+    locator: get-resource-config-history → configurationItems
+    note: Include every page and preserve timestamps with their offsets. Native Config retention can range from 30 days to 7 years.
+
+fields:
+  - name: resourceType, resourceId and awsRegion
+    meaning: Confirm the same resource in the same account and Region.
+  - name: configurationItemCaptureTime and configurationItemStatus
+    meaning: Compare capture times, state IDs and deletion records with the corresponding service API events.
+
+limit: Capture time can lag a change. A configuration item alone cannot identify the operator. Periodic recording can miss intermediate states.
+
+samples: [aws-config.json]
+offline:
+  label: List recorded versions
+  command: |-
+    jq -c '.configurationItems[] |
+    {accountId, awsRegion, resourceType, resourceId, configurationItemCaptureTime,
+     configurationItemStatus, stateId:(.configurationStateId // .configurationStateID)}' aws-config.json
+  note: The API and S3 example use different capitalization for the state ID. Record the source region separately if it is missing from the item.
+
+related: [aws-cloudtrail, aws-ebs, aws-flow]
+
+sources:
+  - label: Resource configuration history
+    url: https://docs.aws.amazon.com/cli/latest/reference/configservice/get-resource-config-history.html
+  - label: Config retention
+    url: https://docs.aws.amazon.com/config/latest/developerguide/delete-config-data-with-retention-period.html
+  - label: Configuration item example
+    url: https://docs.aws.amazon.com/config/latest/developerguide/example-s3-snapshot.html

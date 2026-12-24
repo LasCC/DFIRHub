@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Compute/snapshots/copy",
+      "location": "westeurope",
+      "properties": {
+        "timeCreated": "2026-03-01T10:00:00Z",
+        "provisioningState": "Succeeded",
+        "creationData": {
+          "createOption": "Copy",
+          "sourceResourceId": "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.Compute/disks/os"
+        }
+      }
+    }
+  ]
+}

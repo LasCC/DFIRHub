@@ -1,0 +1,40 @@
+name: Microsoft 365 unified audit
+slug: m365-audit
+category: User activity
+icon: microsoft-exchange
+order: 300
+
+summary: Check which mailbox, file or administrative operation a Microsoft 365 workload recorded.
+format: Decoded Microsoft 365 audit content JSON array
+keywords: M365 Microsoft Purview Office 365 Unified Audit Log Exchange Online SharePoint MailItemsAccessed AuditData OneDrive
+
+locations:
+  - kind: export
+    locator: Microsoft Purview → Audit
+    note: Preserve the search parameters, time range and original export. Verify auditing, license, workload and applicable retention policy for the actor.
+
+fields:
+  - name: CreationTime, Id and Workload
+    meaning: Keep the record ID and service with event time. Check workload-specific fields before interpreting the result.
+  - name: Operation and UserId
+    meaning: For MailItemsAccessed inspect the Bind or Sync type in the original. Bind events can be grouped. Sync can describe a whole folder.
+
+limit: An application accessing mail does not establish that a person read it. ResultStatus can mean different things across workloads.
+
+samples: [m365-events.json]
+offline:
+  label: Group activity by workload and actor
+  command: jq -c '.[] | {CreationTime,Id,Workload,Operation,UserId,ClientIP,ResultStatus,ObjectId}' m365-events.json
+  note: Use decoded content records. For CSV, parse with a CSV reader first, then decode each AuditData JSON value. Handle item subjects and client addresses as sensitive.
+
+related: [entra-signins, entra-audit, entra-workload, workspace-activity]
+
+sources:
+  - label: Microsoft Purview retention
+    url: https://learn.microsoft.com/en-us/purview/audit-log-retention-policies
+  - label: Mail access and compromise scope
+    url: https://learn.microsoft.com/en-us/purview/audit-log-investigate-accounts
+  - label: Microsoft 365 activity schema
+    url: https://learn.microsoft.com/en-us/office/office-365-management-api/office-365-management-activity-api-schema
+  - label: CISA cloud logs playbook
+    url: https://www.cisa.gov/sites/default/files/2025-01/microsoft-expanded-cloud-logs-implementation-playbook-508c.pdf#page=6

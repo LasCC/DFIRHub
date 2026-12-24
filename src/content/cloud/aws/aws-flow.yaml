@@ -1,0 +1,43 @@
+name: AWS VPC Flow Logs
+slug: aws-flow
+category: Network
+icon: network
+order: 50
+
+summary: Check observed traffic and gaps for a network interface during a time window.
+format: Default version 2 plain text
+keywords: AWS VPC Flow Logs ENI ACCEPT REJECT SKIPDATA NODATA bytes TCP
+
+locations:
+  - kind: export
+    locator: VPC → Flow Logs → S3 or CloudWatch Logs
+    note: Record the VPC, subnet or interface, traffic filter, aggregation window and configured field list.
+
+fields:
+  - name: interface-id, srcaddr and dstaddr
+    meaning: Resolve interface ownership at the event time. Translated addresses can differ from packet-level addresses.
+  - name: start, end and log-status
+    meaning: Use the aggregation interval. Keep NODATA and SKIPDATA as distinct evidence conditions.
+
+limit: ACCEPT cannot establish application success. There is no payload and some traffic is outside the capture scope.
+
+samples: [aws-flow.txt]
+offline:
+  label: Review standard flow rows and gaps
+  command: |-
+    jq -Rc 'select(length > 0) | [scan("[^[:space:]]+")] |
+     select(.[0] != "version") |
+     if length != 14 or .[0] != "2" then error("Expected default v2")
+     else {account:.[1],eni:.[2],src:.[3],dst:.[4],sport:.[5],dport:.[6],
+     protocol:.[7],bytes:.[9],start:.[10],end:.[11],action:.[12],status:.[13]} end' aws-flow.txt
+  note: Use the default field order only. Times are Unix seconds. A custom format needs its own mapping.
+
+related: [aws-resolver, aws-config, azure-vnet, gcp-flow]
+
+sources:
+  - label: VPC Flow Logs fields and order
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html
+  - label: Flow record examples
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html
+  - label: VPC Flow Logs limitations
+    url: https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html

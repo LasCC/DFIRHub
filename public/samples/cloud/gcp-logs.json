@@ -1,0 +1,330 @@
+[
+  {
+    "insertId": "iam",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Factivity",
+    "resource": {
+      "type": "project",
+      "labels": {
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "cloudresourcemanager.googleapis.com",
+      "methodName": "SetIamPolicy",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "resourceName": "projects/demo"
+    }
+  },
+  {
+    "insertId": "auto",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fsystem_event",
+    "resource": {
+      "type": "project",
+      "labels": {
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "compute.googleapis.com",
+      "methodName": "compute.instances.automaticRestart",
+      "authenticationInfo": {},
+      "resourceName": "projects/demo/zones/demo/instances/vm"
+    }
+  },
+  {
+    "insertId": "issue",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "service_account",
+      "labels": {
+        "email_id": "worker@sample.iam.gserviceaccount.com"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "iamcredentials.googleapis.com",
+      "methodName": "GenerateAccessToken",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "request": {
+        "name": "projects/-/serviceAccounts/worker@sample.iam.gserviceaccount.com"
+      }
+    }
+  },
+  {
+    "insertId": "read",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "gcs_bucket",
+      "labels": {
+        "bucket_name": "example",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "storage.googleapis.com",
+      "methodName": "storage.objects.get",
+      "authenticationInfo": {
+        "principalEmail": "worker@sample.iam.gserviceaccount.com",
+        "serviceAccountDelegationInfo": [
+          {
+            "firstPartyPrincipal": {
+              "principalEmail": "lab@example.invalid"
+            }
+          }
+        ]
+      },
+      "resourceName": "projects/demo/buckets/example/objects/item"
+    }
+  },
+  {
+    "insertId": "denied",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "gcs_bucket",
+      "labels": {
+        "bucket_name": "example",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "storage.googleapis.com",
+      "methodName": "storage.objects.get",
+      "authenticationInfo": {
+        "principalSubject": "principal://example.invalid"
+      },
+      "status": {
+        "code": 7
+      },
+      "resourceName": "projects/demo/buckets/example/objects/item"
+    }
+  },
+  {
+    "insertId": "table",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "project",
+      "labels": {
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "bigquery.googleapis.com",
+      "methodName": "google.cloud.bigquery.v2.JobService.InsertJob",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "resourceName": "projects/demo/datasets/demo/tables/orders",
+      "metadata": {
+        "@type": "type.googleapis.com/google.cloud.audit.BigQueryAuditMetadata",
+        "tableDataRead": {
+          "reason": "JOB",
+          "jobName": "projects/billing/jobs/example"
+        }
+      }
+    }
+  },
+  {
+    "insertId": "job",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "project",
+      "labels": {
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "bigquery.googleapis.com",
+      "methodName": "google.cloud.bigquery.v2.JobService.InsertJob",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "resourceName": "projects/billing/jobs/example",
+      "metadata": {
+        "jobChange": {
+          "job": {
+            "jobName": "projects/billing/jobs/example",
+            "jobConfig": {
+              "queryConfig": {
+                "query": "sample-redacted"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "insertId": "blocked",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fpolicy",
+    "resource": {
+      "type": "gcs_bucket",
+      "labels": {
+        "bucket_name": "example",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "storage.googleapis.com",
+      "methodName": "storage.objects.get",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "metadata": {
+        "@type": "type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata",
+        "violationReason": "RESOURCES_NOT_IN_SAME_SERVICE_PERIMETER",
+        "vpcServiceControlsUniqueId": "perimeter-1",
+        "dryRun": false
+      },
+      "status": {
+        "code": 7
+      }
+    }
+  },
+  {
+    "insertId": "dry",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fpolicy",
+    "resource": {
+      "type": "gcs_bucket",
+      "labels": {
+        "bucket_name": "example",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "storage.googleapis.com",
+      "methodName": "storage.objects.get",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "metadata": {
+        "@type": "type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata",
+        "violationReason": "RESOURCES_NOT_IN_SAME_SERVICE_PERIMETER",
+        "vpcServiceControlsUniqueId": "dry-2",
+        "dryRun": true
+      }
+    }
+  },
+  {
+    "insertId": "unknown",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fpolicy",
+    "resource": {
+      "type": "gcs_bucket",
+      "labels": {
+        "bucket_name": "example",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "storage.googleapis.com",
+      "methodName": "storage.objects.get",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "metadata": {
+        "@type": "type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"
+      }
+    }
+  },
+  {
+    "insertId": "gke",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Fdata_access",
+    "resource": {
+      "type": "k8s_cluster",
+      "labels": {
+        "cluster_name": "gke-lab",
+        "location": "europe-west1",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "k8s.io",
+      "methodName": "io.k8s.core.v1.pods.get",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      },
+      "resourceName": "core/v1/namespaces/lab/pods/demo"
+    }
+  },
+  {
+    "insertId": "manage",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "logName": "projects/demo/logs/cloudaudit.googleapis.com%2Factivity",
+    "resource": {
+      "type": "k8s_cluster",
+      "labels": {
+        "cluster_name": "gke-lab",
+        "location": "europe-west1",
+        "project_id": "demo"
+      }
+    },
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "serviceName": "container.googleapis.com",
+      "methodName": "google.container.v1.ClusterManager.UpdateCluster",
+      "authenticationInfo": {
+        "principalEmail": "lab@example.invalid"
+      }
+    }
+  },
+  {
+    "insertId": "network-0",
+    "logName": "projects/demo/logs/compute.googleapis.com%2Fvpc_flows",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "jsonPayload": {
+      "start_time": "2026-03-01T10:00:00Z",
+      "end_time": "2026-03-01T10:00:05Z",
+      "connection": {
+        "src_ip": "192.0.2.1",
+        "dest_ip": "198.51.100.10",
+        "src_port": 51000,
+        "dest_port": 443,
+        "protocol": 6
+      },
+      "bytes_sent": "512",
+      "reporter": "SRC"
+    }
+  },
+  {
+    "insertId": "network-1",
+    "logName": "projects/demo/logs/networkmanagement.googleapis.com%2Fvpc_flows",
+    "timestamp": "2026-03-01T10:00:00Z",
+    "jsonPayload": {
+      "start_time": "2026-03-01T10:00:00Z",
+      "end_time": "2026-03-01T10:00:05Z",
+      "connection": {
+        "src_ip": "192.0.2.1",
+        "dest_ip": "198.51.100.10",
+        "src_port": 51000,
+        "dest_port": 443,
+        "protocol": 6
+      },
+      "bytes_sent": "512",
+      "reporter": "DEST"
+    }
+  }
+]

@@ -1,0 +1,41 @@
+name: Microsoft Entra directory audit
+slug: entra-audit
+category: Control plane
+icon: history
+order: 100
+
+summary: Trace directory role, application, consent and membership changes to the recorded initiator.
+format: Microsoft Graph directoryAudits JSON
+keywords: Microsoft Entra Azure AD directoryAudits OAuth consent service principal role grants group membership modifiedProperties
+
+locations:
+  - kind: api
+    locator: GET /v1.0/auditLogs/directoryAudits
+    note: Collect all pages for the directory. Check archived destinations. Standard retention is 7 days on Free or 30 on P1/P2.
+
+fields:
+  - name: initiatedBy.user and initiatedBy.app
+    meaning: Keep the user object and service principal separate. An automated action may only have an app identity.
+  - name: targetResources[].id and modifiedProperties
+    meaning: A single event can cover several targets. Compare old and new values privately when the service includes them.
+
+limit: A grant changes access. It cannot establish that the recipient exercised the new permission.
+
+samples: [entra-audit.json]
+offline:
+  label: List initiators and all target IDs
+  command: |-
+    jq -c '.value[] | {id,activityDateTime,activityDisplayName,result,correlationId,
+     user:.initiatedBy.user.id,app:.initiatedBy.app.servicePrincipalId,
+     targets:[.targetResources[]? | {id,type}]}' entra-audit.json
+  note: Use Graph response pages. Keep the original changed properties outside the summary.
+
+related: [entra-signins, entra-workload, azure-activity, m365-audit]
+
+sources:
+  - label: Directory audit properties
+    url: https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0
+  - label: Directory audit listing and pagination
+    url: https://learn.microsoft.com/en-us/graph/api/directoryaudit-list?tabs=http&view=graph-rest-1.0
+  - label: Entra log retention and start of collection
+    url: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention

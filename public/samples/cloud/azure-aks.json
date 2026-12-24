@@ -1,0 +1,71 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "_ResourceId",
+          "type": "string"
+        },
+        {
+          "name": "AuditId",
+          "type": "string"
+        },
+        {
+          "name": "Verb",
+          "type": "string"
+        },
+        {
+          "name": "Stage",
+          "type": "string"
+        },
+        {
+          "name": "User",
+          "type": "dynamic"
+        },
+        {
+          "name": "ObjectRef",
+          "type": "dynamic"
+        },
+        {
+          "name": "ResponseStatus",
+          "type": "dynamic"
+        }
+      ],
+      "rows": [
+        [
+          "2026-03-01T10:00:00Z",
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/lab",
+          "ka1",
+          "get",
+          "ResponseComplete",
+          {
+            "username": "lab@example.invalid"
+          },
+          {
+            "namespace": "lab",
+            "name": "test",
+            "resource": "pods"
+          },
+          {
+            "code": 200
+          }
+        ],
+        [
+          "2026-03-01T10:00:00Z",
+          "/subscriptions/demo/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/lab",
+          "ka2",
+          "delete",
+          "ResponseComplete",
+          "{\"username\":\"lab@example.invalid\"}",
+          "{\"namespace\":\"lab\",\"name\":\"test\",\"resource\":\"pods\"}",
+          "{\"code\":403}"
+        ]
+      ]
+    }
+  ]
+}

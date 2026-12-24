@@ -1,5 +1,97 @@
 import { expect, test } from "@playwright/test";
 
+test("typing while the catalog loads keeps the query and the provider", async ({
+  page,
+}) => {
+  // The new HTML can receive input before Astro runs the catalog listener.
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "astro:page-load",
+      () => {
+        const input = document.querySelector<HTMLInputElement>("#cloud-search");
+        if (input) {
+          input.focus();
+          input.value = "AssumeRole";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      },
+      { capture: true, once: true }
+    );
+  });
+  await page.goto("/cloud?provider=aws");
+  await expect(page.locator("#cloud-search")).toHaveValue("AssumeRole");
+  await expect(page.getByLabel("Filter by provider")).toHaveValue("aws");
+  await expect(page.locator("#cloud-filtered-list")).toContainText(
+    "AWS role sessions"
+  );
+  await expect(page).toHaveURL("/cloud?provider=aws&q=AssumeRole");
+});
+
+test("cloud provider, category and text filters work together and survive history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/cloud?provider=aws");
+  const provider = page.getByLabel("Filter by provider");
+  const category = page.getByLabel("Filter by category");
+  const rows = page.locator("#cloud-filtered-list li");
+  const input = page.locator("#cloud-search");
+  await expect(provider).toHaveValue("aws");
+  await expect(rows.first()).toHaveAttribute("data-provider", "aws");
+  await category.selectOption("cloud-storage");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Amazon S3");
+  await provider.selectOption("azure");
+  await expect(rows.first()).toContainText("Azure Blob");
+  await input.fill("RequesterObjectId");
+  await expect(page).toHaveURL(/provider=azure.*q=RequesterObjectId/u);
+  await provider.selectOption("gcp");
+  await expect(page.locator("#cloud-empty")).toContainText("Google Cloud");
+  await page.goBack();
+  await expect(provider).toHaveValue("azure");
+  await expect(input).toHaveValue("RequesterObjectId");
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page).toHaveURL("/cloud");
+  await expect(provider).toHaveValue("");
+  await expect(category).toHaveValue("");
+  await expect(page.locator("#cloud-default-view")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 2600, height: 1050 });
+  await provider.selectOption("gcp");
+  await expect(provider).toBeVisible();
+  await expect(category).toBeHidden();
+  await page.getByRole("radio", { name: "Cloud storage" }).check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Google Cloud Storage");
+});
+
+test("cloud query samples download with the names used in the command", async ({
+  page,
+}) => {
+  await page.goto("/cloud/snowflake-access");
+  const samples = page.locator("main a[download]");
+  await expect(samples).toHaveCount(3);
+  const command = page.locator(".query-editor");
+  await Promise.all(
+    (await samples.all()).map(async (link) => {
+      const file = await link.getAttribute("download");
+      expect(file).toBeTruthy();
+      await expect(link).toHaveAttribute("href", `/samples/cloud/${file}`);
+      await expect(command).toContainText(String(file));
+      const response = await page.request.get(`/samples/cloud/${file}`);
+      expect((await response.json()).length).toBeGreaterThan(0);
+    })
+  );
+  const request = page.waitForEvent("download");
+  await samples.first().click();
+  const download = await request;
+  await expect(command).toContainText(download.suggestedFilename());
+  expect(await download.failure()).toBeNull();
+});
+
 test("ultrawide registry lists keep paths and categories beside the results", async ({
   page,
 }) => {

@@ -1,0 +1,34 @@
+[
+  {
+    "published": "2026-03-01T10:00:00Z",
+    "actor": {
+      "id": "u1"
+    },
+    "transaction": {
+      "id": "tx"
+    },
+    "eventType": "user.session.start",
+    "uuid": "ok1",
+    "outcome": {
+      "result": "FAILURE"
+    }
+  },
+  {
+    "published": "2026-03-01T10:00:00Z",
+    "actor": {
+      "id": "u1"
+    },
+    "transaction": {
+      "id": "tx2"
+    },
+    "eventType": "user.session.start",
+    "uuid": "ok2",
+    "outcome": {
+      "result": "SUCCESS"
+    },
+    "authenticationContext": {
+      "externalSessionId": "external-1",
+      "rootSessionId": "root-1"
+    }
+  }
+]

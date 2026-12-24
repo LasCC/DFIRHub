@@ -1,0 +1,53 @@
+name: Snowflake sign-ins and object access
+slug: snowflake-access
+category: User activity
+icon: logs
+order: 350
+
+summary: Connect a Snowflake login to a query and the objects recorded for it.
+format: Three named Snowflake ACCOUNT_USAGE exports as JSON arrays
+keywords: Snowflake ACCOUNT_USAGE LOGIN_HISTORY QUERY_HISTORY ACCESS_HISTORY AUTHN_EVENT_ID EVENT_ID QUERY_ID data warehouse
+
+locations:
+  - kind: export
+    locator: SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY
+    note: Retain the account, event IDs, login outcomes, user and client address. Export numeric IDs as strings to preserve precision.
+  - kind: export
+    locator: SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+    note: Keep query IDs, authentication event IDs, time and status. Query text is unnecessary for this join.
+  - kind: export
+    locator: SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
+    note: Enterprise Edition or higher. Check latency of up to three hours and the operations covered before interpreting gaps.
+
+fields:
+  - name: AUTHN_EVENT_ID and EVENT_ID
+    meaning: Link the query to the recorded authentication event in the same account. Keep unmatched query rows.
+  - name: QUERY_ID and BASE_OBJECTS_ACCESSED
+    meaning: Join the query to its access row. Review base objects separately from views and directly referenced objects.
+
+limit: LOGIN_HISTORY includes failed attempts. A successful query and an object reference cannot establish that the client saved all returned data.
+
+samples: [snowflake-logins.json, snowflake-queries.json, snowflake-objects.json]
+offline:
+  label: Follow authentication and object access
+  command: |-
+    jq -c --slurpfile l snowflake-logins.json --slurpfile a snowflake-objects.json '
+     INDEX($l[0][] | select(.EVENT_ID!=null); .EVENT_ID|tostring) as $login |
+     INDEX($a[0][] | select(.QUERY_ID!=null); .QUERY_ID) as $access |
+     .[] | . as $q | $login[($q.AUTHN_EVENT_ID|tostring)] as $s |
+     $access[$q.QUERY_ID] as $o | {QUERY_ID,START_TIME,EXECUTION_STATUS,AUTHN_EVENT_ID,
+     login:$s.IS_SUCCESS,user:$s.USER_NAME,ip:$s.CLIENT_IP,
+     mapped:($o!=null),objects:[$o.BASE_OBJECTS_ACCESSED[]?.objectName]}' snowflake-queries.json
+  note: Use small, unique-ID extracts from one account. Keep uppercase column names and decoded arrays. For larger sets, join in the warehouse or an offline database.
+
+related: [okta-system, entra-signins, gcp-bigquery]
+
+sources:
+  - label: Snowflake login history
+    url: https://docs.snowflake.com/en/sql-reference/account-usage/login_history
+  - label: Query history and authentication events
+    url: https://docs.snowflake.com/en/sql-reference/account-usage/query_history
+  - label: Snowflake access history
+    url: https://docs.snowflake.com/en/sql-reference/account-usage/access_history
+  - label: Mandiant investigation of UNC5537
+    url: https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion

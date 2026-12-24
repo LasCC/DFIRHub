@@ -5,7 +5,12 @@ import { groupCatalog } from "../../components/artifacts/catalog";
 import Catalog from "../../components/artifacts/Catalog.astro";
 import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
-import { catalogs, catalogEntries, evidenceKeywords } from "../../lib/evidence";
+import {
+  catalogs,
+  catalogEntries,
+  cloudProviders,
+  evidenceKeywords,
+} from "../../lib/evidence";
 import { RESULT_KINDS } from "../../lib/references";
 
 export function getStaticPaths() {
@@ -29,7 +34,8 @@ const groups = groupCatalog(
     category: artifact.category,
     description: artifact.summary,
     path: artifact.locations[0].locator,
-    detail: artifact.format,
+    provider: artifact.provider?.id,
+    detail: artifact.provider?.label ?? artifact.format,
     icon: artifact.icon,
     count: `${artifact.locations.length} ${unit}${artifact.locations.length === 1 ? "" : "s"}`,
     keywords: evidenceKeywords(artifact),
@@ -51,6 +57,7 @@ const groups = groupCatalog(
     id={id}
     basePath={path}
     groups={groups}
+    providers={id === "cloud" ? cloudProviders : undefined}
     label={`Search ${name}`}
     placeholder={
       id === "linux"

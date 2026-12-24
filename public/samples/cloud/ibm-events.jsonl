@@ -1,0 +1,2 @@
+{"eventTime":"2026-03-01T10:00:00Z","correlationId":"corr-ibm","action":"iam-am.policy.create","initiator":{"id":"app-1"},"target":{"id":"policy-1"},"outcome":"pending"}
+{"eventTime":"2026-03-01T10:00:00Z","correlationId":"corr-ibm","action":"iam-am.policy.create","initiator":{"id":"app-1"},"target":{"id":"policy-1"},"outcome":"success"}

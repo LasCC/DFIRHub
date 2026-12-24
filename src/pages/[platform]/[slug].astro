@@ -2,6 +2,7 @@
 import type { InferGetStaticPropsType } from "astro";
 import {
   Copy,
+  Download,
   FlaskConical,
   FolderOpen,
   ListChecks,
@@ -20,7 +21,7 @@ import type { ReferenceQuery } from "../../lib/commandText";
 import { relatedLinks } from "../../lib/evidence";
 import { evidencePages } from "../../lib/families/evidence";
 import { RESULT_KINDS } from "../../lib/references";
-import { filteredListPath } from "../../lib/routes";
+import { filteredListPath, PROVIDER_QUERY_PARAM } from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
 import { createSlug } from "../../lib/slug";
 
@@ -34,6 +35,8 @@ const {
   locations,
   format,
   fields,
+  provider,
+  samples,
   sources,
   catalog: { kind },
 } = artifact;
@@ -45,7 +48,14 @@ const article = buildArticleJsonLd(page, {
   description: summary,
   headline: title,
   source: sources[0].url,
-  keywords: [kind, "DFIR", category, name, format],
+  keywords: [
+    kind,
+    "DFIR",
+    category,
+    name,
+    format,
+    ...(provider ? [provider.label] : []),
+  ],
 });
 const queries = (["offline", "live"] as const).flatMap<ReferenceQuery>(
   (mode) => {
@@ -71,9 +81,11 @@ const locationNames = {
   journal: "Journal",
   file: "File",
 };
-const help = artifact.live
-  ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
-  : "Run this query against a working copy of the exported audit log.";
+const help = provider
+  ? "Run jq on a working copy of the export. Use the sample filenames shown in the query and check the input format before interpreting the results."
+  : artifact.live
+    ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
+    : "Run this query against a working copy of the exported audit log.";
 ---
 
 <DetailPage
@@ -100,6 +112,19 @@ const help = artifact.live
 >
   <Fragment slot="heading">{name}</Fragment>
   <Fragment slot="metadata">
+    {provider && (
+      <div>
+        <dt>Provider</dt>
+        <dd>
+          <a
+            class="focus-ring underline underline-offset-3"
+            href={`${path}?${PROVIDER_QUERY_PARAM}=${provider.id}`}
+          >
+            {provider.label}
+          </a>
+        </dd>
+      </div>
+    )}
     <div>
       <dt>Format</dt>
       <dd>{format}</dd>
@@ -162,7 +187,28 @@ const help = artifact.live
     </Fragment>
   </Panel>
   <ReferencesPanel references={sources} showTitlesOnMobile />
-  <QueryPanel slot="tool" title="Shell query" queries={queries} help={help} />
+  <QueryPanel
+    slot="tool"
+    title={provider ? "jq query" : "Shell query"}
+    queries={queries}
+    help={help}
+  >
+    {samples && (
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 text-sm">
+        <span class="text-muted-foreground">Synthetic data</span>
+        {samples.map((file) => (
+          <a
+            href={`/samples/cloud/${file}`}
+            download={file}
+            class="focus-ring inline-flex items-center gap-1 font-medium hover:underline"
+          >
+            <Download size={14} aria-hidden="true" />
+            {file}
+          </a>
+        ))}
+      </div>
+    )}
+  </QueryPanel>
   <Fragment slot="sidebar">
     {artifact.observation && (
       <Panel headingId="lab-heading">

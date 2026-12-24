@@ -5,6 +5,7 @@ import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
 import {
   ARTIFACTS_PATH,
+  CLOUD_PATH,
   CONTAINERS_PATH,
   KUBERNETES_PATH,
   LINUX_INDEX_PATH,
@@ -20,6 +21,7 @@ describe("Featured artifacts", () => {
     for (const { href, links } of topics) {
       expect([
         ARTIFACTS_PATH,
+        CLOUD_PATH,
         CONTAINERS_PATH,
         KUBERNETES_PATH,
         LINUX_INDEX_PATH,

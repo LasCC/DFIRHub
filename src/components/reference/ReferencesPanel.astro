@@ -33,7 +33,10 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
             title={reference.detail}
           >
             <span
-              class="min-w-0 truncate text-[13px] font-medium text-foreground group-hover:text-primary sm:w-2/5 sm:max-w-52 sm:shrink-0"
+              class:list={[
+                "min-w-0 text-[13px] font-medium text-foreground group-hover:text-primary sm:w-2/5 sm:max-w-52 sm:shrink-0",
+                showTitlesOnMobile ? "sm:truncate" : "truncate",
+              ]}
               title={reference.host}
             >
               {showTitlesOnMobile ? (
@@ -41,7 +44,9 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
                   <span class="sm:hidden">{reference.detail}</span>
                   <span class="max-sm:hidden">{reference.host}</span>
                 </>
-              ) : reference.host}
+              ) : (
+                reference.host
+              )}
             </span>
             <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
               {reference.detail}

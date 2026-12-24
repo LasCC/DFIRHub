@@ -1,0 +1,32 @@
+{
+  "value": [
+    {
+      "id": "si-1",
+      "createdDateTime": "2026-03-01T10:00:00Z",
+      "userId": "u-1",
+      "appId": "app-1",
+      "resourceId": "target",
+      "ipAddress": "192.0.2.18",
+      "correlationId": "c1",
+      "conditionalAccessStatus": "success",
+      "isInteractive": true,
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "si-2",
+      "createdDateTime": "2026-03-01T10:00:00Z",
+      "userId": "u-1",
+      "appId": "app-1",
+      "resourceId": "target",
+      "ipAddress": "192.0.2.18",
+      "correlationId": "c1",
+      "conditionalAccessStatus": "failure",
+      "isInteractive": false,
+      "status": {
+        "errorCode": 53003
+      }
+    }
+  ]
+}

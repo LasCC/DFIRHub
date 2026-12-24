@@ -39,7 +39,7 @@ offline:
        pod:.objectRef.name, uid:.objectRef.uid, action:.objectRef.subresource, code:.responseStatus.code}' audit.jsonl
   note: Use native audit.k8s.io/v1 JSON lines. If the UID is missing, match cluster, namespace, name and time to a pod export.
 
-related: [pod-status, owner-chain, kube-events]
+related: [pod-status, owner-chain, kube-events, cloud/aws-eks, cloud/azure-aks, cloud/gcp-gke]
 
 sources:
   - label: Audit policy and destinations

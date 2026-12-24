@@ -26,8 +26,40 @@ export const catalogs = [
     intro:
       "Follow API requests, pod restarts and workload owners across the cluster.",
   },
+  {
+    id: "cloud",
+    kind: "Cloud",
+    intro:
+      "Trace sign-ins, resource changes and data access across AWS, Azure, Google Cloud and other providers.",
+  },
 ] as const;
 type Catalog = (typeof catalogs)[number];
+
+// Directory names are also stable IDs for shared provider filters.
+export const cloudProviders = new Map([
+  ["aws", "AWS"],
+  ["azure", "Azure and Entra"],
+  ["gcp", "Google Cloud"],
+  ["alibaba", "Alibaba Cloud"],
+  ["cloudflare", "Cloudflare"],
+  ["github", "GitHub"],
+  ["workspace", "Google Workspace"],
+  ["ibm", "IBM Cloud"],
+  ["m365", "Microsoft 365"],
+  ["okta", "Okta"],
+  ["oci", "Oracle Cloud"],
+  ["scaleway", "Scaleway"],
+  ["snowflake", "Snowflake"],
+]);
+
+function cloudProvider(filename: string) {
+  const id = filename.split("/")[3];
+  const label = cloudProviders.get(id);
+  if (!label) {
+    throw new Error(`${filename}: unknown cloud provider`);
+  }
+  return { id, label };
+}
 
 const text = z.string().regex(/\S/u, "Expected non-empty text");
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
@@ -91,9 +123,22 @@ const runtimeSchema = artifactSchema.extend({
   live: query.optional(),
 });
 
+const cloudSchema = runtimeSchema.omit({ live: true }).extend({
+  samples: z.array(z.string().regex(/^[a-z0-9-]+\.(?:jsonl?|txt)$/u)).min(1),
+});
+
+const schemas = {
+  linux: linuxSchema,
+  containers: runtimeSchema,
+  kubernetes: runtimeSchema,
+  cloud: cloudSchema,
+};
+
 export type EvidenceArtifact = z.infer<typeof runtimeSchema> & {
   sourceFile: string;
   catalog: Catalog;
+  provider?: ReturnType<typeof cloudProvider>;
+  samples?: string[];
   href: string;
 };
 
@@ -113,7 +158,7 @@ export function parseEvidence(files: Record<string, string>) {
     if (!catalog) {
       throw new Error(`${filename}: unknown catalog`);
     }
-    const schema = catalog.id === "linux" ? linuxSchema : runtimeSchema;
+    const schema = schemas[catalog.id];
     const parsed = schema.safeParse(load(source, { filename, maxAliases: 0 }));
     if (!parsed.success) {
       throw new Error(`${filename}\n${z.prettifyError(parsed.error)}`);
@@ -127,7 +172,15 @@ export function parseEvidence(files: Record<string, string>) {
     if (previous) {
       throw new Error(`${filename}: duplicate slug in ${previous.sourceFile}`);
     }
-    records.set(href, { ...artifact, catalog, href, sourceFile: filename });
+    const provider =
+      catalog.id === "cloud" ? cloudProvider(filename) : undefined;
+    records.set(href, {
+      ...artifact,
+      catalog,
+      provider,
+      href,
+      sourceFile: filename,
+    });
   }
 
   if (!records.size) {
@@ -154,7 +207,7 @@ function evidenceSources() {
   // Keep the Vite watcher and standalone sitemap loader on the same files.
   if (import.meta.env?.DEV) {
     const sources = import.meta.glob<string>(
-      "/src/content/{linux,containers,kubernetes}/**/*.{yaml,yml}",
+      "/src/content/{linux,containers,kubernetes,cloud}/**/*.{yaml,yml}",
       { eager: true, import: "default", query: "?raw" }
     );
     return Object.fromEntries(
@@ -194,11 +247,15 @@ export function relatedLinks(artifact: EvidenceArtifact) {
 export function evidenceKeywords(artifact: EvidenceArtifact) {
   return [
     artifact.catalog.id,
+    artifact.provider?.id,
+    artifact.provider?.label,
     artifact.catalog.id === "kubernetes" ? "k8s" : "",
     artifact.keywords,
     artifact.category,
     artifact.format,
     ...artifact.locations.map(({ locator }) => locator),
     ...artifact.fields.map((field) => field.name),
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

@@ -1,0 +1,65 @@
+{
+  "Records": [
+    {
+      "eventTime": "2026-03-01T10:02:00Z",
+      "awsRegion": "us-west-2",
+      "eventCategory": "Data",
+      "eventName": "GetObject",
+      "eventSource": "s3.amazonaws.com",
+      "userIdentity": {
+        "type": "AssumedRole",
+        "arn": "arn:aws:sts::000000000000:assumed-role/Example/example-session",
+        "accessKeyId": "synthetic-key-ref-1"
+      },
+      "requestParameters": {
+        "bucketName": "fictional-bucket",
+        "key": "lab/example.txt",
+        "versionId": "v1"
+      },
+      "requestID": "read-1"
+    },
+    {
+      "eventTime": "2026-03-01T10:02:00Z",
+      "awsRegion": "us-west-2",
+      "eventCategory": "Data",
+      "eventName": "GetObject",
+      "eventSource": "s3.amazonaws.com",
+      "userIdentity": {
+        "type": "AssumedRole",
+        "arn": "arn:aws:sts::000000000000:assumed-role/Example/example-session",
+        "accessKeyId": "synthetic-key-ref-1"
+      },
+      "requestParameters": {
+        "bucketName": "fictional-bucket",
+        "key": "lab/example.txt",
+        "versionId": "v1"
+      },
+      "requestID": "read-2",
+      "errorCode": "AccessDenied"
+    },
+    {
+      "eventCategory": "Management",
+      "eventTime": "2026-03-01T10:00:00Z",
+      "awsRegion": "us-west-2",
+      "recipientAccountId": "000000000000",
+      "eventID": "sts-1",
+      "userIdentity": {
+        "type": "IAMUser",
+        "arn": "arn:aws:iam::000000000000:user/ExampleLab"
+      },
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRole",
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::000000000000:role/Example"
+      },
+      "responseElements": {
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::000000000000:assumed-role/Example/example-session"
+        },
+        "credentials": {
+          "accessKeyId": "synthetic-key-ref-1"
+        }
+      }
+    }
+  ]
+}

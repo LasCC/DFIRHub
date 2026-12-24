@@ -1,0 +1,22 @@
+[
+  {
+    "CreationTime": "2026-03-01T10:00:00Z",
+    "Id": "m1",
+    "Workload": "Exchange",
+    "Operation": "MailItemsAccessed",
+    "UserId": "lab@example.invalid",
+    "ClientIP": "192.0.2.1",
+    "ResultStatus": "Succeeded",
+    "OperationProperties": [
+      {
+        "Name": "MailAccessType",
+        "Value": "Sync"
+      }
+    ],
+    "Folders": [
+      {
+        "Path": "sample-redacted"
+      }
+    ]
+  }
+]
