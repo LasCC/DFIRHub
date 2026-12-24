@@ -152,7 +152,7 @@ function catalogFilter(
     );
     const providerLabel =
       provider && selectFilter(provider, params.get(PROVIDER_QUERY_PARAM));
-    const scope = [providerLabel, categoryLabel].filter(Boolean).join(" · ");
+    const scope = [providerLabel, categoryLabel].filter(Boolean).join(" ");
     const category = select.value;
     const pickerFocused = document.activeElement === select;
     const scenarioId = isArtifacts ? params.get("scenario") : null;

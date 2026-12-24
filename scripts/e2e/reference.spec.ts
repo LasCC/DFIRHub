@@ -302,6 +302,10 @@ for (const platform of ["containers", "kubernetes", "cloud"]) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(path);
       await expect(page.locator("main h1")).toHaveText(artifact.name);
+      const labels = page.locator('[data-copy-label="Location"] strong');
+      await expect(labels).toHaveText(
+        artifact.locations.map(() => /^[^\u00B7\u2014]+$/u)
+      );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
         `https://dfirhub.com${path}`
