@@ -121,6 +121,34 @@ test("the library links published sources and the cloud storage guide", async ({
   );
 });
 
+for (const width of [1440, 768, 320]) {
+  test(`the library keeps all links in reading order at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const cards = page.locator(".landing-cards a");
+    await expect(cards).toHaveCount(9);
+    const boxes = await cards.evaluateAll((links) =>
+      links.map((link) => link.getBoundingClientRect().toJSON())
+    );
+    expect(boxes[0].width).toBeGreaterThan(boxes[1].width);
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      const previous = boxes[index - 1];
+      if (previous) {
+        expect(
+          box.top > previous.top ||
+            (box.top === previous.top && box.left >= previous.right)
+        ).toBe(true);
+      }
+    }
+    await page.locator('.landing-cards a[href="/cloud"]').press("Enter");
+    await expect(page).toHaveURL("/cloud");
+  });
+}
+
 test("the hero pattern fades before both edges on an ultrawide display", async ({
   page,
 }) => {

@@ -237,6 +237,126 @@
 .landing .sources-heading a:hover {
   text-decoration: underline;
 }
+.landing .landing-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.5vw, 16px);
+}
+.landing-cards .access-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(8px, 1.6vw, 14px);
+  padding: clamp(14px, 2.5vw, 20px);
+  overflow: hidden;
+}
+.landing-cards .access-art {
+  flex: none;
+  width: clamp(44px, 8vw, 64px);
+  height: auto;
+  overflow: visible;
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+}
+.landing-cards .access-art::before,
+.landing-cards .access-art::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -76% -58%;
+  mask-image: radial-gradient(ellipse, black, transparent 70%);
+}
+.landing-cards .access-art::after {
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
+}
+.landing-cards .stack {
+  width: 100%;
+}
+.landing-cards .stack i {
+  display: none;
+}
+.landing-cards .access-copy {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.landing-cards .access-name h3 {
+  font-size: clamp(15px, 2.6vw, 18px);
+  white-space: normal;
+}
+.landing-cards .access-name svg {
+  position: absolute;
+  right: clamp(12px, 2vw, 18px);
+  top: clamp(12px, 2vw, 18px);
+  width: 17px;
+  height: 17px;
+}
+.landing-cards .access-description {
+  font-size: 14px;
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.landing-cards .access-copy p:not(.access-description) {
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 510;
+}
+@media (640px <= width < 960px) {
+  .landing-cards .access-card {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+@media (width < 640px) {
+  .landing-cards .access-description {
+    display: none;
+  }
+}
+.landing-cards
+  :is(
+    [data-source="artifacts"],
+    [data-source="cloud"],
+    [data-source="converter"]
+  ) {
+  grid-column: span 2;
+  flex-direction: row-reverse;
+  align-items: center;
+  padding: clamp(16px, 2.8vw, 28px);
+  gap: clamp(12px, 2.5vw, 24px);
+
+  .access-art {
+    width: min(36%, 178px);
+  }
+  .stack {
+    width: 76%;
+  }
+  .stack i {
+    display: block;
+  }
+  .access-name h3 {
+    font-size: clamp(18px, 3vw, 24px);
+    letter-spacing: -0.035em;
+  }
+  .access-description {
+    display: block;
+    margin-top: clamp(5px, 1vw, 12px);
+    font-size: clamp(13px, 2vw, 15px);
+  }
+}
+@media (width < 960px) {
+  .landing .landing-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landing-cards .access-card[data-source="cloud"] {
+    grid-column: span 1;
+    grid-row: span 2;
+    flex-direction: column;
+    justify-content: center;
+    .access-art {
+      width: min(85%, 164px);
+    }
+  }
+}
 @media (max-width: 460px) {
   .landing .sources-heading {
     flex-wrap: wrap;

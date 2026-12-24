@@ -177,29 +177,6 @@
     transform: translateY(-4px) scale(1.05);
   }
 }
-.landing-cards {
-  gap: 18px;
-}
-.landing-cards .access-copy {
-  padding: 14px;
-}
-.landing-cards h3 {
-  font-size: 18px;
-}
-.landing-cards .access-art {
-  height: 144px;
-}
-.landing-cards .access-copy p {
-  font-size: 14px;
-}
-.landing-cards .access-description {
-  margin-top: 8px;
-}
-.landing-cards .access-copy p:not(.access-description) {
-  color: var(--tint);
-  font-size: 13px;
-  font-weight: 510;
-}
 @media (min-width: 761px) {
   .dashboard .access-art {
     height: 82px;
@@ -269,31 +246,6 @@
   .access-copy kbd,
   .dashboard .access-name svg {
     display: none;
-  }
-  .landing-cards {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .landing-cards .access-card {
-    grid-column: 1;
-    display: flex;
-    align-items: center;
-  }
-  .landing-cards .access-art {
-    width: 27%;
-    flex: none;
-    min-height: 100px;
-    height: 100%;
-  }
-  .landing-cards .access-copy {
-    padding: 8px 10px 8px 14px;
-  }
-  .landing-cards .access-name h3 {
-    font-size: 17px;
-  }
-  .landing-cards .access-description {
-    font-size: 13px;
-    margin-top: 3px;
   }
 }
 

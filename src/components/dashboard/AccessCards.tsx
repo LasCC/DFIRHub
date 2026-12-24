@@ -30,39 +30,39 @@ export function sourceCards({
   const captions = {
     artifacts: [
       `${totalTargets} references`,
-      "File locations and PowerShell queries for Windows and installed apps.",
+      "Find file paths and PowerShell queries for Windows and installed apps",
     ],
     registry: [
       `${registryCount} entries`,
-      "Registry keys, what their values mean, and how to read them.",
+      "Look up Registry keys and decode their values",
     ],
     eventlogs: [
       `${eventLogCount} events`,
-      "Windows event IDs with field definitions and PowerShell queries.",
+      "Look up Windows event IDs and fields",
     ],
     linux: [
       `${linuxCount} artifacts`,
-      "Trace logins, processes and file activity with paths and shell queries.",
+      "Trace logins, processes and file activity",
     ],
     containers: [
       `${containerCount} artifacts`,
-      "Check Docker events, mounts and file changes. Match containers to pods.",
+      "Check Docker events, mounts and file changes",
     ],
     kubernetes: [
       `${kubernetesCount} artifacts`,
-      "Follow API requests, pod restarts and ownership across a cluster.",
+      "Follow API requests and pod restarts",
     ],
     cloud: [
       `${cloudCount} artifacts`,
-      "Trace sign-ins and data access across AWS, Azure, Google Cloud and more.",
+      "Trace sign-ins and data access across AWS, Azure, Google Cloud and more",
     ],
     collections: [
       `${collectionCount} collections`,
-      "Compare file lists by task and copy the PowerShell commands you need.",
+      "Find files to collect for each investigation",
     ],
     converter: [
       `${sigmaRuleCount.toLocaleString("en-US")} Sigma rules`,
-      "Convert a detection rule to a Splunk, KQL or Elastic query in your browser.",
+      "Convert rules to Splunk, KQL or Elastic queries in your browser",
     ],
   };
   return NAV_ITEMS.flatMap(({ key, label, href, shortcut }) => {
