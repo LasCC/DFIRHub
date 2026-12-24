@@ -9,25 +9,30 @@
     z-index: -1;
     overflow: hidden;
     color: var(--primary);
-    inset: 0;
-    width: min(100%, 126rem);
-    height: clamp(16rem, 18vw, 19.5rem);
-    margin-inline: auto;
-    mask-image: radial-gradient(
-      ellipse 51% 49% at 50% 49%,
-      black 22%,
-      #000b 62%,
-      transparent 98%
-    );
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    width: min(100vw, 126rem);
+    height: clamp(15rem, 32cqw, 23rem);
+    /* Fade the outer edges and leave the center of the orbit clear for text. */
+    mask-image:
+      radial-gradient(ellipse 51% 50%, black 25%, #000b 65%, transparent 98%),
+      radial-gradient(
+        ellipse 42cqw 38cqw at 50% 45cqw,
+        transparent 67%,
+        black 98%
+      );
+    mask-composite: intersect;
   }
   evidence-field:not([data-ready]) {
     background-image: radial-gradient(currentColor 1px, transparent 1.4px);
     background-size: 8px 8px;
     opacity: 0.24;
   }
-  @media (max-width: 860px) {
+  @media (max-width: 680px) {
     evidence-field {
-      height: clamp(9rem, 34vw, 14rem);
+      height: clamp(9rem, 39vw, 14rem);
+      mask-image: radial-gradient(ellipse 56% 50%, black 18%, transparent);
       opacity: 0.76;
     }
   }

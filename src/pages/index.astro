@@ -1,5 +1,4 @@
 ---
-import "@fontsource/instrument-serif/latin-400-italic.css";
 import InvestigationArt from "../components/home/InvestigationArt.astro";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ReferenceIndex from "../components/home/ReferenceIndex.astro";
@@ -20,7 +19,10 @@ const { questions, topics } = getHomepageData();
   <main id="main-content" tabindex="-1" class="landing">
     <InvestigationArt topics={topics}>
       <h1>
-        Digital forensics, <em>explained.</em>
+        Digital forensics,{" "}
+        <span>
+          explained<span class="text-primary">.</span>
+        </span>
       </h1>
       <p class="lede">
         Find an artifact, see what it records and copy a command to inspect it.

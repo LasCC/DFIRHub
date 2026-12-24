@@ -5,45 +5,30 @@
 .landing .hero {
   z-index: 1;
 }
-.landing .hero-inner {
-  position: relative;
-  max-width: 82rem;
-  padding-block: clamp(4rem, 4vw, 4.5rem) clamp(3.75rem, 5vw, 5rem);
-}
-.landing .introduction {
-  max-width: 72rem;
-  margin-top: 1.4rem;
-  margin-inline: auto;
-  position: relative;
-  z-index: 1;
-  text-align: center;
-}
 .landing h1 {
-  font-size: clamp(3rem, 7.3vw, 5.6rem);
-  line-height: 1.01;
-  letter-spacing: -0.05em;
-  word-spacing: 0.035em;
+  font-size: 6.4cqw;
+  line-height: 1;
+  letter-spacing: -0.038em;
+  word-spacing: 0.018em;
   font-weight: 575;
 }
-.landing h1 em {
-  color: var(--console-accent);
-  letter-spacing: -0.037em;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  font-size: 1.105em;
-  line-height: 0.9;
+.landing h1 > span {
+  display: block;
+  color: color-mix(in srgb, var(--muted-foreground) 92%, var(--foreground));
 }
 .landing .lede {
-  max-width: 42rem;
-  margin: 1.25rem auto 0;
-  color: var(--muted-foreground);
-  font-size: clamp(1.03rem, 1.32vw, 1.16rem);
-  line-height: 1.5;
+  max-width: 25rem;
+  margin: clamp(1rem, 1.75cqw, 1.25rem) auto 0;
+  color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground));
+  font-size: clamp(1rem, 1.9cqw, 1.16rem);
+  line-height: 1.4;
   text-wrap: balance;
 }
 .landing .lookup {
+  position: relative;
+  z-index: 1;
   margin: 1.9rem auto 0;
-  max-width: 36.5rem;
+  max-width: clamp(30rem, 50cqw, 36rem);
   text-align: left;
 }
 .landing .landing-query {
@@ -139,25 +124,13 @@
   gap: var(--section-gap);
   padding-bottom: var(--section-gap);
 }
-@media (max-width: 860px) {
-  .landing .introduction {
-    max-width: 35rem;
-    margin-top: 0.9rem;
-  }
+@media (max-width: 680px) {
   .landing h1 {
-    font-size: clamp(2rem, 11vw, 4.1rem);
-    text-wrap: balance;
-  }
-  .landing h1 em {
-    display: block;
-    margin-top: 0.06em;
+    font-size: clamp(2rem, 9.5cqw, 3.25rem);
+    line-height: 1.04;
   }
 }
 @media (max-width: 760px) {
-  .landing .hero-inner {
-    padding-inline: 21px;
-    padding-block: 2.6rem 3.75rem;
-  }
   .landing .suggestions {
     font-size: 0.8rem;
   }
@@ -172,10 +145,6 @@
   }
   .landing .landing-query {
     min-height: 54px;
-  }
-  .landing .lede {
-    margin-top: 1rem;
-    font-size: 1rem;
   }
 }
 @media (pointer: coarse) {

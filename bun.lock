@@ -8,7 +8,6 @@
         "@astrojs/react": "^7.1.11",
         "@astrojs/sitemap": "^3.7.8",
         "@fontsource-variable/instrument-sans": "^5.3.1",
-        "@fontsource/instrument-serif": "^5.3.1",
         "@monaco-editor/react": "^4.7.0",
         "@radix-ui/react-context-menu": "^2.5.1",
         "@radix-ui/react-dialog": "^1.3.6",
@@ -150,8 +149,6 @@
     "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@5.3.1", "", {}, "sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A=="],
 
     "@fontsource/instrument-sans": ["@fontsource/instrument-sans@5.3.1", "", {}, "sha512-7hsh0pFGn3jEAUkN5cxGUurdRQiUr/6RTdDbLMVpSk7Xj5gNnp2U81cwghtlzsb7cUJhZB5/ahVDzJhthaZcvg=="],
-
-    "@fontsource/instrument-serif": ["@fontsource/instrument-serif@5.3.1", "", {}, "sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

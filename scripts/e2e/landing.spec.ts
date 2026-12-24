@@ -44,6 +44,40 @@ test("the featured icons update examples without replacing the search query", as
   await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
+test("the narrow orbit leaves room for the longest label and the headline", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+  const heading = page.getByRole("heading", {
+    name: "Digital forensics, explained.",
+  });
+  const link = arc.getByRole("link", { name: "Kubernetes artifacts" });
+  await link.hover();
+  const label = link.locator(".topic-label");
+  await expect(label).toHaveCSS("opacity", "1");
+  const caption = await label.evaluate((el) =>
+    el.getBoundingClientRect().toJSON()
+  );
+  const top = await heading.evaluate((el) => el.getBoundingClientRect().top);
+  expect(caption.bottom).toBeLessThan(top);
+  const icons = await arc
+    .locator(".art")
+    .evaluateAll((items) =>
+      items.map((item) => item.getBoundingClientRect().toJSON())
+    );
+  for (const icon of icons) {
+    expect(icon.bottom).toBeLessThan(top);
+    expect(
+      icon.right <= caption.left ||
+        icon.left >= caption.right ||
+        icon.bottom <= caption.top ||
+        icon.top >= caption.bottom
+    ).toBe(true);
+  }
+});
+
 test("the arc moves left and pauses for reading, input and reduced motion", async ({
   page,
 }) => {
@@ -155,11 +189,11 @@ test("the hero pattern fades before both edges on an ultrawide display", async (
   await page.setViewportSize({ width: 3440, height: 1440 });
   await page.goto("/");
 
-  // A solid fill makes the actual mask measurable independently of the GPU,
-  // dot positions, theme and the availability of WebGL.
+  // The shader extends beyond the orbit. Give the entire page a black
+  // backdrop to measure its mask independently of the theme and WebGL.
   const field = await page.locator("evidence-field").screenshot({
     style: `
-      .hero { background: black }
+      .landing { background: black }
       .hero-inner, evidence-field canvas { visibility: hidden }
       evidence-field { background: white !important; opacity: 1 !important }
     `,

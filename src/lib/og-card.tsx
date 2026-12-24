@@ -20,7 +20,6 @@ import { SITE_NAME } from "./site";
 
 const TEXT_WIDTH = 610;
 const SANS = "Instrument Sans";
-const SERIF = "Instrument Serif";
 const MONO = "OpenMono";
 const CAPTION = "#c2c2ca";
 const WORD_BREAK = /(?<=\s|[-_/])/u;
@@ -43,17 +42,7 @@ const faces = {
     data: readFileSync("src/assets/fonts/OpenMono-Regular.woff"),
   },
 } as const;
-const fonts: Font[] = [
-  ...Object.values(faces),
-  {
-    name: SERIF,
-    weight: 400,
-    style: "italic",
-    data: readFileSync(
-      "node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff"
-    ),
-  },
-];
+const fonts: Font[] = Object.values(faces);
 
 function measure(data: Buffer, tracking: number) {
   const font = create(data);
@@ -280,8 +269,8 @@ export function renderDefaultCard() {
         style={{
           fontSize: 80,
           fontWeight: 600,
-          letterSpacing: -4.1,
-          lineHeight: 1.06,
+          letterSpacing: -3,
+          lineHeight: 1,
           marginLeft: -4,
           display: "flex",
           flexDirection: "column",
@@ -290,19 +279,8 @@ export function renderDefaultCard() {
         }}
       >
         <div>Digital forensics,</div>
-        <div style={{ display: "flex", alignItems: "baseline" }}>
-          <span
-            style={{
-              fontSize: 88,
-              fontFamily: SERIF,
-              fontWeight: 400,
-              fontStyle: "italic",
-              letterSpacing: -2.7,
-              color: "#ff945f",
-            }}
-          >
-            explained.
-          </span>
+        <div style={{ display: "flex", color: CAPTION }}>
+          explained<span style={{ color: accent("home") }}>.</span>
         </div>
       </div>
       <div
