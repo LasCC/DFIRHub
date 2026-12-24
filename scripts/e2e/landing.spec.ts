@@ -1,6 +1,71 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("the featured icons update examples without replacing the search query", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+  const input = page.locator("astro-island:not([ssr]) #home-search");
+  const examples = page.locator("[data-examples]:visible");
+  const linux = arc.getByRole("link", { name: "Linux artifacts" });
+  await expect(page.locator(".motion")).toBeHidden();
+  await linux.hover();
+  await expect(examples.getByRole("link")).toHaveText([
+    "SSH logins",
+    "Cron",
+    "Journal",
+    "sudo",
+  ]);
+  await expect(input).toHaveAttribute("placeholder", /\/var\/log\/auth\.log/u);
+  await input.fill("auth.log");
+  await arc.getByRole("link", { name: "Cloud-init logs" }).hover();
+  await expect(input).toHaveValue("auth.log");
+  await input.press("Escape");
+  await linux.press("ArrowRight");
+  const docker = arc.getByRole("link", { name: "Docker host records" });
+  await expect(docker).toBeFocused();
+  await expect(
+    examples.getByRole("link", { name: "Docker", exact: true })
+  ).toHaveAttribute("href", "/linux/docker");
+  await docker.press("Enter");
+  await expect(page).toHaveURL("/linux/docker");
+  await page.goBack();
+  await arc.getByRole("link", { name: "Kubernetes client config" }).hover();
+  await examples.getByRole("link", { name: "Kubeconfig" }).click();
+  await expect(page).toHaveURL("/artifact/developercloudcredentials");
+});
+
+test("the arc moves left and pauses for reading, input and reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/");
+  const first = page.locator("[data-topic]").first();
+  const active = page.locator("[data-examples]:visible");
+  const pause = page.getByRole("button", { name: "Pause animation" });
+  await expect(pause).toBeVisible();
+  await pause.click();
+  await page.clock.fastForward(6000);
+  await expect(first).toHaveAttribute("data-topic", "terminal");
+  await page.getByRole("button", { name: "Play animation" }).click();
+  await page.clock.fastForward(5100);
+  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "linux");
+  await active.getByRole("link", { name: "SSH logins" }).hover();
+  await page.clock.fastForward(6000);
+  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await page.locator("#home-search").click();
+  await page.clock.fastForward(6000);
+  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pause).toBeHidden();
+  await page.locator("h1").click();
+  await page.clock.fastForward(6000);
+  await expect(first).toHaveAttribute("data-topic", "cloud");
+});
+
 test("the library links published sources and separates planned coverage", async ({
   page,
 }) => {
@@ -97,6 +162,11 @@ test.describe("mobile landing page without JavaScript", () => {
 
   test("the guide and footer keep their links usable", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator("[data-topic=linux]")).toHaveAttribute(
+      "href",
+      "/linux"
+    );
+    await expect(page.locator(".motion")).toBeHidden();
     await expect(
       page.getByRole("link", { name: "SSH logins" })
     ).toHaveAttribute("href", "/linux/ssh-logins");

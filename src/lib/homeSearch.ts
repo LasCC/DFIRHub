@@ -1,6 +1,7 @@
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
+import { getFeaturedTopics } from "./homepage";
 import {
   describeTargetLocation,
   getResolvedEntries,
@@ -36,6 +37,11 @@ export interface HomeSearchItem {
 
 export function buildHomeSearchIndex(): HomeSearchItem[] {
   const dev = import.meta.env?.DEV;
+  // A single KAPE target can cover several examples, such as Kubeconfig and AWS CLI.
+  const aliases = Map.groupBy(
+    getFeaturedTopics().flatMap((topic) => topic.links),
+    (link) => link.href
+  );
   const artifacts: HomeSearchItem[] = loadAllTargets().map((target) => ({
     h: artifactPath(target.slug),
     k: target.isCompound ? "Collection" : "Artifact",
@@ -44,6 +50,9 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
       target.category,
       target.description ?? "",
       ...target.referencedTargets,
+      ...(aliases.get(artifactPath(target.slug)) ?? []).map(
+        (link) => link.name
+      ),
     ].join(" "),
     w: describeTargetLocation(target),
     detail: dev

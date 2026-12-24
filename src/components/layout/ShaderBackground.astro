@@ -2,24 +2,6 @@
   <canvas class="block h-full w-full"></canvas>
 </evidence-field>
 
-<script>
-  import { startShaderBackground } from "../home/shader";
-
-  class EvidenceField extends HTMLElement {
-    stop?: () => void;
-
-    connectedCallback() {
-      this.stop = startShaderBackground(this);
-    }
-
-    disconnectedCallback() {
-      this.stop?.();
-    }
-  }
-
-  customElements.define("evidence-field", EvidenceField);
-</script>
-
 <style>
   evidence-field {
     pointer-events: none;
@@ -28,33 +10,25 @@
     overflow: hidden;
     color: var(--primary);
     inset: 0;
-    /* Keep the dot field behind the icons and fade before the page edges. */
-    --offset: min(31%, 28rem);
-    --spread: min(40vw, 31rem);
-    width: min(100%, 120rem);
-    height: min(19rem, 60%);
+    width: min(100%, 126rem);
+    height: clamp(16rem, 18vw, 19.5rem);
     margin-inline: auto;
-    mask-image:
-      radial-gradient(
-        ellipse var(--spread) 50% at calc(50% - var(--offset)) 50%,
-        black 12%,
-        transparent
-      ),
-      radial-gradient(
-        ellipse var(--spread) 50% at calc(50% + var(--offset)) 50%,
-        black 12%,
-        transparent
-      );
+    mask-image: radial-gradient(
+      ellipse 51% 49% at 50% 49%,
+      black 22%,
+      #000b 62%,
+      transparent 98%
+    );
   }
-  [data-fallback] {
-    background-image: radial-gradient(currentColor 1px, transparent 1.5px);
-    background-size: 10px 10px;
-    opacity: 0.2;
+  evidence-field:not([data-ready]) {
+    background-image: radial-gradient(currentColor 1px, transparent 1.4px);
+    background-size: 8px 8px;
+    opacity: 0.24;
   }
   @media (max-width: 860px) {
     evidence-field {
-      height: clamp(10rem, 40vw, 15rem);
-      mask-image: radial-gradient(ellipse, black, transparent 72%);
+      height: clamp(9rem, 34vw, 14rem);
+      opacity: 0.76;
     }
   }
 </style>

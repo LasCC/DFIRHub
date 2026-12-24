@@ -2,7 +2,14 @@ import { getEventBySlug } from "./eventlogs";
 import { getTargetBySlug } from "./kapefiles";
 import { linuxArtifacts } from "./linux";
 import { getRegistryArtifactBySlug } from "./registry";
-import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
+import {
+  ARTIFACTS_PATH,
+  LINUX_INDEX_PATH,
+  artifactPath,
+  eventLogPath,
+  linuxPath,
+  registryPath,
+} from "./routes";
 
 type Source =
   | { linux: string; label?: string }
@@ -24,19 +31,116 @@ interface Activity {
   sources: (Source & { clue: string })[];
 }
 
-// These are roadmap illustrations only. Navigation and search use published
-// references, so a planned environment can never link to an empty catalog.
+// Full catalogs are planned. The hero links to the host evidence available now.
 export const plannedEnvironments = {
   cloud: { name: "Cloud", icon: "/sources/cloud.svg" },
   containers: { name: "Containers", icon: "/sources/containers.svg" },
   kubernetes: { name: "Kubernetes", icon: "/sources/kubernetes.svg" },
 };
 
-const POPULAR_SOURCES: Source[] = [
-  { artifact: "prefetch" },
-  { linux: "ssh-logins", label: "SSH logins" },
-  { event: "security/4624", label: "Event 4624" },
-  { registry: "userassist" },
+interface Topic {
+  id: string;
+  title: string;
+  icon: string;
+  tint: string;
+  example?: string;
+  catalog?: string;
+  examples: Source[];
+}
+
+const TOPICS: Topic[] = [
+  {
+    id: "terminal",
+    title: "Shell history",
+    example: "~/.bash_history",
+    icon: "/sources/terminal.svg",
+    tint: "#42d5a5",
+    examples: [
+      { linux: "shell-history", label: "Shell history" },
+      { artifact: "powershellconsole", label: "PowerShell" },
+      { artifact: "powershelltranscripts", label: "Transcripts" },
+      { event: "powershell/4104", label: "Event 4104" },
+    ],
+  },
+  {
+    id: "cloud",
+    title: "Cloud-init logs",
+    example: "cloud-init.log",
+    icon: plannedEnvironments.cloud.icon,
+    tint: "#ad8aff",
+    examples: [
+      { linux: "cloud-init", label: "Cloud-init" },
+      { artifact: "developercloudcredentials", label: "AWS CLI" },
+      { registry: "onedrive" },
+      { artifact: "microsoftazurecopy", label: "AzCopy" },
+    ],
+  },
+  {
+    id: "windows",
+    title: "Windows artifacts",
+    example: "Amcache.hve",
+    icon: "/categories/windows.svg",
+    tint: "#409cff",
+    catalog: ARTIFACTS_PATH,
+    examples: [
+      { artifact: "prefetch" },
+      { artifact: "jumplists", label: "Jump Lists" },
+      { artifact: "amcache" },
+      { event: "security/4688", label: "Event 4688" },
+    ],
+  },
+  {
+    id: "featured",
+    title: "Prefetch",
+    icon: "/sources/artifacts.svg",
+    tint: "#ff883e",
+    examples: [
+      { artifact: "prefetch" },
+      { linux: "ssh-logins", label: "SSH logins" },
+      { event: "security/4624", label: "Event 4624" },
+      { registry: "userassist" },
+    ],
+  },
+  {
+    id: "linux",
+    title: "Linux artifacts",
+    example: "/var/log/auth.log",
+    icon: "/sources/linux.svg",
+    tint: "#ffbb4a",
+    catalog: LINUX_INDEX_PATH,
+    examples: [
+      { linux: "ssh-logins", label: "SSH logins" },
+      { linux: "cron", label: "Cron" },
+      { linux: "systemd-journal", label: "Journal" },
+      { linux: "sudo", label: "sudo" },
+    ],
+  },
+  {
+    id: "containers",
+    title: "Docker host records",
+    example: "/var/lib/docker",
+    icon: plannedEnvironments.containers.icon,
+    tint: "#38daba",
+    examples: [
+      { linux: "docker", label: "Docker" },
+      { artifact: "developercloudcredentials", label: "Docker CLI" },
+      { linux: "linux-audit" },
+      { linux: "systemd-journal", label: "Journal" },
+    ],
+  },
+  {
+    id: "kubernetes",
+    title: "Kubernetes client config",
+    example: "Kubeconfig",
+    icon: plannedEnvironments.kubernetes.icon,
+    tint: "#738eff",
+    examples: [
+      { artifact: "developercloudcredentials", label: "Kubeconfig" },
+      { linux: "shell-history", label: "Shell history" },
+      { linux: "systemd-journal", label: "Journal" },
+      { linux: "linux-audit" },
+    ],
+  },
 ];
 
 const ACTIVITIES: Activity[] = [
@@ -288,6 +392,21 @@ function resolve(source: Source): Reference | undefined {
   );
 }
 
+export function getFeaturedTopics() {
+  return TOPICS.map(({ examples, catalog, ...topic }) => {
+    const links = examples.map((source) => {
+      const link = resolve(source);
+      if (!link) {
+        throw new Error(
+          `Missing ${topic.title} example: ${JSON.stringify(source)}`
+        );
+      }
+      return link;
+    });
+    return { ...topic, links, href: catalog ?? links[0].href };
+  });
+}
+
 export function getHomepageData() {
   const questions = ACTIVITIES.map(({ sources, ...activity }) => ({
     ...activity,
@@ -296,8 +415,5 @@ export function getHomepageData() {
       return link ? [{ ...link, clue: source.clue }] : [];
     }),
   })).filter((row) => row.links.length > 0);
-  return {
-    popular: POPULAR_SOURCES.flatMap((source) => resolve(source) ?? []),
-    questions,
-  };
+  return { topics: getFeaturedTopics(), questions };
 }

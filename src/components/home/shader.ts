@@ -1,9 +1,5 @@
 const MAX_PIXEL_RATIO = 1.5;
 const FRAME_INTERVAL_MS = 1000 / 24;
-const STILL_FRAME_SECONDS = 2;
-// Finish the wave on the same frame used by reduced motion. The header
-// stays still while reading and search needs no background animation loop.
-const WAVE_SECONDS = 4;
 const FALLBACK_ACCENT: [number, number, number] = [1, 0.58, 0.37];
 const ACCENT_HEX_PATTERN =
   /^#(?<red>[0-9a-f]{2})(?<green>[0-9a-f]{2})(?<blue>[0-9a-f]{2})$/iu;
@@ -26,6 +22,8 @@ const FRAGMENT_SOURCE = `
   uniform float u_time;
   uniform float u_ratio;
   uniform vec3 u_color;
+  uniform vec3 u_tint;
+  uniform float u_focus;
   uniform float u_intensity;
 
   float hash(vec2 p) {
@@ -34,25 +32,35 @@ const FRAGMENT_SOURCE = `
     return fract((q.x + q.y) * q.z);
   }
 
-  float pattern(vec2 uv, vec2 px) {
-    vec2 cell = floor(px / 8.0);
-    vec2 p = abs(mod(px, 8.0) - 4.0);
+  // Sample a grid in the moving wave's coordinates so dots follow its curve.
+  float ribbon(vec2 px, float phase, float pitch, float height) {
+    float wave = height * (.135 * sin(phase) + .045 * sin(phase * 2.3));
+    float spread = .91 + .23 * cos(phase + .5);
+    vec2 grid = vec2(px.x, (px.y - wave) / spread) / pitch;
+    vec2 cell = floor(grid + .5);
     float seed = hash(cell);
-    float t = u_time * .41;
-    float wave = .5 + .21 * sin(uv.x * 12.0 + .6 * sin(t) + .5);
-    float band = abs(uv.y - wave);
-    float glow = 1. - smoothstep(.02, .26, band);
-    float scatter = smoothstep(.935, 1.0, seed);
-    float pulse = .5 + .5 * sin(t * 3.0 - uv.x * 25.0 + seed * 12.0);
-    float size = .55 + glow * 1.08 + 1.7 * scatter;
-    float dot = 1.0 - smoothstep(size-.6, size+.3, length(p));
-    return dot * (.16 + .28 * glow + scatter * (.12 + .37 * pulse));
+    float band = 1. - smoothstep(.0, .28, abs(cell.y) * pitch / height);
+    float sparkle = smoothstep(.965, 1., seed);
+    float radius = .43 + .82 * band + sparkle * 1.28;
+    float point = 1. - smoothstep(radius - .5, radius + .45, length(grid - cell) * pitch);
+    float shimmer = .5 + .5 * sin(u_time * 1.8 + seed * 42.);
+    return point * (.07 + band * (.25 + .22 * seed) + sparkle * (.12 + .46 * shimmer));
   }
 
   void main() {
-    vec2 pixel = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
-    float alpha = clamp(pattern(pixel / u_resolution, pixel / u_ratio) * u_intensity, 0.0, 1.0);
-    gl_FragColor = vec4(u_color * alpha, alpha);
+    vec2 uv = vec2(gl_FragCoord.x / u_resolution.x, 1. - gl_FragCoord.y / u_resolution.y);
+    vec2 size = u_resolution / u_ratio;
+    vec2 px = (uv - vec2(.5, .47)) * size;
+    float t = u_time * .32;
+    float x = px.x / size.y;
+    float focus = 1. - smoothstep(.0, .26, abs(uv.x - u_focus));
+    float near = ribbon(px + vec2(t * 23., 0.), x * 2.22 + t, 7., size.y);
+    float far = ribbon(px + vec2(t * 12., 0.), x * 2.9 + 2.9 + t * .72, 5., size.y);
+    vec3 color = mix(u_color, u_tint, .22 + .76 * focus);
+    float strength = near + far * .56;
+    float glow = exp(-40. * pow(abs(uv.y - .47), 2.)) * (.025 + .075 * focus);
+    float alpha = min(1., (strength + glow) * u_intensity);
+    gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
 
@@ -80,13 +88,12 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram | null {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
-function readAccentColor(): [number, number, number] {
-  const raw = getComputedStyle(document.documentElement)
-    .getPropertyValue("--console-accent")
-    .trim();
+function rgb(raw: string): [number, number, number] {
   const match = ACCENT_HEX_PATTERN.exec(raw)?.groups;
   if (!match) {
     return FALLBACK_ACCENT;
@@ -107,9 +114,9 @@ export function startShaderBackground(container: HTMLElement) {
   });
   const program = gl ? createProgram(gl) : null;
   if (!(canvas && gl && program)) {
-    container.dataset.fallback = "";
     return;
   }
+  container.dataset.ready = "";
   const quad = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(
@@ -126,24 +133,25 @@ export function startShaderBackground(container: HTMLElement) {
   const uniforms = {
     ratio: gl.getUniformLocation(program, "u_ratio"),
     color: gl.getUniformLocation(program, "u_color"),
+    tint: gl.getUniformLocation(program, "u_tint"),
+    focus: gl.getUniformLocation(program, "u_focus"),
     intensity: gl.getUniformLocation(program, "u_intensity"),
     resolution: gl.getUniformLocation(program, "u_resolution"),
     time: gl.getUniformLocation(program, "u_time"),
   };
 
-  const reducedMotionQuery = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  );
-  let isVisible = true;
   let frameHandle = 0;
   let lastFrameAt = 0;
   let elapsedSeconds = 0;
 
   const applyTheme = () => {
     const isDark = document.documentElement.classList.contains("dark");
-    const [red, green, blue] = readAccentColor();
+    const accent = getComputedStyle(document.documentElement)
+      .getPropertyValue("--console-accent")
+      .trim();
+    const [red, green, blue] = rgb(accent);
     gl.uniform3f(uniforms.color, red, green, blue);
-    gl.uniform1f(uniforms.intensity, isDark ? 1 : 0.75);
+    gl.uniform1f(uniforms.intensity, isDark ? 1 : 0.86);
   };
 
   const resize = () => {
@@ -158,30 +166,12 @@ export function startShaderBackground(container: HTMLElement) {
   };
 
   const draw = () => {
-    const isStill = reducedMotionQuery.matches;
-    const progress = isStill ? 1 : Math.min(1, elapsedSeconds / WAVE_SECONDS);
-    gl.uniform1f(
-      uniforms.time,
-      STILL_FRAME_SECONDS * progress * (2 - progress)
-    );
+    gl.uniform1f(uniforms.time, elapsedSeconds);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
-  const canAnimate = () =>
-    isVisible &&
-    !document.hidden &&
-    !reducedMotionQuery.matches &&
-    elapsedSeconds < WAVE_SECONDS;
-
   function tick(now: number) {
-    frameHandle = 0;
-    if (!canAnimate()) {
-      return;
-    }
-    if (lastFrameAt === 0) {
-      lastFrameAt = now;
-    }
     const delta = now - lastFrameAt;
     if (delta >= FRAME_INTERVAL_MS) {
       elapsedSeconds += delta / 1000;
@@ -189,17 +179,6 @@ export function startShaderBackground(container: HTMLElement) {
       draw();
     }
     frameHandle = requestAnimationFrame(tick);
-  }
-
-  function schedule() {
-    if (frameHandle !== 0) {
-      return;
-    }
-    lastFrameAt = 0;
-    draw();
-    if (canAnimate()) {
-      frameHandle = requestAnimationFrame(tick);
-    }
   }
 
   applyTheme();
@@ -213,32 +192,34 @@ export function startShaderBackground(container: HTMLElement) {
 
   const appearance = new MutationObserver(() => {
     applyTheme();
-    schedule();
+    draw();
   });
   appearance.observe(document.documentElement, {
     attributeFilter: ["class"],
     attributes: true,
   });
 
-  const visibility = new IntersectionObserver(([entry]) => {
-    isVisible = entry.isIntersecting;
-    schedule();
-  });
-  visibility.observe(container);
-
-  document.addEventListener("visibilitychange", schedule);
-  reducedMotionQuery.addEventListener("change", schedule);
-
-  schedule();
-
-  return () => {
-    cancelAnimationFrame(frameHandle);
-    size.disconnect();
-    appearance.disconnect();
-    visibility.disconnect();
-    document.removeEventListener("visibilitychange", schedule);
-    reducedMotionQuery.removeEventListener("change", schedule);
-    gl.deleteBuffer(quad);
-    gl.deleteProgram(program);
+  return {
+    highlight(color: string, position: number) {
+      gl.uniform3f(uniforms.tint, ...rgb(color));
+      gl.uniform1f(uniforms.focus, position);
+      draw();
+    },
+    setRunning(enabled: boolean) {
+      if (enabled && !frameHandle) {
+        lastFrameAt = performance.now();
+        frameHandle = requestAnimationFrame(tick);
+      } else if (!enabled) {
+        cancelAnimationFrame(frameHandle);
+        frameHandle = 0;
+      }
+    },
+    stop() {
+      cancelAnimationFrame(frameHandle);
+      size.disconnect();
+      appearance.disconnect();
+      gl.deleteBuffer(quad);
+      gl.deleteProgram(program);
+    },
   };
 }
