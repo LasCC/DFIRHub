@@ -10,38 +10,26 @@ interface Props {
 
 const { topics } = Astro.props;
 const middle = Math.floor(topics.length / 2);
-const step = 76 / middle;
 ---
 
-<artifact-carousel class="hero relative isolate mx-auto block">
+<artifact-carousel class="hero relative isolate block">
   <ShaderBackground />
-  <div class="hero-inner">
+  <div class="hero-inner mx-auto px-4">
     <nav
       class="arc"
       aria-label="Featured artifacts"
-      style={{ "--edge": middle, "--step": `${step}deg` }}
+      style={{ "--edge": middle }}
     >
       <svg
         class="tracks"
-        viewBox="-500 -500 1000 500"
+        viewBox="0 0 1000 200"
         fill="none"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <circle r="420" class="band" stroke-width="88" />
-        <circle r="464" />
-        <circle r="376" />
-        <circle r="420" class="seam" stroke-dasharray="6 12" />
-        {topics.slice(1).map((_, i) => (
-          <g
-            transform={`rotate(${(i - middle + 0.5) * step})`}
-            stroke="none"
-            fill="var(--console-accent)"
-          >
-            <circle cy="-420" r="7" opacity=".18" />
-            <circle cy="-420" r="3" />
-          </g>
-        ))}
+        <path d="M0 164Q500 -30 1000 164" />
+        <path d="M0 185Q500 -34 1000 185" stroke-dasharray="2 7" />
+        <path d="M0 140Q500 -23 1000 140" opacity=".48" />
       </svg>
       {topics.map(({ id, title, icon, tint, href, example }, i) => (
         <a
@@ -134,89 +122,74 @@ const step = 76 / middle;
     inherits: true;
     initial-value: 0;
   }
-  .hero {
-    container-type: inline-size;
-    max-width: clamp(60rem, 130svh, 72rem);
-  }
-  .hero-inner {
-    --arc-top: max(0px, 4.25rem - 7.2cqw);
-    --arc-height: 45cqw;
-    --heading-top: 21.5cqw;
-  }
   .arc {
-    position: absolute;
-    inset: var(--arc-top) 0 auto;
-    height: var(--arc-height);
-    pointer-events: none;
+    position: relative;
+    container-type: inline-size;
+    margin-inline: auto;
+    width: min(100%, 59rem);
+    aspect-ratio: 6;
+    isolation: isolate;
   }
   .tracks {
-    width: 100%;
+    position: absolute;
+    inset: 0 -12.5%;
+    width: 125%;
     height: 100%;
-    stroke: color-mix(in srgb, var(--foreground) 14%, transparent);
-    mask-image: linear-gradient(black 63%, transparent);
-  }
-  .band {
-    stroke: color-mix(in srgb, var(--card) 80%, transparent);
-  }
-  .seam {
-    stroke: color-mix(in srgb, var(--foreground) 28%, transparent);
+    pointer-events: none;
+    stroke: color-mix(in srgb, var(--console-accent) 28%, transparent);
+    stroke-width: 1;
+    mask-image: linear-gradient(90deg, transparent, black 24% 76%, transparent);
   }
   .marker {
-    /* The track radius is 420 in a 1000 by 500 viewBox. */
-    --angle: calc(var(--step) * var(--arc-slot));
-    --x: calc(42cqw * sin(var(--angle)));
-    --y: calc(var(--arc-height) * (1 - 0.84 * cos(var(--angle))));
+    --distance: abs(var(--arc-slot));
+    --x: calc(14.45cqw * var(--arc-slot));
     position: absolute;
+    top: calc(38% + 4% * var(--distance) * var(--distance));
     left: calc(50% + var(--x));
-    top: var(--y);
-    width: max(2.75rem, 6.5%);
+    width: max(2.75rem, 14.2%);
     aspect-ratio: 1;
     translate: -50% -50%;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    pointer-events: auto;
   }
   .art {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: inherit;
-    border: 1px solid color-mix(in srgb, var(--tint) 22%, var(--border));
-    background: linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--tint) 10%, var(--secondary)),
-      var(--card) 76%
-    );
-    box-shadow:
-      inset 0 1px var(--hairline),
-      0 0 0 3px var(--background),
-      0 6px 16px -6px #0004;
+    width: calc(92% - 14% * var(--distance));
+    filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
+  .art::before {
+    content: "";
+    position: absolute;
+    inset: -85%;
+    background: radial-gradient(closest-side, var(--tint), transparent);
+    opacity: 0.13;
+    z-index: -1;
+  }
   img {
-    width: 75%;
+    width: 100%;
     height: auto;
-    filter: drop-shadow(0 2px 2px #0002);
+    rotate: calc(var(--arc-slot) * 5deg);
   }
   .art:has(.lens) img:first-child {
-    translate: -6% -3%;
+    rotate: calc(var(--arc-slot) * 5deg - 9deg);
+    translate: -6% -2%;
   }
   .lens {
     position: absolute;
-    bottom: 7%;
-    right: 7%;
-    width: 45%;
+    bottom: -7%;
+    right: -7%;
+    width: 61%;
+    rotate: -6deg;
   }
-  .marker[data-active] .art {
-    scale: 1.18;
-    border-color: color-mix(in srgb, var(--tint) 65%, var(--border));
-    box-shadow:
-      inset 0 1px var(--hairline),
-      0 0 0 3px var(--background),
-      0 3px 30px -4px color-mix(in srgb, var(--tint) 50%, transparent);
+  .marker[data-active] .art::before {
+    opacity: 0.32;
+  }
+  .marker[data-active] img:first-child {
+    filter: drop-shadow(
+      0 0 8px color-mix(in srgb, var(--tint) 32%, transparent)
+    );
   }
   .marker:is(:hover, :focus-visible) {
     z-index: 1;
@@ -228,7 +201,7 @@ const step = 76 / middle;
   .topic-label {
     position: absolute;
     left: 50%;
-    top: calc(110% + 10px);
+    bottom: calc(110% - 8% * var(--distance) + 4px);
     translate: clamp(
         calc(10px - 50vw - var(--x)),
         -50%,
@@ -272,9 +245,6 @@ const step = 76 / middle;
       transition:
         transform 0.36s cubic-bezier(0.16, 0.84, 0.22, 1.12),
         translate 0.75s cubic-bezier(0.15, 0.78, 0.19, 1.06),
-        scale 0.36s ease,
-        border-color 0.3s,
-        box-shadow 0.3s,
         opacity 0.45s;
     }
     @starting-style {
@@ -283,11 +253,12 @@ const step = 76 / middle;
         translate: 42% 12%;
       }
     }
+    .art::before,
     .topic-label {
       transition: opacity 0.2s ease;
     }
     .marker[data-active]:is(:hover, :focus-visible) .art {
-      transform: translateY(-4%);
+      transform: translate(-4%, -8%) scale(1.13);
     }
     .hero:has(.lookup:focus-within) .lens {
       transform: translate(-20%, -16%) scale(1.1);
@@ -313,30 +284,22 @@ const step = 76 / middle;
       opacity: 1;
     }
   }
-  .introduction {
-    padding: calc(var(--arc-top) + var(--heading-top)) 1.3rem
-      clamp(3rem, 6cqw, 4.5rem);
-    text-align: center;
-  }
-  @media (max-width: 860px) {
-    /* Share the space above the headline instead of covering adjacent icons. */
+  @media (760px < width <= 960px) {
     .topic-label {
-      left: calc(50% - var(--x));
-      top: calc(50% + 0.72 * var(--heading-top) - var(--y));
-      translate: -50% -50%;
+      bottom: calc(110% + 4px);
     }
   }
-  @media (max-width: 680px) {
-    .hero-inner {
-      --arc-top: max(1.5rem, 4rem - 5.44cqw);
-      --arc-height: 34cqw;
-      --heading-top: max(7.25rem, 31.5cqw);
-    }
-    .marker {
-      width: max(2.75rem, 9%);
+  @media (max-width: 760px) {
+    .arc {
+      width: calc(100% + 24px);
+      margin-inline: -12px;
+      aspect-ratio: 4.3;
     }
     .art {
-      width: min(100%, 10cqw);
+      width: calc(101% - var(--distance) * 12%);
+    }
+    .topic-label {
+      bottom: calc(110% + 4px + 0.93cqw * var(--distance) * var(--distance));
     }
   }
 </style>

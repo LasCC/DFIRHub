@@ -5,8 +5,21 @@
 .landing .hero {
   z-index: 1;
 }
+.landing .hero-inner {
+  position: relative;
+  max-width: 82rem;
+  padding-block: clamp(4rem, 4vw, 4.5rem) clamp(3.75rem, 5vw, 5rem);
+}
+.landing .introduction {
+  container-type: inline-size;
+  max-width: clamp(60rem, 130svh, 72rem);
+  margin: 1.4rem auto 0;
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
 .landing h1 {
-  font-size: 6.4cqw;
+  font-size: max(3.25rem, 6.4cqw);
   line-height: 1;
   letter-spacing: -0.038em;
   word-spacing: 0.018em;
@@ -25,8 +38,6 @@
   text-wrap: balance;
 }
 .landing .lookup {
-  position: relative;
-  z-index: 1;
   margin: 1.9rem auto 0;
   max-width: clamp(30rem, 50cqw, 36rem);
   text-align: left;
@@ -126,11 +137,18 @@
 }
 @media (max-width: 680px) {
   .landing h1 {
-    font-size: clamp(2rem, 9.5cqw, 3.25rem);
+    font-size: clamp(2rem, 9.5vw, 3.25rem);
     line-height: 1.04;
   }
 }
 @media (max-width: 760px) {
+  .landing .hero-inner {
+    padding-inline: 21px;
+    padding-block: 2.6rem 3.75rem;
+  }
+  .landing .introduction {
+    margin-top: 0.9rem;
+  }
   .landing .suggestions {
     font-size: 0.8rem;
   }
