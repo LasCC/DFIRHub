@@ -1,0 +1,50 @@
+name: Shell history
+slug: shell-history
+category: Shell activity
+icon: terminal
+order: 170
+
+summary: Look for commands recorded by Bash, Zsh or fish.
+format: Shell history files
+
+paths:
+  - path: ~/.bash_history
+    note: Bash default. Check HISTFILE, including for root and service accounts.
+  - path: ~/.zsh_history
+    note: A common Zsh HISTFILE setting. The actual history location depends on the shell configuration.
+  - path: ~/.local/share/fish/fish_history
+    note: Default fish history under the user data directory. Check XDG_DATA_HOME and the selected history session.
+
+fields:
+  - name: Bash timestamps
+    meaning: A comment character followed by epoch digits can mark the next history entry. Multiline commands may span several lines.
+  - name: Zsh extended history
+    meaning: When enabled, the prefix carries a start time and elapsed seconds. Plain entries may have neither.
+  - name: fish cmd and when
+    meaning: Compare the recorded command and timestamp. Use a reader that understands escaping and multiline values.
+
+limit: History can be edited or incomplete. A line alone cannot confirm success or execution time.
+
+offline:
+  label: Inspect a copied Bash history
+  command: |-
+    tail -n 80 -- ./.bash_history
+  note: Read as text. Do not execute or source collected history. Keep any timestamp markers with their entries.
+
+live:
+  label: Inspect the current Bash user’s saved history
+  command: |-
+    tail -n 80 -- "${HISTFILE:-$HOME/.bash_history}"
+  note: This reads the saved file only. If HISTFILE is unset or empty, the default path may contain older sessions.
+
+related: [linux-audit, sudo, shell-startup, known-hosts]
+
+sources:
+  - label: Bash history behavior
+    url: https://manpages.debian.org/trixie/bash/bash.1.en.html#HISTORY
+  - label: Zsh history options
+    url: https://zsh.sourceforge.io/Doc/Release/Options.html
+  - label: fish history command
+    url: https://fishshell.com/docs/current/cmds/history.html
+  - label: Dissect command history formats
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/history.py

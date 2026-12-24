@@ -1,0 +1,45 @@
+name: Apache and Nginx requests
+slug: web-requests
+category: Network services
+icon: server
+order: 250
+
+summary: Trace a request by time, target, client and response status.
+format: HTTP access logs
+
+paths:
+  - path: /var/log/nginx/access.log*
+    note: Check access_log and log_format for the virtual host.
+  - path: /var/log/apache2/access.log*
+    note: Check CustomLog and LogFormat.
+  - path: /var/log/httpd/access_log*
+    note: Common Apache location on RPM-based hosts.
+
+fields:
+  - name: Request line
+    meaning: Match method, path and protocol to the application log.
+  - name: Client and status
+    meaning: Check the time offset, proxy chain, status and byte count.
+
+limit: An HTTP success code alone does not establish that an application action succeeded.
+observation: Apache logged a 404 for a missing file. Nginx logged a 200 for a lab request forwarded by HAProxy.
+
+offline:
+  label: Read recent requests
+  command: |-
+    tail -n 30 -- ./access.log
+  note: Start with an uncompressed log. Confirm the format before assigning columns.
+
+live:
+  label: Locate local access logs
+  command: |-
+    find /var/log -maxdepth 3 -type f \( -name '*access.log*' -o -name '*access_log*' \) -print
+  note: Also check virtual host settings and remote log destinations.
+
+related: [haproxy, ufw, syslog]
+
+sources:
+  - label: Apache logging
+    url: https://httpd.apache.org/docs/2.4/logs.html
+  - label: Nginx logging module
+    url: https://nginx.org/en/docs/http/ngx_http_log_module.html

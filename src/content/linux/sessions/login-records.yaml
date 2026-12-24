@@ -1,0 +1,49 @@
+name: utmp, wtmp and btmp
+slug: login-records
+category: Logins and sessions
+icon: timeline
+order: 20
+
+summary: Compare active sessions, past logins and failed attempts.
+format: Binary utmp records
+
+paths:
+  - path: /var/log/wtmp*
+    note: Historical session and system records, including rotated files. Identify SQLite files before parsing.
+  - path: /var/log/btmp*
+    note: Failed login attempts where the login service records them.
+  - path: /run/utmp
+    note: Current session state, often also available as /var/run/utmp. Volatile across boots.
+
+fields:
+  - name: ut_type
+    meaning: USER_PROCESS indicates a user session. DEAD_PROCESS can mark its end. Check BOOT_TIME before pairing events.
+  - name: ut_user and ut_line
+    meaning: Compare the login name and terminal with authentication messages. Terminals and PIDs can be reused.
+  - name: ut_host and ut_tv
+    meaning: Inspect the recorded host and timestamp. Preserve the source time zone when comparing rendered output.
+
+limit: Recording varies by service and platform. Check for wtmpdb if wtmp is empty.
+observation: Ubuntu 24.04 accepted a classic wtmp file. Debian 13 routed last to wtmpdb after installation.
+
+offline:
+  label: Read a classic wtmp copy
+  command: |-
+    last -F -w -f ./wtmp
+  note: Use util-linux last on a compatible system such as Ubuntu 24.04. A wtmpdb implementation of last expects SQLite instead.
+
+live:
+  label: Show recorded current sessions
+  command: |-
+    who -u
+  note: Reads current session accounting. Compare with SSH or PAM events to find sessions missing from utmp.
+
+related: [wtmpdb, last-login, ssh-logins, systemd-journal]
+
+sources:
+  - label: Linux utmp record layout
+    url: https://manpages.debian.org/trixie/manpages/utmp.5.en.html
+  - label: Ubuntu util-linux last and lastb
+    url: https://manpages.ubuntu.com/manpages/noble/en/man1/last.1.html
+  - label: Dissect session record reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/utmp.py

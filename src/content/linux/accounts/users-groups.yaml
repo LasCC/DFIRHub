@@ -1,0 +1,48 @@
+name: Local users and groups
+slug: users-groups
+category: Accounts and access
+icon: user-accounts
+order: 90
+
+summary: Map numeric IDs to local accounts, groups, home directories and shells.
+format: Colon-delimited text
+
+paths:
+  - path: /etc/passwd
+    note: One local account per line, including UID, primary GID, home and login shell.
+  - path: /etc/group
+    note: Group names and numeric GIDs with explicit member lists. Primary members may be absent from the list.
+
+fields:
+  - name: UID
+    meaning: Compare the numeric owner in a file or audit event with the UID in the third field. Check for reused or shared values.
+  - name: Primary GID
+    meaning: Match the fourth passwd field to the third group field. Read supplementary memberships separately.
+  - name: Home and shell
+    meaning: Use fields six and seven for the account’s home and login shell. A configured shell does not establish a login.
+
+limit: These files show current local state. Check older copies and directory services for historical access.
+
+offline:
+  label: Read local identity records
+  command: |-
+    cut -d: -f1,3,4,6,7 ./passwd
+    cut -d: -f1,3,4 ./group
+  note: Run beside copies of both files. The output omits the password field and preserves the original numeric IDs.
+
+live:
+  label: List local accounts and memberships
+  command: |-
+    cut -d: -f1,3,4,6,7 /etc/passwd
+    cut -d: -f1,3,4 /etc/group
+  note: Reads only the local files, so it avoids querying external name services.
+
+related: [authorized-keys, sudo-policy, last-login, shell-startup]
+
+sources:
+  - label: Linux account file format
+    url: https://man7.org/linux/man-pages/man5/passwd.5.html
+  - label: Linux group file format
+    url: https://man7.org/linux/man-pages/man5/group.5.html
+  - label: Velociraptor local account reader
+    url: https://github.com/Velocidex/velociraptor/blob/a75893e0d58304ea705af08baf7efd3911d58013/artifacts/definitions/Linux/Sys/Users.yaml

@@ -1,0 +1,43 @@
+name: Last login per user
+slug: last-login
+category: Logins and sessions
+icon: user-activity
+order: 40
+
+summary: Find an account’s last recorded login, terminal and source host.
+format: lastlog or SQLite
+
+paths:
+  - path: /var/lib/lastlog/lastlog2.db
+    note: SQLite database on hosts using lastlog2.
+  - path: /var/log/lastlog
+    note: Classic sparse file indexed by numeric UID.
+
+fields:
+  - name: Name or UID
+    meaning: Resolve the account against the host’s own user records.
+  - name: Time, TTY and RemoteHost
+    meaning: Compare with SSH and session logs at that time.
+
+limit: One record per user. Missing entries can reflect PAM configuration.
+observation: On ARM64, a 296-byte classic sample imported successfully. A 292-byte layout returned no entry.
+
+offline:
+  label: Read a lastlog2 copy
+  command: |-
+    lastlog2 -d ./lastlog2.db
+  note: Use the lastlog2 reader only for SQLite. Keep any sidecar files.
+
+live:
+  label: List recorded logins
+  command: |-
+    lastlog2 -a
+  note: Requires a populated database. Use lastlog for the classic file.
+
+related: [login-records, wtmpdb, ssh-logins, users-groups]
+
+sources:
+  - label: lastlog2 reader and formats
+    url: https://manpages.debian.org/trixie/lastlog2/lastlog2.8.en.html
+  - label: Classic lastlog
+    url: https://manpages.ubuntu.com/manpages/noble/en/man8/lastlog.8.html

@@ -1,0 +1,57 @@
+name: Cron and anacron
+slug: cron
+category: Persistence
+icon: task-list
+order: 130
+
+summary: Find recurring jobs, their owners and the commands they schedule.
+format: Schedules and scripts
+
+paths:
+  - path: /etc/crontab
+    note: System schedule with a user field between the time specification and command.
+  - path: /etc/cron.d/
+    note: Additional system schedules. Preserve the filename and permissions.
+  - path: /var/spool/cron/crontabs/
+    note: Debian and Ubuntu per-user crontabs. The filename identifies the account.
+  - path: /var/spool/cron/
+    note: Other distributions may keep per-user files directly in this directory.
+  - path: /etc/anacrontab
+    note: Periodic jobs described by a period, delay, job identifier and command.
+  - path: /etc/cron.*/
+    note: Inspect the hourly, daily, weekly and monthly script directories referenced by the schedules.
+
+fields:
+  - name: Schedule
+    meaning: Resolve minute, hour, day and weekday in the relevant time zone, or identify a special schedule such as @reboot.
+  - name: Owner
+    meaning: System schedules include a user column. For a per-user crontab, check its owner.
+  - name: Command and environment
+    meaning: Resolve relative paths using the job’s environment. Compare the referenced script with captured process and file metadata.
+
+limit: Scheduled jobs can be skipped or delayed. Verify starts and outcomes in logs.
+
+offline:
+  label: Read a copied system crontab
+  command: |-
+    grep -Ev '^[[:space:]]*(#|$)' ./crontab
+  note: Shows schedule and environment lines as text. Inspect any referenced scripts separately, without running them.
+
+live:
+  label: Read system schedules
+  command: |-
+    grep -Ev '^[[:space:]]*(#|$)' /etc/crontab
+    ls -la /etc/cron.d/
+  note: Also check per-user schedules and anacron where installed. Some hosts rely entirely on systemd timers.
+
+related: [systemd-timers, systemd-services, linux-audit, syslog]
+
+sources:
+  - label: Crontab format and special schedules
+    url: https://manpages.debian.org/trixie/cron/crontab.5.en.html
+  - label: Debian cron file locations
+    url: https://manpages.debian.org/trixie/cron/cron.8.en.html
+  - label: Anacron schedule format
+    url: https://manpages.debian.org/trixie/anacron/anacrontab.5.en.html
+  - label: Dissect cron reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/cronjobs.py

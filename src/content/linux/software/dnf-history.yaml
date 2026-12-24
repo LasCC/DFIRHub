@@ -1,0 +1,47 @@
+name: DNF5 and YUM history
+slug: dnf-history
+category: Software and provisioning
+icon: installed-software
+order: 220
+
+summary: Date an RPM transaction and check whether it completed.
+format: SQLite or text
+
+paths:
+  - path: /usr/lib/sysimage/libdnf5/transaction_history.sqlite
+    note: Default DNF5 database. Check transaction_history_dir.
+  - path: /var/log/yum.log*
+    note: Legacy YUM text logs where enabled.
+
+fields:
+  - name: Transaction ID
+    meaning: Use the native history detail to identify package actions and results.
+  - name: Begin and end
+    meaning: Convert DNF5 epoch seconds to UTC. Verify the schema first.
+
+limit: DNF4, DNF5 and legacy YUM use different stores. Installed packages alone do not date a change.
+observation: Fedora 43 returned the same transaction ID and UTC start and end times in DNF5 and a SQLite snapshot.
+
+offline:
+  label: Read copied DNF5 transactions
+  command: |-
+    sqlite3 -readonly ./transaction_history.sqlite "SELECT id, datetime(dt_begin,'unixepoch'), datetime(dt_end,'unixepoch') FROM trans ORDER BY id DESC LIMIT 20;"
+  note: Tested with Fedora 43. Keep SQLite sidecars. Use a text reader for yum.log.
+
+live:
+  label: Inspect the latest DNF5 transaction
+  command: |-
+    dnf5 history info last
+  note: Use a transaction ID in place of last for an earlier change.
+
+related: [sudo, linux-audit, systemd-journal]
+
+sources:
+  - label: DNF5 history
+    url: https://dnf5.readthedocs.io/en/latest/commands/history.8.html
+  - label: History directory
+    url: https://dnf5.readthedocs.io/en/latest/dnf5.conf.5.html
+  - label: DNF5 database source
+    url: https://github.com/rpm-software-management/dnf5/blob/326309fa503c205f0d1176e69100a0ceb1771622/libdnf5/transaction/db/db.cpp#L72-L83
+  - label: Legacy YUM logging
+    url: https://docs.redhat.com/en-us/documentation/red_hat_enterprise_linux/7/pdf/system_administrators_guide/Red_Hat_Enterprise_Linux-7-System_Administrators_Guide-en-US.pdf#page=124

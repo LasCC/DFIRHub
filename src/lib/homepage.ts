@@ -1,6 +1,6 @@
-import { linuxArtifacts } from "../content/linux";
 import { getEventBySlug } from "./eventlogs";
 import { getTargetBySlug } from "./kapefiles";
+import { linuxArtifacts } from "./linux";
 import { getRegistryArtifactBySlug } from "./registry";
 import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
 

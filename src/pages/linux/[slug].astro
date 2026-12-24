@@ -16,9 +16,9 @@ import DetailPage from "../../components/reference/DetailPage.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
-import { linuxArtifacts } from "../../content/linux";
 import type { ReferenceQuery } from "../../lib/commandText";
 import { linuxPages } from "../../lib/families/linux";
+import { linuxArtifacts } from "../../lib/linux";
 import {
   filteredListPath,
   LINUX_INDEX_PATH,
@@ -41,7 +41,7 @@ const article = buildArticleJsonLd(page, {
   keywords: ["Linux", "DFIR", category, name, format],
 });
 const queries = (["offline", "live"] as const).map<ReferenceQuery>((mode) => {
-  const [label, code, note] = artifact[mode];
+  const { label, command: code, note } = artifact[mode];
   return {
     id: mode === "offline" ? "collected" : mode,
     label,
@@ -70,7 +70,7 @@ const related = artifact.related.map((slug) => {
     kind: "Linux",
     category,
     paths: paths.length,
-    location: paths[0][0],
+    location: paths[0].path,
   }}
   current={name}
   breadcrumbs={[
@@ -98,12 +98,12 @@ const related = artifact.related.map((slug) => {
       label="Paths"
       kind="all"
       variant="action"
-      text={paths.map(([path]) => path).join("\n")}
+      text={paths.map(({ path }) => path).join("\n")}
     >
       <Copy size={13} aria-hidden="true" />Copy all
     </CopyButton>
     <ul class="divide-y divide-border">
-      {paths.map(([path, note]) => (
+      {paths.map(({ path, note }) => (
         <li>
           <CopyRow text={path} label="Path" kind="artifact">
             <PathText path={path} />
@@ -114,7 +114,7 @@ const related = artifact.related.map((slug) => {
         </li>
       ))}
     </ul>
-    {paths.some(([path]) => path.startsWith("~/")) && (
+    {paths.some(({ path }) => path.startsWith("~/")) && (
       <Fragment slot="footer">
         Resolve ~ against each account’s home directory on the examined host.
       </Fragment>
@@ -125,7 +125,7 @@ const related = artifact.related.map((slug) => {
       <ListChecks size={16} aria-hidden="true" /> What to check
     </Fragment>
     <dl class="divide-y divide-border">
-      {fields.map(([field, meaning]) => (
+      {fields.map(({ name: field, meaning }) => (
         <div class="px-4 py-3 text-sm leading-relaxed">
           <dt class="mb-1 font-semibold text-foreground">{field}</dt>
           <dd class="text-muted-foreground">{meaning}</dd>

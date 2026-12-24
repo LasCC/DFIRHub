@@ -1,0 +1,47 @@
+name: ext4 file timestamps
+slug: ext4-timeline
+category: Files and browsing
+icon: timeline
+order: 290
+
+summary: Compare content modification, metadata change, access and creation times.
+format: ext4 inode
+
+paths:
+  - path: /
+    note: Resolve the path from the root of the relevant ext4 filesystem.
+  - path: /etc/fstab
+    note: Check expected mount points. Confirm the actual volume separately.
+
+fields:
+  - name: mtime and ctime
+    meaning: mtime tracks data modification. ctime tracks inode changes.
+  - name: atime and crtime
+    meaning: Mount options affect access time. Birth time may be unavailable.
+  - name: Device and inode
+    meaning: Record both with the path. Hard links share an inode.
+
+limit: Inodes can be reused. A copied file can have different metadata from the original.
+observation: On all three lab distributions, debugfs returned a creation time for a file inside a new ext4 image.
+
+offline:
+  label: Inspect an inode in a partition image
+  command: |-
+    debugfs -R 'stat /report.txt' ./linux.ext4
+  note: Replace the sample path and image. Use a partition copy with debugfs in its default read-only mode.
+
+live:
+  label: Read file metadata
+  command: |-
+    stat -c 'device=%d inode=%i access=%x modify=%y change=%z birth=%w' -- /etc/fstab
+  note: Replace /etc/fstab with the file of interest. A dash means birth time is unavailable.
+
+related: [desktop-files, linux-audit, shell-history]
+
+sources:
+  - label: Kernel ext4 inode layout
+    url: https://docs.kernel.org/filesystems/ext4/inodes.html
+  - label: debugfs stat
+    url: https://manpages.debian.org/trixie/e2fsprogs/debugfs.8.en.html
+  - label: GNU stat fields
+    url: https://manpages.debian.org/trixie/coreutils/stat.1.en.html

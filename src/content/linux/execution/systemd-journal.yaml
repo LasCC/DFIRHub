@@ -1,0 +1,51 @@
+name: systemd journal
+slug: systemd-journal
+category: Logs and execution
+icon: logs
+order: 50
+
+summary: Match service, kernel and login events within a single boot.
+format: Binary journal
+
+paths:
+  - path: /var/log/journal/
+    note: Persistent files in machine-specific directories. Include archived .journal files and incomplete .journal~ files.
+  - path: /run/log/journal/
+    note: Runtime files may disappear on shutdown. Check this location during live response.
+  - path: /etc/systemd/journald.conf
+    note: Read Storage and retention settings. Review journald.conf.d overrides as well.
+
+fields:
+  - name: _BOOT_ID and _MACHINE_ID
+    meaning: Separate boots and hosts before correlating messages. A PID alone can refer to several processes over time.
+  - name: _SYSTEMD_UNIT, _PID and _UID
+    meaning: Identify the unit and process that sent a message. The sending process can be a logging service.
+  - name: __REALTIME_TIMESTAMP
+    meaning: Compare the wall clock with monotonic time within the same boot if the clock changed. Use UTC for a shared timeline.
+
+limit: Volatile logs disappear on reboot. Rate limits and rotation can leave gaps.
+observation: Debian 13 and Ubuntu 24.04 used /run/log/journal/ with journald running alone. The copy retained the test timestamp.
+
+offline:
+  label: Inspect copied journal files
+  command: |-
+    journalctl --directory=./journal --utc --no-pager -o verbose -n 20
+  note: Place the journal files from one machine directly in ./journal. This shows the last 20 available entries with their fields.
+
+live:
+  label: Identify retained boots
+  command: |-
+    journalctl --list-boots --utc --no-pager
+  note: Compare boot IDs with the incident window. Permissions limit which entries are visible.
+
+related: [syslog, ssh-logins, systemd-services, linux-audit]
+
+sources:
+  - label: systemd journal fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html
+  - label: Journal storage and retention
+    url: https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html
+  - label: Reading journal files
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
+  - label: Velociraptor journal reader
+    url: https://github.com/Velocidex/velociraptor/blob/a75893e0d58304ea705af08baf7efd3911d58013/artifacts/definitions/Linux/Forensics/Journal.yaml

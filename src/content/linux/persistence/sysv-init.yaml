@@ -1,0 +1,47 @@
+name: SysV init and rc.local
+slug: sysv-init
+category: Persistence
+icon: autoruns
+order: 160
+
+summary: Trace a boot link to its script and check whether it ran.
+format: Scripts and symlinks
+
+paths:
+  - path: /etc/init.d/
+    note: Service scripts on Debian-based hosts.
+  - path: /etc/rc*.d/
+    note: Runlevel links. Preserve symlink targets.
+  - path: /etc/rc.d/init.d/
+    note: Alternative script location.
+  - path: /etc/rc.local
+    note: Check permissions and compatibility units. Some systems use /etc/rc.d/rc.local.
+
+fields:
+  - name: S and K links
+    meaning: Read the runlevel, action and target together.
+  - name: rc-local.service
+    meaning: Look for a matching boot event and exit status.
+
+limit: Compatibility links can survive migration to systemd.
+observation: Both Debian and Ubuntu had an S01nginx link even though the lab VMs used a different init process.
+
+offline:
+  label: Review preserved links
+  command: |-
+    ls -la -- ./rc*.d/
+  note: Use a copy that preserved symlinks. Check each target within the image.
+
+live:
+  label: Locate installed runlevel links
+  command: |-
+    find /etc/rc*.d/ -maxdepth 1 -type l -ls
+  note: Check rc.local separately. Some hosts have no runlevel directories.
+
+related: [systemd-services, systemd-journal, cron]
+
+sources:
+  - label: Runlevel links
+    url: https://manpages.debian.org/trixie/init-system-helpers/update-rc.d.8.en.html
+  - label: rc.local generator
+    url: https://manpages.debian.org/trixie/systemd/systemd-rc-local-generator.8.en.html

@@ -1,0 +1,47 @@
+name: Recent files and trash
+slug: desktop-files
+category: Files and browsing
+icon: recycle
+order: 320
+
+summary: Connect an application’s recent-file reference with a trashed file’s original path.
+format: XBEL and trashinfo
+
+paths:
+  - path: ~/.local/share/recently-used.xbel
+    note: GTK recent items under the default data directory.
+  - path: ~/.local/share/Trash/info/*.trashinfo
+    note: Original path and local deletion time.
+  - path: ~/.local/share/Trash/files/
+    note: Trashed content. Check per-volume trash as well.
+
+fields:
+  - name: href and application
+    meaning: Decode file URIs and check which application registered the item.
+  - name: Path and DeletionDate
+    meaning: Decode escaped paths. Interpret the time using the host’s local zone.
+
+limit: Recent items do not prove that a person read a file. Direct removal can bypass trash.
+observation: GIO preserved the test file’s original path and local deletion time. GLib wrote the matching URI to XBEL.
+
+offline:
+  label: Read a copied trash record
+  command: |-
+    cat -- ./report.txt.trashinfo
+  note: Replace the example with the matching info file. Compare it with the corresponding content.
+
+live:
+  label: List local trash metadata
+  command: |-
+    find "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/info" -name '*.trashinfo' -type f -print
+  note: Also check .Trash and .Trash-UID at the volume root.
+
+related: [ext4-timeline, chromium-history, firefox-history]
+
+sources:
+  - label: Desktop Trash specification
+    url: https://specifications.freedesktop.org/trash/latest/
+  - label: GTK recent items
+    url: https://docs.gtk.org/gtk3/class.RecentManager.html
+  - label: GTK XBEL implementation
+    url: https://github.com/GNOME/gtk/blob/main/gtk/gtkrecentmanager.c

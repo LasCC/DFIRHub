@@ -1,0 +1,44 @@
+name: Cloud-init provisioning
+slug: cloud-init
+category: Software and provisioning
+icon: cloud-storage
+order: 240
+
+summary: Check whether first-boot provisioning created an account or service.
+format: Boot logs and state
+
+paths:
+  - path: /var/log/cloud-init.log*
+    note: Stage, module and error messages.
+  - path: /var/log/cloud-init-output.log*
+    note: Output from provisioning commands.
+  - path: /var/lib/cloud/instances/
+    note: Per-instance state. Treat user data as sensitive.
+
+fields:
+  - name: Instance ID
+    meaning: Match the instance directory to host and provider records.
+  - name: Stage and result
+    meaning: Check which module ran and whether it succeeded. Separate different boots.
+
+limit: Local provisioning logs alone cannot identify the cloud principal who requested a change.
+
+offline:
+  label: Find module and warning lines
+  command: |-
+    grep -Ei 'running module|warning|error' ./cloud-init.log | tail -n 30
+  note: Start with a working copy. Review surrounding lines and avoid sharing secrets.
+
+live:
+  label: Check local initialization
+  command: |-
+    cloud-init status --long
+  note: Check extended_status. Exit code 2 means provisioning finished with recoverable errors.
+
+related: [users-groups, authorized-keys, systemd-journal, docker]
+
+sources:
+  - label: Log files and locations
+    url: https://cloudinit.readthedocs.io/en/latest/reference/user_files.html
+  - label: cloud-init status
+    url: https://cloudinit.readthedocs.io/en/latest/reference/cli.html

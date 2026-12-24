@@ -1,0 +1,49 @@
+name: Docker host records
+slug: docker
+category: Software and provisioning
+icon: server
+order: 230
+
+summary: Match a container to its image, recorded state and logging driver.
+format: JSON and driver logs
+
+paths:
+  - path: /var/lib/docker/containers/<id>/config.v2.json
+    note: Daemon metadata on a typical rootful installation.
+  - path: /var/lib/docker/containers/<id>/<id>-json.log*
+    note: Standard output and error when json-file is active.
+  - path: /etc/docker/daemon.json
+    note: Check data-root and logging defaults. Rootless paths can differ.
+
+fields:
+  - name: ID and Config.Image
+    meaning: Use the full ID. Image tags can be reassigned.
+  - name: State
+    meaning: Compare StartedAt, FinishedAt and ExitCode with application logs.
+
+limit: Removed containers may be absent. A restart can replace earlier state. Metadata can contain secrets.
+observation: Four of five short test runs showed FinishedAt just before StartedAt. Check the logs before inferring duration.
+
+offline:
+  label: Read selected metadata
+  command: |-
+    jq '{ID,Name,image:.Config.Image,start:.State.StartedAt,end:.State.FinishedAt}' ./config.v2.json
+  note: Use a working copy. Avoid printing the full environment.
+
+live:
+  label: List retained containers
+  command: |-
+    docker container ls -a --no-trunc --format '{{.ID}} {{.Image}} {{.Status}}'
+  note: Confirm the Docker context points to the host under review. Requires authorized daemon access.
+
+related: [systemd-journal, linux-audit, cloud-init]
+
+sources:
+  - label: Docker container listing
+    url: https://docs.docker.com/reference/cli/docker/container/ls/
+  - label: Inspect fields
+    url: https://docs.docker.com/reference/cli/docker/inspect/
+  - label: Logging drivers
+    url: https://docs.docker.com/engine/logging/configure/
+  - label: JSON file rotation
+    url: https://docs.docker.com/engine/logging/drivers/json-file/

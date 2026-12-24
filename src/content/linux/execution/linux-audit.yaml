@@ -1,0 +1,51 @@
+name: Linux Audit
+slug: linux-audit
+category: Logs and execution
+icon: threat-hunting
+order: 60
+
+summary: Join records from one audit event to identify the account, process and outcome.
+format: Audit log
+
+paths:
+  - path: /var/log/audit/audit.log*
+    note: Usual destination, including rotated logs. Audit records for one event may be interleaved with others.
+  - path: /etc/audit/auditd.conf
+    note: Check log_file, write_logs and rotation settings.
+  - path: /etc/audit/rules.d/*.rules
+    note: Persistent rule fragments. Verify which rules were loaded during the incident.
+
+fields:
+  - name: msg=audit(time:serial)
+    meaning: Group SYSCALL, EXECVE, CWD and PATH records by the full event identifier and host.
+  - name: auid, uid and euid
+    meaning: Compare the original login UID with real and effective UIDs. The login UID may be unset for system processes.
+  - name: exe, success and exit
+    meaning: Check the executable and syscall outcome. An exec that succeeds only establishes that the program started.
+
+limit: Rules control coverage. Check raw lines when a search returns no matches.
+observation: ausearch skipped a malformed test event on Debian and Ubuntu. A complete event returned both SYSCALL and EXECVE.
+
+offline:
+  label: Group recorded execution events
+  command: |-
+    ausearch -if ./audit.log -m EXECVE
+  note: Use the auditd tools on a plain audit log. Keep the original numeric IDs for comparison with the host’s account files.
+
+live:
+  label: Review today’s execution events
+  command: |-
+    ausearch --input-logs -ts today -m EXECVE
+  note: Reads the configured logs for the host’s local day. Check permissions if access fails.
+
+related: [users-groups, sudo, shell-history, atop]
+
+sources:
+  - label: ausearch event matching and filters
+    url: https://manpages.debian.org/trixie/auditd/ausearch.8.en.html
+  - label: Audit log configuration
+    url: https://manpages.debian.org/trixie/auditd/auditd.conf.5.en.html
+  - label: Red Hat Linux Audit records
+    url: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/security_hardening/auditing-the-system_security-hardening
+  - label: Dissect audit log reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/audit.py

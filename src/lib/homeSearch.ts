@@ -1,4 +1,3 @@
-import { linuxArtifacts, linuxKeywords } from "../content/linux";
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
@@ -7,6 +6,7 @@ import {
   getResolvedEntries,
   loadAllTargets,
 } from "./kapefiles";
+import { linuxArtifacts, linuxKeywords } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 import { toLivePath } from "./registryQueries";
 import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
@@ -91,7 +91,7 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     k: "Linux",
     n: artifact.name,
     t: `Linux ${artifact.name} ${linuxKeywords(artifact)} ${artifact.summary}`,
-    w: artifact.paths[0][0],
+    w: artifact.paths[0].path,
     detail: dev
       ? {
           category: artifact.category,

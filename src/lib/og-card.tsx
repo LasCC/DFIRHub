@@ -6,9 +6,9 @@ import satori from "satori";
 import type { Font } from "satori";
 import sharp from "sharp";
 
-import type { LinuxArtifact } from "../content/linux";
 import type { EventLogEvent } from "./eventlogs";
 import type { KapeTarget } from "./kapefiles";
+import type { LinuxArtifact } from "./linux";
 import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
 import type { Artwork, ArtworkDetail } from "./ogArtwork";
 import { artifactCaption, eventCaption, registryCaption } from "./ogCaptions";

@@ -1,0 +1,47 @@
+name: UFW firewall logs
+slug: ufw
+category: Network services
+icon: security
+order: 260
+
+summary: Check how the firewall handled a packet and which interface saw it.
+format: Kernel messages
+
+paths:
+  - path: /var/log/ufw.log*
+    note: Dedicated file when the logging rules route messages here.
+  - path: /var/log/kern.log*
+    note: Check for duplicate kernel messages.
+  - path: /etc/rsyslog.d/20-ufw.conf
+    note: Packaged routing rules on Debian and Ubuntu.
+
+fields:
+  - name: Prefix
+    meaning: Check the recorded action, such as UFW BLOCK.
+  - name: IN, OUT and PROTO
+    meaning: Read interface and protocol before interpreting SRC, DST, SPT and DPT.
+
+limit: A logged packet cannot confirm a completed connection. Logging levels and rate limits affect coverage.
+observation: One synthetic UFW line reached both syslog and a dedicated file in our rsyslog test.
+
+offline:
+  label: Find UFW records
+  command: |-
+    grep -F '[UFW ' ./ufw.log | tail -n 30
+  note: Use the kernel log or syslog copy if there is no dedicated file.
+
+live:
+  label: Check the dedicated UFW log
+  command: |-
+    grep -F '[UFW ' /var/log/ufw.log | tail -n 30
+  note: If the file is absent, check the kernel journal and rsyslog routing.
+
+related: [syslog, systemd-journal, web-requests, remote-support]
+
+sources:
+  - label: UFW logging levels
+    url: https://manpages.debian.org/trixie/ufw/ufw.8.en.html
+  - label: Kernel journal matching
+    url: https://manpages.debian.org/trixie/systemd/journalctl.1.en.html
+  - label: rsyslog rules
+    url: https://manpages.debian.org/trixie/rsyslog/rsyslog.conf.5.en.html

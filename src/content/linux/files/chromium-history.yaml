@@ -1,0 +1,52 @@
+name: Chromium history and downloads
+slug: chromium-history
+category: Files and browsing
+icon: browsers
+order: 300
+
+summary: Match profile visits to download paths and recorded byte counts.
+format: SQLite
+
+paths:
+  - path: ~/.config/chromium/<profile>/History
+    note: Check Default and numbered profiles.
+  - path: ~/.config/google-chrome/<profile>/History
+    note: Chrome’s default user data location.
+  - path: ~/snap/chromium/common/chromium/<profile>/History
+    note: Possible Snap layout. Check the active profile directory.
+
+fields:
+  - name: visits and urls
+    meaning: Join visits.url to urls.id. Convert Chromium microseconds since 1601 to UTC.
+  - name: downloads
+    meaning: Compare target_path, received_bytes and state. Check downloads_url_chains for redirects.
+
+limit: A download row does not establish execution. Preserve the database and matching journal or WAL files.
+observation: On Debian 13, Chromium recorded a local visit and the 17-byte download in separate tables.
+
+offline:
+  label: Read visits and download targets
+  command: |-
+    sqlite3 -readonly ./History "SELECT datetime(v.visit_time/1000000-11644473600,'unixepoch'), u.url FROM visits v JOIN urls u ON u.id=v.url ORDER BY v.visit_time DESC LIMIT 10;
+    SELECT target_path,received_bytes,state FROM downloads ORDER BY start_time DESC LIMIT 10;"
+  note: Use a consistent working copy. These UTC times omit fractional seconds.
+
+live:
+  label: Locate profile databases
+  command: |-
+    find "${XDG_CONFIG_HOME:-$HOME/.config}" -maxdepth 4 -name History -type f -print
+  note: Check custom user data directories and sandboxed installations separately.
+
+related: [firefox-history, desktop-files, ext4-timeline]
+
+sources:
+  - label: Profile directories
+    url: https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md
+  - label: Chromium visits
+    url: https://raw.githubusercontent.com/chromium/chromium/main/components/history/core/browser/visit_database.cc
+  - label: Download columns
+    url: https://raw.githubusercontent.com/chromium/chromium/main/components/history/core/browser/download_database.cc
+  - label: Chromium time origin
+    url: https://chromium.googlesource.com/chromium/src/+/main/base/time/time.h
+  - label: SQLite WAL files
+    url: https://www.sqlite.org/wal.html

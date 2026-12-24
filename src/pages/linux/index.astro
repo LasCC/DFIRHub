@@ -3,7 +3,7 @@ import { groupCatalog } from "../../components/artifacts/catalog";
 import Catalog from "../../components/artifacts/Catalog.astro";
 import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
-import { linuxArtifacts, linuxKeywords } from "../../content/linux";
+import { linuxArtifacts, linuxKeywords } from "../../lib/linux";
 import { LINUX_INDEX_PATH, linuxPath } from "../../lib/routes";
 
 const groups = groupCatalog(
@@ -13,10 +13,10 @@ const groups = groupCatalog(
     href: linuxPath(artifact.slug),
     category: artifact.category,
     description: artifact.summary,
-    path: artifact.paths[0][0],
+    path: artifact.paths[0].path,
     detail: artifact.format,
     icon: artifact.icon,
-    count: `${artifact.paths.length} paths`,
+    count: `${artifact.paths.length} ${artifact.paths.length === 1 ? "path" : "paths"}`,
     keywords: `Linux ${linuxKeywords(artifact)}`,
   })),
   {}

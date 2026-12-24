@@ -1,0 +1,52 @@
+name: SSH authorized keys
+slug: authorized-keys
+category: Accounts and access
+icon: credentials
+order: 100
+
+summary: Identify public keys that may grant access to an account.
+format: OpenSSH text
+
+paths:
+  - path: ~/.ssh/authorized_keys
+    note: Resolve home directories from the host’s account records.
+  - path: /root/.ssh/authorized_keys
+    note: Check root separately. Server policy may prohibit root logins.
+  - path: /etc/ssh/sshd_config
+    note: Check AuthorizedKeysFile, AuthorizedKeysCommand, Match blocks and any Include directives.
+  - path: /etc/ssh/sshd_config.d/*.conf
+    note: Common configuration fragments when included by the main file.
+
+fields:
+  - name: Key fingerprint
+    meaning: Compare the SHA256 fingerprint with the one logged by the server, when available. The trailing comment can be edited.
+  - name: Options
+    meaning: Check source restrictions, forced commands and forwarding limits before describing what access was possible.
+  - name: Account and permissions
+    meaning: Check ownership and permissions. The SSH server can reject an otherwise valid key.
+
+limit: A listed key can be unused. Other keys may come from a directory service or certificate authority.
+
+offline:
+  label: Fingerprint a copied public key list
+  command: |-
+    ssh-keygen -l -E sha256 -f ./authorized_keys
+  note: Compare fingerprints rather than copying the full key into your case notes. Inspect the original options separately.
+
+live:
+  label: Check the current account’s key list
+  command: |-
+    ssh-keygen -l -E sha256 -f "$HOME/.ssh/authorized_keys"
+  note: This checks the current user’s default path. Review sshd configuration before applying the result to another account.
+
+related: [ssh-logins, ssh-policy, users-groups, cloud-init]
+
+sources:
+  - label: OpenSSH authorization and includes
+    url: https://manpages.debian.org/trixie/openssh-server/sshd_config.5.en.html
+  - label: Authorized keys format
+    url: https://man.openbsd.org/sshd.8
+  - label: ssh-keygen fingerprint options
+    url: https://man.openbsd.org/ssh-keygen.1
+  - label: Dissect OpenSSH key reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/apps/ssh/openssh.py

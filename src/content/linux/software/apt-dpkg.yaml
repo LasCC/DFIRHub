@@ -1,0 +1,46 @@
+name: APT and dpkg transactions
+slug: apt-dpkg
+category: Software and provisioning
+icon: installed-software
+order: 210
+
+summary: Compare the requested package action with the state dpkg recorded.
+format: Text logs
+
+paths:
+  - path: /var/log/apt/history.log*
+    note: Transaction blocks with requested actions.
+  - path: /var/log/dpkg.log*
+    note: Package actions and state changes.
+  - path: /var/lib/dpkg/status
+    note: Current package state on disk.
+
+fields:
+  - name: Commandline and Requested-By
+    meaning: Identify the request and account when recorded.
+  - name: Package, version and status
+    meaning: Follow unpack, configuration and final status. Check for errors.
+
+limit: An install request may fail. Direct dpkg activity can bypass APT history.
+
+offline:
+  label: Compare two copied logs
+  command: |-
+    tail -n 25 ./history.log ./dpkg.log
+  note: Use plain logs from the same time range. Check compressed rotations separately.
+
+live:
+  label: Check recent package changes
+  command: |-
+    tail -n 25 /var/log/apt/history.log /var/log/dpkg.log
+  note: Confirm the system time zone before joining timestamps.
+
+related: [sudo, linux-audit, systemd-timers, dnf-history]
+
+sources:
+  - label: Debian package logs
+    url: https://www.debian.org/doc/manuals/debian-reference/ch02.en.html
+  - label: dpkg log records
+    url: https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html
+  - label: Ubuntu package management
+    url: https://documentation.ubuntu.com/server/how-to/software/package-management/

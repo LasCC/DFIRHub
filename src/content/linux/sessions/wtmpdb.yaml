@@ -1,0 +1,49 @@
+name: wtmpdb sessions
+slug: wtmpdb
+category: Logins and sessions
+icon: storage
+order: 30
+
+summary: Read login, logout and boot times from a wtmpdb session database.
+format: SQLite
+
+paths:
+  - path: /var/lib/wtmpdb/wtmp.db
+    note: Upstream location. On Debian 13 this can point to the file in /var/log.
+  - path: /var/log/wtmp.db
+    note: Debian PAM default. Check whether both paths resolve to the same file before counting sessions.
+
+fields:
+  - name: Type and User
+    meaning: Separate user sessions from system events such as a boot. A repeated username can have concurrent sessions.
+  - name: Login and Logout
+    meaning: Stored as microseconds since the Unix epoch. An absent logout can also reflect an interrupted or incomplete record.
+  - name: TTY and RemoteHost
+    meaning: Correlate the terminal and remote host with the SSH event on the same host. Check the Service field when present.
+
+limit: Coverage depends on PAM configuration. Lastlog2 stores only the latest login per user.
+observation: On Debian 13 both listed paths pointed to the same database. Count it once.
+
+offline:
+  label: Read a working copy
+  command: |-
+    wtmpdb last -F -f ./wtmp.db
+  note: Use the wtmpdb package and a consistent copy of the database. Preserve any SQLite sidecars with the original.
+
+live:
+  label: Read the configured database
+  command: |-
+    wtmpdb last -F
+  note: Check the PAM configuration for a custom database file. The command displays times using the reader’s time zone.
+
+related: [login-records, last-login, ssh-logins, users-groups]
+
+sources:
+  - label: wtmpdb project and schema
+    url: https://github.com/thkukuk/wtmpdb
+  - label: Debian PAM storage paths
+    url: https://manpages.debian.org/trixie/libpam-wtmpdb/pam_wtmpdb.8.en.html#FILES
+  - label: wtmpdb commands and options
+    url: https://manpages.debian.org/trixie/wtmpdb/wtmpdb.8.en.html
+  - label: Velociraptor session reader
+    url: https://github.com/Velocidex/velociraptor/blob/a75893e0d58304ea705af08baf7efd3911d58013/artifacts/definitions/Linux/Sys/LastUserLogin.yaml

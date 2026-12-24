@@ -1,0 +1,50 @@
+name: sudo and su activity
+slug: sudo
+category: Shell activity
+icon: security
+order: 180
+
+summary: Check who requested a privilege change and which command was recorded.
+format: Syslog or journal
+
+paths:
+  - path: /var/log/auth.log*
+    note: Check sudo, su and PAM messages, including rotated logs.
+  - path: /var/log/secure*
+    note: Common RHEL-family destination for authentication and privilege messages.
+  - path: /var/log/journal/
+    note: Check unit and program identifiers. Also consider the runtime journal in /run/log/journal/.
+  - path: /var/log/sudo-io/
+    note: Possible session recordings if sudo I/O logging was configured. Handle as sensitive evidence.
+
+fields:
+  - name: TTY and PWD
+    meaning: Connect the requesting terminal and working directory to the surrounding session.
+  - name: USER and COMMAND
+    meaning: Distinguish the requested target account from the invoker. Check the message for a rejection or authentication failure.
+  - name: PAM session
+    meaning: Match session opening and closing messages with Audit records for the same login UID and time.
+
+limit: A request cannot prove success or reveal commands later typed inside a shell.
+
+offline:
+  label: Find account switches in a log copy
+  command: |-
+    grep -E '(sudo|su)(\[[0-9]+\])?:' ./auth.log
+  note: Use a plain auth.log or secure file. Review adjacent PAM messages and any continued lines.
+
+live:
+  label: Read journal messages from sudo and su
+  command: |-
+    journalctl --no-pager --utc -t sudo -t su
+  note: Checks these two identifiers. An alternative syslog tag or remote sudo log server can hold additional records.
+
+related: [sudo-policy, linux-audit, shell-history, ssh-logins]
+
+sources:
+  - label: sudoers event and I/O logging
+    url: https://manpages.debian.org/trixie/sudo/sudoers.5.en.html
+  - label: su sessions and PAM
+    url: https://manpages.debian.org/trixie/util-linux/su.1.en.html
+  - label: Dissect authentication log reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/auth.py

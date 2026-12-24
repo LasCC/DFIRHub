@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 
+import { dump } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,16 +12,81 @@ import {
   getBrowseAction,
   getReferenceCopy,
 } from "../../components/search/searchActions";
-import { linuxArtifacts } from "../../content/linux";
 import { categoryImage } from "../categoryArtwork";
 import { buildDirectory } from "../dashboard";
 import { linuxPages } from "../families/linux";
 import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
+import { linuxArtifacts, parseLinuxArtifacts } from "../linux";
 import { NAV_ITEMS } from "../navigation";
 import { RESULT_KINDS } from "../references";
 import { linuxPath, LINUX_INDEX_PATH } from "../routes";
 import { getSiteCounts } from "../siteCounts";
+
+describe("Linux YAML", () => {
+  const { sourceFile, ...example } = linuxArtifacts[0];
+  const file = (slug: string, related: string[], order?: number) =>
+    dump({ ...example, slug, related, order });
+
+  it("uses explicit order first and breaks ties by slug, regardless of discovery order", () => {
+    const records = parseLinuxArtifacts({
+      "network/b.yaml": file("b", ["a"]),
+      "shell/c.yaml": file("c", ["b"], 10),
+      "shell/a.yaml": file("a", ["c"]),
+    });
+    expect(records.map(({ slug }) => slug)).toEqual(["c", "a", "b"]);
+  });
+
+  it("keeps literal shell syntax, indentation and line breaks", () => {
+    const ssh = linuxArtifacts.find(({ slug }) => slug === "ssh-logins");
+    expect(ssh?.offline.command).toBe(
+      String.raw`grep -E 'sshd(-session)?\[' ./auth.log`
+    );
+    const firefox = linuxArtifacts.find(
+      ({ slug }) => slug === "firefox-history"
+    );
+    expect(firefox?.live.command).toContain('\n  if [ -d "$root" ]');
+    expect(firefox?.live.command).toMatch(/\ndone$/u);
+  });
+
+  it("reports the file and field for invalid content", () => {
+    const invalid = dump({
+      ...example,
+      live: { ...example.live, command: " " },
+    });
+    expect(() => parseLinuxArtifacts({ [sourceFile]: invalid })).toThrow(
+      /\.yaml[\s\S]*live\.command/u
+    );
+    expect(() =>
+      parseLinuxArtifacts({ [sourceFile]: dump({ ...example, typo: 1 }) })
+    ).toThrow(/typo/u);
+    expect(() =>
+      parseLinuxArtifacts({ [sourceFile]: "slug: a\nslug: b" })
+    ).toThrow(/duplicat/iu);
+    expect(() => parseLinuxArtifacts({})).toThrow(/No Linux artifacts/u);
+  });
+
+  it("rejects ambiguous routes and broken links", () => {
+    const source = readFileSync(sourceFile, "utf-8");
+    expect(() => parseLinuxArtifacts({ "other.yaml": source })).toThrow(
+      /filename/u
+    );
+    expect(() =>
+      parseLinuxArtifacts({
+        [sourceFile]: source,
+        [`other/${example.slug}.yaml`]: source,
+      })
+    ).toThrow(/duplicate slug/u);
+    for (const related of [["missing"], ["a"], ["b", "b"]]) {
+      expect(() =>
+        parseLinuxArtifacts({
+          "a.yaml": file("a", related),
+          "b.yaml": file("b", ["a"]),
+        })
+      ).toThrow(/a.yaml: invalid related/u);
+    }
+  });
+});
 
 describe("Linux forensic references", () => {
   const pages = linuxPages();
@@ -29,7 +95,13 @@ describe("Linux forensic references", () => {
 
   it("publishes one searchable route per record without adding KAPE targets", () => {
     const paths = pages.map(({ props }) => props.page.path).toSorted();
-    expect(paths).toHaveLength(32);
+    const files = globSync("src/content/linux/**/*.{yaml,yml}").map((file) =>
+      file.replaceAll("\\", "/")
+    );
+    expect(
+      linuxArtifacts.map(({ sourceFile }) => sourceFile).toSorted()
+    ).toEqual(files.toSorted());
+    expect(paths).toHaveLength(files.length);
     expect(new Set(paths).size).toBe(paths.length);
     expect(getSiteCounts().linuxCount).toBe(paths.length);
     expect(
@@ -92,10 +164,12 @@ describe("Linux forensic references", () => {
     const slugs = new Set(linuxArtifacts.map(({ slug }) => slug));
     for (const artifact of linuxArtifacts) {
       expect(artifact.summary.trim()).toBeTruthy();
-      expect(artifact.fields.every(([key, text]) => key && text)).toBe(true);
+      expect(
+        artifact.fields.every(({ name, meaning }) => name && meaning)
+      ).toBe(true);
       expect(artifact.sources.every(({ label }) => label?.trim())).toBe(true);
       for (const query of [artifact.offline, artifact.live]) {
-        expect(query.every((part) => part.trim())).toBe(true);
+        expect(Object.values(query).every((part) => part.trim())).toBe(true);
       }
       expect(new Set(artifact.related).size).toBe(artifact.related.length);
       expect(
@@ -111,11 +185,11 @@ describe("Linux forensic references", () => {
       expect(artifact.fields.length).toBeGreaterThan(0);
       expect(artifact.limit).toBeTruthy();
       expect(artifact.paths.length).toBeGreaterThan(0);
-      expect(artifact.paths.every(([path]) => /^(?:~)?\//u.test(path))).toBe(
+      expect(artifact.paths.every(({ path }) => /^(?:~)?\//u.test(path))).toBe(
         true
       );
-      expect(artifact.offline[1]).toContain("./");
-      expect(artifact.live[1]).not.toBe(artifact.offline[1]);
+      expect(artifact.offline.command).toContain("./");
+      expect(artifact.live.command).not.toBe(artifact.offline.command);
       expect(existsSync(`public${categoryImage(artifact.category)}`)).toBe(
         true
       );

@@ -1,0 +1,48 @@
+name: Syslog and kernel events
+slug: syslog
+category: Logs and execution
+icon: logs
+order: 70
+
+summary: Place device changes, crashes and service messages on the host timeline.
+format: Text or journal
+
+paths:
+  - path: /var/log/syslog*
+    note: Common Debian and Ubuntu destination with rsyslog.
+  - path: /var/log/messages*
+    note: Common on RPM-based hosts.
+  - path: /var/log/kern.log*
+    note: Separate kernel stream when configured.
+  - path: /etc/rsyslog.d/
+    note: Check routing, filters and remote forwarding.
+
+fields:
+  - name: Timestamp and host
+    meaning: Older syslog stamps omit year and offset. Check the original sender.
+  - name: Program and PID
+    meaning: Compare the message with the same boot in journald.
+
+limit: Forwarded records can duplicate local events. A kernel message can exist only in the journal.
+
+offline:
+  label: Inspect a copied log
+  command: |-
+    tail -n 50 -- ./syslog
+  note: Substitute an uncompressed messages or kern.log file if applicable.
+
+live:
+  label: Read this boot’s kernel messages
+  command: |-
+    journalctl -k -b --utc --no-pager -n 50
+  note: Requires a readable journal. This view excludes user services.
+
+related: [systemd-journal, linux-audit, ufw]
+
+sources:
+  - label: rsyslog routing
+    url: https://manpages.debian.org/trixie/rsyslog/rsyslog.conf.5.en.html
+  - label: Traditional syslog time
+    url: https://www.rfc-editor.org/rfc/rfc3164
+  - label: Kernel journal filters
+    url: https://manpages.debian.org/trixie/systemd/journalctl.1.en.html

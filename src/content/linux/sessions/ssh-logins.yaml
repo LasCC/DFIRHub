@@ -1,0 +1,51 @@
+name: SSH authentication
+slug: ssh-logins
+category: Logins and sessions
+icon: remote-access
+order: 10
+
+summary: Check the account, method and peer address for an SSH login attempt.
+format: Syslog or journal
+
+paths:
+  - path: /var/log/auth.log*
+    note: Common on Debian and Ubuntu with auth logging enabled. Check rotated copies.
+  - path: /var/log/secure*
+    note: Common on RHEL and related systems with rsyslog.
+  - path: /var/log/journal/
+    note: Persistent systemd journal. Also check /run/log/journal/ on a live host.
+
+fields:
+  - name: Accepted / Failed
+    meaning: Separate completed authentication from rejected attempts. Look for an adjacent PAM session-open message.
+  - name: sshd / sshd-session
+    meaning: Check both program names. OpenSSH 9.8 moved some messages to a per-session process.
+  - name: User, address and port
+    meaning: Match peer, account and PID within one boot. Compare any logged key fingerprint with authorized keys.
+
+limit: An accepted key can lead to file transfer without a shell. Proxies can hide the original address.
+observation: On Debian 13, sshd-session logged the accepted key in both the journal and auth.log.
+
+offline:
+  label: Search a copied auth log
+  command: |-
+    grep -E 'sshd(-session)?\[' ./auth.log
+  note: Use the uncompressed auth.log or secure file. Older syslog timestamps may omit the year and time zone.
+
+live:
+  label: Read SSH journal entries
+  command: |-
+    journalctl --no-pager --utc -t sshd -t sshd-session
+  note: Visibility depends on the journal permissions and retention policy.
+
+related: [authorized-keys, ssh-policy, login-records, wtmpdb]
+
+sources:
+  - label: OpenSSH 9.8 logging changes
+    url: https://www.openssh.org/txt/release-9.8
+  - label: OpenSSH server and authentication
+    url: https://man.openbsd.org/sshd.8
+  - label: Journal filters and timestamps
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
+  - label: Plaso support for both SSH program names
+    url: https://github.com/log2timeline/plaso/blob/ee5a0ab4f7af07f61b0554ba8edc0700514efc5a/plaso/parsers/text_plugins/syslog.py#L403-L405

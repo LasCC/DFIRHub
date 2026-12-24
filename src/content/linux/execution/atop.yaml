@@ -1,0 +1,43 @@
+name: Process samples
+slug: atop
+category: Logs and execution
+icon: program-execution
+order: 80
+
+summary: Recover processes and resource use recorded before collection.
+format: atop raw log
+
+paths:
+  - path: /var/log/atop/atop_*
+    note: Daily raw files when the recorder is enabled.
+  - path: /etc/default/atop
+    note: Check the interval and retention settings where present.
+
+fields:
+  - name: PRG
+    meaning: Match command, PID, parent, account and start time within each sample.
+  - name: CPU and memory
+    meaning: Compare intervals before treating a spike as sustained activity.
+
+limit: Short processes can fall between samples. Command lines may be truncated or sensitive.
+observation: Debian 13 and Ubuntu 24.04 both replayed two local samples with the native atop reader.
+
+offline:
+  label: Read process records
+  command: |-
+    atop -r ./atop.raw -P PRG | head -n 30
+  note: Use a compatible atop version on the working copy.
+
+live:
+  label: Check recording files
+  command: |-
+    ls -lh /var/log/atop/
+  note: Check which dates are present before reading the raw logs.
+
+related: [linux-audit, systemd-journal, shell-history]
+
+sources:
+  - label: atop recording and replay
+    url: https://manpages.debian.org/trixie/atop/atop.1.en.html
+  - label: Dissect atop reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/os/unix/log/atop.py#L254-L291

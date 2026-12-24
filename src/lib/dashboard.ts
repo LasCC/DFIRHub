@@ -1,6 +1,5 @@
 import type { SearchHitKind } from "@/lib/references";
 
-import { linuxArtifacts, linuxKeywords } from "../content/linux";
 import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
@@ -9,6 +8,7 @@ import {
   loadAllTargets,
   referenceName,
 } from "./kapefiles";
+import { linuxArtifacts, linuxKeywords } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
 import { toLivePath } from "./registryQueries";
@@ -84,7 +84,7 @@ export function buildDirectory(): Reference[] {
     name: artifact.name,
     category: artifact.category,
     artworkCategory: artifact.icon,
-    location: artifact.paths[0][0],
+    location: artifact.paths[0].path,
     description: artifact.summary,
     keywords: linuxKeywords(artifact),
   }));

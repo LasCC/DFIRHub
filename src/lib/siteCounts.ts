@@ -1,7 +1,7 @@
 import sigmaMeta from "../../public/sigma-rules/meta.json";
-import { linuxArtifacts } from "../content/linux";
 import { loadEventLogEvents } from "./eventlogs";
 import { getCompoundTargets, loadAllTargets } from "./kapefiles";
+import { linuxArtifacts } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 
 export function getSiteCounts(): {

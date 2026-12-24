@@ -1,0 +1,43 @@
+name: Sudo policy
+slug: sudo-policy
+category: Accounts and access
+icon: credentials
+order: 120
+
+summary: Check which commands a user or group could run as another account.
+format: sudoers text
+
+paths:
+  - path: /etc/sudoers
+    note: Read defaults, aliases, rules and includes in order.
+  - path: /etc/sudoers.d/
+    note: Follow the configured include directory and its filename rules.
+
+fields:
+  - name: User, host and run-as
+    meaning: Resolve groups and aliases as they existed at the time.
+  - name: Commands and tags
+    meaning: Check allowed arguments, exclusions and authentication requirements.
+
+limit: Permission alone cannot establish use. Directory services can supply other rules.
+observation: 'Debian 13 and Ubuntu 24.04 used @includedir. Fedora 43 used #includedir, which a blanket comment filter would hide.'
+
+offline:
+  label: Read a copied policy
+  command: |-
+    grep -Ev '^[[:space:]]*($|#[[:space:]])' ./sudoers
+  note: 'Keep #include, @include and numeric IDs. Follow included files separately.'
+
+live:
+  label: Check installed policy files
+  command: |-
+    visudo -c
+  note: Checks syntax and includes. A successful check alone says nothing about a specific user’s access.
+
+related: [sudo, users-groups, linux-audit]
+
+sources:
+  - label: sudoers rule evaluation
+    url: https://manpages.debian.org/trixie/sudo/sudoers.5.en.html
+  - label: visudo check mode
+    url: https://manpages.debian.org/trixie/sudo/visudo.8.en.html

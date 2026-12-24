@@ -1,0 +1,46 @@
+name: SSH known hosts
+slug: known-hosts
+category: Shell activity
+icon: remote-access
+order: 200
+
+summary: Identify potential outbound SSH destinations and compare their host keys.
+format: OpenSSH host keys
+
+paths:
+  - path: ~/.ssh/known_hosts*
+    note: Separate active files from backups.
+  - path: /etc/ssh/ssh_known_hosts
+    note: Host keys shared by all users.
+  - path: ~/.ssh/config
+    note: Check aliases and UserKnownHostsFile overrides.
+
+fields:
+  - name: Host and port
+    meaning: Names may be hashed. A nonstandard port can appear as [host]:port.
+  - name: Key fingerprint
+    meaning: Compare against the server’s public host key and trusted inventory.
+
+limit: A preloaded key can exist without any connection. The file has no per-login timestamp.
+
+offline:
+  label: List stored fingerprints
+  command: |-
+    ssh-keygen -l -f ./known_hosts
+  note: Use a copy. Markers such as @cert-authority change the meaning of an entry.
+
+live:
+  label: Check the current account’s file
+  command: |-
+    ssh-keygen -l -f "$HOME/.ssh/known_hosts"
+  note: This reads the default file locally. Check client overrides.
+
+related: [shell-history, ssh-logins, ssh-policy]
+
+sources:
+  - label: Client host key files
+    url: https://manpages.debian.org/trixie/openssh-client/ssh_config.5.en.html
+  - label: Known hosts format
+    url: https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html
+  - label: Fingerprint output
+    url: https://manpages.debian.org/trixie/openssh-client/ssh-keygen.1.en.html

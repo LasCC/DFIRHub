@@ -1,0 +1,46 @@
+name: AnyDesk and RustDesk
+slug: remote-support
+category: Network services
+icon: remote-access
+order: 280
+
+summary: Distinguish a connection request from an accepted remote support session.
+format: Application traces
+
+paths:
+  - path: ~/.anydesk/anydesk.trace
+    note: AnyDesk user trace. Check custom client names.
+  - path: /var/log/anydesk.trace
+    note: System trace on installed Linux clients.
+  - path: ~/.local/share/logs/RustDesk/server/*.log
+    note: Controlled-side RustDesk logs. Check the service account too.
+
+fields:
+  - name: Peer and direction
+    meaning: Match the peer ID and local role across devices.
+  - name: Session state
+    meaning: Look for acceptance, activity and disconnection around the same session.
+
+limit: Trace wording varies by version. A request or installed client cannot establish remote control.
+
+offline:
+  label: Find session clues
+  command: |-
+    grep -Ei 'connect|session|accept|disconnect' ./anydesk.trace | tail -n 30
+  note: Substitute a copied RustDesk log as needed. Review adjacent records for context.
+
+live:
+  label: List user trace files
+  command: |-
+    ls -lt -- "$HOME/.anydesk" "$HOME/.local/share/logs/RustDesk/server"
+  note: A missing directory can mean a different user, package or installation mode.
+
+related: [users-groups, linux-audit, systemd-journal]
+
+sources:
+  - label: AnyDesk trace paths
+    url: https://support.anydesk.com/docs/trace-files
+  - label: RustDesk log locations
+    url: https://github.com/rustdesk/rustdesk/wiki/FAQ/6891927e785a65f393ff520cc49c911153defdd4
+  - label: RustDesk reader
+    url: https://github.com/fox-it/dissect.target/blob/a5d10e4355ff64dda79e90bb7643550c688948a5/dissect/target/plugins/apps/remoteaccess/rustdesk.py

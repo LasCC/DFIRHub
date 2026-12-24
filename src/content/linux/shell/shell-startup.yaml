@@ -1,0 +1,46 @@
+name: Shell startup files
+slug: shell-startup
+category: Shell activity
+icon: terminal
+order: 190
+
+summary: Check what loads when an account starts a shell.
+format: Shell scripts
+
+paths:
+  - path: /etc/profile
+    note: System login profile. Follow references to /etc/profile.d/.
+  - path: ~/.bash_profile
+    note: Login Bash checks this before ~/.bash_login and ~/.profile.
+  - path: ~/.bashrc
+    note: Interactive non-login Bash. A profile can load it too.
+  - path: ~/.zshrc
+    note: Interactive Zsh. Check ZDOTDIR for a different directory.
+
+fields:
+  - name: Shell and mode
+    meaning: Identify the executable and whether the shell was interactive or a login shell.
+  - name: Sourced files
+    meaning: Follow dot and source directives as text. Resolve paths in the user’s environment.
+
+limit: Files may be skipped by invocation options or conditional code.
+
+offline:
+  label: Read a copied profile
+  command: |-
+    sed -n '1,100p' ./profile
+  note: Read as text. Never source the evidence.
+
+live:
+  label: List the current account’s startup files
+  command: |-
+    find "$HOME" -maxdepth 1 -type f \( -name '.bash*' -o -name '.profile' -o -name '.zsh*' \) -print
+  note: Check symlinks and system-wide files separately.
+
+related: [shell-history, users-groups, linux-audit]
+
+sources:
+  - label: Bash invocation
+    url: https://manpages.debian.org/trixie/bash/bash.1.en.html
+  - label: Zsh startup order
+    url: https://zsh.sourceforge.io/Doc/Release/Files.html

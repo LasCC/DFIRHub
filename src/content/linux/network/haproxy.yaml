@@ -1,0 +1,45 @@
+name: HAProxy requests
+slug: haproxy
+category: Network services
+icon: network
+order: 270
+
+summary: Connect a client request to the backend and server selected by the proxy.
+format: HTTP or TCP logs
+
+paths:
+  - path: /var/log/haproxy.log*
+    note: Common dedicated destination with local syslog routing.
+  - path: /etc/haproxy/haproxy.cfg
+    note: Check the log destination, mode and format.
+  - path: /etc/rsyslog.d/49-haproxy.conf
+    note: Look for a dedicated file or remote route.
+
+fields:
+  - name: Frontend and backend/server
+    meaning: Identify where the connection arrived and which upstream served it.
+  - name: Timers and termination state
+    meaning: Interpret in the configured format. TCP mode need not include an HTTP request.
+
+limit: Client addresses may represent another proxy. Check the trusted forwarding chain.
+observation: The same local GET appeared in HAProxy and Nginx. HAProxy named the selected backend and server.
+
+offline:
+  label: Inspect a copied proxy log
+  command: |-
+    tail -n 30 -- ./haproxy.log
+  note: Confirm the log format before interpreting timers.
+
+live:
+  label: Read local HAProxy logs
+  command: |-
+    tail -n 30 /var/log/haproxy.log
+  note: If absent, check log destinations and remote syslog. Service events can appear separately in journald.
+
+related: [web-requests, syslog, ufw]
+
+sources:
+  - label: HAProxy logging formats
+    url: https://docs.haproxy.org/3.0/configuration.html
+  - label: rsyslog destinations
+    url: https://manpages.debian.org/trixie/rsyslog/rsyslog.conf.5.en.html

@@ -1,0 +1,53 @@
+name: systemd timers
+slug: systemd-timers
+category: Persistence
+icon: history
+order: 150
+
+summary: Identify the schedule and the unit a timer activates.
+format: Timer units
+
+paths:
+  - path: /etc/systemd/system/*.timer
+    note: Local timer units. Check matching .timer.d/ overrides and timers.target.wants/ links.
+  - path: /usr/lib/systemd/system/*.timer
+    note: Vendor timers, sometimes available through /lib/systemd/system/ as well.
+  - path: ~/.config/systemd/user/*.timer
+    note: Per-user timers. Check the relevant account and XDG settings.
+  - path: /run/systemd/transient/
+    note: Temporary timers may only be available in a live acquisition.
+
+fields:
+  - name: OnCalendar and OnBootSec
+    meaning: Separate a wall-clock schedule from a delay relative to boot or activation.
+  - name: Unit
+    meaning: Follow the explicit target. By default a timer activates the service of the same base name.
+  - name: Persistent and RandomizedDelaySec
+    meaning: A missed calendar event may be caught up later. Random delays and timer accuracy can shift observed start times.
+
+limit: The target may already be active when the timer fires. Check the service journal.
+observation: Both lab timers allowed a random delay of up to 12 hours after the scheduled time.
+
+offline:
+  label: Inspect a copied timer
+  command: |-
+    cat -- ./apt-daily.timer
+  note: Replace the sample name with the timer you collected. Read its paired service and any drop-ins separately.
+
+live:
+  label: List loaded timers and targets
+  command: |-
+    systemctl list-timers --all --no-pager
+  note: Compare LAST, NEXT and ACTIVATES. Add --user for the current user’s timers. Look up earlier triggers in the journal.
+
+related: [systemd-services, systemd-journal, cron, apt-dpkg]
+
+sources:
+  - label: systemd timer behavior
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html
+  - label: Unit directories and overrides
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - label: systemctl timer listing
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemctl.html
+  - label: Autoruns for Linux timer resolution
+    url: https://github.com/microsoft/Autoruns-for-Linux/blob/5e1afe3e9efca7f53ff655c6af6ab149f5e9acd0/src/scanners/systemd_effective.rs#L438-L462

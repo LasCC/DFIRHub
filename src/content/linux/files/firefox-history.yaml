@@ -1,0 +1,57 @@
+name: Firefox history and downloads
+slug: firefox-history
+category: Files and browsing
+icon: browsers
+order: 310
+
+summary: Read the visit timeline and identify download transitions for a profile.
+format: SQLite
+
+paths:
+  - path: ~/.config/mozilla/firefox/<profile>/places.sqlite
+    note: Check XDG_CONFIG_HOME if set. Use profiles.ini to locate the profile.
+  - path: ~/.mozilla/firefox/<profile>/places.sqlite
+    note: Existing profiles can keep this older location.
+  - path: ~/snap/firefox/common/.mozilla/firefox/<profile>/places.sqlite
+    note: Common Ubuntu Snap layout.
+  - path: ~/.var/app/org.mozilla.firefox/.mozilla/firefox/<profile>/places.sqlite
+    note: Check Flatpak profile storage.
+
+fields:
+  - name: moz_historyvisits
+    meaning: Join place_id to moz_places.id. visit_date is in microseconds since the Unix epoch.
+  - name: visit_type
+    meaning: Type 7 marks a download transition. Compare the URL with the file on disk.
+
+limit: URLs may survive through bookmarks or sync. Preserve matching SQLite sidecars before analysis.
+observation: On Debian 13, Firefox ESR used ~/.config/mozilla/firefox/ and recorded the visit as type 1 and the download as type 7.
+
+offline:
+  label: Read recent visits
+  command: |-
+    sqlite3 -readonly ./places.sqlite "SELECT datetime(v.visit_date/1000000,'unixepoch'),v.visit_type,p.url FROM moz_historyvisits v JOIN moz_places p ON p.id=v.place_id ORDER BY v.visit_date DESC LIMIT 20;"
+  note: Read a consistent working copy. Times display in UTC to the second.
+
+live:
+  label: Find standard profile databases
+  command: |-
+    for root in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+      if [ -d "$root" ]; then find "$root" -name places.sqlite -type f -print; fi
+    done
+  note: Check the Snap and Flatpak paths separately.
+
+related: [chromium-history, desktop-files, ext4-timeline]
+
+sources:
+  - label: Mozilla profile contents
+    url: https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data
+  - label: Firefox profile directory selection
+    url: https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/xre/nsXREDirProvider.cpp
+  - label: Places database schema
+    url: https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/places/nsPlacesTables.h
+  - label: Transition types
+    url: https://searchfox.org/firefox-main/source/toolkit/components/places/nsINavHistoryService.idl
+  - label: Mozilla time units
+    url: https://firefox-source-docs.mozilla.org/nspr/reference/prtime.html
+  - label: SQLite WAL files
+    url: https://www.sqlite.org/wal.html
