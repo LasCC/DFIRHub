@@ -163,3 +163,22 @@ test("SigmaHQ filters, previews and pages through matches on a phone", async ({
     dialog.getByRole("button", { name: "Copy rule ID" })
   ).toBeVisible();
 });
+
+test("search the production index for Kubernetes and Docker fields", async ({
+  page,
+}) => {
+  const { dialog, input, list } = await openSearch(page);
+  await input.fill("auditID");
+  await dialog.getByRole("button", { name: /^Kubernetes/u }).click();
+  await expect(list.getByRole("option").first()).toContainText(
+    "API audit logs"
+  );
+  await dialog.getByRole("button", { name: /^Containers/u }).click();
+  await input.fill("RepoDigests");
+  await list
+    .getByRole("option")
+    .filter({ hasText: "Image identity" })
+    .first()
+    .click();
+  await expect(page).toHaveURL("/containers/image-identity");
+});

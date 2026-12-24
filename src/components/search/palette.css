@@ -37,6 +37,12 @@
 :is(.palette-icon, .palette-sources button)[data-source="registry"] {
   --ink: var(--registry);
 }
+:is(.palette-icon, .palette-sources button)[data-source="containers"] {
+  --ink: var(--containers);
+}
+:is(.palette-icon, .palette-sources button)[data-source="kubernetes"] {
+  --ink: var(--kubernetes);
+}
 :is(.palette-icon, .palette-sources button)[data-source="linux"] {
   --ink: var(--linux);
 }

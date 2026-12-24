@@ -1,0 +1,60 @@
+name: Image identity
+slug: image-identity
+category: Runtime and images
+icon: image
+order: 60
+
+summary: Compare image IDs, registry digests and platforms before relying on a tag.
+format: Image inspect JSON array
+keywords: docker image inspect OCI RepoDigests
+
+locations:
+  - kind: api
+    locator: GET /images/{name}/json
+    note: Inspect the retained image by local ID. Preserve the container's own image reference and the collection time.
+  - kind: export
+    locator: OCI index, manifest and config
+    note: Match the platform to the manifest and then the config. Preserve the original digests and their types.
+
+fields:
+  - name: Id, Descriptor and RepoDigests
+    meaning: Compare the ID with the descriptor digest and media type. A local image can lack repository digests.
+  - name: Os, Architecture and RootFS.Layers
+    meaning: Check the platform. RootFS identifiers cover uncompressed content. Compare them to the config’s diff_ids.
+
+limit: Tags are mutable. A multi-platform index, a platform manifest and a config may all have distinct digests. A locally stored image does not prove execution.
+
+observation: For the same BusyBox image, Docker 29 reported the OCI index digest as Id. The pod’s imageID matched the ARM64 config digest. We verified both against the local manifest.
+
+offline:
+  label: Read image identifiers
+  command: |-
+    jq -c '.[] | {Id, RepoDigests, Os, Architecture,
+       digest:.Descriptor.digest, type:.Descriptor.mediaType,
+       layerCount:(.RootFS.Layers // [] | length)}' images.json
+  note: Use a docker image inspect JSON array. If the descriptor is missing, verify the digest type against the retained image.
+
+live:
+  label: Read an existing local image
+  command: |-
+    docker --context "${DCTX:?set DCTX}" image inspect "${IMAGE_ID:?set IMAGE_ID}" |
+      jq -c '.[] | {Id, RepoDigests, Os, Architecture,
+       digest:.Descriptor.digest, type:.Descriptor.mediaType,
+       layerCount:(.RootFS.Layers // [] | length)}'
+  note: Set DCTX to the Docker context and IMAGE_ID to a local image ID. Avoid pulling images onto the evidence host.
+
+related: [docker-diff, kubernetes/pod-status, cri-inventory]
+
+sources:
+  - label: Moby image inspect fields
+    url: https://github.com/moby/moby/blob/master/api/types/image/image_inspect.go
+  - label: OCI manifest descriptors
+    url: https://github.com/opencontainers/image-spec/blob/main/manifest.md
+  - label: Image config and layer IDs
+    url: https://github.com/opencontainers/image-spec/blob/main/config.md
+  - label: Platform digests
+    url: https://docs.docker.com/dhi/explore/security-concepts/digests/
+  - label: OCI image index
+    url: https://github.com/opencontainers/image-spec/blob/main/image-index.md
+  - label: Docker Engine API paths
+    url: https://github.com/moby/moby/blob/master/api/swagger.yaml

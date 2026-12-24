@@ -23,17 +23,17 @@ test("the featured icons update examples without replacing the search query", as
   await expect(input).toHaveValue("auth.log");
   await input.press("Escape");
   await linux.press("ArrowRight");
-  const docker = arc.getByRole("link", { name: "Docker host records" });
+  const docker = arc.getByRole("link", { name: "Container artifacts" });
   await expect(docker).toBeFocused();
   await expect(
-    examples.getByRole("link", { name: "Docker", exact: true })
-  ).toHaveAttribute("href", "/linux/docker");
+    examples.getByRole("link", { name: "Docker events", exact: true })
+  ).toHaveAttribute("href", "/containers/docker-events");
   await docker.press("Enter");
-  await expect(page).toHaveURL("/linux/docker");
+  await expect(page).toHaveURL("/containers");
   await page.goBack();
-  await arc.getByRole("link", { name: "Kubernetes client config" }).hover();
-  await examples.getByRole("link", { name: "Kubeconfig" }).click();
-  await expect(page).toHaveURL("/artifact/developercloudcredentials");
+  await arc.getByRole("link", { name: "Kubernetes artifacts" }).hover();
+  await examples.getByRole("link", { name: "API audit logs" }).click();
+  await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
 test("the arc moves left and pauses for reading, input and reduced motion", async ({
@@ -80,11 +80,7 @@ test("the library links published sources and separates planned coverage", async
   await expect(linux).toBeHidden();
 
   const planned = page.getByRole("list", { name: "Planned coverage" });
-  await expect(planned.getByRole("listitem")).toHaveText([
-    "Cloud",
-    "Containers",
-    "Kubernetes",
-  ]);
+  await expect(planned.getByRole("listitem")).toHaveText(["Cloud"]);
   await expect(planned.getByRole("link")).toHaveCount(0);
   await nav.getByRole("link", { name: "By activity" }).click();
   await expect(

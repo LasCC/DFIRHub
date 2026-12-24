@@ -21,6 +21,8 @@ export function sourceCards({
   registryCount,
   eventLogCount,
   linuxCount,
+  containerCount,
+  kubernetesCount,
   collectionCount,
   sigmaRuleCount,
 }: ReturnType<typeof getSiteCounts>): Shortcut[] {
@@ -40,6 +42,14 @@ export function sourceCards({
     linux: [
       `${linuxCount} artifacts`,
       "Trace logins, processes and file activity with paths and shell queries.",
+    ],
+    containers: [
+      `${containerCount} artifacts`,
+      "Check Docker events, mounts and file changes. Match containers to pods.",
+    ],
+    kubernetes: [
+      `${kubernetesCount} artifacts`,
+      "Follow API requests, pod restarts and ownership across a cluster.",
     ],
     collections: [
       `${collectionCount} collections`,

@@ -1,0 +1,55 @@
+name: Docker mounts
+slug: docker-mounts
+category: Files and mounts
+icon: storage
+order: 10
+
+summary: Map host paths and volumes to the container. Check which mounts were writable.
+format: Docker inspect JSON array
+keywords: docker inspect hostconfig.json bind mounts
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/json
+    note: Use the full ID in an authorized context. Capture only necessary information.
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/hostconfig.json
+    note: A typical rootful location. Check data-root, rootless mode and the matching config.v2.json. On-disk fields differ from inspect output.
+
+fields:
+  - name: Mounts[].Source and Destination
+    meaning: Map the origin to the in-container path. Check Type for bind or volume.
+  - name: Mounts[].RW and HostConfig.Privileged
+    meaning: Document effective mount flags and the configured privilege switch separately.
+
+limit: Writable access alone cannot establish that a file changed. Volume data must be preserved separately from a container export.
+observation: The read-only bind mount had RW set to false. The named volume on the same container had RW set to true.
+
+offline:
+  label: Map inspected mounts
+  command: |-
+    jq -c '.[] | {id:.Id, privileged:.HostConfig.Privileged,
+       mounts:[.Mounts[]? | {Type,Source,Destination,RW}]}' inspect.json
+  note: Use the JSON array from docker container inspect. Avoid printing the environment.
+
+live:
+  label: Read selected container settings
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {id:.Id, privileged:.HostConfig.Privileged,
+       mounts:[.Mounts[]? | {Type,Source,Destination,RW}]}'
+  note: Set DCTX to the Docker context and CID to the full container ID.
+
+related: [docker-diff, docker-output, image-identity, linux/docker]
+
+sources:
+  - label: Bind mount fields
+    url: https://docs.docker.com/engine/storage/bind-mounts/
+  - label: Volume exclusions
+    url: https://docs.docker.com/reference/cli/docker/container/export/
+  - label: Docker metadata files
+    url: https://github.com/moby/moby/blob/master/daemon/container/container.go
+  - label: Engine storage roots
+    url: https://docs.docker.com/engine/daemon/
+  - label: Docker Engine API paths
+    url: https://github.com/moby/moby/blob/master/api/swagger.yaml

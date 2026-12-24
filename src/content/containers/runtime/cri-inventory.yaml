@@ -1,0 +1,55 @@
+name: CRI containers and sandboxes
+slug: cri-inventory
+category: Runtime and images
+icon: server
+order: 50
+
+summary: Match a containerd or CRI-O container to its pod using the sandbox ID.
+format: CRI list JSON
+keywords: crictl ps pods containerd CRI-O
+
+locations:
+  - kind: api
+    locator: CRI v1 ListContainers and ListPodSandbox
+    note: Use the runtime configured for the node, such as containerd or CRI-O. Collect both lists close together.
+
+fields:
+  - name: id and podSandboxId
+    meaning: Match each container to its runtime sandbox. The sandbox ID differs from the Kubernetes pod UID.
+  - name: items[].metadata.uid and metadata.attempt
+    meaning: Read the pod UID from the sandbox, then read the container attempt from the container’s own metadata.
+
+limit: Garbage collection and a gap between captures can leave missing matches. Keep orphan records. A sandbox can be recreated while the pod UID stays the same.
+observation: Two attempts had different container IDs. Both mapped to the same sandbox and pod UID.
+
+offline:
+  label: Join saved runtime inventories
+  command: |-
+    jq -c --slurpfile pods sandboxes.json '
+      INDEX($pods[0].items[]?; .id) as $byID |
+      .containers[]? |
+      (.podSandboxId // .pod_sandbox_id) as $sid |
+      {id, sandbox:$sid, uid:$byID[$sid].metadata.uid,
+       name:.metadata.name, attempt:.metadata.attempt, state}' containers.json
+  note: Use crictl ps -a -o json and crictl pods -o json exports for the same node. A null UID needs follow-up.
+
+live:
+  label: Read runtime inventory summaries
+  command: |-
+    crictl --runtime-endpoint "${CRI_ENDPOINT:?set CRI_ENDPOINT}" ps -a -o json |
+      jq -c '.containers[]? | {id, sandbox:(.podSandboxId // .pod_sandbox_id), state}'
+    crictl --runtime-endpoint "$CRI_ENDPOINT" pods -o json |
+      jq -c '.items[]? | {id, uid:.metadata.uid}'
+  note: Set CRI_ENDPOINT to the node’s runtime socket URI. Keep both full JSON exports for offline analysis.
+
+related: [kubernetes/pod-status, kubernetes/cri-logs, image-identity]
+
+sources:
+  - label: Node inspection with crictl
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
+  - label: CRI sandbox and container fields
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/api.proto
+  - label: Kubelet garbage collection
+    url: https://kubernetes.io/docs/concepts/architecture/garbage-collection/
+  - label: UAC live response coverage
+    url: https://github.com/tclahr/uac/blob/main/artifacts/live_response/containers/crictl.yaml

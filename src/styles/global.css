@@ -58,6 +58,8 @@
   --registry: #ba9aff;
   --eventlogs: #75beff;
   --linux: #ff916f;
+  --containers: #38daba;
+  --kubernetes: #92acff;
   --collections: #f9c551;
   --converter: #56dbb3;
   --rail: #171718;
@@ -126,6 +128,8 @@
   --registry: #7541c1;
   --eventlogs: #0566b7;
   --linux: #b83e19;
+  --containers: #05745f;
+  --kubernetes: #3456c6;
   --collections: #895500;
   --converter: #00765d;
   --rail: #f7f7f8;

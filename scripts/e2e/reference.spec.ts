@@ -1,5 +1,10 @@
+import { globSync, readFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { load } from "js-yaml";
+
+import type { EvidenceArtifact } from "../../src/lib/evidence";
 
 // Keep copy tests isolated from the machine clipboard and from parallel tests.
 test.beforeEach(async ({ page }) => {
@@ -281,3 +286,48 @@ test.describe("touch references", () => {
     await expect(page.locator("#paths-heading")).toBeInViewport();
   });
 });
+
+for (const platform of ["containers", "kubernetes"]) {
+  for (const file of globSync(
+    `src/content/${platform}/**/*.{yaml,yml}`
+  ).toSorted()) {
+    const artifact = load(readFileSync(file, "utf-8")) as Pick<
+      EvidenceArtifact,
+      "name" | "slug" | "offline" | "live" | "locations"
+    >;
+    const path = `/${platform}/${artifact.slug}`;
+    test(`${path} copies the published locations and commands on mobile`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(path);
+      await expect(page.locator("main h1")).toHaveText(artifact.name);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        `https://dfirhub.com${path}`
+      );
+      await page
+        .getByRole("button", { name: "Copy locations to clipboard" })
+        .click();
+      await expect
+        .poll(() => clipboard(page))
+        .toBe(artifact.locations.map(({ locator }) => locator).join("\n"));
+      const panel = page.locator(".query-formats");
+      await expect(panel.getByRole("radio")).toHaveCount(artifact.live ? 2 : 1);
+      const checkCommand = async (command: string) => {
+        await panel
+          .getByRole("button", { name: "Copy command to clipboard" })
+          .click();
+        await expect.poll(() => clipboard(page)).toBe(command);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth)
+        ).toBeLessThanOrEqual(390);
+      };
+      await checkCommand(artifact.offline.command);
+      if (artifact.live) {
+        await panel.getByText("Live", { exact: true }).click();
+        await checkCommand(artifact.live.command);
+      }
+    });
+  }
+}

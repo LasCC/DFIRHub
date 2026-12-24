@@ -17,69 +17,86 @@ import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import type { ReferenceQuery } from "../../lib/commandText";
-import { linuxPages } from "../../lib/families/linux";
-import { linuxArtifacts } from "../../lib/linux";
-import {
-  filteredListPath,
-  LINUX_INDEX_PATH,
-  linuxPath,
-} from "../../lib/routes";
+import { relatedLinks } from "../../lib/evidence";
+import { evidencePages } from "../../lib/families/evidence";
+import { RESULT_KINDS } from "../../lib/references";
+import { filteredListPath } from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
 import { createSlug } from "../../lib/slug";
 
-export const getStaticPaths = linuxPages;
+export const getStaticPaths = evidencePages;
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { artifact, page } = Astro.props;
-const { name, category, summary, paths, format, fields, sources } = artifact;
-const title = `${name} · Linux forensic artifacts`;
-const categoryHref = filteredListPath(LINUX_INDEX_PATH, createSlug(category));
+const {
+  name,
+  category,
+  summary,
+  locations,
+  format,
+  fields,
+  sources,
+  catalog: { kind },
+} = artifact;
+const { path, singular } = RESULT_KINDS[kind];
+const title = `${name} · ${kind} forensic artifacts`;
+const categoryHref = filteredListPath(path, createSlug(category));
 const article = buildArticleJsonLd(page, {
-  about: "Linux forensic evidence for incident response",
+  about: `${kind} forensic evidence for incident response`,
   description: summary,
   headline: title,
   source: sources[0].url,
-  keywords: ["Linux", "DFIR", category, name, format],
+  keywords: [kind, "DFIR", category, name, format],
 });
-const queries = (["offline", "live"] as const).map<ReferenceQuery>((mode) => {
-  const { label, command: code, note } = artifact[mode];
-  return {
-    id: mode === "offline" ? "collected" : mode,
-    label,
-    code,
-    note,
-    language: "bash",
-  };
-});
-const related = artifact.related.map((slug) => {
-  const other = linuxArtifacts.find((entry) => entry.slug === slug);
-  if (!other) {
-    throw new Error(`Unknown Linux artifact: ${slug}`);
+const queries = (["offline", "live"] as const).flatMap<ReferenceQuery>(
+  (mode) => {
+    const query = artifact[mode];
+    if (!query) return [];
+    return [
+      {
+        id: mode === "offline" ? "collected" : mode,
+        label: query.label,
+        code: query.command,
+        note: query.note,
+        language: "bash",
+      },
+    ];
   }
-  return { label: other.name, href: linuxPath(slug) };
-});
+);
+const related = relatedLinks(artifact);
+const locationLabel = kind === "Linux" ? "Path" : "Location";
+const locationNames = {
+  api: "API",
+  config: "Configuration",
+  export: "Export",
+  journal: "Journal",
+  file: "File",
+};
+const help = artifact.live
+  ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
+  : "Run this query against a working copy of the exported audit log.";
 ---
 
 <DetailPage
   title={title}
   description={summary}
-  imageAlt={`Linux artifact · ${name} · ${category}`}
+  imageAlt={`${singular} · ${name} · ${category}`}
   page={page}
   article={article}
   search={{
     title: name,
-    kind: "Linux",
+    kind,
     category,
-    paths: paths.length,
-    location: paths[0].path,
+    paths: locations.length,
+    location: locations[0].locator,
   }}
   current={name}
   breadcrumbs={[
-    { name: "Linux artifacts", path: LINUX_INDEX_PATH },
+    { name: `${kind} artifacts`, path },
     { name: category, path: categoryHref },
   ]}
   summary={summary}
   artworkCategory={artifact.icon}
-  sidebarLabel="Shell queries and related Linux artifacts"
+  sidebarLabel="Shell queries and related artifacts"
 >
   <Fragment slot="heading">{name}</Fragment>
   <Fragment slot="metadata">
@@ -90,31 +107,39 @@ const related = artifact.related.map((slug) => {
   </Fragment>
   <Panel slot="evidence" headingId="paths-heading">
     <Fragment slot="title">
-      <FolderOpen size={16} aria-hidden="true" /> Evidence paths
-      <span class="trace-count">{paths.length}</span>
+      <FolderOpen size={16} aria-hidden="true" />{" "}
+      {kind === "Linux" ? "Evidence paths" : "Evidence locations"}
+      <span class="trace-count">{locations.length}</span>
     </Fragment>
     <CopyButton
       slot="actions"
-      label="Paths"
+      label={`${locationLabel}s`}
       kind="all"
       variant="action"
-      text={paths.map(({ path }) => path).join("\n")}
+      text={locations.map(({ locator }) => locator).join("\n")}
     >
       <Copy size={13} aria-hidden="true" />Copy all
     </CopyButton>
     <ul class="divide-y divide-border">
-      {paths.map(({ path, note }) => (
+      {locations.map(({ locator, note, kind: type }) => (
         <li>
-          <CopyRow text={path} label="Path" kind="artifact">
-            <PathText path={path} />
+          <CopyRow text={locator} label={locationLabel} kind="artifact">
+            {type === "file" ? (
+              <PathText path={locator} />
+            ) : (
+              <code class="wrap-anywhere">{locator}</code>
+            )}
             <span class="mt-1 block text-sm leading-5 text-muted-foreground">
+              {kind !== "Linux" && (
+                <strong class="mr-1">{locationNames[type]} ·</strong>
+              )}
               {note}
             </span>
           </CopyRow>
         </li>
       ))}
     </ul>
-    {paths.some(({ path }) => path.startsWith("~/")) && (
+    {locations.some(({ locator }) => locator.startsWith("~/")) && (
       <Fragment slot="footer">
         Resolve ~ against each account’s home directory on the examined host.
       </Fragment>
@@ -137,12 +162,7 @@ const related = artifact.related.map((slug) => {
     </Fragment>
   </Panel>
   <ReferencesPanel references={sources} showTitlesOnMobile />
-  <QueryPanel
-    slot="tool"
-    title="Shell query"
-    queries={queries}
-    help="Run offline examples from a working copy on a Linux analysis system. Live reads the running host and may require additional permissions."
-  />
+  <QueryPanel slot="tool" title="Shell query" queries={queries} help={help} />
   <Fragment slot="sidebar">
     {artifact.observation && (
       <Panel headingId="lab-heading">

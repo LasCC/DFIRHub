@@ -1,23 +1,25 @@
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
+import { evidence, evidenceKeywords } from "./evidence";
 import { getFeaturedTopics } from "./homepage";
 import {
   describeTargetLocation,
   getResolvedEntries,
   loadAllTargets,
 } from "./kapefiles";
-import { linuxArtifacts, linuxKeywords } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 import { toLivePath } from "./registryQueries";
-import { artifactPath, eventLogPath, linuxPath, registryPath } from "./routes";
+import { artifactPath, eventLogPath, registryPath } from "./routes";
 
 type HomeSearchKind =
   | "Artifact"
   | "Registry"
   | "Event"
   | "Collection"
-  | "Linux";
+  | "Linux"
+  | "Container"
+  | "Kubernetes";
 
 /** Short keys limit the size of the on-demand search index. */
 export interface HomeSearchItem {
@@ -37,7 +39,7 @@ export interface HomeSearchItem {
 
 export function buildHomeSearchIndex(): HomeSearchItem[] {
   const dev = import.meta.env?.DEV;
-  // A single KAPE target can cover several examples, such as Kubeconfig and AWS CLI.
+  // A single KAPE target can cover several examples.
   const aliases = Map.groupBy(
     getFeaturedTopics().flatMap((topic) => topic.links),
     (link) => link.href
@@ -95,19 +97,19 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
         }
       : undefined,
   }));
-  const linux = linuxArtifacts.map<HomeSearchItem>((artifact) => ({
-    h: linuxPath(artifact.slug),
-    k: "Linux",
+  const entries = evidence.map<HomeSearchItem>((artifact) => ({
+    h: artifact.href,
+    k: artifact.catalog.kind,
     n: artifact.name,
-    t: `Linux ${artifact.name} ${linuxKeywords(artifact)} ${artifact.summary}`,
-    w: artifact.paths[0].path,
+    t: `${artifact.name} ${evidenceKeywords(artifact)} ${artifact.summary}`,
+    w: artifact.locations[0].locator,
     detail: dev
       ? {
           category: artifact.category,
           description: artifact.summary,
-          pathCount: artifact.paths.length,
+          pathCount: artifact.locations.length,
         }
       : undefined,
   }));
-  return [...artifacts, ...registry, ...events, ...linux];
+  return [...artifacts, ...registry, ...events, ...entries];
 }

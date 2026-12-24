@@ -1,7 +1,7 @@
 import sigmaMeta from "../../public/sigma-rules/meta.json";
 import { loadEventLogEvents } from "./eventlogs";
+import { catalogEntries } from "./evidence";
 import { getCompoundTargets, loadAllTargets } from "./kapefiles";
-import { linuxArtifacts } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 
 export function getSiteCounts(): {
@@ -10,6 +10,8 @@ export function getSiteCounts(): {
   registryCount: number;
   eventLogCount: number;
   linuxCount: number;
+  containerCount: number;
+  kubernetesCount: number;
   sigmaRuleCount: number;
 } {
   return {
@@ -17,7 +19,9 @@ export function getSiteCounts(): {
     totalTargets: loadAllTargets().length,
     registryCount: loadRegistryArtifacts().length,
     eventLogCount: loadEventLogEvents().length,
-    linuxCount: linuxArtifacts.length,
+    linuxCount: catalogEntries("linux").length,
+    containerCount: catalogEntries("containers").length,
+    kubernetesCount: catalogEntries("kubernetes").length,
     sigmaRuleCount: sigmaMeta.ruleCount,
   };
 }

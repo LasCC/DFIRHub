@@ -36,7 +36,7 @@ live:
     docker container ls -a --no-trunc --format '{{.ID}} {{.Image}} {{.Status}}'
   note: Confirm the Docker context points to the host under review. Requires authorized daemon access.
 
-related: [systemd-journal, linux-audit, cloud-init]
+related: [containers/docker-mounts, containers/docker-output, containers/docker-events, systemd-journal, linux-audit, cloud-init]
 
 sources:
   - label: Docker container listing

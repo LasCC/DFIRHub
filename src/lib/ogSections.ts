@@ -5,6 +5,8 @@ import {
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   LINUX_INDEX_PATH,
+  CONTAINERS_PATH,
+  KUBERNETES_PATH,
   REGISTRY_INDEX_PATH,
   categoryPath,
 } from "./routes";
@@ -18,7 +20,9 @@ export interface SectionCard {
     | "collections"
     | "registry"
     | "eventlogs"
-    | "linux";
+    | "linux"
+    | "containers"
+    | "kubernetes";
   heading: string;
   caption: string;
   category?: string;
@@ -31,6 +35,8 @@ export function sectionCards(): SectionCard[] {
     eventLogCount,
     collectionCount,
     linuxCount,
+    containerCount,
+    kubernetesCount,
   } = getSiteCounts();
   return [
     {
@@ -50,6 +56,18 @@ export function sectionCards(): SectionCard[] {
       source: "linux",
       heading: "Linux artifacts",
       caption: `${linuxCount} forensic references`,
+    },
+    {
+      path: CONTAINERS_PATH,
+      source: "containers",
+      heading: "Container artifacts",
+      caption: `${containerCount} forensic references`,
+    },
+    {
+      path: KUBERNETES_PATH,
+      source: "kubernetes",
+      heading: "Kubernetes artifacts",
+      caption: `${kubernetesCount} forensic references`,
     },
     {
       path: COLLECTIONS_PATH,

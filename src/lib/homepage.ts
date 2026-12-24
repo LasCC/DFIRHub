@@ -1,18 +1,19 @@
 import { getEventBySlug } from "./eventlogs";
+import { evidence } from "./evidence";
 import { getTargetBySlug } from "./kapefiles";
-import { linuxArtifacts } from "./linux";
 import { getRegistryArtifactBySlug } from "./registry";
 import {
   ARTIFACTS_PATH,
   LINUX_INDEX_PATH,
   artifactPath,
   eventLogPath,
-  linuxPath,
+  CONTAINERS_PATH,
+  KUBERNETES_PATH,
   registryPath,
 } from "./routes";
 
 type Source =
-  | { linux: string; label?: string }
+  | { evidence: string; label?: string }
   | { artifact: string; label?: string }
   | { registry: string; label?: string }
   | { event: string; label: string };
@@ -20,7 +21,14 @@ type Source =
 interface Reference {
   href: string;
   name: string;
-  source: "artifacts" | "collections" | "eventlogs" | "registry" | "linux";
+  source:
+    | "artifacts"
+    | "collections"
+    | "eventlogs"
+    | "registry"
+    | "linux"
+    | "containers"
+    | "kubernetes";
 }
 
 interface Activity {
@@ -31,11 +39,8 @@ interface Activity {
   sources: (Source & { clue: string })[];
 }
 
-// Full catalogs are planned. The hero links to the host evidence available now.
 export const plannedEnvironments = {
   cloud: { name: "Cloud", icon: "/sources/cloud.svg" },
-  containers: { name: "Containers", icon: "/sources/containers.svg" },
-  kubernetes: { name: "Kubernetes", icon: "/sources/kubernetes.svg" },
 };
 
 interface Topic {
@@ -56,7 +61,7 @@ const TOPICS: Topic[] = [
     icon: "/sources/terminal.svg",
     tint: "#42d5a5",
     examples: [
-      { linux: "shell-history", label: "Shell history" },
+      { evidence: "linux/shell-history", label: "Shell history" },
       { artifact: "powershellconsole", label: "PowerShell" },
       { artifact: "powershelltranscripts", label: "Transcripts" },
       { event: "powershell/4104", label: "Event 4104" },
@@ -69,7 +74,7 @@ const TOPICS: Topic[] = [
     icon: plannedEnvironments.cloud.icon,
     tint: "#ad8aff",
     examples: [
-      { linux: "cloud-init", label: "Cloud-init" },
+      { evidence: "linux/cloud-init", label: "Cloud-init" },
       { artifact: "developercloudcredentials", label: "AWS CLI" },
       { registry: "onedrive" },
       { artifact: "microsoftazurecopy", label: "AzCopy" },
@@ -96,7 +101,7 @@ const TOPICS: Topic[] = [
     tint: "#ff883e",
     examples: [
       { artifact: "prefetch" },
-      { linux: "ssh-logins", label: "SSH logins" },
+      { evidence: "linux/ssh-logins", label: "SSH logins" },
       { event: "security/4624", label: "Event 4624" },
       { registry: "userassist" },
     ],
@@ -109,36 +114,38 @@ const TOPICS: Topic[] = [
     tint: "#ffbb4a",
     catalog: LINUX_INDEX_PATH,
     examples: [
-      { linux: "ssh-logins", label: "SSH logins" },
-      { linux: "cron", label: "Cron" },
-      { linux: "systemd-journal", label: "Journal" },
-      { linux: "sudo", label: "sudo" },
+      { evidence: "linux/ssh-logins", label: "SSH logins" },
+      { evidence: "linux/cron", label: "Cron" },
+      { evidence: "linux/systemd-journal", label: "Journal" },
+      { evidence: "linux/sudo", label: "sudo" },
     ],
   },
   {
     id: "containers",
-    title: "Docker host records",
-    example: "/var/lib/docker",
-    icon: plannedEnvironments.containers.icon,
+    title: "Container artifacts",
+    example: "Docker events",
+    icon: "/sources/containers.svg",
     tint: "#38daba",
+    catalog: CONTAINERS_PATH,
     examples: [
-      { linux: "docker", label: "Docker" },
-      { artifact: "developercloudcredentials", label: "Docker CLI" },
-      { linux: "linux-audit" },
-      { linux: "systemd-journal", label: "Journal" },
+      { evidence: "containers/docker-events" },
+      { evidence: "containers/docker-mounts", label: "Mounts" },
+      { evidence: "containers/docker-diff", label: "File changes" },
+      { evidence: "containers/image-identity" },
     ],
   },
   {
     id: "kubernetes",
-    title: "Kubernetes client config",
-    example: "Kubeconfig",
-    icon: plannedEnvironments.kubernetes.icon,
+    title: "Kubernetes artifacts",
+    example: "auditID",
+    icon: "/sources/kubernetes.svg",
     tint: "#738eff",
+    catalog: KUBERNETES_PATH,
     examples: [
-      { artifact: "developercloudcredentials", label: "Kubeconfig" },
-      { linux: "shell-history", label: "Shell history" },
-      { linux: "systemd-journal", label: "Journal" },
-      { linux: "linux-audit" },
+      { evidence: "kubernetes/api-audit" },
+      { evidence: "kubernetes/pod-status" },
+      { evidence: "kubernetes/owner-chain", label: "Owners" },
+      { evidence: "kubernetes/cri-logs", label: "CRI logs" },
     ],
   },
 ];
@@ -225,11 +232,36 @@ const ACTIVITIES: Activity[] = [
     question: "Who signed in over SSH?",
     note: "Match an accepted SSH login to a session on the same host. Compare the recorded key fingerprint with the account’s authorized keys, then check for sudo activity.",
     sources: [
-      { linux: "ssh-logins", clue: "Account, peer and result" },
-      { linux: "authorized-keys", clue: "Permitted key fingerprints" },
-      { linux: "login-records", clue: "Session and terminal history" },
-      { linux: "wtmpdb", clue: "SQLite login history" },
-      { linux: "sudo", clue: "Changes of identity" },
+      { evidence: "linux/ssh-logins", clue: "Account, peer and result" },
+      { evidence: "linux/authorized-keys", clue: "Permitted key fingerprints" },
+      { evidence: "linux/login-records", clue: "Session and terminal history" },
+      { evidence: "linux/wtmpdb", clue: "SQLite login history" },
+      { evidence: "linux/sudo", clue: "Changes of identity" },
+    ],
+  },
+  {
+    topic: "Pod restarts",
+    icon: "server",
+    question: "Why did a container restart?",
+    note: "Start with the pod UID and the last exit code. Compare the previous container’s output with Events and the kubelet journal on the same node.",
+    sources: [
+      {
+        evidence: "kubernetes/pod-status",
+        clue: "Last termination and restart count",
+      },
+      {
+        evidence: "containers/cri-inventory",
+        clue: "Container IDs and attempts",
+      },
+      { evidence: "kubernetes/cri-logs", clue: "Previous stdout and stderr" },
+      {
+        evidence: "kubernetes/kube-events",
+        clue: "Warnings and repeated failures",
+      },
+      {
+        evidence: "kubernetes/kubelet-journal",
+        clue: "Node activity at the same time",
+      },
     ],
   },
   {
@@ -352,12 +384,14 @@ const ACTIVITIES: Activity[] = [
 ];
 
 function resolve(source: Source): Reference | undefined {
-  if ("linux" in source) {
-    const artifact = linuxArtifacts.find(({ slug }) => slug === source.linux);
+  if ("evidence" in source) {
+    const artifact = evidence.find(
+      ({ href }) => href === `/${source.evidence}`
+    );
     return (
       artifact && {
-        href: linuxPath(artifact.slug),
-        source: "linux",
+        href: artifact.href,
+        source: artifact.catalog.id,
         name: source.label ?? artifact.name,
       }
     );

@@ -1,0 +1,50 @@
+name: Docker output
+slug: docker-output
+category: Docker activity
+icon: logs
+order: 20
+
+summary: Identify the logging driver and compare stdout with stderr.
+format: Docker json-file JSON lines
+keywords: json-file LogPath docker logs
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/json
+    note: Read HostConfig.LogConfig.Type and LogPath for this container first.
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/<id>-json.log*
+    note: Typical rootful json-file path only. Preserve rotated files from an acquired copy. Do not edit or tail active driver files.
+
+fields:
+  - name: time and stream
+    meaning: Associate each captured line with its timestamp and stdout or stderr.
+  - name: log
+    meaning: Treat the application payload as potentially sensitive. The example omits it.
+
+limit: Another driver may use a journal or remote store. Rotation can remove older lines. Application output is not a shell transcript.
+observation: Docker stored stdout and stderr in the same JSON log. Each line’s stream field identified its origin.
+
+offline:
+  label: List times and streams
+  command: jq -c '{time, stream}' docker.jsonl
+  note: Use a working copy of a json-file log. The local driver has a different format.
+
+live:
+  label: Identify the logging driver
+  command: docker --context "${DCTX:?set DCTX}" container inspect --format '{{.HostConfig.LogConfig.Type}} {{.LogPath}}' "${CID:?set CID}"
+  note: Set DCTX to the Docker context and CID to the container ID. Remote drivers can leave LogPath empty.
+
+related: [docker-events, docker-mounts, linux/docker]
+
+sources:
+  - label: Logging driver selection
+    url: https://docs.docker.com/engine/logging/configure/
+  - label: JSON log format and rotation
+    url: https://docs.docker.com/engine/logging/drivers/json-file/
+  - label: Log path
+    url: https://docs.docker.com/reference/cli/docker/inspect/
+  - label: Dissect Docker support
+    url: https://docs.dissect.tools/en/stable/plugins/docker.html
+  - label: Docker Engine API paths
+    url: https://github.com/moby/moby/blob/master/api/swagger.yaml

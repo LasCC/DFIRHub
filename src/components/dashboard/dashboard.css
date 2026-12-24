@@ -277,7 +277,7 @@
   transform: rotate(90deg);
 }
 .directory-list .col-kind {
-  width: 132px;
+  width: 158px;
 }
 .directory-list .col-category {
   width: 17%;
@@ -288,6 +288,7 @@
   color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
 }
 .directory-list td.col-kind i {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;

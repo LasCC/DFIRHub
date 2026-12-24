@@ -1,0 +1,50 @@
+name: Kubernetes Events
+slug: kube-events
+category: Control plane
+icon: timeline
+order: 50
+
+summary: Check scheduling, image pulls and restarts reported by cluster components.
+format: EventList JSON
+keywords: kubectl get events eventTime BackOff
+
+locations:
+  - kind: api
+    locator: GET /apis/events.k8s.io/v1/namespaces/{namespace}/events
+    note: Export promptly. The upstream API server has a one-hour default Event TTL. Check the actual cluster and any external sinks.
+
+fields:
+  - name: regarding.uid, fieldPath and reason
+    meaning: Match the object UID. The field path can distinguish a pod’s main container from its init container.
+  - name: eventTime and series
+    meaning: Use the first observation and latest heartbeat count. One row can cover repeated reports.
+
+limit: Events are best effort and short lived. Counts of repeated warnings do not count API calls, users or container restarts.
+observation: The main container started twice. One Started event recorded deprecatedCount 2. A separate event referred to the init container.
+
+offline:
+  label: Review Event series
+  command: |-
+    jq -c '.items[] | {uid:.regarding.uid, field:.regarding.fieldPath, reason,
+       first:(.eventTime // .deprecatedFirstTimestamp),
+       last:(.series.lastObservedTime // .deprecatedLastTimestamp // .eventTime), count:(.series.count // .deprecatedCount // 1)}' events.json
+  note: Use events.k8s.io/v1. Core/v1 uses involvedObject. Converted legacy Events may carry deprecated counters and times.
+
+live:
+  label: List recent reports
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get events.events.k8s.io -o json |
+      jq -c '.items[] | {uid:.regarding.uid, field:.regarding.fieldPath, reason,
+       first:(.eventTime // .deprecatedFirstTimestamp),
+       last:(.series.lastObservedTime // .deprecatedLastTimestamp // .eventTime), count:(.series.count // .deprecatedCount // 1)}'
+  note: Set CTX to the kubectl context and NS to the namespace. Keep the API version with the export.
+
+related: [pod-status, kubelet-journal, api-audit]
+
+sources:
+  - label: Events API and series
+    url: https://kubernetes.io/docs/reference/kubernetes-api/events/event-v1/
+  - label: API server Event retention
+    url: https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/
+  - label: kubectl get
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/

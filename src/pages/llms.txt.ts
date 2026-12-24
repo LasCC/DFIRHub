@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
 
+import { catalogs } from "../lib/evidence";
 import { eventLogPages } from "../lib/families/eventLog";
+import { evidencePages } from "../lib/families/evidence";
 import { artifactPages } from "../lib/families/kape";
-import { linuxPages } from "../lib/families/linux";
 import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import {
@@ -12,12 +13,14 @@ import {
   DASHBOARD_PATH,
   EVENTLOG_INDEX_PATH,
   LINUX_INDEX_PATH,
+  CONTAINERS_PATH,
+  KUBERNETES_PATH,
   REGISTRY_INDEX_PATH,
 } from "../lib/routes";
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
-  "DFIRHub is a free digital forensics and incident response reference for Windows and Linux. It explains evidence paths, event IDs, registry keys, Linux logs and system configuration, with PowerShell and shell queries for analysis.";
+  "DFIRHub is a free digital forensics and incident response reference for Windows, Linux, containers and Kubernetes. It explains evidence paths, event IDs, registry keys, Linux logs and system configuration, with PowerShell and shell queries for analysis.";
 
 const TOOLS = [
   {
@@ -42,6 +45,16 @@ const TOOLS = [
       "Trace sessions, commands, account changes and scheduled jobs with Linux logs and configuration files.",
     name: "Linux artifacts",
     path: LINUX_INDEX_PATH,
+  },
+  {
+    name: "Container artifacts",
+    path: CONTAINERS_PATH,
+    description: "Check Docker activity, image identity and CRI records.",
+  },
+  {
+    name: "Kubernetes artifacts",
+    path: KUBERNETES_PATH,
+    description: "Trace API requests, pod status and node logs.",
   },
   {
     description: "Find collections by name or included artifact.",
@@ -74,12 +87,13 @@ function listPages(pages: { props: { page: ReferencePage } }[]): string[] {
 
 function buildLlmsText(): string {
   const events = eventLogPages();
+  const evidence = evidencePages();
   return [
     "# DFIRHub",
     "",
     `> ${SITE_SUMMARY}`,
     "",
-    "Content comes from the open source KapeFiles, EvtxECmd maps and RECmd batch files by Eric Zimmerman and contributors, with DFIRHub notes on what each item proves.",
+    "Windows data comes from the open source KapeFiles, EvtxECmd maps and RECmd batch files by Eric Zimmerman and contributors, with DFIRHub notes on what each item proves.",
     "",
     "## Tools and sections",
     "",
@@ -95,9 +109,12 @@ function buildLlmsText(): string {
     "",
     ...listPages(artifactPages()),
     "",
-    "## Linux forensic artifacts",
-    "",
-    ...listPages(linuxPages()),
+    ...catalogs.flatMap(({ kind, id }) => [
+      `## ${kind} forensic artifacts`,
+      "",
+      ...listPages(evidence.filter(({ params }) => params.platform === id)),
+      "",
+    ]),
     "",
     "## Optional",
     "",

@@ -1,0 +1,50 @@
+name: Workload owners
+slug: owner-chain
+category: Workloads
+icon: services
+order: 30
+
+summary: Follow a pod to the ReplicaSet, Deployment or Job that manages it.
+format: Kubernetes List JSON
+keywords: metadata.ownerReferences kubectl get deployments cronjobs
+
+locations:
+  - kind: api
+    locator: metadata.ownerReferences[]
+    note: Collect pods and their controllers from the same namespace and time window.
+
+fields:
+  - name: metadata.ownerReferences[].uid
+    meaning: Follow the UID of the controlling owner, such as a ReplicaSet or Job.
+  - name: controller and kind
+    meaning: Continue to the next owner, such as a Deployment or CronJob, until no controlling reference remains.
+
+limit: Controllers can adopt objects. A current owner does not identify the original creator. Use the audit trail for that.
+observation: The test pod pointed to a ReplicaSet. The ReplicaSet’s owner UID matched the Deployment.
+
+offline:
+  label: List child and controller pairs
+  command: |-
+    jq -c '.items[] | .kind as $kind | .metadata as $m | $m.ownerReferences[]? |
+      select(.controller == true) |
+      {namespace:$m.namespace, childKind:$kind, child:$m.name, uid:$m.uid, kind, owner:.name, ownerUID:.uid}' owners.json
+  note: Use a combined List export. Unmanaged pods and objects without a controller produce no edges.
+
+live:
+  label: Read controller links
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods,replicasets,deployments,daemonsets,statefulsets,jobs,cronjobs -o json |
+      jq -c '.items[] | .kind as $kind | .metadata as $m | $m.ownerReferences[]? |
+      select(.controller == true) |
+      {namespace:$m.namespace, childKind:$kind, child:$m.name, uid:$m.uid, kind, owner:.name, ownerUID:.uid}'
+  note: Set CTX to the kubectl context and NS to the namespace. Partial permissions can leave gaps.
+
+related: [pod-status, api-audit]
+
+sources:
+  - label: Owners and dependents
+    url: https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/
+  - label: ReplicaSet ownership and adoption
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+  - label: CronJob history
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/

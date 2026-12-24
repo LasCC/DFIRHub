@@ -1,5 +1,7 @@
 import {
   Blocks,
+  Container,
+  ShipWheel,
   FolderOpen,
   Home,
   Layers,
@@ -21,5 +23,7 @@ export const NAV_ICONS = {
   eventlogs: Logs,
   home: Home,
   linux: Terminal,
+  containers: Container,
+  kubernetes: ShipWheel,
   registry: Blocks,
 } satisfies Record<NavShortcut["key"], ComponentType<{ className?: string }>>;

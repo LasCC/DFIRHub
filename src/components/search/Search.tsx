@@ -146,7 +146,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
         return;
       }
       announce(
-        "Search dialog opened. Type a Windows or Linux artifact, registry key or event ID."
+        "Search dialog opened. Type an artifact, path, registry key or event ID."
       );
     },
     [reset, tracking]

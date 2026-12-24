@@ -1,0 +1,51 @@
+name: Docker events
+slug: docker-events
+category: Docker activity
+icon: timeline
+order: 30
+
+summary: Trace recent container starts, exits and removals by ID.
+format: Docker Engine event JSON lines
+keywords: docker events docker system events
+
+locations:
+  - kind: api
+    locator: GET /events
+    note: Keep the Docker daemon identity and time zone with the captured events.
+  - kind: export
+    locator: docker-events.jsonl
+    note: Example export name. Preserve the original stream and collector timestamps.
+
+fields:
+  - name: Type and Action
+    meaning: Separate container start, die and destroy actions from image and network activity.
+  - name: Actor.ID and time
+    meaning: Match the full object ID. Use seconds for display and keep timeNano in the untouched original.
+
+limit: Docker returns only the last 256 past events. A missing event cannot rule out earlier activity. Actor.ID identifies the object. The operator requires other evidence.
+observation: The create and start events shared a Unix second. Their original timeNano values showed they were about 60 ms apart.
+
+offline:
+  label: Show captured container events
+  command: |-
+    jq -c 'select(.Type == "container") |
+      {at:.time, id:.Actor.ID, action:.Action}' docker-events.jsonl
+  note: Read one JSON message per line. The query shows Unix seconds. Keep the original timeNano values for finer ordering.
+
+live:
+  label: Read a bounded event window
+  command: |-
+    docker --context "${DCTX:?set DCTX}" system events --filter type=container --since "${FROM:?set FROM}" --until "${TO:?set TO}" --format json |
+      jq -c 'select(.Type == "container") |
+      {at:.time, id:.Actor.ID, action:.Action}'
+  note: Set DCTX to the Docker context and FROM and TO to past UTC timestamps. A future TO keeps the stream open.
+
+related: [docker-output, docker-diff]
+
+sources:
+  - label: Docker event history and filtering
+    url: https://docs.docker.com/reference/cli/docker/system/events/
+  - label: Event message fields
+    url: https://github.com/moby/moby/blob/master/api/types/events/events.go
+  - label: Docker Engine API paths
+    url: https://github.com/moby/moby/blob/master/api/swagger.yaml

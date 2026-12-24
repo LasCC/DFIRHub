@@ -6,6 +6,8 @@ import {
   EVENTLOG_INDEX_PATH,
   HOME_PATH,
   LINUX_INDEX_PATH,
+  CONTAINERS_PATH,
+  KUBERNETES_PATH,
   REGISTRY_INDEX_PATH,
 } from "./routes";
 
@@ -15,6 +17,8 @@ interface NavItem {
     | "home"
     | "artifacts"
     | "linux"
+    | "containers"
+    | "kubernetes"
     | "collections"
     | "registry"
     | "eventlogs"
@@ -44,6 +48,18 @@ export const NAV_ITEMS: NavItem[] = [
     key: "linux",
     label: "Linux artifacts",
     shortcut: "l",
+  },
+  {
+    href: CONTAINERS_PATH,
+    key: "containers",
+    label: "Containers",
+    shortcut: "t",
+  },
+  {
+    href: KUBERNETES_PATH,
+    key: "kubernetes",
+    label: "Kubernetes",
+    shortcut: "k",
   },
   {
     href: REGISTRY_INDEX_PATH,

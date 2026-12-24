@@ -1,0 +1,50 @@
+name: API audit logs
+slug: api-audit
+category: Control plane
+icon: security
+order: 10
+
+summary: Trace an API request from its identity and target to the recorded response.
+format: Kubernetes audit JSON lines
+keywords: kubectl exec pods/exec portforward auditID kube-apiserver
+
+locations:
+  - kind: config
+    locator: --audit-log-path
+    note: Check this flag on each kube-apiserver. A dash sends events to standard output.
+  - kind: config
+    locator: --audit-webhook-config-file
+    note: Find the webhook destination. On managed clusters, check the provider’s audit export and retention.
+
+fields:
+  - name: auditID and stage
+    meaning: Group stages by request ID within the cluster. Retain the individual stage times.
+  - name: user.username and impersonatedUser.username
+    meaning: Preserve the authenticated identity separately from an impersonated user. Neither field alone identifies a person.
+  - name: objectRef and verb
+    meaning: Check the resource and subresource, including exec, attach and portforward on pods.
+  - name: responseStatus.code
+    meaning: A denial and an upgraded connection are different outcomes. A missing code is inconclusive.
+
+limit: Even a successful stream upgrade gives no transcript of later input. A service account may be shared. An audit policy can omit requests.
+observation: During a restart, exec failed after an HTTP 101 upgrade. A denied attempt produced two request IDs, each with a 403.
+
+offline:
+  label: Review requests to pod subresources
+  command: |-
+    jq -c 'select(.objectRef.resource == "pods") |
+      select(.objectRef.subresource == "exec" or .objectRef.subresource == "attach" or .objectRef.subresource == "portforward") |
+      {auditID, stage, verb, at:.stageTimestamp, user:.user.username,
+       asUser:.impersonatedUser.username, namespace:.objectRef.namespace,
+       pod:.objectRef.name, uid:.objectRef.uid, action:.objectRef.subresource, code:.responseStatus.code}' audit.jsonl
+  note: Use native audit.k8s.io/v1 JSON lines. If the UID is missing, match cluster, namespace, name and time to a pod export.
+
+related: [pod-status, owner-chain, kube-events]
+
+sources:
+  - label: Audit policy and destinations
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - label: Audit event fields
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+  - label: Streaming requests and upgrades
+    url: https://kubernetes.io/blog/2024/08/20/websockets-transition/

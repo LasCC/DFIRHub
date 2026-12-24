@@ -1,8 +1,8 @@
 import type { SitemapItem } from "@astrojs/sitemap";
 
 import { eventLogPages } from "../lib/families/eventLog";
+import { evidencePages } from "../lib/families/evidence";
 import { artifactPages } from "../lib/families/kape";
-import { linuxPages } from "../lib/families/linux";
 import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import { lastModified } from "../lib/gitDates";
@@ -13,7 +13,7 @@ function indexPages(): Map<string, ReferencePage> {
     ...artifactPages(),
     ...eventLogPages(),
     ...registryPages(),
-    ...linuxPages(),
+    ...evidencePages(),
   ];
   return new Map(pages.map(({ props: { page } }) => [page.path, page]));
 }

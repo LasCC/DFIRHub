@@ -15,6 +15,8 @@ const tints = {
   registry: "#ad83ff",
   eventlogs: "#46acff",
   linux: "#ff916f",
+  containers: "#38daba",
+  kubernetes: "#738eff",
   collections: "#ffbe39",
   converter: "#37dbb8",
 } as const;
@@ -77,6 +79,8 @@ function layers(art: Artwork, category?: string, icon?: string): Layer[] {
     }
     case "registry":
     case "linux":
+    case "containers":
+    case "kubernetes":
     case "eventlogs":
     case "artifacts": {
       return [

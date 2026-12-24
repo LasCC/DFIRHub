@@ -4,6 +4,12 @@
   container: catalog / inline-size;
 }
 
+.catalog-page[data-section="/containers"] {
+  --catalog-color: var(--containers);
+}
+.catalog-page[data-section="/kubernetes"] {
+  --catalog-color: var(--kubernetes);
+}
 .catalog-page[data-section="/linux"] {
   --catalog-color: var(--linux);
 }
@@ -647,7 +653,7 @@ button.catalog-picker {
 .catalog-group .entry-name :is(svg, img) {
   display: none;
 }
-[data-catalog="/linux"] .catalog-group .entry-name img,
+[data-evidence] .catalog-group .entry-name img,
 .catalog-group [data-artifacts] .entry-name img,
 .catalog-group .entry-name img[src^="/apps/"] {
   display: inline-block;
@@ -783,7 +789,7 @@ button.catalog-picker {
     display: block;
   }
   [data-catalog="/artifacts"] .catalog-group,
-  [data-catalog="/linux"] .catalog-group {
+  [data-evidence] .catalog-group {
     flex-basis: calc(25% - 1rem);
   }
   .catalog-group ul {
@@ -836,7 +842,7 @@ button.catalog-picker {
     overflow-wrap: anywhere;
     line-height: 1.35;
   }
-  [data-results="linux"] .catalog-table {
+  [data-evidence] .catalog-table {
     --columns: minmax(0, 1.65fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.45fr)
       4.5rem 0.65rem;
   }
@@ -849,22 +855,22 @@ button.catalog-picker {
   }
 }
 
-/* Linux entries show the primary location under each name. */
-[data-catalog="/linux"] .catalog-group .catalog-link {
+/* Evidence entries show the primary location under each name. */
+[data-evidence] .catalog-group .catalog-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   row-gap: 0.125rem;
   padding-block: 0.65rem;
 }
-[data-catalog="/linux"] .catalog-group .entry-name {
+[data-evidence] .catalog-group .entry-name {
   display: flex;
   align-items: center;
   white-space: normal;
 }
-[data-catalog="/linux"] .catalog-group .entry-name img {
+[data-evidence] .catalog-group .entry-name img {
   flex: none;
 }
-[data-catalog="/linux"] .catalog-group .entry-path {
+[data-evidence] .catalog-group .entry-path {
   display: block;
   grid-column: 1;
   margin-left: 1.75rem;
@@ -874,28 +880,28 @@ button.catalog-picker {
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
-[data-catalog="/linux"] .catalog-group .entry-count {
+[data-evidence] .catalog-group .entry-count {
   grid-column: 2;
   grid-row: 1 / 3;
 }
-[data-catalog="/linux"] .catalog-group .catalog-link::after {
+[data-evidence] .catalog-group .catalog-link::after {
   grid-column: 3;
   grid-row: 1 / 3;
 }
 @container catalog (width < 22rem) {
-  [data-catalog="/linux"] .catalog-group .entry-count {
+  [data-evidence] .catalog-group .entry-count {
     display: none;
   }
-  [data-catalog="/linux"] .catalog-group :is(.entry-name, .entry-path) {
+  [data-evidence] .catalog-group :is(.entry-name, .entry-path) {
     grid-column: 1 / 3;
   }
 }
 @container catalog (56rem <= width < 66rem) {
-  [data-catalog="/linux"] .catalog-grid .catalog-group:last-child,
-  [data-catalog="/linux"] .catalog-group {
+  [data-evidence] .catalog-grid .catalog-group:last-child,
+  [data-evidence] .catalog-group {
     grid-column: span 3;
   }
-  [data-catalog="/linux"] .catalog-grid .catalog-group:last-child ul {
+  [data-evidence] .catalog-grid .catalog-group:last-child ul {
     display: block;
   }
 }

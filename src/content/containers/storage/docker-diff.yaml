@@ -1,0 +1,50 @@
+name: Docker file changes
+slug: docker-diff
+category: Files and mounts
+icon: storage
+order: 40
+
+summary: Find paths added, changed or deleted in a container’s writable layer.
+format: Docker diff text
+keywords: docker diff overlay2 overlayfs snapshotter
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/changes
+    note: Read changes for one retained Docker container.
+  - kind: file
+    locator: /var/lib/docker/overlay2/<mount-id>/diff
+    note: Classic overlay2 only. Verify the backing store. On fresh Engine 29 installs, check containerd snapshot metadata instead.
+
+fields:
+  - name: A, C and D
+    meaning: Distinguish added, changed and deleted paths. Preserve spaces in names.
+  - name: Path
+    meaning: Compare the same platform image and exclude separately mounted storage from the conclusion.
+
+limit: A path difference does not identify a writer or a time. Parent directory changes can accompany a single file change. Analyze mounted data separately.
+observation: Docker listed the volume mount point but omitted a file written inside it. A file written under /tmp appeared in the diff.
+
+offline:
+  label: Read a saved Docker diff
+  command: awk '/^[ACD] / {print substr($0,1,1), substr($0,3)}' changes.txt
+  note: Use the original line-based output. This display assumes paths contain no embedded newlines.
+
+live:
+  label: List path changes
+  command: docker --context "${DCTX:?set DCTX}" container diff "${CID:?set CID}"
+  note: Set DCTX to the Docker context and CID to the full container ID.
+
+related: [docker-mounts, image-identity, docker-events]
+
+sources:
+  - label: Change codes
+    url: https://docs.docker.com/reference/cli/docker/container/diff/
+  - label: Docker storage backends
+    url: https://docs.docker.com/engine/storage/containerd/
+  - label: OverlayFS layers
+    url: https://docs.docker.com/engine/storage/drivers/overlayfs-driver/
+  - label: Volume exclusions
+    url: https://docs.docker.com/reference/cli/docker/container/export/
+  - label: Docker Engine API paths
+    url: https://github.com/moby/moby/blob/master/api/swagger.yaml

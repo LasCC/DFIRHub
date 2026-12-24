@@ -1,6 +1,6 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 
-import { dump } from "js-yaml";
+import { dump, load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -14,17 +14,32 @@ import {
 } from "../../components/search/searchActions";
 import { categoryImage } from "../categoryArtwork";
 import { buildDirectory } from "../dashboard";
-import { linuxPages } from "../families/linux";
+import { catalogEntries, parseEvidence, relatedLinks } from "../evidence";
+import { evidencePages } from "../families/evidence";
 import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
-import { linuxArtifacts, parseLinuxArtifacts } from "../linux";
 import { NAV_ITEMS } from "../navigation";
 import { RESULT_KINDS } from "../references";
 import { linuxPath, LINUX_INDEX_PATH } from "../routes";
 import { getSiteCounts } from "../siteCounts";
 
+const linuxArtifacts = catalogEntries("linux");
+
 describe("Linux YAML", () => {
-  const { sourceFile, ...example } = linuxArtifacts[0];
+  const { sourceFile } = linuxArtifacts[0];
+  const example = load(readFileSync(sourceFile, "utf-8")) as {
+    live: { command: string };
+    slug: string;
+  };
+  const parseLinuxArtifacts = (files: Record<string, string>) =>
+    parseEvidence(
+      Object.fromEntries(
+        Object.entries(files).map(([name, value]) => [
+          name.startsWith("src/") ? name : `src/content/linux/${name}`,
+          value,
+        ])
+      )
+    );
   const file = (slug: string, related: string[], order?: number) =>
     dump({ ...example, slug, related, order });
 
@@ -45,8 +60,8 @@ describe("Linux YAML", () => {
     const firefox = linuxArtifacts.find(
       ({ slug }) => slug === "firefox-history"
     );
-    expect(firefox?.live.command).toContain('\n  if [ -d "$root" ]');
-    expect(firefox?.live.command).toMatch(/\ndone$/u);
+    expect(firefox?.live?.command).toContain('\n  if [ -d "$root" ]');
+    expect(firefox?.live?.command).toMatch(/\ndone$/u);
   });
 
   it("reports the file and field for invalid content", () => {
@@ -63,7 +78,7 @@ describe("Linux YAML", () => {
     expect(() =>
       parseLinuxArtifacts({ [sourceFile]: "slug: a\nslug: b" })
     ).toThrow(/duplicat/iu);
-    expect(() => parseLinuxArtifacts({})).toThrow(/No Linux artifacts/u);
+    expect(() => parseLinuxArtifacts({})).toThrow(/No artifacts/u);
   });
 
   it("rejects ambiguous routes and broken links", () => {
@@ -89,7 +104,9 @@ describe("Linux YAML", () => {
 });
 
 describe("Linux forensic references", () => {
-  const pages = linuxPages();
+  const pages = evidencePages().filter(
+    ({ params }) => params.platform === "linux"
+  );
   const index = buildHomeSearchIndex();
   const rows = buildDirectory();
 
@@ -161,13 +178,15 @@ describe("Linux forensic references", () => {
   });
 
   it("resolves every cross-link and includes evidence limits, sources and both query modes", () => {
-    const slugs = new Set(linuxArtifacts.map(({ slug }) => slug));
     for (const artifact of linuxArtifacts) {
       expect(artifact.summary.trim()).toBeTruthy();
       expect(
         artifact.fields.every(({ name, meaning }) => name && meaning)
       ).toBe(true);
       expect(artifact.sources.every(({ label }) => label?.trim())).toBe(true);
+      if (!artifact.live) {
+        throw new Error(`Missing live example for ${artifact.name}`);
+      }
       for (const query of [artifact.offline, artifact.live]) {
         expect(Object.values(query).every((part) => part.trim())).toBe(true);
       }
@@ -177,17 +196,17 @@ describe("Linux forensic references", () => {
       ).toBe(true);
       expect(artifact.slug).toMatch(/^[a-z0-9-]+$/u);
       expect(artifact.related).not.toContain(artifact.slug);
-      expect(artifact.related.every((slug) => slugs.has(slug))).toBe(true);
+      expect(relatedLinks(artifact)).toHaveLength(artifact.related.length);
       expect(artifact.sources.length).toBeGreaterThan(1);
       expect(
         artifact.sources.every(({ url }) => new URL(url).protocol === "https:")
       ).toBe(true);
       expect(artifact.fields.length).toBeGreaterThan(0);
       expect(artifact.limit).toBeTruthy();
-      expect(artifact.paths.length).toBeGreaterThan(0);
-      expect(artifact.paths.every(({ path }) => /^(?:~)?\//u.test(path))).toBe(
-        true
-      );
+      expect(artifact.locations.length).toBeGreaterThan(0);
+      expect(
+        artifact.locations.every(({ locator }) => /^(?:~)?\//u.test(locator))
+      ).toBe(true);
       expect(artifact.offline.command).toContain("./");
       expect(artifact.live.command).not.toBe(artifact.offline.command);
       expect(existsSync(`public${categoryImage(artifact.category)}`)).toBe(

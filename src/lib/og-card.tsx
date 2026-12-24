@@ -7,12 +7,13 @@ import type { Font } from "satori";
 import sharp from "sharp";
 
 import type { EventLogEvent } from "./eventlogs";
+import type { EvidenceArtifact } from "./evidence";
 import type { KapeTarget } from "./kapefiles";
-import type { LinuxArtifact } from "./linux";
 import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
 import type { Artwork, ArtworkDetail } from "./ogArtwork";
 import { artifactCaption, eventCaption, registryCaption } from "./ogCaptions";
 import type { SectionCard } from "./ogSections";
+import { RESULT_KINDS } from "./references";
 import type { RegistryArtifact } from "./registry";
 import { artifactPath, eventLogPath, registryPath } from "./routes";
 import { SITE_NAME } from "./site";
@@ -241,10 +242,10 @@ export function renderRegistryCard(artifact: RegistryArtifact) {
   );
 }
 
-export function renderLinuxCard(artifact: LinuxArtifact) {
+export function renderEvidenceCard(artifact: EvidenceArtifact) {
   return referenceCard(
-    "linux",
-    "Linux artifact",
+    artifact.catalog.id,
+    RESULT_KINDS[artifact.catalog.kind].singular,
     artifact.name,
     artifact.category,
     { category: artifact.icon }
@@ -335,10 +336,14 @@ export function renderSectionCard({
   caption: subtitle,
   category,
 }: SectionCard) {
-  const sectionLabel =
-    source === "linux" || source === "dashboard"
-      ? "Digital forensics"
-      : "Windows forensics";
+  const sectionLabel = [
+    "linux",
+    "containers",
+    "kubernetes",
+    "dashboard",
+  ].includes(source)
+    ? "Digital forensics"
+    : "Windows forensics";
   return referenceCard(source, sectionLabel, heading, subtitle, {
     category,
   });

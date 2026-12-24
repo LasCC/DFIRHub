@@ -25,6 +25,8 @@ const queryExamples = {
   Artifact: ["Amcache", "Chrome", "Jump Lists"],
   Collection: ["Cloud storage", "Triage", "Browsers"],
   EventLog: ["4624", "4688", "7045"],
+  Container: ["Docker events", "crictl", "RepoDigests"],
+  Kubernetes: ["auditID", "pod UID", "kubelet"],
   Linux: ["SSH", "wtmpdb", "systemd"],
   Registry: ["UserAssist", "RunMRU", "USBSTOR"],
 };
@@ -115,6 +117,10 @@ export function ReferenceInspector({
 }
 
 const pageGuides = {
+  containers:
+    "Check Docker mounts, image identity and container runtime records.",
+  kubernetes:
+    "Review audit records, pod status, workload owners and node logs.",
   linux:
     "Find Linux evidence paths, review key fields and compare live and offline shell queries.",
   artifacts:

@@ -1,0 +1,62 @@
+---
+import type { InferGetStaticPropsType } from "astro";
+
+import { groupCatalog } from "../../components/artifacts/catalog";
+import Catalog from "../../components/artifacts/Catalog.astro";
+import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
+import CatalogPage from "../../components/artifacts/CatalogPage.astro";
+import { catalogs, catalogEntries, evidenceKeywords } from "../../lib/evidence";
+import { RESULT_KINDS } from "../../lib/references";
+
+export function getStaticPaths() {
+  return catalogs.map((catalog) => ({
+    params: { platform: catalog.id },
+    props: { catalog },
+  }));
+}
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { catalog } = Astro.props;
+const { id, kind, intro } = catalog;
+const { path, unit } = RESULT_KINDS[kind];
+const title = `${kind} forensic artifacts`;
+const name = `${kind} artifacts`;
+const entries = catalogEntries(id);
+const groups = groupCatalog(
+  entries.map((artifact) => ({
+    name: artifact.name,
+    slug: artifact.slug,
+    href: artifact.href,
+    category: artifact.category,
+    description: artifact.summary,
+    path: artifact.locations[0].locator,
+    detail: artifact.format,
+    icon: artifact.icon,
+    count: `${artifact.locations.length} ${unit}${artifact.locations.length === 1 ? "" : "s"}`,
+    keywords: evidenceKeywords(artifact),
+  })),
+  {}
+);
+---
+
+<CatalogPage
+  title={title}
+  description={intro}
+  breadcrumbs={[{ name, path }]}
+  collection={{ name: title, paths: entries.map(({ href }) => href) }}
+>
+  <CatalogHeading slot="header" source={id} count={entries.length} title={name}>
+    {intro}
+  </CatalogHeading>
+  <Catalog
+    id={id}
+    basePath={path}
+    groups={groups}
+    label={`Search ${name}`}
+    placeholder={
+      id === "linux"
+        ? "Search by name, path or field"
+        : "Search by name, location or field"
+    }
+    noun={name}
+  />
+</CatalogPage>

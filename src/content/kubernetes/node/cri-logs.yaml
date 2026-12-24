@@ -1,0 +1,50 @@
+name: CRI container logs
+slug: cri-logs
+category: Node logs
+icon: logs
+order: 40
+
+summary: Match output and partial lines to the right pod and container attempt.
+format: CRI text
+keywords: podLogsDir kubectl logs --previous /var/log/pods
+
+locations:
+  - kind: file
+    locator: /var/log/pods/<namespace>_<pod>_<uid>/<container>/<restart>.log
+    note: Typical Linux layout. Resolve podLogsDir and preserve rotated siblings on the copy.
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/pods/{name}/log
+    note: The Kubernetes log endpoint exposes the latest log file for the selected instance. Check previous output while available.
+
+fields:
+  - name: Path UID and attempt
+    meaning: Connect the file to the pod instance and restart. Keep any rotation suffix.
+  - name: Time, stream and tag
+    meaning: P starts or continues a partial record. F completes a record or holds one complete line.
+
+limit: Rotation and eviction can remove output. An application can write to a file outside these streams. A fragment is not necessarily a complete message.
+observation: After one restart, the node held 0.log and 1.log. The previous log query returned the two lines from the first run.
+
+offline:
+  label: Check fragment boundaries
+  command: awk '$2 == "stdout" || $2 == "stderr" {print NR, $1, $2, $3}' 1.log
+  note: Use a preserved CRI log. Inspect neighboring fragments in order within the same stream before counting messages.
+
+live:
+  label: Count recent lines from a previous instance
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --previous --timestamps --tail=50 |
+      awk 'NR==1 {first=$1} {last=$1} END {if(NR) print NR, first, last}'
+  note: Set CTX, NS, POD and CONTAINER to the context, namespace, pod and container names. Previous output may have expired.
+
+related: [pod-status, containers/cri-inventory, kubelet-journal]
+
+sources:
+  - label: Node logging and rotation
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - label: Kubelet log paths
+    url: https://github.com/kubernetes/kubernetes/blob/master/pkg/kubelet/kuberuntime/helpers.go
+  - label: CRI fragment tags
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/constants.go
+  - label: Previous container output
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

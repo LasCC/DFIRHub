@@ -14,7 +14,13 @@ import CatalogResults from "./CatalogResults.astro";
 import SearchInput from "./SearchInput.astro";
 
 interface Props {
-  id: "artifacts" | "eventlogs" | "registry" | "linux";
+  id:
+    | "artifacts"
+    | "eventlogs"
+    | "registry"
+    | "linux"
+    | "containers"
+    | "kubernetes";
   basePath: string;
   groups: CatalogSection[];
   label: string;
@@ -36,7 +42,14 @@ const categories = [
 ];
 ---
 
-<div class="catalog-browser" data-catalog={basePath} data-noun={noun}>
+<div
+  class="catalog-browser"
+  data-catalog={basePath}
+  data-evidence={
+    ["linux", "containers", "kubernetes"].includes(id) || undefined
+  }
+  data-noun={noun}
+>
   <div data-catalog-toolbar>
     <SearchInput
       id={`${id}-search`}

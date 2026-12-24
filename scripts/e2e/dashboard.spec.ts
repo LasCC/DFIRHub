@@ -34,7 +34,7 @@ test("the public landing page and dashboard are separate crawlable routes", asyn
     "content",
     "https://dfirhub.com/og/pages/dashboard.png"
   );
-  await expect(page.locator(".access-card")).toHaveCount(6);
+  await expect(page.locator(".access-card")).toHaveCount(8);
   await expect(page.locator('.access-card[href="/linux"]')).toContainText(
     "Linux artifacts"
   );
@@ -172,7 +172,7 @@ test("bookmark and pin a reference, open it from Saved and clear history indepen
   await expect(
     page.locator('.access-card[href="/artifact/prefetch"]')
   ).toHaveCount(0);
-  await expect(page.locator(".access-card")).toHaveCount(6);
+  await expect(page.locator(".access-card")).toHaveCount(8);
 });
 
 test("the rail and quick access remember their width and visibility", async ({
@@ -268,4 +268,31 @@ test("home search opens events and finds collections by name", async ({
   await expect(results.first()).toHaveAttribute("aria-selected", "true");
   await search.press("Enter");
   await expect(page).toHaveURL("/eventlogs/security/4624");
+});
+
+test("follow container evidence to a pod and revisit both saved references", async ({
+  page,
+}) => {
+  await dashboard(page);
+  await navigation(page)
+    .getByRole("link", { name: "Containers", exact: true })
+    .click();
+  await page.locator("#containers-search").fill("crictl");
+  await page
+    .locator('[data-results="containers"] a[href="/containers/cri-inventory"]')
+    .click();
+  await page
+    .getByRole("button", { name: "Save reference", exact: true })
+    .click();
+  await page.locator('main a[href="/kubernetes/pod-status"]').click();
+  await expect(page.locator("main h1")).toHaveText("Pod status");
+  await page
+    .getByRole("button", { name: "Save reference", exact: true })
+    .click();
+  await navigation(page)
+    .getByRole("link", { name: "Saved", exact: true })
+    .click();
+  await expect(page.locator(".directory-row")).toHaveCount(2);
+  await page.getByLabel("Filter by reference type").selectOption("Kubernetes");
+  await expect(page.locator(".directory-row")).toHaveText([/Pod status/u]);
 });

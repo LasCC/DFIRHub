@@ -42,6 +42,12 @@ const artwork = new Map([
 ]);
 const aliases = new Map([
   ["web-browsers", "browsers"],
+  ["files-and-mounts", "storage"],
+  ["runtime-and-images", "server"],
+  ["docker-activity", "timeline"],
+  ["control-plane", "security"],
+  ["workloads", "task-list"],
+  ["node-logs", "logs"],
   ["logins-and-sessions", "remote-access"],
   ["logs-and-execution", "terminal"],
   ["accounts-and-access", "user-accounts"],

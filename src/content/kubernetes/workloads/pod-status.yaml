@@ -1,0 +1,54 @@
+name: Pod status
+slug: pod-status
+category: Workloads
+icon: task-list
+order: 20
+
+summary: Match the pod UID to its node, runtime IDs and last known termination.
+format: PodList JSON
+keywords: kubectl get pods containerStatuses lastState pod UID
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/pods
+    note: Preserve the namespace, cluster, capture time and full UID. Include init and ephemeral container statuses.
+
+fields:
+  - name: metadata.uid and spec.nodeName
+    meaning: Identify the pod instance and the node to examine.
+  - name: containerID and imageID
+    meaning: Keep the runtime prefix. Compare the ID suffix with the node runtime inventory. Preserve the observed image ID exactly.
+  - name: lastState and restartCount
+    meaning: Check the last known termination. A node restart can reset the count.
+
+limit: Another pod can reuse the same name. The current status cannot reconstruct every earlier container or prove which human initiated a change.
+observation: After the test container restarted, it was running with restartCount 1. Its last termination still showed exit code 7.
+
+offline:
+  label: Map pod instances to containers
+  command: |-
+    jq -c '.items[] | .metadata as $m | .spec.nodeName as $node | .status as $s |
+      ($s.initContainerStatuses[]?, $s.containerStatuses[]?, $s.ephemeralContainerStatuses[]?) |
+      {namespace:$m.namespace, pod:$m.name, uid:$m.uid, node:$node,
+       name, containerID, imageID, restartCount, lastExit:.lastState.terminated.exitCode}' pods.json
+  note: Use a PodList export. A pending pod without container statuses contributes no rows.
+
+live:
+  label: Read pod status in one namespace
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | .metadata as $m | .spec.nodeName as $node | .status as $s |
+      ($s.initContainerStatuses[]?, $s.containerStatuses[]?, $s.ephemeralContainerStatuses[]?) |
+      {namespace:$m.namespace, pod:$m.name, uid:$m.uid, node:$node,
+       name, containerID, imageID, restartCount, lastExit:.lastState.terminated.exitCode}'
+  note: Set CTX to the kubectl context and NS to the namespace. Save the full PodList for offline review.
+
+related: [containers/cri-inventory, owner-chain, cri-logs, containers/image-identity]
+
+sources:
+  - label: Pod and ContainerStatus fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/
+  - label: Pod identity and replacement
+    url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+  - label: kubectl get
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/

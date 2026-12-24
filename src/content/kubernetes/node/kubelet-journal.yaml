@@ -1,0 +1,46 @@
+name: Kubelet journal
+slug: kubelet-journal
+category: Node logs
+icon: server
+order: 60
+
+summary: Find what the node recorded about a pod around a failure or restart.
+format: systemd journal JSON lines
+keywords: journalctl kubelet.service
+
+locations:
+  - kind: journal
+    locator: kubelet.service
+    note: Common on systemd Linux nodes. Resolve the real unit and check persistent or forwarded journals.
+
+fields:
+  - name: _BOOT_ID and __REALTIME_TIMESTAMP
+    meaning: Keep the boot ID and microsecond timestamp for each entry. Compare the node clock with cluster time.
+  - name: _SYSTEMD_UNIT and MESSAGE
+    meaning: Check the original message privately for the pod UID or full container ID if present. Verify the unit on the node.
+
+limit: Journal retention depends on the node. Text can change between releases. A kubelet message alone cannot attribute a request to an API identity.
+observation: The same pod UID appeared in 20 kubelet messages during one restart. Check pod status for the restart count.
+
+offline:
+  label: Locate the pod UID in exported messages
+  command: |-
+    jq -c --arg uid "$(cat pod.uid)" 'select(._SYSTEMD_UNIT == "kubelet.service") |
+      select(($uid | length) > 0 and (.MESSAGE | type) == "string" and (.MESSAGE | contains($uid))) |
+      {boot:._BOOT_ID, us:.__REALTIME_TIMESTAMP, unit:._SYSTEMD_UNIT}' journal.jsonl
+  note: Save the pod UID in pod.uid. Use journalctl -o json output with MESSAGE included. Check the actual service name.
+
+live:
+  label: Read journal timestamps
+  command: journalctl -u kubelet.service --since "${FROM:?set FROM}" --until "${TO:?set TO}" --utc -o json --output-fields=_SYSTEMD_UNIT,_BOOT_ID
+  note: Set FROM and TO to UTC times on the node. This view omits MESSAGE. Include it in the offline export.
+
+related: [kube-events, cri-logs, pod-status, linux/systemd-journal]
+
+sources:
+  - label: System component logs
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - label: Journal export options
+    url: https://man7.org/linux/man-pages/man1/journalctl.1.html
+  - label: Journal fields
+    url: https://man7.org/linux/man-pages/man7/systemd.journal-fields.7.html

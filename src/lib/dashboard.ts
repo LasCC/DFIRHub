@@ -3,12 +3,12 @@ import type { SearchHitKind } from "@/lib/references";
 import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
+import { evidence, evidenceKeywords } from "./evidence";
 import {
   describeTargetLocation,
   loadAllTargets,
   referenceName,
 } from "./kapefiles";
-import { linuxArtifacts, linuxKeywords } from "./linux";
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
 import { toLivePath } from "./registryQueries";
@@ -32,6 +32,8 @@ const featured = [
   registryPath("userassist"),
   eventLogPath("security/4624"),
   linuxPath("ssh-logins"),
+  "/containers/docker-events",
+  "/kubernetes/pod-status",
   artifactPath("amcache"),
   artifactPath("kapetriage"),
   eventLogPath("security/4688"),
@@ -78,17 +80,17 @@ export function buildDirectory(): Reference[] {
     location: event.logFile,
     description: getEventLogInsight(event.slug)?.answer || event.summary,
   }));
-  const linux = linuxArtifacts.map<Reference>((artifact) => ({
-    url: linuxPath(artifact.slug),
-    kind: "Linux",
+  const entries = evidence.map<Reference>((artifact) => ({
+    url: artifact.href,
+    kind: artifact.catalog.kind,
     name: artifact.name,
     category: artifact.category,
     artworkCategory: artifact.icon,
-    location: artifact.paths[0].path,
+    location: artifact.locations[0].locator,
     description: artifact.summary,
-    keywords: linuxKeywords(artifact),
+    keywords: evidenceKeywords(artifact),
   }));
-  return [...targets, ...registry, ...events, ...linux].toSorted(
+  return [...targets, ...registry, ...events, ...entries].toSorted(
     (a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name, "en")
   );
 }
