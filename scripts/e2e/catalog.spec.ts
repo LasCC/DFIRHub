@@ -310,3 +310,22 @@ test.describe("server-rendered directory", () => {
     await expect(page.locator("[data-catalog-toolbar]")).toBeHidden();
   });
 });
+
+test("short catalogs show descriptions in larger cards on a desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1720, height: 1000 });
+  await page.goto("/kubernetes");
+  const summaries = page.locator(".catalog-group .entry-summary");
+  await expect(summaries).toHaveCount(6);
+  await expect(summaries.first()).toBeVisible();
+  await expect(summaries.last()).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(summaries.first()).toBeHidden();
+
+  // A long catalog keeps compact cards.
+  await page.setViewportSize({ width: 1720, height: 1000 });
+  await page.goto("/linux");
+  await expect(summaries.first()).toBeHidden();
+});

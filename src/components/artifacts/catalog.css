@@ -909,6 +909,92 @@ button.catalog-picker {
   }
 }
 
+/* Short catalogs use the free space for descriptions and complete locations. */
+@container catalog (min-width: 56rem) {
+  [data-large-cards] .category-title {
+    min-height: 7rem;
+    gap: 1.15rem;
+    padding: 1rem 1.25rem;
+  }
+  [data-large-cards] .category-art {
+    width: 5rem;
+  }
+  [data-large-cards] .category-art img {
+    width: 100%;
+    height: auto;
+  }
+  [data-large-cards] .category-label {
+    gap: 0.3rem;
+    font-size: 1.3rem;
+  }
+  [data-large-cards] .category-meta {
+    font-size: 0.9rem;
+  }
+  [data-large-cards] .category-open {
+    width: 2.25rem;
+  }
+  /* Equal rows keep the entries aligned from one card to the next. */
+  [data-large-cards] .catalog-group ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+  }
+  [data-large-cards] .catalog-group .catalog-link {
+    --entry-indent: 2.85rem;
+    height: 100%;
+    align-content: start;
+    row-gap: 0.45rem;
+    padding: 1.1rem 1rem 1.2rem;
+    border-radius: var(--radius-control);
+  }
+  [data-large-cards] .catalog-group .entry-name {
+    font-size: 1.05rem;
+    font-weight: 560;
+  }
+  [data-large-cards] .catalog-group .entry-name img {
+    width: 2rem;
+    height: auto;
+    margin-right: 0.85rem;
+  }
+  [data-large-cards] .catalog-group .entry-summary {
+    display: block;
+    grid-column: 1 / -1;
+    margin-left: var(--entry-indent);
+    color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
+    font-size: 0.94rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  [data-large-cards] .catalog-group .entry-path {
+    grid-column: 1 / -1;
+    margin-left: var(--entry-indent);
+    font-size: 0.84rem;
+    font-weight: 400;
+    line-height: 1.5;
+    white-space: normal;
+    word-break: break-all;
+  }
+  [data-large-cards] .catalog-group .entry-count {
+    grid-row: 1;
+    font-size: 0.84rem;
+  }
+  [data-large-cards] .catalog-group .catalog-link::after {
+    grid-row: 1;
+  }
+}
+
+@container catalog (56rem <= width < 66rem) {
+  [data-large-cards] .catalog-grid .catalog-group:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+  [data-large-cards] .catalog-grid .catalog-group:nth-child(odd):last-child ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Once a full table fits beside it, unfold the picker into a sticky list.
    The category grid already provides direct links to every group. */
 @container catalog (min-width: 110rem) {

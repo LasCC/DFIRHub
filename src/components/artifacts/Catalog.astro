@@ -42,12 +42,11 @@ const byProvider =
 const prefix = id === "artifacts" ? "" : `${id}-`;
 const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
 const itemName = id === "eventlogs" ? "event" : "artifact";
+const itemCount = groups.reduce((sum, group) => sum + group.items.length, 0);
+// A short catalog fits one screen, so its cards have room for descriptions.
+const MAX_LARGE_CARD_ITEMS = 12;
 const categories = [
-  {
-    id: "",
-    label: "All categories",
-    count: groups.reduce((sum, group) => sum + group.items.length, 0),
-  },
+  { id: "", label: "All categories", count: itemCount },
   ...groups.map(({ id, label, items }) => ({ id, label, count: items.length })),
 ];
 ---
@@ -58,6 +57,7 @@ const categories = [
   data-evidence={
     ["linux", "containers", "kubernetes", "cloud"].includes(id) || undefined
   }
+  data-large-cards={itemCount <= MAX_LARGE_CARD_ITEMS || undefined}
   data-noun={noun}
 >
   <div data-catalog-toolbar>
