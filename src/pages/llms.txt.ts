@@ -18,6 +18,7 @@ import {
   KUBERNETES_PATH,
   REGISTRY_INDEX_PATH,
 } from "../lib/routes";
+import { targetPagePath, targetPages } from "../lib/sigma/targetPages";
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
@@ -105,6 +106,12 @@ function buildLlmsText(): string {
     "## Tools and sections",
     "",
     ...TOOLS.map((tool) => toLink(tool.name, tool.path, tool.description)),
+    "",
+    "## Sigma conversion by product",
+    "",
+    ...targetPages.map((page) =>
+      toLink(page.title, targetPagePath(page), page.description)
+    ),
     "",
     "## Key Windows event IDs",
     "",

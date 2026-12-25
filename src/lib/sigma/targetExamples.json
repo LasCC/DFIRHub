@@ -1,0 +1,14 @@
+{
+  "splunk:windows-audit": "EventID=4688 NewProcessName=\"*\\\\powershell.exe\" (CommandLine IN (\"*-enc *\", \"*-EncodedCommand *\", \"*-e *\"))",
+  "splunk:sysmon": "EventID=1 Image=\"*\\\\powershell.exe\" (CommandLine IN (\"*-enc *\", \"*-EncodedCommand *\", \"*-e *\"))",
+  "splunk:splunk_cim": "Processes.process_path=\"*\\\\powershell.exe\" (Processes.process IN (\"*-enc *\", \"*-EncodedCommand *\", \"*-e *\"))",
+  "splunk_spl2:splunk_windows": "FROM main WHERE lower(Image) LIKE \"%\\\\powershell.exe\" AND (lower(CommandLine) LIKE \"%-enc %\" OR lower(CommandLine) LIKE \"%-encodedcommand %\" OR lower(CommandLine) LIKE \"%-e %\")",
+  "microsoft_sentinel": "imProcessCreate\n| where TargetProcessName endswith \"\\\\powershell.exe\" and (TargetProcessCommandLine contains \"-enc \" or TargetProcessCommandLine contains \"-EncodedCommand \" or TargetProcessCommandLine contains \"-e \")",
+  "microsoft_defender": "DeviceProcessEvents\n| where FolderPath endswith \"\\\\powershell.exe\" and (ProcessCommandLine contains \"-enc \" or ProcessCommandLine contains \"-EncodedCommand \" or ProcessCommandLine contains \"-e \")",
+  "kusto:azure_monitor": "SecurityEvent\n| where NewProcessName endswith \"\\\\powershell.exe\" and (CommandLine contains \"-enc \" or CommandLine contains \"-EncodedCommand \" or CommandLine contains \"-e \")",
+  "esql:ecs_windows": "from * metadata _id, _index, _version | where ends_with(to_lower(`process.executable`), \"\\\\powershell.exe\") and (to_lower(`process.command_line`) like \"*-enc *\" or to_lower(`process.command_line`) like \"*-encodedcommand *\" or to_lower(`process.command_line`) like \"*-e *\")",
+  "eql:ecs_windows": "any where process.executable:\"*\\\\powershell.exe\" and (process.command_line like~ (\"*-enc *\", \"*-EncodedCommand *\", \"*-e *\"))",
+  "lucene:ecs_windows": "process.executable:*\\\\powershell.exe AND (process.command_line:(*\\-enc\\ * OR *\\-EncodedCommand\\ * OR *\\-e\\ *))",
+  "log_scale:crowdstrike_falcon": "event_platform=/^Win$/i (#event_simpleName=/^ProcessRollup2$/i or #event_simpleName=/^SyntheticProcessRollup2$/i) ImageFileName=/\\\\powershell\\.exe$/i (CommandLine=/-enc /i or CommandLine=/-EncodedCommand /i or CommandLine=/-e /i)",
+  "log_scale:crowdstrike_fdr": "event_platform=/^Win$/i (event_simpleName=/^ProcessRollup2$/i or event_simpleName=/^SyntheticProcessRollup2$/i) ImageFileName=/\\\\powershell\\.exe$/i (CommandLine=/-enc /i or CommandLine=/-EncodedCommand /i or CommandLine=/-e /i)"
+}

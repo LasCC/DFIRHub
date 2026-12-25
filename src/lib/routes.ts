@@ -35,6 +35,10 @@ export function eventLogPath(slug: string): string {
   return `${EVENTLOG_INDEX_PATH}/${slug}`;
 }
 
+export function converterTargetPath(slug: string): string {
+  return `${CONVERTER_PATH}/${slug}`;
+}
+
 export function filteredListPath(listPath: string, categoryId: string): string {
   return `${listPath}?${CATEGORY_QUERY_PARAM}=${encodeURIComponent(categoryId)}`;
 }

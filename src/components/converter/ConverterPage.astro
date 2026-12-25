@@ -1,0 +1,136 @@
+---
+import { ChevronRight, MonitorCheck } from "lucide-react";
+
+import Layout from "../../layouts/Layout.astro";
+import { tokenStyles } from "../../lib/highlight";
+import { CONVERTER_PATH, HOME_PATH } from "../../lib/routes";
+import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../../lib/seo";
+import type { TargetPage } from "../../lib/sigma/targetPages";
+import { targetPagePath } from "../../lib/sigma/targetPages";
+import { PYODIDE_CDN_BASE } from "../../lib/sigma/worker/pyodide-packages";
+import { SITE_NAME, SITE_URL } from "../../lib/site";
+import { InfoHint } from "../ui/InfoHint";
+import SourceIcon from "../ui/SourceIcon.astro";
+import { ConverterLayout } from "./ConverterLayout";
+
+import "./converter.css";
+
+interface Props {
+  title: string;
+  heading: string;
+  description: string;
+  lede: string;
+  target?: TargetPage;
+}
+
+const { title, heading, description, lede, target } = Astro.props;
+const image = "/og-converter.png";
+const path = target ? targetPagePath(target) : CONVERTER_PATH;
+const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+  { name: "Home", path: HOME_PATH },
+  { name: "Sigma Converter", path: CONVERTER_PATH },
+  ...(target ? [{ name: heading, path }] : []),
+]);
+const applicationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  applicationCategory: "SecurityApplication",
+  description,
+  image: `${SITE_URL}${image}`,
+  isAccessibleForFree: true,
+  name: heading,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  operatingSystem: "Web",
+  provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+  url: `${SITE_URL}${path}`,
+};
+const example = target?.examples[0];
+const initialTarget = example && {
+  backend: example.backend,
+  pipeline: example.pipeline,
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  image={image}
+  imageAlt="Sigma rule converter with Splunk, KQL, Elastic and more"
+>
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(breadcrumbJsonLd)}
+    slot="head"
+  />
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={serializeJsonForScript(applicationJsonLd)}
+    slot="head"
+  />
+  {target && <style is:inline slot="head" set:html={tokenStyles} />}
+  <link
+    slot="head"
+    rel="preconnect"
+    href={new URL(PYODIDE_CDN_BASE).origin}
+    crossorigin="anonymous"
+  />
+  <main id="main-content" class="relative min-w-0 flex-1" tabindex="-1">
+    <div class="workspace-page tool-page">
+      {target && (
+        <nav class="mb-4 text-xs text-muted-foreground" aria-label="Breadcrumb">
+          <ol class="flex flex-wrap items-center gap-2">
+            <li>
+              <a
+                href={CONVERTER_PATH}
+                class="focus-ring rounded-sm transition-colors hover:text-foreground"
+              >
+                Sigma converter
+              </a>
+            </li>
+            <li class="flex items-center gap-2">
+              <ChevronRight className="size-3" aria-hidden="true" />
+              <span class="text-foreground" aria-current="page">
+                {target.name}
+              </span>
+            </li>
+          </ol>
+        </nav>
+      )}
+      <header class="converter-heading">
+        <SourceIcon source="converter" size={44} />
+        <div>
+          <div class="flex items-center gap-1">
+            <h1>{heading}</h1>
+            <InfoHint
+              id="sigma-settings-hint"
+              label="About targets and pipelines"
+              text="Target sets the output language. A pipeline adapts the rule to a log source such as Sysmon. Sentinel and Defender XDR use their own pipelines, even in Compare. Choose KQL (Kusto) to customize the pipeline."
+            />
+          </div>
+          <p>{lede}</p>
+        </div>
+        <span>
+          <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
+        </span>
+      </header>
+      <ConverterLayout client:only="react" target={initialTarget}>
+        <div slot="fallback" class="converter-placeholder" role="status">
+          Loading editor…
+        </div>
+      </ConverterLayout>
+      <slot />
+    </div>
+  </main>
+  <script>
+    import "../ui/infoHints";
+  </script>
+  <script is:inline>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // SW registration is best-effort; ignore failures
+      });
+    }
+  </script>
+</Layout>

@@ -9,6 +9,7 @@ import {
 import { sharedPipelines, targetPipelines } from "@/lib/sigma/pipelines";
 import { decodeShareState, encodeShareState } from "@/lib/sigma/share";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
+import type { ExampleConversion } from "@/lib/sigma/targetPages";
 
 const STORAGE_KEY = "dfirhub-converter-settings";
 
@@ -73,8 +74,17 @@ function loadSettings(): ConverterSettings {
   return DEFAULT_SETTINGS;
 }
 
-function initialSession() {
-  const settings = loadSettings();
+function initialSession(target?: ExampleConversion) {
+  const saved = loadSettings();
+  // A target page opens on its own target. Other saved choices still apply.
+  const settings = target
+    ? {
+        ...saved,
+        multiMode: false,
+        selectedBackend: target.backend,
+        selectedPipeline: target.pipeline ?? "",
+      }
+    : saved;
   const encoded = new URLSearchParams(window.location.hash.slice(1)).get("s");
   const shared = encoded && decodeShareState(encoded);
   if (!shared) {
@@ -110,9 +120,9 @@ function normalize(settings: ConverterSettings) {
     : { ...settings, selectedPipeline: "" };
 }
 
-export function useConverterSettings() {
+export function useConverterSettings(target?: ExampleConversion) {
   const [session, setSession] = useState(() => {
-    const initial = initialSession();
+    const initial = initialSession(target);
     return { ...initial, settings: normalize(initial.settings) };
   });
   const { rule, shared, settings } = session;

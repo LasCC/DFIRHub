@@ -1328,3 +1328,111 @@ button.converter-select:hover,
     outline: 1px solid Highlight;
   }
 }
+
+/* Reference below the workspace. It is static and works without JavaScript. */
+.converter-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  margin-top: 1.5rem;
+}
+.converter-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+@container tool (min-width: 60rem) {
+  .converter-reference {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.converter-examples section {
+  padding: 0.875rem 1rem;
+}
+.converter-examples section + section {
+  border-top: 1px solid var(--border);
+}
+.converter-examples h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.converter-examples p {
+  margin: 0.25rem 0 0.625rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.converter-example-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.converter-examples .copy-action-idle > svg {
+  display: inline-block;
+  margin-right: 0.25rem;
+  vertical-align: -0.15em;
+}
+.converter-reference .shiki-wrapper pre {
+  padding: 0.75rem 0.875rem;
+}
+.converter-examples .shiki-wrapper {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.converter-examples h3 + .shiki-wrapper {
+  margin-top: 0.625rem;
+}
+.converter-checks {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem 0.875rem 2rem;
+  list-style: disc;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.converter-checks li::marker {
+  color: var(--converter);
+}
+.converter-fields {
+  overflow-x: auto;
+}
+.converter-fields table {
+  width: 100%;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.converter-fields :is(th, td) {
+  padding: 0.5rem 1rem;
+}
+.converter-fields tr + tr,
+.converter-fields tbody {
+  border-top: 1px solid var(--border);
+}
+.converter-fields thead th {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.converter-fields code {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.converter-fields tbody th {
+  font-weight: 500;
+}
+.converter-supported {
+  font-size: 0.875rem;
+}
+.converter-supported > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  padding: 0.75rem 1rem;
+}
+.converter-supported > div + div {
+  border-top: 1px solid var(--border);
+}
+.converter-supported dt {
+  color: var(--muted-foreground);
+}

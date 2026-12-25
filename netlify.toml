@@ -19,6 +19,12 @@ BUN_VERSION = "1.5.0"
 # Quick access redirects for popular artifacts
 # Popular shortcuts below, or use /a/<slug> for any artifact dynamically
 
+# Crawlers and people also ask for the singular name.
+[[redirects]]
+from = "/llm.txt"
+to = "/llms.txt"
+status = 301
+
 # Execution artifacts
 [[redirects]]
 from = "/srum"
