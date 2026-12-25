@@ -297,8 +297,62 @@ test("a narrow event list selects the exact ID before prefixes with the keyboard
   await expect(page).toHaveURL("/eventlogs/sysmon/1");
 });
 
+test("shared event IDs keep long log names readable and keyboard accessible on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/eventlogs/2");
+  const cards = page.locator("main [data-artifact-link]");
+  expect(await cards.count()).toBeGreaterThan(2);
+  await expect(cards.first()).toHaveAccessibleName(/Sysmon/u);
+  expect(
+    await cards.evaluateAll((links) =>
+      links.every((link) => link.scrollWidth <= link.clientWidth)
+    )
+  ).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(320);
+  await page.keyboard.press("j");
+  await expect(cards.first()).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(cards.last()).toBeFocused();
+  await expect(cards.last()).toBeInViewport();
+});
+
 test.describe("server-rendered directory", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("event ID 1005 shows both meanings and links directly to the matching logs", async ({
+    page,
+  }) => {
+    await page.goto("/eventlogs/1005");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      /Antimalware scan failed.*Mobile device connected via MTP\)\.$/u
+    );
+    const chooser = page.getByRole("region", { name: "Choose a log" });
+    const defender = chooser.getByRole("link", {
+      name: "Windows Defender Antimalware scan failed",
+    });
+    const mtp = chooser.getByRole("link", {
+      name: "WPD-MTPClassDriver Mobile device connected via MTP",
+    });
+    await expect(defender).toHaveAttribute(
+      "href",
+      "/eventlogs/windows-defender/1005"
+    );
+    await expect(defender.locator("code")).toHaveText([
+      "Microsoft-Windows-Windows Defender/Operational",
+      "Microsoft-Windows-Windows Defender%4Operational.evtx",
+    ]);
+    await expect(mtp.locator("code")).toHaveText([
+      "Microsoft-Windows-WPD-MTPClassDriver/Operational",
+      "Microsoft-Windows-WPD-MTPClassDriver%4Operational.evtx",
+    ]);
+    await mtp.click();
+    await expect(page).toHaveURL("/eventlogs/wpd-mtpclassdriver/1005");
+  });
 
   test("category previews expose all links without scripting", async ({
     page,

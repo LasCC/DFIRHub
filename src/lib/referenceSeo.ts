@@ -285,11 +285,13 @@ const SHORT_EVENT_TITLES: Record<string, string> = {
   "sysmon/21": "WMI filter-consumer binding",
   "terminalservices-gateway/200": "Gateway access authorized",
   "terminalservices-gateway/300": "Resource access authorized",
+  "windows-defender/1005": "Antimalware scan failed",
   "windows-defender/1006": "Threat detected",
   "windows-defender/1008": "Threat remediation failed",
   "windows-defender/1013": "Threat history deleted",
   "windows-defender/1116": "Threat detected",
   "windows-defender/1117": "Threat remediation action taken",
+  "wpd-mtpclassdriver/1005": "Mobile device connected via MTP",
 };
 
 export function eventMeaning(event: EventLogEvent): string {
@@ -353,12 +355,15 @@ export function buildEventLogChooserCopy(
   const channels = events
     .map((event) => `${event.channelLabel} (${eventMeaning(event)})`)
     .join(", ");
+  const summary = `Windows event ID ${eventId} is used by ${events.length} event logs: ${channels}.`;
+  const withPrompt = `${summary} Choose a log to see its fields and queries.`;
   return {
     title: `Event ID ${eventId} in ${events.length} Windows Event Logs`,
-    description: truncateAtWord(
-      `Windows event ID ${eventId} is used by ${events.length} event logs: ${channels}. Pick the channel to see its fields and queries.`,
-      MAX_DESCRIPTION_LENGTH
-    ),
-    intro: `${events.length} logs use this event ID. Match the log name in Event Viewer to a channel below to see its fields and queries.`,
+    description:
+      withPrompt.length <= MAX_DESCRIPTION_LENGTH
+        ? withPrompt
+        : truncateAtWord(summary, MAX_DESCRIPTION_LENGTH),
+    intro:
+      "Multiple logs use this event ID. Match the log name in Event Viewer or the name of your .evtx file.",
   };
 }
