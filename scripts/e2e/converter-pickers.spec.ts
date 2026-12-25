@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import LZString from "lz-string";
 
 const STORAGE_KEY = "dfirhub-converter-settings";
@@ -227,10 +228,7 @@ test("Microsoft targets keep their schema alongside configurable targets", async
   );
 });
 
-test("right-click Paste replaces the selection and has a native fallback", async ({
-  page,
-}) => {
-  // Exercise the real editor without downloading Monaco or touching the system clipboard.
+async function useLocalMonaco(page: Page) {
   await page.route(
     "https://cdn.jsdelivr.net/npm/monaco-editor@*/min/vs/**",
     (route) => {
@@ -242,6 +240,32 @@ test("right-click Paste replaces the selection and has a native fallback", async
       });
     }
   );
+}
+
+test("the Sigma editor stays styled and editable after leaving and returning", async ({
+  page,
+}) => {
+  await useLocalMonaco(page);
+  await page.goto("/converter");
+  const editor = page.locator(".monaco-editor").first();
+  const line = editor.locator(".view-line").first();
+  await expect(line).toHaveCSS("position", "absolute");
+  await page.locator('.workspace-rail a[href="/dashboard"]').click();
+  await expect(page).toHaveURL("/dashboard");
+  await page.locator('.workspace-rail a[href="/converter"]').click();
+
+  await expect(line).toHaveCSS("position", "absolute");
+  await expect(page.locator("head style.monaco-colors")).toHaveCount(1);
+  await editor.click({ position: { x: 62, y: 24 } });
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("title: Restored");
+  await expect(line).toHaveText("title: Restored");
+});
+
+test("right-click Paste replaces the selection and has a native fallback", async ({
+  page,
+}) => {
+  await useLocalMonaco(page);
   await page.addInitScript(() => {
     let allowed = true;
     Object.defineProperty(navigator, "clipboard", {

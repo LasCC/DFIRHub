@@ -91,6 +91,16 @@ const applicationJsonLd = {
   </main>
   <script>
     import "../components/ui/infoHints";
+
+    // Monaco reuses its loader and theme service across client navigations.
+    // Matching styles in the incoming head let Astro keep the original nodes.
+    document.addEventListener("astro:before-swap", ({ newDocument }) => {
+      for (const style of document.head.querySelectorAll(
+        'link[rel="stylesheet"][href$="/vs/editor/editor.main.css"], style.monaco-colors'
+      )) {
+        newDocument.head.append(style.cloneNode(true));
+      }
+    });
   </script>
   <script is:inline>
     if ("serviceWorker" in navigator) {
