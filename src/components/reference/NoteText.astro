@@ -1,0 +1,32 @@
+---
+// Sets file paths and registry keys inside upstream notes in the code font.
+interface Props {
+  text: string;
+}
+
+const PATH_PATTERN =
+  /(?:[A-Za-z]:|\.|%\w+%|HK[A-Z_]+|[\w$-]+)?\\(?:Program Files(?: \(x86\))?|[^\s"',;()])+/gu;
+const parts: { text: string; path: boolean }[] = [];
+let end = 0;
+for (const match of Astro.props.text.matchAll(PATH_PATTERN)) {
+  // A full stop after a path ends the sentence.
+  const path = match[0].replace(/[.:]+$/u, "");
+  parts.push(
+    { path: false, text: Astro.props.text.slice(end, match.index) },
+    { path: true, text: path }
+  );
+  end = match.index + path.length;
+}
+parts.push({ path: false, text: Astro.props.text.slice(end) });
+---
+
+<p>{parts.map((part) => (part.path ? <code>{part.text}</code> : part.text))}</p>
+
+<style>
+  code {
+    font-weight: 400;
+    font-size: 0.93em;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+</style>

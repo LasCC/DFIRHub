@@ -3,6 +3,9 @@
   --detail-space: 1.125rem;
   /* Clear both the app bar and the record actions on fragment navigation. */
   --detail-offset: calc(var(--bar-height) + 4rem);
+  /* Reference pages hold long technical text, so small copy starts at 13px. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9rem;
   overflow-wrap: anywhere;
 }
 .reference-detail[data-source="collections"] {
@@ -39,9 +42,6 @@
   scroll-margin-top: calc(var(--detail-offset) + 1rem);
 }
 
-/* This strip keeps the path back to a source and the current record's
-   actions visible while reading long keys, collections and sample events. */
-.detail-context,
 .detail-breadcrumb ol,
 .detail-breadcrumb li,
 .detail-actions {
@@ -49,22 +49,10 @@
   align-items: center;
 }
 
-.detail-context {
-  position: sticky;
-  top: var(--bar-height);
-  z-index: 20;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: -0.625rem;
-  padding-block: 0.625rem;
-  background: var(--background);
-}
-
 .detail-breadcrumb {
-  flex: 1;
-  min-width: 0;
+  margin-bottom: 0.9rem;
   color: var(--muted-foreground);
-  font-size: 0.79rem;
+  font-size: 0.84rem;
 }
 
 .detail-breadcrumb :is(li, ol) {
@@ -90,7 +78,68 @@
   opacity: 0.65;
 }
 
+/* Section links and record actions stay visible while reading long keys,
+   collections and sample events. */
+.detail-bar {
+  position: sticky;
+  top: var(--bar-height);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.25rem;
+  margin-bottom: var(--detail-space);
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+.detail-sections {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+}
+.detail-sections ol {
+  display: flex;
+  gap: 0.25rem;
+  width: max-content;
+  padding-right: 1.5rem;
+}
+.detail-sections a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 3.2rem;
+  padding-inline: 0.7rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+.detail-sections a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.7rem 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+}
+.detail-sections a:hover,
+.detail-sections [aria-current] {
+  color: var(--foreground);
+}
+.detail-sections [aria-current]::after {
+  background: var(--detail-color);
+}
+.detail-sections a:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--radius-inner);
+}
+
 .detail-actions {
+  flex: none;
   gap: 0.45rem;
 }
 
@@ -102,15 +151,14 @@
   border-radius: var(--radius-control);
   background: var(--control);
   box-shadow: var(--control-shadow);
-  font-size: 0.795rem;
+  font-size: 0.84rem;
   font-weight: 530;
   transition:
     background-color 0.15s,
     border-color 0.15s,
     transform 0.15s;
 }
-.reference-detail .panel-action:hover,
-.detail-actions [popovertarget]:has(+ :popover-open) {
+.reference-detail .panel-action:hover {
   background-color: var(--muted);
   border-color: color-mix(in srgb, var(--muted-foreground) 40%, var(--border));
 }
@@ -133,57 +181,19 @@
 .detail-actions [aria-pressed="true"] svg {
   fill: currentColor;
 }
-.detail-actions [popovertarget] svg:last-child {
-  transition: transform 0.18s;
-}
-.detail-actions [popovertarget]:has(+ :popover-open) svg:last-child {
-  transform: rotate(180deg);
-}
-
-#reference-outline {
-  width: min(17rem, 90vw);
-  max-height: min(26rem, 64dvh);
-  padding: 0.3rem;
-  margin: auto;
-  background: var(--popover);
-  color: var(--popover-foreground);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-lg);
-  font-size: 0.825rem;
-  overflow-y: auto;
-}
-@supports (position-area: bottom span-left) {
-  #reference-outline {
-    inset: auto;
-    position-area: bottom span-left;
-    margin: 0.4rem 0 0;
-  }
-}
-#reference-outline a {
-  display: flex;
-  align-items: center;
-  min-height: 2.15rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--radius-inner);
-  transition: background-color 0.15s;
-}
-#reference-outline a:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--overlay) 7%, transparent);
-}
 @media (scripting: none), print {
-  .detail-actions {
+  .detail-bar {
     display: none;
   }
 }
 
 .detail-heading {
   --hue: var(--art-color, var(--detail-color));
-  --padding: clamp(1.05rem, 2cqi, 1.65rem);
+  --padding: clamp(1.05rem, 1.8cqi, 1.35rem);
   position: relative;
   isolation: isolate;
   overflow: clip;
-  margin: 0.3rem 0 var(--detail-space);
+  margin-bottom: 0.35rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: linear-gradient(115deg, var(--card) 50%, var(--rail));
@@ -267,71 +277,47 @@
 }
 .detail-summary {
   grid-column: 1 / -1;
-  max-width: 88ch;
-  color: color-mix(in srgb, var(--foreground) 64%, var(--muted-foreground));
-  font-size: 0.925rem;
-  line-height: 1.55;
+  max-width: 76ch;
+  color: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
+  font-size: 1rem;
+  line-height: 1.6;
   text-wrap: pretty;
   white-space: pre-line;
 }
 .detail-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-content: center;
-  gap: 0.55rem 1rem;
-  font-size: 0.82rem;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.75rem;
+  margin-top: 0.35rem;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
-  margin-inline: var(--padding);
-  padding-block: 0.9rem;
-  border-top: 1px solid var(--border);
 }
 .detail-facts > div {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
+  display: flex;
   align-items: baseline;
+  gap: 0.55rem;
+  min-width: 0;
 }
 .detail-facts dd {
   min-width: 0;
   color: var(--foreground);
 }
 .detail-facts dt {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex: none;
+}
+.detail-facts dt svg {
+  display: inline-block;
+  margin-right: 0.4rem;
+  vertical-align: -0.15em;
 }
 .detail-facts code {
-  font-size: 0.765rem;
-  font-weight: 450;
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 .detail-facts summary:focus-visible {
   outline-offset: 3px;
   border-radius: 3px;
-}
-.detail-shortcuts {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0 var(--padding) var(--padding);
-}
-.detail-shortcuts a {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.45rem;
-  gap: 0.42rem;
-  font-size: 0.83rem;
-  font-weight: 530;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--control);
-  box-shadow: var(--control-shadow);
-}
-.detail-shortcuts a svg {
-  color: var(--detail-color);
-}
-.detail-shortcuts a:is(:hover, :focus-visible) {
-  border-color: var(--detail-color);
 }
 @container reference (min-width: 32rem) {
   .detail-profile {
@@ -340,12 +326,13 @@
     row-gap: 0.45rem;
   }
   .detail-art {
-    width: clamp(4rem, 6.6cqi, 5.4rem);
+    width: clamp(4rem, 6cqi, 5rem);
   }
-  .detail-profile:has(.detail-summary) .detail-art {
-    grid-row: span 2;
+  .detail-art {
+    grid-row: span 3;
   }
-  .detail-summary {
+  .detail-summary,
+  .detail-facts {
     grid-column: 2;
   }
   .detail-profile::before {
@@ -361,32 +348,6 @@
       #000,
       transparent 92%
     );
-  }
-}
-@container reference (min-width: 52rem) {
-  .detail-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(22rem, 1fr);
-    gap: var(--detail-space);
-    align-items: center;
-    min-height: 8.75rem;
-  }
-  .detail-heading:not(:has(dt)) .detail-profile {
-    grid-column: 1 / -1;
-  }
-  .detail-profile {
-    padding-right: 0;
-    margin-right: 0.5rem;
-  }
-  .detail-facts {
-    gap: 0.6rem 1.3rem;
-    margin: 1.2rem 0;
-    padding: 0.3rem var(--padding);
-    border-top: 0;
-    border-left: 1px solid var(--border);
-  }
-  .detail-shortcuts {
-    display: none;
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -420,7 +381,13 @@
   order: -2;
 }
 .detail-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--detail-space);
   order: -1;
+}
+.detail-related {
+  order: 1;
 }
 
 /* Use usable content width, including when a sidebar is collapsed. */
@@ -435,15 +402,18 @@
     gap: var(--detail-space);
     min-width: 0;
   }
+  .detail-related {
+    grid-column: 1 / -1;
+  }
   @media screen and (min-height: 40rem) {
-    .detail-pinned {
+    .detail-sidebar {
       position: sticky;
       top: var(--detail-offset);
       align-self: start;
       max-height: calc(100dvh - var(--detail-offset) - 1rem);
       overflow-y: auto;
     }
-    .detail-pinned > * {
+    .detail-sidebar > * {
       flex: none;
     }
   }
@@ -455,10 +425,10 @@
     min-height: 2.15rem;
     padding-inline: 0.5rem;
   }
-  .detail-actions .panel-action :is(span, svg:nth-child(3)) {
+  .detail-actions .panel-action span {
     display: none;
   }
-  .detail-context {
+  .detail-bar {
     gap: 0.5rem;
   }
   .detail-actions {
@@ -481,14 +451,11 @@
   .detail-heading h1 {
     font-size: 1.4rem;
   }
-  .detail-facts {
-    gap: 0.55rem 0.85rem;
-  }
   .detail-facts dt svg {
     display: none;
   }
   .detail-summary {
-    font-size: 0.89rem;
+    font-size: 0.94rem;
   }
 }
 
@@ -508,9 +475,9 @@
   gap: 0.4rem 0.65rem;
 }
 .reference-detail .panel-title {
-  font-size: 0.94rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.015em;
   gap: 0.5rem;
 }
 .reference-detail .panel-title > img {
@@ -538,7 +505,7 @@
   }
 }
 .reference-detail .panel-subtitle {
-  font-size: 0.79rem;
+  font-size: 0.84rem;
   margin-top: 0.22rem;
 }
 .reference-detail .panel-card {
@@ -550,7 +517,7 @@
 }
 .reference-detail .panel-footer {
   color: var(--muted-foreground);
-  font-size: 0.79rem;
+  font-size: 0.84rem;
   line-height: 1.55;
 }
 .reference-detail .trace-count {
@@ -630,19 +597,17 @@
   }
 }
 
-.reference-detail .reading {
-  color: color-mix(in srgb, var(--foreground) 60%, var(--muted-foreground));
-  font-size: 0.88rem;
-  padding: 0.4rem 0.25rem;
+/* Upstream notes are prose: keep a comfortable line length. */
+.detail-prose {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1rem 1.2rem;
+  color: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
+  font-size: 0.95rem;
+  line-height: 1.65;
 }
-.reference-detail .reading ul {
-  margin-top: 0.75rem;
-}
-.reference-detail .reading li::marker {
-  color: var(--detail-color);
-}
-.reference-detail .reading p {
-  margin-top: 0.85rem;
+.detail-prose p {
+  max-width: 72ch;
 }
 
 .detail-note {
@@ -650,8 +615,8 @@
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--detail-color) 6%, var(--background));
   border: 1px solid color-mix(in srgb, var(--detail-color) 18%, transparent);
-  color: color-mix(in srgb, var(--foreground) 32%, var(--muted-foreground));
-  font-size: 0.845rem;
+  color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
+  font-size: 0.9rem;
   line-height: 1.6;
 }
 .detail-note:has(> svg) {
@@ -704,7 +669,7 @@
   min-height: 2rem;
   border-radius: var(--radius-inner);
   color: var(--muted-foreground);
-  font-size: 0.79rem;
+  font-size: 0.85rem;
   font-weight: 530;
   cursor: pointer;
   transition:
@@ -734,7 +699,7 @@
 }
 
 .reference-detail .shiki-wrapper pre {
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   line-height: 1.7;
   scrollbar-width: thin;
 }
@@ -751,8 +716,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .detail-heading,
-  .detail-grid,
-  #reference-outline:popover-open {
+  .detail-grid {
     animation: detail-in 0.22s ease-out backwards;
   }
   .detail-grid {

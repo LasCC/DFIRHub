@@ -8,10 +8,11 @@ import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
 import EvidenceFilter from "../../components/reference/EvidenceFilter.astro";
+import InsightPanel from "../../components/reference/InsightPanel.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
+import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
-import InsightPanel from "../../components/ui/InsightPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import { targetsForHives } from "../../lib/collectionLinks";
 import { EVIDENCE_FOLDER, PARSED_FOLDER } from "../../lib/commandText";
@@ -321,31 +322,33 @@ const jsonLd = buildArticleJsonLd(page, {
         }))}
       />
     </Panel>
-
-    {insightArtifacts.length > 0 && (
-      <Panel headingId="investigate-with-heading">
-        <Fragment slot="title">Investigate with</Fragment>
-        <ChipList
-          links={insightArtifacts.map((related) => ({
-            href: registryPath(related.slug),
-            label: related.name,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {relatedArtifacts.length > 0 && (
-      <Panel headingId="related-heading">
-        <Fragment slot="title">More in {artifact.category}</Fragment>
-        <ChipList
-          links={relatedArtifacts.map((related) => ({
-            href: registryPath(related.slug),
-            label: related.name,
-          }))}
-        />
-      </Panel>
-    )}
   </Fragment>
+
+  <RelatedPanel
+    slot="related"
+    groups={[
+      {
+        id: "investigate-with-heading",
+        title: "Investigate with",
+        links: insightArtifacts.map((related) => ({
+          href: registryPath(related.slug),
+          label: related.name,
+        })),
+      },
+      {
+        id: "category-heading",
+        title: `More in ${artifact.category}`,
+        all: {
+          href: categoryHref,
+          label: `All ${artifact.category} artifacts`,
+        },
+        links: relatedArtifacts.map((related) => ({
+          href: registryPath(related.slug),
+          label: related.name,
+        })),
+      },
+    ]}
+  />
 
   <Attribution
     slot="attribution"

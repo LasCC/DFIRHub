@@ -1,0 +1,23 @@
+---
+import CheckPanel from "./CheckPanel.astro";
+
+interface Props {
+  headingId: string;
+  attackerUse?: string;
+  check: string[];
+  notes?: { label: string; text: string }[];
+}
+
+const { check, ...panel } = Astro.props;
+
+const CHECK_TERM = /^(?<term>[^:.]{2,48}):\s+(?<rest>.+)$/su;
+const items = check.map((item) => {
+  const groups = CHECK_TERM.exec(item)?.groups;
+  if (!groups) return { text: item };
+  // The meaning starts its own column, so it reads as a sentence.
+  const text = `${groups.rest.charAt(0).toUpperCase()}${groups.rest.slice(1)}`;
+  return { term: groups.term, text };
+});
+---
+
+<CheckPanel items={items} {...panel} />

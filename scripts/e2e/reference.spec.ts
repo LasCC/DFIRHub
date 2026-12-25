@@ -27,35 +27,27 @@ function clipboard(page: Page) {
 }
 
 async function jump(page: Page, name: string) {
-  await page.getByRole("button", { name: "On this page" }).click();
-  const outline = page.getByRole("navigation", { name: "On this page" });
-  await outline.getByRole("link", { name, exact: true }).click();
-  await expect(outline).toBeHidden();
+  const sections = page.getByRole("navigation", { name: "On this page" });
+  await sections.getByRole("link", { name, exact: true }).click();
   await expect(page.locator("h2:target")).toBeInViewport();
 }
 
-test("global search dismisses the outline and restores keyboard focus", async ({
+test("section links stay visible and follow the reading position", async ({
   page,
 }) => {
-  await page.goto("/artifact/prefetch");
-  await page
-    .locator("astro-island:not([ssr]) [data-search-trigger]")
-    .first()
-    .waitFor({ state: "attached" });
-  const trigger = page.getByRole("button", { name: "On this page" });
-  await trigger.press("Enter");
-  await page.keyboard.press("ArrowDown");
-  const outline = page.getByRole("navigation", { name: "On this page" });
-  await expect(outline.getByRole("link").first()).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(outline.getByRole("link").last()).toBeFocused();
-  await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  // The dialog also hides background elements from the accessibility tree.
-  // Verify that the popover has actually left the browser's top layer.
-  await expect(page.locator("#reference-outline")).toBeHidden();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await page.goto("/eventlogs/security/4624");
+  const sections = page.getByRole("navigation", { name: "On this page" });
+  const current = sections.locator('[aria-current="location"]');
+  await expect(current).toHaveText("What to check");
+  await jump(page, "Event fields");
+  await expect(current).toHaveText("Event fields");
+  await jump(page, "Related");
+  await expect(current).toHaveText("Related");
+  await expect(sections).toBeInViewport({ ratio: 1 });
+  // The query stays pinned beside the article, so it is never out of reach.
+  await jump(page, "Sample event");
+  await expect(page.locator("#query-heading")).toBeInViewport();
+  await expect(page.locator("#sample-heading-0")).toBeFocused();
 });
 
 test("collection filters reveal matching paths and copy only those paths", async ({
@@ -265,8 +257,8 @@ test.describe("touch references", () => {
       (small ?? "").replace(".48.webp", ".webp")
     );
     await expect(large).toHaveJSProperty("naturalWidth", 128);
-    const shortcuts = page.getByRole("navigation", { name: "Quick access" });
-    await shortcuts.getByRole("link", { name: "Query" }).tap();
+    const shortcuts = page.getByRole("navigation", { name: "On this page" });
+    await shortcuts.getByRole("link", { name: "Artifact query" }).tap();
     await expect(page.locator("#query-heading")).toBeInViewport();
     const help = page.getByRole("button", { name: "About query methods" });
     await help.tap();
@@ -280,9 +272,9 @@ test.describe("touch references", () => {
     await expect(page.locator(".query-result:visible")).toContainText(
       "read-only image"
     );
-    await shortcuts.getByRole("link", { name: "Scripts" }).tap();
+    await shortcuts.getByRole("link", { name: "Collection scripts" }).tap();
     await expect(page.locator("#source-input")).toBeInViewport();
-    await shortcuts.getByRole("link", { name: "Paths" }).tap();
+    await shortcuts.getByRole("link", { name: "Paths on disk" }).tap();
     await expect(page.locator("#paths-heading")).toBeInViewport();
   });
 });

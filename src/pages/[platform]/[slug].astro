@@ -1,21 +1,15 @@
 ---
 import type { InferGetStaticPropsType } from "astro";
-import {
-  Copy,
-  Download,
-  FlaskConical,
-  FolderOpen,
-  ListChecks,
-  ScanSearch,
-} from "lucide-react";
+import { Copy, Download, FlaskConical, FolderOpen } from "lucide-react";
 
 import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyRow from "../../components/copy/CopyRow.astro";
 import PathText from "../../components/copy/PathText.astro";
-import ChipList from "../../components/reference/ChipList.astro";
+import CheckPanel from "../../components/reference/CheckPanel.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
+import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import type { ReferenceQuery } from "../../lib/commandText";
 import { relatedLinks } from "../../lib/evidence";
@@ -170,23 +164,12 @@ const help = provider
       </Fragment>
     )}
   </Panel>
-  <Panel headingId="fields-heading">
-    <Fragment slot="title">
-      <ListChecks size={16} aria-hidden="true" /> What to check
-    </Fragment>
-    <dl class="divide-y divide-border">
-      {fields.map(({ name: field, meaning }) => (
-        <div class="px-4 py-3 text-sm leading-relaxed">
-          <dt class="mb-1 font-semibold text-foreground">{field}</dt>
-          <dd class="text-muted-foreground">{meaning}</dd>
-        </div>
-      ))}
-    </dl>
-    <Fragment slot="footer">
-      <strong class="mr-1 text-foreground">Limits</strong> {artifact.limit}
-    </Fragment>
-  </Panel>
-  <ReferencesPanel references={sources} showTitlesOnMobile />
+  <CheckPanel
+    headingId="fields-heading"
+    items={fields.map(({ name: term, meaning }) => ({ term, text: meaning }))}
+    notes={[{ label: "Limits", text: artifact.limit }]}
+  />
+  <ReferencesPanel references={sources} />
   <QueryPanel
     slot="tool"
     title={provider ? "jq query" : "Shell query"}
@@ -220,11 +203,15 @@ const help = provider
         </p>
       </Panel>
     )}
-    <Panel headingId="related-heading">
-      <Fragment slot="title">
-        <ScanSearch size={16} aria-hidden="true" /> Investigate with
-      </Fragment>
-      <ChipList links={related} />
-    </Panel>
   </Fragment>
+  <RelatedPanel
+    slot="related"
+    groups={[
+      {
+        id: "investigate-with-heading",
+        title: "Investigate with",
+        links: related,
+      },
+    ]}
+  />
 </DetailPage>

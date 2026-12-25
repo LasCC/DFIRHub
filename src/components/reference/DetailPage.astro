@@ -1,12 +1,5 @@
 ---
-import {
-  Bookmark,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Link2,
-  List,
-} from "lucide-react";
+import { Bookmark, Check, ChevronRight, Link2 } from "lucide-react";
 
 import type { SearchSummary } from "@/lib/references";
 import { RESULT_KINDS } from "@/lib/references";
@@ -40,7 +33,6 @@ interface Props {
   summary?: string;
   artworkCategory?: string;
   sidebarLabel: string;
-  stickySidebar?: boolean;
 }
 
 const {
@@ -52,7 +44,6 @@ const {
   summary,
   artworkCategory,
   sidebarLabel,
-  stickySidebar,
   ...layout
 } = Astro.props;
 const links = [{ name: "Home", path: HOME_PATH }, ...breadcrumbs];
@@ -113,71 +104,23 @@ const crumb =
     )}
 
     <div class="workspace-page">
-      <div class="detail-context" data-pagefind-ignore>
-        <nav class="detail-breadcrumb" aria-label="Breadcrumb">
-          <ol role="list">
-            {links.map((link) => (
-              <li>
-                <a href={link.path}>{link.name}</a>
-                <ChevronRight size={13} aria-hidden="true" />
-              </li>
-            ))}
-            <li aria-current="page" title={current}>
-              <span>{crumb}</span>
+      <nav
+        class="detail-breadcrumb"
+        aria-label="Breadcrumb"
+        data-pagefind-ignore
+      >
+        <ol role="list">
+          {links.map((link) => (
+            <li>
+              <a href={link.path}>{link.name}</a>
+              <ChevronRight size={13} aria-hidden="true" />
             </li>
-          </ol>
-        </nav>
-
-        <div class="detail-actions">
-          <button
-            type="button"
-            class="panel-action"
-            data-save-reference
-            data-title={search.title}
-            data-kind={search.kind}
-            data-category={search.category}
-            data-location={search.location}
-            aria-label="Save reference"
-            aria-pressed="false"
-          >
-            <Bookmark size={16} aria-hidden="true" />
-            <span>Save</span>
-          </button>
-          <button
-            type="button"
-            class="panel-action"
-            data-copy={new URL(page.path, SITE_URL).href}
-            data-copy-label="Link"
-            data-copy-kind="link"
-            aria-label="Copy link"
-            title="Copy link"
-          >
-            <Link2 className="copy-icon-idle" size={16} aria-hidden="true" />
-            <Check className="copy-icon-done" size={16} aria-hidden="true" />
-            <span class="copy-action-idle">Copy link</span>
-            <span class="copy-action-done">Copied</span>
-          </button>
-          <button
-            type="button"
-            class="panel-action"
-            popovertarget="reference-outline"
-            aria-label="On this page"
-            title="On this page"
-          >
-            <List size={16} aria-hidden="true" />
-            <span>On this page</span>
-            <ChevronDown size={13} aria-hidden="true" />
-          </button>
-          <nav
-            popover="auto"
-            id="reference-outline"
-            class="scrollbar-thin"
-            aria-label="On this page"
-          >
-            <ol></ol>
-          </nav>
-        </div>
-      </div>
+          ))}
+          <li aria-current="page" title={current}>
+            <span>{crumb}</span>
+          </li>
+        </ol>
+      </nav>
 
       <header
         class="detail-heading"
@@ -207,20 +150,47 @@ const crumb =
               {summary}
             </p>
           )}
+          <dl class="detail-facts">
+            <slot name="metadata" />
+          </dl>
         </div>
-        <dl class="detail-facts">
-          <slot name="metadata" />
-        </dl>
-        {Astro.slots.has("shortcuts") && (
-          <nav
-            class="detail-shortcuts"
-            aria-label="Quick access"
-            data-pagefind-ignore
-          >
-            <slot name="shortcuts" />
-          </nav>
-        )}
       </header>
+
+      <div class="detail-bar" data-pagefind-ignore>
+        <nav class="detail-sections" aria-label="On this page">
+          <ol role="list"></ol>
+        </nav>
+        <div class="detail-actions">
+          <button
+            type="button"
+            class="panel-action"
+            data-save-reference
+            data-title={search.title}
+            data-kind={search.kind}
+            data-category={search.category}
+            data-location={search.location}
+            aria-label="Save reference"
+            aria-pressed="false"
+          >
+            <Bookmark size={16} aria-hidden="true" />
+            <span>Save</span>
+          </button>
+          <button
+            type="button"
+            class="panel-action"
+            data-copy={new URL(page.path, SITE_URL).href}
+            data-copy-label="Link"
+            data-copy-kind="link"
+            aria-label="Copy link"
+            title="Copy link"
+          >
+            <Link2 className="copy-icon-idle" size={16} aria-hidden="true" />
+            <Check className="copy-icon-done" size={16} aria-hidden="true" />
+            <span class="copy-action-idle">Copy link</span>
+            <span class="copy-action-done">Copied</span>
+          </button>
+        </div>
+      </div>
 
       <div class="detail-grid">
         <div class="detail-article">
@@ -232,16 +202,18 @@ const crumb =
         <aside
           data-pagefind-ignore
           aria-label={sidebarLabel}
-          class:list={[
-            "detail-sidebar",
-            stickySidebar && "detail-pinned scrollbar-thin",
-          ]}
+          class="detail-sidebar scrollbar-thin"
         >
           <div class="detail-tool">
             <slot name="tool" />
           </div>
           <slot name="sidebar" />
         </aside>
+        {Astro.slots.has("related") && (
+          <div class="detail-related" data-pagefind-ignore>
+            <slot name="related" />
+          </div>
+        )}
       </div>
 
       <slot name="attribution" />
@@ -254,48 +226,24 @@ const crumb =
   import "../ui/infoHints";
 
   // Build from the sections present on this record. The article, heading IDs
-  // and ordinary deep links all work independently of the popover.
+  // and ordinary deep links all work without this navigation.
   document.addEventListener("astro:page-load", () => {
-    const outline = document.getElementById("reference-outline");
-    const list = outline?.querySelector("ol");
-    if (!outline || !list || list.childElementCount) return;
+    const nav = document.querySelector<HTMLElement>(".detail-sections");
+    const bar = nav?.parentElement;
+    const list = nav?.querySelector("ol");
+    if (!nav || !bar || !list || list.childElementCount) return;
 
-    // A keyboard shortcut can focus the global palette without the outside
-    // pointer event that normally dismisses native popovers.
-    const actions = outline.parentElement;
-    const trigger = actions?.querySelector<HTMLButtonElement>(
-      '[popovertarget="reference-outline"]'
-    );
-    // Let keyboard users jump directly to a section even on systems that
-    // skip links when tabbing. Escape and Tab keep their native behavior.
-    actions?.addEventListener("keydown", (event) => {
-      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
-        return;
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      if (event.target !== trigger && !outline.contains(event.target as Node))
-        return;
-      const links = [...list.querySelectorAll("a")];
-      if (!links.length) return;
-      event.preventDefault();
-      if (event.target === trigger && !outline.matches(":popover-open"))
-        trigger?.click();
-      const index = links.findIndex((link) => link === event.target);
-      const next =
-        event.key === "ArrowDown" ? index + 1 : (index < 0 ? 0 : index) - 1;
-      links[(next + links.length) % links.length]?.focus();
-    });
-    actions?.addEventListener("focusout", (event) => {
-      if (
-        event.relatedTarget instanceof Node &&
-        !actions.contains(event.relatedTarget)
-      ) {
-        outline.hidePopover?.();
-      }
-    });
-
-    for (const heading of document.querySelectorAll<HTMLElement>(
-      ".detail-grid h2[id]"
-    )) {
+    const sections: { heading: HTMLElement; link: HTMLAnchorElement }[] = [];
+    // Follow the reading order on a phone: evidence, tools, then the rest.
+    for (const heading of [
+      ".detail-evidence",
+      ".detail-tool",
+      ".detail-article > :not(.detail-evidence)",
+      ".detail-sidebar > :not(.detail-tool)",
+      ".detail-related",
+    ].flatMap((area) => [
+      ...document.querySelectorAll<HTMLElement>(`${area} h2[id]`),
+    ])) {
       const disclosure = heading.closest("details");
       if (disclosure && !heading.closest("summary")) continue;
       const link = document.createElement("a");
@@ -308,18 +256,62 @@ const crumb =
         title.textContent?.trim() ??
         "";
       link.href = `#${heading.id}`;
-      const reveal = () => {
-        if (outline.matches(":popover-open")) outline.hidePopover();
+      link.addEventListener("click", () => {
         if (disclosure) disclosure.open = true;
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
-      };
-      link.addEventListener("click", reveal);
-      document
-        .querySelector(`.detail-shortcuts a[href="#${heading.id}"]`)
-        ?.addEventListener("click", reveal);
+      });
+      sections.push({ heading, link });
       item.append(link);
       list.append(item);
     }
+
+    const sidebar = document.querySelector<HTMLElement>(".detail-sidebar");
+    let current: HTMLAnchorElement | undefined;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      // The pinned tools stay in view, so they never become the position.
+      const pinned =
+        sidebar !== null && getComputedStyle(sidebar).position === "sticky";
+      const READING_LINE = 96;
+      const line = bar.getBoundingClientRect().bottom + READING_LINE;
+      let next: HTMLAnchorElement | undefined;
+      let nearest = Number.NEGATIVE_INFINITY;
+      for (const { heading, link } of sections) {
+        if (pinned && sidebar.contains(heading)) continue;
+        const { top } = heading.getBoundingClientRect();
+        next ??= link;
+        if (top <= line && top > nearest) {
+          next = link;
+          nearest = top;
+        }
+      }
+      if (next === current) return;
+      current?.removeAttribute("aria-current");
+      next?.setAttribute("aria-current", "location");
+      current = next;
+      if (next) {
+        const EDGE = 32;
+        const left = next.offsetLeft - EDGE;
+        const right = next.offsetLeft + next.offsetWidth + EDGE;
+        if (left < nav.scrollLeft) nav.scrollLeft = left;
+        else if (right > nav.scrollLeft + nav.clientWidth)
+          nav.scrollLeft = right - nav.clientWidth;
+      }
+    };
+    const leave = new AbortController();
+    const schedule = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    addEventListener("scroll", schedule, {
+      passive: true,
+      signal: leave.signal,
+    });
+    addEventListener("resize", schedule, { signal: leave.signal });
+    document.addEventListener("astro:before-swap", () => leave.abort(), {
+      once: true,
+    });
+    update();
   });
 </script>

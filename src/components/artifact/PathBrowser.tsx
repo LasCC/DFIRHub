@@ -66,11 +66,11 @@ function parsePathSegments(pathStr: string, fileMask?: string): PathSegment[] {
 }
 
 const SEGMENT_CLASSES: Record<PathSegment["type"], string> = {
-  drive: "text-foreground",
-  separator: "text-foreground/40",
-  envvar: "text-console-accent",
+  drive: "font-normal text-foreground/80",
+  separator: "font-normal text-foreground/45",
+  envvar: "font-normal text-console-accent",
   mask: "text-console-accent",
-  dir: "text-foreground/90",
+  dir: "font-normal text-foreground/80",
 };
 
 function toggleMember(previous: Set<string>, value: string) {
@@ -133,6 +133,8 @@ const PathEntry = ({
     () => parsePathSegments(entry.path, entry.fileMask),
     [entry.path, entry.fileMask]
   );
+  // The last folder is what to look for. The ones above it stay quieter.
+  const lastFolder = segments.findLastIndex(({ type }) => type === "dir");
 
   return (
     <button
@@ -150,13 +152,18 @@ const PathEntry = ({
       />
       <div className="min-w-0 flex-1">
         {showName && (
-          <div className="mb-1 font-medium text-[13px] leading-5">
-            {entry.name}
-          </div>
+          <div className="mb-0.5 font-medium text-sm">{entry.name}</div>
         )}
-        <code className="block font-mono text-[13px] leading-5 wrap-anywhere">
+        <code className="block font-mono text-sm leading-6 wrap-anywhere">
           {segments.map((seg, index) => (
-            <span className={SEGMENT_CLASSES[seg.type]} key={index}>
+            <span
+              className={
+                index === lastFolder
+                  ? "text-foreground"
+                  : SEGMENT_CLASSES[seg.type]
+              }
+              key={index}
+            >
               {seg.text}
               {seg.type === "separator" && <wbr />}
             </span>
@@ -437,7 +444,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                 <div className="flex items-center justify-between bg-overlay/[0.02] transition-colors hover:bg-overlay/[0.04]">
                   <button
                     aria-expanded={expanded}
-                    className="focus-ring flex-1 px-4 py-2.5 text-left font-medium text-[13px]"
+                    className="focus-ring flex-1 px-4 py-2.5 text-left font-medium text-sm"
                     onClick={() => {
                       const toggle = revealMatches
                         ? setCollapsedMatches

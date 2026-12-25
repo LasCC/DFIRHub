@@ -57,11 +57,60 @@ export function uniqueReferences(
 interface ReferenceLink {
   url: string;
   host: string;
-  detail: string;
+  title: string;
 }
 
 const WWW_PREFIX = /^www\./u;
-const ROOT_PATH = /^\/$/u;
+const PAGE_EXTENSION = /\.(?:html?|php|aspx?|pdf)$/iu;
+const FILE_EXTENSION = /\.[a-z]\w{0,4}$/iu;
+const POST_ID = /-(?=[a-f]*\d)[\da-f]{8,12}$/u;
+const WORD_SEPARATOR = /[-_+\s]+/u;
+const WORD = /^\p{L}{3,}$/u;
+const VIDEO_HOST = /^(?:m\.)?youtube\.com$|^youtu\.be$/u;
+const PART_NUMBER = /^i{2,3}$/u;
+const NAMES = new Map(
+  "AD AWS CSV DFIR DNS ETW EVTX IIS JSON KAPE LNK MFT MRU NTFS NTLM OAuth PDF PowerShell RDP SMB SQLite SRUM SSH UAC URL USB USN WMI Windows Linux"
+    .split(" ")
+    .map((name) => [name.toLowerCase(), name])
+);
+
+function titleFromWords(words: string[]): string {
+  const title = words
+    .map((word) =>
+      PART_NUMBER.test(word) ? word.toUpperCase() : (NAMES.get(word) ?? word)
+    )
+    .join(" ");
+  return `${title.charAt(0).toUpperCase()}${title.slice(1)}`;
+}
+
+// Most sources have no label, but the last part of an article URL usually
+// repeats its title. Keep the plain path when it does not contain words.
+function titleFromUrl(url: URL): string {
+  const host = url.hostname.replace(WWW_PREFIX, "");
+  if (VIDEO_HOST.test(host)) {
+    return "YouTube video";
+  }
+  const path = `${url.pathname}${url.search}`;
+  if (path === "/") {
+    return host;
+  }
+  if (url.search) {
+    return url.searchParams.get("title")?.replaceAll("_", " ") || path;
+  }
+  let slug = url.pathname.split("/").findLast(Boolean) ?? "";
+  try {
+    slug = decodeURIComponent(slug);
+  } catch {
+    // A stray percent sign is part of the name.
+  }
+  slug = slug.replace(PAGE_EXTENSION, "");
+  if (FILE_EXTENSION.test(slug)) {
+    return slug;
+  }
+  const words = slug.replace(POST_ID, "").split(WORD_SEPARATOR).filter(Boolean);
+  const readable = words.length > 1 && words.some((word) => WORD.test(word));
+  return readable ? titleFromWords(words) : path;
+}
 
 export function parseReferenceLink(
   url: string,
@@ -70,12 +119,11 @@ export function parseReferenceLink(
   try {
     const parsed = new URL(url);
     return {
-      detail:
-        label ?? `${parsed.pathname}${parsed.search}`.replace(ROOT_PATH, ""),
       host: parsed.hostname.replace(WWW_PREFIX, ""),
+      title: label || titleFromUrl(parsed),
       url,
     };
   } catch {
-    return { detail: label ?? "", host: url, url };
+    return { host: "", title: label || url, url };
   }
 }

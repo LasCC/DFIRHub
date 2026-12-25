@@ -9,11 +9,12 @@ import ChipList from "../../../components/reference/ChipList.astro";
 import DetailPage from "../../../components/reference/DetailPage.astro";
 import EventFieldRow from "../../../components/reference/EventFieldRow.astro";
 import EvidenceFilter from "../../../components/reference/EvidenceFilter.astro";
+import InsightPanel from "../../../components/reference/InsightPanel.astro";
 import QueryPanel from "../../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../../components/reference/ReferencesPanel.astro";
+import RelatedPanel from "../../../components/reference/RelatedPanel.astro";
 import SourcePanel from "../../../components/reference/SourcePanel.astro";
 import CodeBlock from "../../../components/ui/CodeBlock.astro";
-import InsightPanel from "../../../components/ui/InsightPanel.astro";
 import Panel from "../../../components/ui/Panel.astro";
 import { EVENT_LOG_TARGET } from "../../../lib/collectionLinks";
 import { PARSED_FOLDER } from "../../../lib/commandText";
@@ -173,7 +174,6 @@ const jsonLd = buildArticleJsonLd(page, {
   artworkCategory={event.category}
   summary={summary}
   sidebarLabel="Queries and related events"
-  stickySidebar={fieldCount > 5}
 >
   <Fragment slot="heading">
     <span class="sr-only">{event.channel} event ID </span>
@@ -377,56 +377,47 @@ const jsonLd = buildArticleJsonLd(page, {
         />
       </Panel>
     )}
-
-    {insightEvents.length > 0 && (
-      <Panel headingId="investigate-with-heading">
-        <Fragment slot="title">Investigate with</Fragment>
-        <ChipList
-          links={insightEvents.map((related) => ({
-            href: eventLogPath(related.slug),
-            eventId: related.eventId,
-            label: related.title,
-            channel:
-              related.channel !== event.channel
-                ? related.channelLabel
-                : undefined,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {otherChannels.length > 0 && (
-      <Panel headingId="other-channels-heading">
-        <Fragment slot="title">Event ID {event.eventId} in other logs</Fragment>
-        <a
-          href={eventLogPath(String(event.eventId))}
-          slot="actions"
-          class="panel-action focus-ring"
-        >
-          Compare
-        </a>
-        <ChipList
-          links={otherChannels.map((other) => ({
-            href: eventLogPath(other.slug),
-            label: `${other.channelLabel}: ${other.title}`,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {relatedEvents.length > 0 && (
-      <Panel headingId="related-heading">
-        <Fragment slot="title">More in {event.channelLabel}</Fragment>
-        <ChipList
-          links={relatedEvents.map((related) => ({
-            href: eventLogPath(related.slug),
-            eventId: related.eventId,
-            label: related.title,
-          }))}
-        />
-      </Panel>
-    )}
   </Fragment>
+
+  <RelatedPanel
+    slot="related"
+    groups={[
+      {
+        id: "investigate-with-heading",
+        title: "Investigate with",
+        links: insightEvents.map((related) => ({
+          href: eventLogPath(related.slug),
+          eventId: related.eventId,
+          label: related.title,
+          channel:
+            related.channel !== event.channel
+              ? related.channelLabel
+              : undefined,
+        })),
+      },
+      {
+        id: "category-heading",
+        title: `More in ${event.channelLabel}`,
+        links: relatedEvents.map((related) => ({
+          href: eventLogPath(related.slug),
+          eventId: related.eventId,
+          label: related.title,
+        })),
+      },
+      {
+        id: "other-channels-heading",
+        title: `Event ID ${event.eventId} in other logs`,
+        all: {
+          href: eventLogPath(String(event.eventId)),
+          label: `Compare event ID ${event.eventId} across logs`,
+        },
+        links: otherChannels.map((other) => ({
+          href: eventLogPath(other.slug),
+          label: `${other.channelLabel}: ${other.title}`,
+        })),
+      },
+    ]}
+  />
 
   <Attribution
     slot="attribution"

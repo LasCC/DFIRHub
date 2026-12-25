@@ -7,10 +7,8 @@ import Panel from "../ui/Panel.astro";
 
 interface Props {
   references: SourceReference[];
-  showTitlesOnMobile?: boolean;
 }
 
-const { showTitlesOnMobile = false } = Astro.props;
 const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
   parseReferenceLink(url, label)
 );
@@ -30,30 +28,21 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
             target="_blank"
             rel="noopener noreferrer"
             class="group focus-ring flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
-            title={reference.detail}
+            title={reference.url}
           >
-            <span
-              class:list={[
-                "min-w-0 text-[13px] font-medium text-foreground group-hover:text-primary sm:w-2/5 sm:max-w-52 sm:shrink-0",
-                showTitlesOnMobile ? "sm:truncate" : "truncate",
-              ]}
-              title={reference.host}
-            >
-              {showTitlesOnMobile ? (
-                <>
-                  <span class="sm:hidden">{reference.detail}</span>
-                  <span class="max-sm:hidden">{reference.host}</span>
-                </>
-              ) : (
-                reference.host
+            <span class="flex min-w-0 flex-1 flex-col gap-x-6 sm:flex-row sm:items-baseline sm:justify-between">
+              <span class="min-w-0 text-sm font-medium text-foreground group-hover:text-primary">
+                {reference.title}
+              </span>
+              {reference.host !== reference.title && (
+                <span class="max-w-full shrink-0 truncate text-xs text-muted-foreground sm:max-w-56">
+                  {reference.host}
+                </span>
               )}
-            </span>
-            <span class="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
-              {reference.detail}
             </span>
             <ArrowUpRight
               aria-hidden="true"
-              className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
             />
             <span class="sr-only" data-pagefind-ignore>
               (opens in new tab)

@@ -1,0 +1,129 @@
+---
+import { Info, ListChecks, ShieldAlert } from "lucide-react";
+
+import Panel from "../ui/Panel.astro";
+
+interface Props {
+  headingId: string;
+  items: { term?: string; text: string }[];
+  attackerUse?: string;
+  notes?: { label: string; text: string }[];
+}
+
+const { headingId, items, attackerUse, notes = [] } = Astro.props;
+// Break only the names that are too long for the column, between their words.
+const LONG_NAME = /\w{26,}/gu;
+const NAME_JOINT = /(?<=[a-z])(?=[A-Z])/gu;
+const SOFT_BREAK = "\n";
+const nameParts = (term: string) =>
+  term
+    .replace(LONG_NAME, (name) => name.replace(NAME_JOINT, SOFT_BREAK))
+    .split(SOFT_BREAK);
+---
+
+<Panel headingId={headingId}>
+  <Fragment slot="title">
+    <ListChecks size={16} aria-hidden="true" />What to check
+  </Fragment>
+  <ul class="check-list">
+    {items.map(({ term, text }) => (
+      <li>
+        {term && (
+          <strong>
+            {nameParts(term).map((part, index) => (
+              <>
+                {index > 0 && <wbr />}
+                {part}
+              </>
+            ))}
+            <span class="sr-only">: </span>
+          </strong>
+        )}
+        <span class:list={[!term && "check-wide"]}>{text}</span>
+      </li>
+    ))}
+  </ul>
+  {(attackerUse || notes.length > 0) && (
+    <div class="check-notes">
+      {attackerUse && (
+        <div class="detail-note">
+          <ShieldAlert size={17} aria-hidden="true" />
+          <p>
+            <strong>Signs of misuse</strong>
+            <span class="sr-only">: </span>
+            {attackerUse}
+          </p>
+        </div>
+      )}
+      {notes.map((note) => (
+        <div class="check-note">
+          <Info size={17} aria-hidden="true" />
+          <p>
+            <strong>{note.label}</strong>
+            <span class="sr-only">: </span>
+            {note.text}
+          </p>
+        </div>
+      ))}
+    </div>
+  )}
+</Panel>
+
+<style>
+  .check-list {
+    container-type: inline-size;
+    font-size: 0.925rem;
+    line-height: 1.6;
+  }
+  li {
+    padding: 0.7rem 1rem;
+    color: color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground));
+  }
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+  li strong {
+    display: block;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  /* Names on the left, meanings on the right: scan one, then read the other. */
+  @container (min-width: 34rem) {
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 13.5rem) minmax(0, 1fr);
+      gap: 1.25rem;
+    }
+    .check-wide {
+      grid-column: 1 / -1;
+      max-width: 72ch;
+    }
+  }
+  .check-notes {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .check-notes p {
+    max-width: 76ch;
+  }
+  .check-notes strong {
+    display: block;
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .check-note {
+    display: flex;
+    align-items: start;
+    gap: 0.65rem;
+    padding: 0.6rem 1rem;
+    color: var(--muted-foreground);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  .check-note > :global(svg) {
+    flex: none;
+    margin-top: 0.2rem;
+  }
+</style>

@@ -3,28 +3,22 @@ import {
   ArrowRight,
   Boxes,
   ChevronDown,
-  FileCode2,
   FileText,
-  FolderSearch,
   Info,
   Layers,
-  Terminal,
   UserRound,
   FolderOpen,
-  Network,
-  PanelsTopLeft,
 } from "lucide-react";
 
 import { CommandGenerator } from "../../components/artifact/CommandGenerator";
 import { CyberChefLinks } from "../../components/artifact/CyberChefLinks";
 import { PathBrowser } from "../../components/artifact/PathBrowser";
-import CopyRow from "../../components/copy/CopyRow.astro";
-import PathText from "../../components/copy/PathText.astro";
 import Attribution from "../../components/reference/Attribution.astro";
-import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
+import NoteText from "../../components/reference/NoteText.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
+import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
@@ -215,7 +209,6 @@ const jsonLd = buildArticleJsonLd(page, {
     insight?.proves ?? (showDescription ? target.description : undefined)
   }
   sidebarLabel="Collect and related information"
-  stickySidebar={!guide}
 >
   <Fragment slot="heading">
     {target.name.split(/(?<=[a-z])(?=[A-Z])/u).map((part, i) => (
@@ -224,31 +217,6 @@ const jsonLd = buildArticleJsonLd(page, {
         {part}
       </Fragment>
     ))}
-  </Fragment>
-  <Fragment slot="shortcuts">
-    <a href="#paths-heading">
-      <FolderSearch size={15} aria-hidden="true" />
-      Paths
-    </a>
-    {guide && (
-      <a href="#query-heading">
-        <Terminal size={15} aria-hidden="true" />
-        Query
-      </a>
-    )}
-    {hasScripts ? (
-      <a href="#source-heading">
-        <FileCode2 size={15} aria-hidden="true" />
-        Scripts
-      </a>
-    ) : (
-      !guide && (
-        <a href="#commands-heading">
-          <Terminal size={15} aria-hidden="true" />
-          Scripts
-        </a>
-      )
-    )}
   </Fragment>
   <Fragment slot="metadata">
     {facts.map(({ label, values, Icon }) => (
@@ -341,9 +309,13 @@ const jsonLd = buildArticleJsonLd(page, {
             : "Each example uses one location. Offline works with a mounted image. Verify compares a source file with its copy. Select a method before copying."
         }
       >
-        {!guide.ntfsMetadata && (
+        {guide.ntfsMetadata ? (
+          <p class="border-t border-border px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            {guide.note}
+          </p>
+        ) : (
           <details class="border-t border-border">
-            <summary class="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-[13px] font-medium text-console-accent [&::-webkit-details-marker]:hidden">
+            <summary class="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-console-accent [&::-webkit-details-marker]:hidden">
               Collect from a disk image
               <ChevronDown
                 size={15}
@@ -364,6 +336,7 @@ const jsonLd = buildArticleJsonLd(page, {
                 Copy the files to a new folder on a separate drive. Keep their
                 relative paths. Use Verify to compare each copy with its source.
               </li>
+              <li>{guide.note}</li>
             </ol>
           </details>
         )}
@@ -379,17 +352,34 @@ const jsonLd = buildArticleJsonLd(page, {
         </p>
       </Panel>
     )}
+    {hasScripts && (
+      <SourcePanel
+        title="Collection scripts"
+        subtitle="Set the source and destination for PowerShell, batch or WSL"
+      >
+        <div class="detail-tool">
+          <CommandGenerator client:visible target={commandTarget} />
+        </div>
+      </SourcePanel>
+    )}
   </Fragment>
 
-  {hasScripts && (
-    <SourcePanel
-      title="Collection scripts"
-      subtitle="Set the source and destination for PowerShell, batch or WSL"
-    >
-      <div class="detail-tool">
-        <CommandGenerator client:visible target={commandTarget} />
+  {docNotes.length > 0 && (
+    <Panel headingId="notes-heading">
+      <Fragment slot="title">Notes</Fragment>
+      <div class="detail-prose">
+        {noteBlocks.map((block) =>
+          block.type === "text" ? (
+            <NoteText text={block.value} />
+          ) : (
+            <pre
+              tabindex="0"
+              class="scrollbar-thin overflow-x-auto rounded-lg border border-border bg-(--editor) px-3 py-2.5 text-xs leading-5 text-(--editor-foreground)"
+            ><code class="font-mono">{block.lines.join("\n")}</code></pre>
+          )
+        )}
       </div>
-    </SourcePanel>
+    </Panel>
   )}
 
   {parserModules.length > 0 && (
@@ -461,24 +451,6 @@ const jsonLd = buildArticleJsonLd(page, {
     </Panel>
   )}
 
-  {docNotes.length > 0 && (
-    <Panel headingId="notes-heading">
-      <Fragment slot="title">Notes</Fragment>
-      <div class="space-y-4 p-5 text-sm leading-relaxed text-foreground/80">
-        {noteBlocks.map((block) =>
-          block.type === "text" ? (
-            <p class="break-words">{block.value}</p>
-          ) : (
-            <pre
-              tabindex="0"
-              class="scrollbar-thin overflow-x-auto rounded-lg border border-border bg-(--editor) px-3 py-2.5 text-xs leading-5 text-(--editor-foreground)"
-            ><code class="font-mono">{block.lines.join("\n")}</code></pre>
-          )
-        )}
-      </div>
-    </Panel>
-  )}
-
   <ReferencesPanel
     references={[
       ...(insight?.references ?? []),
@@ -486,123 +458,63 @@ const jsonLd = buildArticleJsonLd(page, {
     ]}
   />
 
-  <a
-    class="w-fit text-sm text-console-accent hover:underline"
-    href={categoryHref}
-    data-pagefind-ignore
-  >
-    All {target.category} artifacts
-  </a>
-
   <Fragment slot="sidebar">
-    {guide && (
-      <Panel headingId="collect-heading">
-        <Fragment slot="title">
-          <FolderOpen size={16} aria-hidden="true" />
-          {guide.title}
-        </Fragment>
-        <CopyRow label="Source path" kind="artifact" text={guide.path}>
-          <PathText path={guide.path} class="text-xs leading-5" />
-        </CopyRow>
-        <p class="border-t border-border px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-          {guide.note}
-        </p>
-      </Panel>
-    )}
-
-    {relatedArtifacts.length > 0 && (
-      <Panel headingId="investigate-with-heading">
-        <Fragment slot="title">
-          <Network size={16} aria-hidden="true" />Investigate with</Fragment>
-        <ChipList
-          links={relatedArtifacts.map((related) => ({
-            href: artifactPath(related.slug),
-            label: related.name,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {guide && moreArtifacts.length > 0 && (
-      <Panel headingId="related-heading">
-        <Fragment slot="title">
-          <PanelsTopLeft size={16} aria-hidden="true" />More in{" "}
-          {target.category}
-        </Fragment>
-        <ChipList
-          links={moreArtifacts.map((other) => ({
-            href: artifactPath(other.slug),
-            label: other.name,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {includedInCollections.length > 0 && (
-      <Panel headingId="collections-heading">
-        <Fragment slot="title">
-          <SourceIcon source="collections" size={20} />In these collections</Fragment>
-        <ChipList
-          links={includedInCollections.map((collection) => ({
-            href: artifactPath(collection.slug),
-            label: collection.name,
-          }))}
-        />
-      </Panel>
-    )}
-
-    {registryArtifacts.length > 0 && (
-      <Panel headingId="registry-heading">
-        <Fragment slot="title">
-          <SourceIcon source="registry" size={20} />Registry artifacts in these
-          hives</Fragment>
-        <Fragment slot="subtitle">
-          {`${registryArtifacts.length} artifacts in ${registryHives.join(", ")}`}
-        </Fragment>
-        <a
-          href={REGISTRY_INDEX_PATH}
-          slot="actions"
-          class="panel-action focus-ring"
-        >
-          All registry artifacts
-        </a>
-        <ChipList
-          links={registryArtifacts
-            .slice(0, MAX_REGISTRY_LINKS)
-            .map((artifact) => ({
-              href: registryPath(artifact.slug),
-              label: artifact.name,
-            }))}
-        />
-      </Panel>
-    )}
-
-    {eventLogEvents.length > 0 && (
-      <Panel headingId="eventlogs-heading">
-        <Fragment slot="title">
-          <SourceIcon source="eventlogs" size={20} />Key event IDs in these logs</Fragment>
-        <Fragment slot="subtitle">
-          {`${eventLogEvents.length} events with their fields and a sample`}
-        </Fragment>
-        <a
-          href={EVENTLOG_INDEX_PATH}
-          slot="actions"
-          class="panel-action focus-ring"
-        >
-          All event logs
-        </a>
-        <ChipList
-          links={eventLogEvents.slice(0, MAX_EVENTLOG_LINKS).map((event) => ({
-            href: eventLogPath(event.slug),
-            eventId: event.eventId,
-            label: event.title,
-          }))}
-        />
-      </Panel>
-    )}
-
     <CyberChefLinks target={target} />
   </Fragment>
+
+  <RelatedPanel
+    slot="related"
+    groups={[
+      {
+        id: "investigate-with-heading",
+        title: "Investigate with",
+        links: relatedArtifacts.map((related) => ({
+          href: artifactPath(related.slug),
+          label: related.name,
+        })),
+      },
+      {
+        id: "eventlogs-heading",
+        title: "Key event IDs in these logs",
+        all: { href: EVENTLOG_INDEX_PATH, label: "All event logs" },
+        links: eventLogEvents.slice(0, MAX_EVENTLOG_LINKS).map((event) => ({
+          href: eventLogPath(event.slug),
+          eventId: event.eventId,
+          label: event.title,
+        })),
+      },
+      {
+        id: "registry-heading",
+        title: `Registry artifacts in ${registryHives.join(", ")}`,
+        all: { href: REGISTRY_INDEX_PATH, label: "All registry artifacts" },
+        links: registryArtifacts
+          .slice(0, MAX_REGISTRY_LINKS)
+          .map((artifact) => ({
+            href: registryPath(artifact.slug),
+            label: artifact.name,
+          })),
+      },
+      {
+        id: "category-heading",
+        title: `More in ${target.category}`,
+        all: { href: categoryHref, label: `All ${target.category} artifacts` },
+        links: guide
+          ? moreArtifacts.map((other) => ({
+              href: artifactPath(other.slug),
+              label: other.name,
+            }))
+          : [],
+      },
+      {
+        id: "collections-heading",
+        title: "In these collections",
+        links: includedInCollections.map((collection) => ({
+          href: artifactPath(collection.slug),
+          label: collection.name,
+        })),
+      },
+    ]}
+  />
 
   <Attribution
     slot="attribution"
