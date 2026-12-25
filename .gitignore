@@ -44,3 +44,7 @@ pnpm-debug.log*
 
 # Playwright MCP artifacts
 .playwright-mcp/
+
+# Playwright output
+playwright-report/
+test-results/
