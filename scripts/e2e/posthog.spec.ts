@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Route } from "@playwright/test";
+import type { BrowserContext, Route } from "@playwright/test";
 import type { PostHog } from "posthog-js/dist/module.slim";
 
 import { SITE_URL } from "../../src/lib/site";
@@ -33,10 +33,7 @@ test("a mobile replay keeps the converter's compact navigation", async ({
   await expect(replay.getByRole("button", { name: /^Target:/u })).toBeVisible();
 });
 
-test("replay loads locally only after PostHog enables recording", async ({
-  context,
-  page,
-}) => {
+async function interceptReplay(context: BrowserContext) {
   const config = Promise.withResolvers<Route>();
   const recorders: string[] = [];
 
@@ -50,25 +47,43 @@ test("replay loads locally only after PostHog enables recording", async ({
       config.resolve(route);
       return;
     }
-    if (pathname.startsWith("/ingest/")) {
-      return route.abort();
-    }
     if (pathname.includes("recorder")) {
       recorders.push(pathname);
+    }
+    if (pathname.startsWith("/ingest/")) {
+      return route.abort();
     }
     return route.fulfill({
       path: pathname === "/" ? "dist/index.html" : `dist${pathname}`,
     });
   });
 
-  await page.goto(SITE_URL);
-  const request = await config.promise;
-  expect(recorders).toHaveLength(0);
-  await request.fulfill({ json: { sessionRecording: { sampleRate: 1 } } });
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window.posthog as PostHog).sessionRecordingStarted())
-    )
-    .toBe(true);
-  expect(recorders).toHaveLength(1);
-});
+  return { config: config.promise, recorders };
+}
+
+for (const script of ["posthog-recorder", "lazy-recorder", "recorder"]) {
+  test(`replay loads ${script} locally only after PostHog enables recording`, async ({
+    context,
+    page,
+  }) => {
+    const { config, recorders } = await interceptReplay(context);
+    await page.goto(SITE_URL);
+    const request = await config;
+    expect(recorders).toHaveLength(0);
+    await request.fulfill({
+      json: {
+        sessionRecording: { sampleRate: 1, scriptConfig: { script } },
+      },
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window.posthog as PostHog).sessionRecordingStarted()
+        )
+      )
+      .toBe(true);
+    expect(recorders).toEqual([
+      expect.stringMatching(/^\/_astro\/posthog-recorder-/u),
+    ]);
+  });
+}

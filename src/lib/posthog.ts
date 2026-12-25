@@ -21,7 +21,7 @@ const client = posthog.init("phc_uy3TYyzZOkZhuJOgUF0XR6r8FRiXACJkRoRQuGA24yB", {
     // Keep integrity-pinned scripts and the SDK's unversioned fallback on the EU proxy.
     if (
       !script.integrity &&
-      /\/static\/[^/]+\/(?:lazy-)?recorder\.js$/u.test(
+      /\/static\/[^/]+\/(?:posthog-|lazy-)?recorder\.js$/u.test(
         new URL(script.src).pathname
       )
     ) {
