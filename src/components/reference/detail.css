@@ -181,7 +181,10 @@
 .detail-actions [aria-pressed="true"] svg {
   fill: currentColor;
 }
-@media (scripting: none), print {
+.no-js .detail-bar {
+  display: none;
+}
+@media print {
   .detail-bar {
     display: none;
   }

@@ -345,8 +345,6 @@
     font-size: 12px;
   }
 }
-@media (scripting: none) {
-  .edit-shortcuts {
-    display: none;
-  }
+.no-js .edit-shortcuts {
+  display: none;
 }

@@ -640,7 +640,7 @@ html:has(.nav-drawer[open]) {
   }
 }
 
-@media (scripting: none) {
+:where(.no-js) {
   .workspace-rail .rail-brand {
     margin-bottom: 0;
   }
@@ -655,24 +655,24 @@ html:has(.nav-drawer[open]) {
     display: none;
   }
 }
-@media screen and (scripting: none) and (max-width: 999px) {
-  .workspace-rail {
+@media screen and (max-width: 999px) {
+  .no-js .workspace-rail {
     display: block;
     position: static;
     border-radius: 0;
     width: 100%;
     border: 0;
   }
-  .workspace-bar,
-  .rail-links h2,
-  .rail-base {
+  .no-js .workspace-bar,
+  .no-js .rail-links h2,
+  .no-js .rail-base {
     display: none;
   }
-  .rail-links {
+  .no-js .rail-links {
     display: flex;
     flex-wrap: wrap;
   }
-  .rail-links a {
+  .no-js .rail-links a {
     gap: 6px;
   }
 }

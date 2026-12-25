@@ -550,7 +550,7 @@
 .directory-row [data-artifact-link] {
   scroll-margin-block: 72px;
 }
-@media (scripting: none) {
+:where(.no-js) {
   .directory-tools :is(.directory-controls, .clear-history),
   .directory-list .col-actions,
   .directory-list .expand-row,

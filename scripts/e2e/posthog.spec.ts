@@ -6,6 +6,33 @@ import { SITE_URL } from "../../src/lib/site";
 
 test.use({ serviceWorkers: "block" });
 
+test("a mobile replay keeps the converter's compact navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 384, height: 652 });
+  await page.goto("/converter");
+  await expect(page.getByRole("button", { name: /^Target:/u })).toBeVisible();
+  const menu = { name: "Open navigation menu" };
+  await expect(page.getByRole("button", menu)).toBeVisible();
+
+  // Replay restores the live DOM in a frame where scripts cannot run.
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.sandbox.add("allow-same-origin");
+    frame.width = String(window.innerWidth);
+    frame.height = String(window.innerHeight);
+    frame.srcdoc = `<!doctype html>${document.documentElement.outerHTML}`;
+    document.body.append(frame);
+  });
+  const replay = page.frameLocator("iframe");
+  await expect(replay.getByRole("button", menu)).toBeVisible();
+  await expect(replay.locator(".workspace-rail")).toBeHidden();
+  await expect(
+    replay.getByRole("button", { name: "About targets and pipelines" })
+  ).toBeVisible();
+  await expect(replay.getByRole("button", { name: /^Target:/u })).toBeVisible();
+});
+
 test("replay loads locally only after PostHog enables recording", async ({
   context,
   page,

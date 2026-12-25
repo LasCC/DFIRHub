@@ -77,7 +77,7 @@ const fullTitle =
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
   <head>
     <meta charset="UTF-8" />
     <meta name="referrer" content="strict-origin" />
@@ -114,6 +114,8 @@ const fullTitle =
         const applyTo = (doc) => {
           const mode = resolve(read());
           const root = doc.documentElement;
+          // Keep the visitor's layout when a replay restores the DOM without scripts.
+          root.classList.remove("no-js");
           root.classList.toggle("dark", mode === "dark");
           root.classList.toggle("light", mode === "light");
           root.style.colorScheme = mode;

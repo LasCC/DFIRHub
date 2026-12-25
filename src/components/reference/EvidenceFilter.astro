@@ -107,7 +107,10 @@ const { label } = Astro.props;
   output:empty {
     display: none;
   }
-  @media (scripting: none), print {
+  :global(.no-js) .evidence-filter {
+    display: none;
+  }
+  @media print {
     .evidence-filter {
       display: none;
     }

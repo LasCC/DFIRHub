@@ -62,7 +62,10 @@
     cursor: pointer;
   }
 }
-@media (scripting: none), print {
+.no-js .info-hint {
+  display: none;
+}
+@media print {
   .info-hint {
     display: none;
   }

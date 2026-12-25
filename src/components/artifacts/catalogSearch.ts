@@ -141,7 +141,6 @@ function catalogFilter(
   rows.sort(
     (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
   );
-  groups.dataset.catalogReady = "";
 
   return (value: string, params: URLSearchParams) => {
     const query = value.trim();
