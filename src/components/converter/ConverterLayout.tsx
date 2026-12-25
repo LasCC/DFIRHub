@@ -30,7 +30,6 @@ import { detectRuleInput } from "@/lib/sigma/input-kind";
 import type { RuleInputKind } from "@/lib/sigma/input-kind";
 import { parseRule } from "@/lib/sigma/parse-rule";
 import { sigmaExamples } from "@/lib/sigma/sigma-examples";
-import type { ExampleConversion } from "@/lib/sigma/targetPages";
 import { PYSIGMA_VERSIONS } from "@/lib/sigma/worker/pyodide-packages";
 
 import { ConverterInspector } from "./ConverterInspector";
@@ -69,7 +68,7 @@ function rejectedInputName(input: RuleInputKind): string | null {
   return input.kind === "unknown" ? "unknown" : null;
 }
 
-export const ConverterLayout = ({ target }: { target?: ExampleConversion }) => {
+export const ConverterLayout = () => {
   const {
     rule,
     setRule,
@@ -77,7 +76,7 @@ export const ConverterLayout = ({ target }: { target?: ExampleConversion }) => {
     updateSettings,
     shareUrl,
     providerPipelines,
-  } = useConverterSettings(target);
+  } = useConverterSettings();
   const {
     selectedBackend,
     selectedPipeline,

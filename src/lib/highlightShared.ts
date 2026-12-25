@@ -56,18 +56,7 @@ export const SHIKI_THEMES = {
   light: syntaxTheme("light"),
 };
 
-type CodeLanguage =
-  | "bash"
-  | "batch"
-  | "kusto"
-  | "powershell"
-  | "python"
-  | "shell"
-  | "splunk"
-  | "sql"
-  | "text"
-  | "xml"
-  | "yaml";
+type CodeLanguage = "powershell" | "batch" | "bash" | "shell" | "text" | "xml";
 
 export interface CodeBlockProps {
   code: string;

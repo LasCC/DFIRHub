@@ -17,8 +17,6 @@ The [target list](../../src/lib/sigma/backends.ts) determines which worker runs.
 
 Run `bun install --frozen-lockfile` followed by `bun run sigma:packages` from the repository root. The builder resolves each environment separately, writes both lockfiles and retains the wheels used by either engine. The locks record SHA-256 digests. Check the [pipeline names](../../src/lib/sigma/pipelines.ts) against the updated plugins and test both an individual query and a mixed comparison in the browser.
 
-Then run `bun run sigma:examples` to refresh the queries on the [target pages](../../src/lib/sigma/targetPages.ts). Check the field names and limits on those pages against the new output.
-
 ## WebAssembly builds
 
 The native wheels come from [Detection Studio’s Pyodide builds](https://github.com/northsh/detection.studio/tree/15569ebd08e02dd0ba4bdc0ca221458449d370a6/packages/pysigma-node/src/wheels). Their sources and build instructions are in that directory. Keep the wheels compatible with CPython 3.14 and the Emscripten 2026.0 ABI when updating Pyodide. Check the published hashes before rebuilding.

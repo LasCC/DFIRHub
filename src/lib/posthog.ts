@@ -11,7 +11,7 @@ import recorderUrl from "posthog-js/dist/posthog-recorder.js?worker&url";
 import { CONVERTER_PATH, stripHtmlExtension } from "./routes";
 
 const onConverter = () =>
-  `${stripHtmlExtension(location.pathname)}/`.startsWith(`${CONVERTER_PATH}/`);
+  stripHtmlExtension(location.pathname) === CONVERTER_PATH;
 
 const client = posthog.init("phc_uy3TYyzZOkZhuJOgUF0XR6r8FRiXACJkRoRQuGA24yB", {
   api_host: "/ingest",

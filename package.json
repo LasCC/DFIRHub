@@ -13,7 +13,6 @@
     "test:e2e": "bun run build:fast && playwright test",
     "test:watch": "vitest",
     "sigma:index": "bun scripts/build-sigma-index.ts",
-    "sigma:examples": "bun scripts/build-sigma-examples.ts",
     "sigma:packages": "bun scripts/build-sigma-packages.ts",
     "check": "ultracite check",
     "fix": "ultracite fix",
