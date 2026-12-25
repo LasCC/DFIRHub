@@ -258,6 +258,7 @@ const crumb =
       link.href = `#${heading.id}`;
       link.addEventListener("click", () => {
         if (disclosure) disclosure.open = true;
+        choose(link);
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
       });
@@ -269,6 +270,23 @@ const crumb =
     const sidebar = document.querySelector<HTMLElement>(".detail-sidebar");
     let current: HTMLAnchorElement | undefined;
     let frame = 0;
+    // On a short page a section can already be in view, so nothing scrolls.
+    // Show the chosen section until the reader scrolls away from it.
+    let chosen: HTMLAnchorElement | undefined;
+    let chosenAt = 0;
+    const CHOICE_SCROLL_MS = 1000;
+    const panelOf = (link?: HTMLAnchorElement) =>
+      sections
+        .find((section) => section.link === link)
+        ?.heading.closest<HTMLElement>(".panel");
+    const choose = (link?: HTMLAnchorElement) => {
+      delete panelOf(chosen)?.dataset.chosen;
+      chosen = link;
+      chosenAt = performance.now();
+      const panel = panelOf(link);
+      if (panel) panel.dataset.chosen = "";
+      update();
+    };
     const update = () => {
       frame = 0;
       // The pinned tools stay in view, so they never become the position.
@@ -287,6 +305,7 @@ const crumb =
           nearest = top;
         }
       }
+      next = chosen ?? next;
       if (next === current) return;
       current?.removeAttribute("aria-current");
       next?.setAttribute("aria-current", "location");
@@ -304,14 +323,22 @@ const crumb =
     const schedule = () => {
       frame ||= requestAnimationFrame(update);
     };
-    addEventListener("scroll", schedule, {
-      passive: true,
-      signal: leave.signal,
-    });
+    addEventListener(
+      "scroll",
+      () => {
+        // The jump to a chosen section also scrolls. Ignore that movement.
+        if (chosen && performance.now() - chosenAt > CHOICE_SCROLL_MS) choose();
+        else schedule();
+      },
+      { passive: true, signal: leave.signal }
+    );
     addEventListener("resize", schedule, { signal: leave.signal });
     document.addEventListener("astro:before-swap", () => leave.abort(), {
       once: true,
     });
-    update();
+    choose(
+      sections.find(({ link }) => location.hash && link.hash === location.hash)
+        ?.link
+    );
   });
 </script>

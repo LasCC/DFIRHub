@@ -50,6 +50,30 @@ test("section links stay visible and follow the reading position", async ({
   await expect(page.locator("#sample-heading-0")).toBeFocused();
 });
 
+test("a section link marks its section on a page too short to scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1720, height: 1400 });
+  await page.goto("/linux/login-records");
+  const current = page
+    .getByRole("navigation", { name: "On this page" })
+    .locator('[aria-current="location"]');
+  const chosen = page.locator("[data-chosen] h2");
+  await jump(page, "Shell query");
+  await expect(current).toHaveText("Shell query");
+  await expect(chosen).toHaveAttribute("id", "query-heading");
+  await jump(page, "Related");
+  await expect(current).toHaveText("Related");
+  await expect(chosen).toHaveAttribute("id", "related-heading");
+
+  // Scrolling away hands the position back to the reader.
+  await page.setViewportSize({ width: 1720, height: 700 });
+  await page.waitForTimeout(1100);
+  await page.mouse.wheel(0, -2000);
+  await expect(chosen).toHaveCount(0);
+  await expect(current).toHaveText("Evidence paths");
+});
+
 test("collection filters reveal matching paths and copy only those paths", async ({
   page,
 }) => {

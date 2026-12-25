@@ -469,6 +469,14 @@
     0 2px 4px rgb(0 0 0 / 4%);
   overflow: clip;
 }
+/* The section picked in the section bar. */
+.reference-detail .panel[data-chosen] {
+  border-color: var(--detail-color);
+  box-shadow: inset 0 0 0 1px var(--detail-color);
+}
+.reference-detail .panel[data-chosen] h2:focus {
+  outline: none;
+}
 .reference-detail .panel-header {
   min-height: 3.25rem;
   padding: 0.625rem 0.75rem 0.625rem 1rem;
@@ -731,8 +739,10 @@
   .detail-actions [aria-pressed="true"] svg {
     animation: mark-saved 0.3s ease-out;
   }
-  .reference-detail .panel:has(h2:target) {
-    animation: detail-focus 0.65s ease-out;
+  .reference-detail .panel {
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
   }
   .query-editor > .shiki-wrapper,
   .reference-detail details[open] > .panel-card {
@@ -743,11 +753,6 @@
   from {
     opacity: 0;
     transform: translateY(4px);
-  }
-}
-@keyframes detail-focus {
-  30% {
-    box-shadow: 0 0 0 2px var(--detail-color);
   }
 }
 @keyframes mark-saved {
