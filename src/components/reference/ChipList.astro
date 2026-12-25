@@ -11,26 +11,30 @@ interface Props {
     channel?: string;
   }[];
   class?: string;
-  continuation?: boolean;
+  labelledBy?: string;
 }
 
-const { links, class: spacing, continuation } = Astro.props;
+const { links, class: spacing, labelledBy } = Astro.props;
 const events = links.some((link) => link.eventId !== undefined);
-const visible = (continuation || !events ? links : links.slice(0, 6)).map(
-  (link) => ({ ...link, icon: referenceIcon(link.href) })
-);
-const remaining = links.slice(visible.length);
+const items = links.map((link) => ({
+  ...link,
+  icon: referenceIcon(link.href),
+}));
 ---
 
-{visible.length > 0 && (
+{items.length > 0 && (
   <ul
+    aria-labelledby={labelledBy}
+    tabindex={events ? 0 : undefined}
     class:list={[
       "reference-links",
-      events ? "related-events divide-y divide-border" : "related-topics",
+      events
+        ? "related-events scrollbar-thin fade-y divide-y divide-border"
+        : "related-topics",
       spacing,
     ]}
   >
-    {visible.map((link) => (
+    {items.map((link) => (
       <li>
         <a href={link.href} data-artifact-link>
           {link.icon && (
@@ -68,14 +72,6 @@ const remaining = links.slice(visible.length);
     ))}
   </ul>
 )}
-{remaining.length > 0 && (
-  <details class="border-t border-border">
-    <summary class="cursor-pointer px-4 py-2.5 text-sm text-muted-foreground hover:text-foreground">
-      {remaining.length} more {remaining.length === 1 ? "event" : "events"}
-    </summary>
-    <Astro.self links={remaining} continuation class="border-t border-border" />
-  </details>
-)}
 
 <style>
   .reference-links {
@@ -94,7 +90,8 @@ const remaining = links.slice(visible.length);
     display: grid;
     grid-template-columns: 3rem 1fr auto;
     gap: 0.55rem;
-    padding: 0.56rem 1rem;
+    padding: 0.56rem 0.5rem;
+    border-radius: var(--radius-inner);
   }
   .related-events a:hover {
     background-color: var(--muted);

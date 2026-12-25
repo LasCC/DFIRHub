@@ -30,7 +30,7 @@ const groups = Astro.props.groups.filter(({ links }) => links.length > 0);
               </a>
             )}
           </header>
-          <ChipList links={links} />
+          <ChipList links={links} labelledBy={id} />
         </section>
       ))}
     </div>
@@ -67,10 +67,5 @@ const groups = Astro.props.groups.filter(({ links }) => links.length > 0);
   header a:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  section :global(:is(.related-events a, summary)) {
-    padding-inline: 0.5rem;
-    margin-inline: -0.5rem;
-    border-radius: var(--radius-inner);
   }
 </style>

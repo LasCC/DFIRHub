@@ -81,18 +81,10 @@ const describeField = (field: (typeof rawEventFields)[number]) => {
     values: lookupsByField.get(field.name) ?? info?.values ?? [],
   };
 };
-const eventFields = rawEventFields.map(describeField);
-const keyFields = getKeyFields(rawEventFields).map(describeField);
-// A "Show 1 more field" toggle hides almost nothing, so show short remainders.
-const MIN_HIDDEN_FIELDS = 3;
-const keyNames = new Set(keyFields.map((field) => field.name));
-const remainingFields = eventFields.filter(
-  (field) => !keyNames.has(field.name)
-);
-const showAllFields =
-  keyFields.length === 0 || remainingFields.length < MIN_HIDDEN_FIELDS;
-const primaryFields = showAllFields ? eventFields : keyFields;
-const otherFields = showAllFields ? [] : remainingFields;
+const eventFields = [
+  ...getKeyFields(rawEventFields),
+  ...rawEventFields.filter((field) => !field.isKey),
+].map(describeField);
 const fieldCount = eventFields.length;
 const mapFieldCount = event.maps.reduce(
   (total, map) => total + map.fields.length,
@@ -244,24 +236,15 @@ const jsonLd = buildArticleJsonLd(page, {
         <span class="trace-count">{fieldCount}</span>
       </Fragment>
       {fieldCount > 5 && <EvidenceFilter label="Filter fields and values" />}
-      <ul class="divide-y divide-border">
-        {primaryFields.map((field) => (
-          <EventFieldRow field={field} primary />
+      <ul
+        class="event-fields scrollbar-thin fade-y divide-y divide-border"
+        aria-labelledby="fields-heading"
+        tabindex="0"
+      >
+        {eventFields.map((field) => (
+          <EventFieldRow field={field} primary={field.isKey} />
         ))}
       </ul>
-      {otherFields.length > 0 && (
-        <details data-other-fields class="border-t border-border">
-          <summary class="cursor-pointer px-4 py-2.5 text-sm text-primary select-none hover:underline">
-            Show {otherFields.length} more{" "}
-            {otherFields.length === 1 ? "field" : "fields"}
-          </summary>
-          <ul class="divide-y divide-border border-t border-border">
-            {otherFields.map((field) => (
-              <EventFieldRow field={field} />
-            ))}
-          </ul>
-        </details>
-      )}
     </Panel>
   )}
 

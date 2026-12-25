@@ -26,21 +26,21 @@ const { label } = Astro.props;
   document.addEventListener("astro:page-load", () => {
     const filter = document.querySelector(".evidence-filter");
     const panel = filter?.closest(".panel");
+    const list = panel?.querySelector("ul");
     const input = filter?.querySelector("input");
     const status = filter?.querySelector("output");
-    if (!input || !panel || !status) return;
+    if (!input || !panel || !list || !status) return;
 
     const rows = [
-      ...panel.querySelectorAll<HTMLElement>("[data-evidence-row]"),
+      ...list.querySelectorAll<HTMLElement>("[data-evidence-row]"),
     ].map((element) => ({
       element,
       text: element.textContent.toLowerCase(),
       key: element.querySelector<HTMLElement>('[data-copy-kind="key"]')?.dataset
         .copy,
     }));
-    const more = panel.querySelector<HTMLDetailsElement>("[data-other-fields]");
     const samples = [
-      ...panel.querySelectorAll<HTMLDetailsElement>(
+      ...list.querySelectorAll<HTMLDetailsElement>(
         "[data-evidence-row] details"
       ),
     ].map((details) => ({
@@ -52,7 +52,6 @@ const { label } = Astro.props;
       '[data-copy-kind="all"]'
     );
     const label = copy?.querySelector(".copy-action-idle");
-    let wasOpen = false;
     let active = false;
 
     const update = () => {
@@ -69,14 +68,7 @@ const { label } = Astro.props;
           sample.open || Boolean(term && sample.text.includes(term));
       }
 
-      // Search the entire sample, including fields normally behind a disclosure.
-      if (more) {
-        if (!active) wasOpen = more.open;
-        more.open = term ? true : wasOpen;
-        const summary = more.querySelector("summary");
-        if (summary) summary.hidden = Boolean(term);
-        more.hidden = Boolean(term) && !more.querySelector("li:not([hidden])");
-      }
+      list.scrollTop = 0;
       active = Boolean(term);
       status.textContent = !active
         ? ""

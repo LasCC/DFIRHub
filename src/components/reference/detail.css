@@ -386,8 +386,30 @@
   gap: var(--detail-space);
   order: -1;
 }
-.detail-related {
-  order: 1;
+/* Keep Related outside the grid so the sticky sidebar stops above it. */
+.detail-related:not(:empty) {
+  margin-top: var(--detail-space);
+}
+
+/* Only the rows scroll. Keep the group heading and field filter in view. */
+@media screen {
+  .event-fields,
+  .related-events {
+    --fade-depth: 1rem;
+    max-height: min(30rem, 55dvh);
+    overflow-y: auto;
+    scroll-padding-block: var(--fade-depth);
+    outline-offset: -2px;
+  }
+  .related-events {
+    max-height: min(16rem, 40dvh);
+  }
+}
+@media print {
+  .event-fields,
+  .related-events {
+    mask-image: none;
+  }
 }
 
 /* Use usable content width, including when a sidebar is collapsed. */
@@ -402,9 +424,6 @@
     gap: var(--detail-space);
     min-width: 0;
   }
-  .detail-related {
-    grid-column: 1 / -1;
-  }
   @media screen and (min-height: 40rem) {
     .detail-sidebar {
       position: sticky;
@@ -415,6 +434,10 @@
     }
     .detail-sidebar > * {
       flex: none;
+    }
+    /* Leave room for the query controls and Log file on laptop screens. */
+    [data-source="eventlogs"] .detail-sidebar .query-editor pre {
+      max-height: clamp(6rem, 100dvh - var(--detail-offset) - 26rem, 24rem);
     }
   }
 }
@@ -724,10 +747,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .detail-heading,
-  .detail-grid {
+  .detail-grid,
+  .detail-related {
     animation: detail-in 0.22s ease-out backwards;
   }
-  .detail-grid {
+  .detail-grid,
+  .detail-related {
     animation-delay: 0.04s;
   }
   .path-entry img {

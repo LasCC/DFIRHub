@@ -209,12 +209,13 @@ const crumb =
           </div>
           <slot name="sidebar" />
         </aside>
-        {Astro.slots.has("related") && (
-          <div class="detail-related" data-pagefind-ignore>
-            <slot name="related" />
-          </div>
-        )}
       </div>
+
+      {Astro.slots.has("related") && (
+        <div class="detail-related" data-pagefind-ignore>
+          <slot name="related" />
+        </div>
+      )}
 
       <slot name="attribution" />
     </div>

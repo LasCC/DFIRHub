@@ -50,6 +50,38 @@ test("section links stay visible and follow the reading position", async ({
   await expect(page.locator("#sample-heading-0")).toBeFocused();
 });
 
+test("the pinned sidebar stops above the scrollable related events", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/eventlogs/security/4742");
+  await jump(page, "Sample event");
+  await expect(page.locator("#query-heading")).toBeInViewport();
+  await expect(
+    page.locator('[aria-labelledby="collect-heading"]')
+  ).toBeInViewport({
+    ratio: 1,
+  });
+
+  await jump(page, "Related");
+  const sidebarBottom = await page
+    .locator(".detail-sidebar")
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+  const relatedTop = await page
+    .locator(".related-panel")
+    .evaluate((element) => element.getBoundingClientRect().top);
+  expect(sidebarBottom).toBeLessThan(relatedTop);
+
+  const events = page.getByRole("list", { name: "More in Security" });
+  const links = events.getByRole("link");
+  await expect(links).toHaveCount(12);
+  await expect(links.last()).not.toBeInViewport();
+  await events.press("End");
+  await expect(links.last()).toBeInViewport();
+  await expect(links.first()).not.toBeInViewport();
+  await expect(page.locator("#category-heading")).toBeInViewport();
+});
+
 test("a section link marks its section on a page too short to scroll", async ({
   page,
 }) => {
@@ -125,23 +157,47 @@ test("registry filters copy each matching key once", async ({ page }) => {
   await expect(copy).toBeDisabled();
 });
 
-test("event field search includes collapsed rows and restores the disclosure", async ({
+test("all event fields scroll beneath the filter on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/eventlogs/security/4742");
+  await jump(page, "Event fields");
+  const list = page.getByRole("list", { name: /Event fields/u });
+  const fields = list.getByRole("button");
+  await expect(fields).toHaveCount(29);
+  await expect(fields.first()).toHaveText("TargetUserName");
+  await expect(fields.last()).not.toBeInViewport();
+  await list.press("End");
+  await expect(fields.last()).toBeInViewport();
+  await expect(fields.first()).not.toBeInViewport();
+  const filter = page.getByRole("searchbox", {
+    name: "Filter fields and values",
+  });
+  await expect(filter).toBeInViewport();
+  await filter.fill("name");
+  await expect(fields.first()).toBeInViewport({ ratio: 1 });
+  expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("event field search finds offscreen rows and restores collapsed values", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 780 });
   await page.goto("/eventlogs/security/4624");
-  const more = page.locator("[data-other-fields]");
-  const field = more.locator("[data-copy-kind=field]").last();
-  await expect(field).toBeHidden();
+  await jump(page, "Event fields");
+  const field = page.locator("[data-copy-kind=field]").last();
+  await expect(field).not.toBeInViewport();
   const name = (await field.textContent())?.trim() ?? "";
   const filter = page.getByRole("searchbox", {
     name: "Filter fields and values",
   });
   await filter.fill(name);
+  await expect(field).toBeInViewport();
   await field.click();
   await expect.poll(() => clipboard(page)).toBe(name);
   await filter.clear();
-  await expect(field).toBeHidden();
+  await expect(field).not.toBeInViewport();
 
   const value = page.getByText(/^RemoteInteractive:/u);
   await expect(value).toBeHidden();
