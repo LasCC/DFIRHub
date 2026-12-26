@@ -82,6 +82,59 @@ test("the pinned sidebar stops above the scrollable related events", async ({
   await expect(page.locator("#category-heading")).toBeInViewport();
 });
 
+for (const [path, name, width] of [
+  ["/eventlogs/windows-powershell/600", "More in Windows PowerShell", 2240],
+  ["/eventlogs/security/4688", "Investigate with", 320],
+] as const) {
+  test(`related icons keep event IDs, titles and arrows aligned on ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    await jump(page, "Related");
+    const list = page.getByRole("list", { name });
+    await expect(list.locator("img")).toHaveCount(
+      await list.getByRole("link").count()
+    );
+    const rows = await list.evaluate((element) =>
+      [...element.querySelectorAll("a")].map((link) => {
+        const [icon, id, title, arrow] = [...link.children].map((child) =>
+          child.getBoundingClientRect()
+        );
+        return {
+          iconRight: icon.right,
+          id: id.left,
+          title: title.left,
+          arrow: arrow.left,
+          aligned: arrow.top < id.bottom && arrow.bottom > id.top,
+        };
+      })
+    );
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      expect(row.aligned).toBe(true);
+      expect(row.iconRight).toBeLessThan(row.id);
+      expect(row.id).toBe(rows[0].id);
+      expect(row.title).toBe(rows[0].title);
+      expect(row.title - row.id).toBeLessThan(80);
+      expect(row.arrow).toBeGreaterThan(row.title);
+    }
+  });
+}
+
+test("related events use the linked log's artwork alongside app icons", async ({
+  page,
+}) => {
+  await page.goto("/eventlogs/windows-defender/5001");
+  await jump(page, "Related");
+  const list = page.getByRole("list", { name: "Investigate with" });
+  const system = list.locator('a[href="/eventlogs/system/7040"] img');
+  await expect(system).toHaveAttribute("src", "/categories/system.svg");
+  await expect(
+    list.locator('a[href="/eventlogs/powershell/4104"] img')
+  ).toHaveAttribute("src", /^\/apps\/powershellconsole\./u);
+});
+
 test("a section link marks its section on a page too short to scroll", async ({
   page,
 }) => {

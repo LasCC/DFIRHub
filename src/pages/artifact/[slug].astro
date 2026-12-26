@@ -479,6 +479,7 @@ const jsonLd = buildArticleJsonLd(page, {
         all: { href: EVENTLOG_INDEX_PATH, label: "All event logs" },
         links: eventLogEvents.slice(0, MAX_EVENTLOG_LINKS).map((event) => ({
           href: eventLogPath(event.slug),
+          category: event.category,
           eventId: event.eventId,
           label: event.title,
         })),

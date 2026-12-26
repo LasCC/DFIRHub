@@ -370,6 +370,7 @@ const jsonLd = buildArticleJsonLd(page, {
         title: "Investigate with",
         links: insightEvents.map((related) => ({
           href: eventLogPath(related.slug),
+          category: related.category,
           eventId: related.eventId,
           label: related.title,
           channel:
@@ -383,6 +384,7 @@ const jsonLd = buildArticleJsonLd(page, {
         title: `More in ${event.channelLabel}`,
         links: relatedEvents.map((related) => ({
           href: eventLogPath(related.slug),
+          category: related.category,
           eventId: related.eventId,
           label: related.title,
         })),
@@ -396,6 +398,7 @@ const jsonLd = buildArticleJsonLd(page, {
         },
         links: otherChannels.map((other) => ({
           href: eventLogPath(other.slug),
+          category: other.category,
           label: `${other.channelLabel}: ${other.title}`,
         })),
       },

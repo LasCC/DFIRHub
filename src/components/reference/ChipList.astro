@@ -1,12 +1,13 @@
 ---
 import { ChevronRight } from "lucide-react";
 
-import { referenceIcon } from "../../lib/applicationIcons";
+import { referenceIcon, referenceImage } from "../../lib/applicationIcons";
 
 interface Props {
   links: {
     href: string;
     label: string;
+    category?: string;
     eventId?: number;
     channel?: string;
   }[];
@@ -18,7 +19,9 @@ const { links, class: spacing, labelledBy } = Astro.props;
 const events = links.some((link) => link.eventId !== undefined);
 const items = links.map((link) => ({
   ...link,
-  icon: referenceIcon(link.href),
+  icon: events
+    ? referenceImage(link.href, "eventlogs", link.category)
+    : referenceIcon(link.href, link.category),
 }));
 ---
 
@@ -44,7 +47,7 @@ const items = links.map((link) => ({
               height="16"
               loading="lazy"
               alt=""
-              class="mr-1.5 shrink-0"
+              class="shrink-0"
             />
           )}
           {link.eventId !== undefined && (
@@ -88,7 +91,7 @@ const items = links.map((link) => ({
   }
   .related-events a {
     display: grid;
-    grid-template-columns: 3rem 1fr auto;
+    grid-template-columns: 1rem 3rem minmax(0, 1fr) auto;
     gap: 0.55rem;
     padding: 0.56rem 0.5rem;
     border-radius: var(--radius-inner);
@@ -108,6 +111,7 @@ const items = links.map((link) => ({
     min-width: 0;
   }
   .related-topics a {
+    gap: 0.375rem;
     padding: 0.3rem 0.6rem;
     border: 1px solid var(--border);
     border-radius: 7px;
