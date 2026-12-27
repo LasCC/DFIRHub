@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
+@import "./grain-light.css";
 
 /* Dark variant follows the in-app theme class on <html>, not the OS
    color-scheme media query. The theme bootstrap toggles `.light`/`.dark`

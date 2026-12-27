@@ -687,6 +687,9 @@ button.converter-select:hover,
    separate while the converter works, exposing the animation between them. */
 .conversion-flow {
   --ink: var(--state-color);
+  --tint: var(--ink);
+  --light-y: 22%;
+  --light-size: min(98cqi, 28rem);
   --spread: min(112px, 31cqi);
   display: grid;
   place-items: center;
@@ -699,33 +702,6 @@ button.converter-select:hover,
 }
 .conversion-flow > * {
   grid-area: 1/1;
-}
-.conversion-flow::before,
-.conversion-flow::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: min(98cqi, 32rem);
-  height: 13.5rem;
-  pointer-events: none;
-}
-.conversion-flow::before {
-  background: radial-gradient(
-    ellipse,
-    color-mix(in srgb, var(--ink) 14%, transparent),
-    transparent 67%
-  );
-}
-.conversion-flow::after {
-  background: radial-gradient(currentColor 0.9px, transparent 1px) center / 10px
-    10px;
-  opacity: 0.21;
-  mask-image: radial-gradient(
-    ellipse,
-    transparent 11%,
-    black 36%,
-    transparent 71%
-  );
 }
 .flow-sheet {
   --tint: var(--ink);

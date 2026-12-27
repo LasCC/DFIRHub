@@ -191,7 +191,7 @@
 }
 
 .detail-heading {
-  --hue: var(--art-color, var(--detail-color));
+  --tint: var(--art-color, var(--detail-color));
   --padding: clamp(1.05rem, 1.8cqi, 1.35rem);
   position: relative;
   isolation: isolate;
@@ -211,34 +211,9 @@
   gap: 0.65rem 0.85rem;
   padding: var(--padding);
 }
-.detail-profile::before,
-.detail-profile::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-}
-.detail-profile::before {
-  background: radial-gradient(
-    ellipse 14rem 12rem at 0% 0%,
-    color-mix(in srgb, var(--hue) 16%, transparent),
-    transparent
-  );
-}
-.detail-profile::after {
-  background: radial-gradient(
-      color-mix(in srgb, var(--hue) 32%, transparent) 0.8px,
-      transparent 1.2px
-    )
-    center / 6px 6px;
-  mask-image: radial-gradient(
-    ellipse 6rem 6.5rem at 1.8rem 1.3rem,
-    #000,
-    transparent 90%
-  );
-}
 .detail-art {
+  --light-x: 25%;
+  --light-size: 20rem;
   position: relative;
   width: 3rem;
   aspect-ratio: 1;
@@ -337,20 +312,6 @@
   .detail-summary,
   .detail-facts {
     grid-column: 2;
-  }
-  .detail-profile::before {
-    background: radial-gradient(
-      ellipse 15rem 13rem at 2rem 60%,
-      color-mix(in srgb, var(--hue) 18%, transparent),
-      transparent
-    );
-  }
-  .detail-profile::after {
-    mask-image: radial-gradient(
-      ellipse clamp(5.5rem, 8cqi, 7rem) 10rem at 2rem 60%,
-      #000,
-      transparent 92%
-    );
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

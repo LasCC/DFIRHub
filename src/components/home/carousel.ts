@@ -13,7 +13,7 @@ export function startCarousel(root: HTMLElement) {
     return;
   }
   const defaultHint = input.placeholder;
-  const shader = startShaderBackground(field);
+  const shader = startShaderBackground(field, arc);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
@@ -35,7 +35,8 @@ export function startCarousel(root: HTMLElement) {
       marker === markers[middle] ? 0 : marker.offsetLeft - arc.clientWidth / 2;
     shader?.highlight(
       marker.style.getPropertyValue("--tint"),
-      0.5 + offset / Math.max(1, field.clientWidth)
+      offset / arc.clientWidth,
+      !motion.matches
     );
   };
 

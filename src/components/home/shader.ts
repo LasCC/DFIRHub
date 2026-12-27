@@ -1,5 +1,10 @@
 const MAX_PIXEL_RATIO = 1.5;
 const FRAME_INTERVAL_MS = 1000 / 24;
+const MAX_STEP_SECONDS = 0.1;
+const EASE_RATE = 3.4;
+const SETTLED = 0.002;
+// The swell is flat at zero, so the still frame starts partway through it.
+const START_SECONDS = 14;
 const FALLBACK_ACCENT: [number, number, number] = [1, 0.58, 0.37];
 const ACCENT_HEX_PATTERN =
   /^#(?<red>[0-9a-f]{2})(?<green>[0-9a-f]{2})(?<blue>[0-9a-f]{2})$/iu;
@@ -18,49 +23,62 @@ const FRAGMENT_SOURCE = `
   precision mediump float;
   #endif
 
-  uniform vec2 u_resolution;
-  uniform float u_time;
-  uniform float u_ratio;
-  uniform vec3 u_color;
+  uniform vec2 u_size;
+  uniform vec3 u_arc;
   uniform vec3 u_tint;
   uniform float u_focus;
-  uniform float u_intensity;
+  uniform float u_ratio;
+  uniform float u_time;
+  uniform float u_dark;
+
+  const vec3 CREAM = vec3(1., .945, .87);
 
   float hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
   }
 
-  // Sample a grid in the moving wave's coordinates so dots follow its curve.
-  float ribbon(vec2 px, float phase, float pitch, float height) {
-    float wave = height * (.135 * sin(phase) + .045 * sin(phase * 2.3));
-    float spread = .91 + .23 * cos(phase + .5);
-    vec2 grid = vec2(px.x, (px.y - wave) / spread) / pitch;
-    vec2 cell = floor(grid + .5);
-    float seed = hash(cell);
-    float band = 1. - smoothstep(.0, .28, abs(cell.y) * pitch / height);
-    float sparkle = smoothstep(.965, 1., seed);
-    float radius = .43 + .82 * band + sparkle * 1.28;
-    float point = 1. - smoothstep(radius - .5, radius + .45, length(grid - cell) * pitch);
-    float shimmer = .5 + .5 * sin(u_time * 1.8 + seed * 42.);
-    return point * (.07 + band * (.25 + .22 * seed) + sparkle * (.12 + .46 * shimmer));
+  // Warm tints share the brand hue, so they borrow red to keep the rim visible.
+  float heat(vec3 c) {
+    return clamp((c.r - c.b - .35) * 2.6, 0., 1.) * clamp((.78 - c.g) * 5., 0., 1.);
   }
 
+  // Positions are in CSS pixels from the top center. u_arc holds the top, width
+  // and height of the icon row, which sits on the horizon.
   void main() {
-    vec2 uv = vec2(gl_FragCoord.x / u_resolution.x, 1. - gl_FragCoord.y / u_resolution.y);
-    vec2 size = u_resolution / u_ratio;
-    vec2 px = (uv - vec2(.5, .47)) * size;
-    float t = u_time * .32;
-    float x = px.x / size.y;
-    float focus = 1. - smoothstep(.0, .26, abs(uv.x - u_focus));
-    float near = ribbon(px + vec2(t * 23., 0.), x * 2.22 + t, 7., size.y);
-    float far = ribbon(px + vec2(t * 12., 0.), x * 2.9 + 2.9 + t * .72, 5., size.y);
-    vec3 color = mix(u_color, u_tint, .22 + .76 * focus);
-    float strength = near + far * .56;
-    float glow = exp(-40. * pow(abs(uv.y - .47), 2.)) * (.025 + .075 * focus);
-    float alpha = min(1., (strength + glow) * u_intensity);
-    gl_FragColor = vec4(color * alpha, alpha);
+    vec2 p = vec2(gl_FragCoord.x, u_size.y * u_ratio - gl_FragCoord.y) / u_ratio;
+    p.x -= u_size.x * .5;
+    float g = hash(floor(p * max(u_ratio, 1.)) + 7.) - .5;
+
+    float bend = u_arc.y * .75;
+    float curve = sqrt(1. + p.x * p.x / (bend * bend));
+    float swell = p.x * .0052 + u_time * .42;
+    float horizon = u_arc.x + u_arc.z * (.85 + 2.15 * (curve - 1.));
+    horizon += 7. * sin(swell) + 4. * sin(p.x * .011 - u_time * .3);
+    float slope = u_arc.z * 2.15 * p.x / (bend * bend * curve) + .036 * cos(swell);
+    float d = (horizon - p.y) / sqrt(1. + slope * slope);
+
+    float along = exp(-pow(abs(p.x - u_focus) / (u_arc.y * .5), 2.));
+    float wide = exp(-pow(abs(p.x - u_focus * .4) / (u_arc.y * 1.15), 2.));
+    float power = .18 * wide + .82 * along;
+    float reach = u_arc.z * (.45 + 1.05 * wide + .2 * sin(u_time * .3));
+    float h = max(0., d + g * (3. + abs(d) * .55)) / reach;
+
+    vec3 hot = mix(u_tint * .86, mix(CREAM, u_tint, .05), u_dark);
+    vec3 far = mix(mix(u_tint, vec3(1.), .55), u_tint * u_tint * u_tint * .62 + u_tint * .05, u_dark);
+    vec3 sky = mix(hot, mix(u_tint, CREAM, .35 * u_dark), smoothstep(.0, .07, h));
+    sky = mix(sky, u_tint, smoothstep(.05, .2, h));
+    sky = mix(sky, far, smoothstep(.16, .62, h));
+    vec3 brand = mix(vec3(.957, .439, .173), vec3(1., .541, .271), u_dark);
+    vec3 rim = mix(mix(u_tint, brand, .5), vec3(.75, .12, .2), .35 * heat(u_tint));
+
+    float above = (1. - smoothstep(.45, 1.15, h)) * mix(.3, 1., power);
+    float below = exp(-max(0., g * 9. - d) / (4. + 13. * wide)) * mix(.25, .95, power);
+    float side = smoothstep(-1.2, 1.2, d);
+    float alpha = mix(below, above, side) * (1. + g * .22) * mix(.88, 1., u_dark);
+    alpha = clamp(alpha * (1. - smoothstep(.66, 1., p.y / u_size.y)), 0., 1.);
+    gl_FragColor = vec4(clamp(mix(rim, sky, side), 0., 1.) * alpha, alpha);
   }
 `;
 
@@ -105,7 +123,10 @@ function rgb(raw: string): [number, number, number] {
   ];
 }
 
-export function startShaderBackground(container: HTMLElement) {
+export function startShaderBackground(
+  container: HTMLElement,
+  arc: HTMLElement
+) {
   const canvas = container.querySelector("canvas");
   const gl = canvas?.getContext("webgl", {
     alpha: true,
@@ -131,87 +152,104 @@ export function startShaderBackground(container: HTMLElement) {
   gl.clearColor(0, 0, 0, 0);
 
   const uniforms = {
-    ratio: gl.getUniformLocation(program, "u_ratio"),
-    color: gl.getUniformLocation(program, "u_color"),
-    tint: gl.getUniformLocation(program, "u_tint"),
+    arc: gl.getUniformLocation(program, "u_arc"),
+    dark: gl.getUniformLocation(program, "u_dark"),
     focus: gl.getUniformLocation(program, "u_focus"),
-    intensity: gl.getUniformLocation(program, "u_intensity"),
-    resolution: gl.getUniformLocation(program, "u_resolution"),
+    ratio: gl.getUniformLocation(program, "u_ratio"),
+    size: gl.getUniformLocation(program, "u_size"),
     time: gl.getUniformLocation(program, "u_time"),
+    tint: gl.getUniformLocation(program, "u_tint"),
   };
 
   let frameHandle = 0;
   let lastFrameAt = 0;
-  let elapsedSeconds = 0;
-
-  const applyTheme = () => {
-    const isDark = document.documentElement.classList.contains("dark");
-    const accent = getComputedStyle(document.documentElement)
-      .getPropertyValue("--console-accent")
-      .trim();
-    const [red, green, blue] = rgb(accent);
-    gl.uniform3f(uniforms.color, red, green, blue);
-    gl.uniform1f(uniforms.intensity, isDark ? 1 : 0.86);
-  };
-
-  const resize = () => {
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-    const width = Math.max(1, Math.round(container.clientWidth * pixelRatio));
-    const height = Math.max(1, Math.round(container.clientHeight * pixelRatio));
-    canvas.width = width;
-    canvas.height = height;
-    gl.viewport(0, 0, width, height);
-    gl.uniform2f(uniforms.resolution, width, height);
-    gl.uniform1f(uniforms.ratio, pixelRatio);
-  };
+  let elapsedSeconds = START_SECONDS;
+  let running = false;
+  // Red, green, blue and horizontal position of the light.
+  let light: number[] = [];
+  let target: number[] = [];
 
   const draw = () => {
+    const isDark = document.documentElement.classList.contains("dark");
+    const [red, green, blue, focus] = light;
+    gl.uniform1f(uniforms.dark, isDark ? 1 : 0);
+    gl.uniform3f(uniforms.tint, red, green, blue);
+    gl.uniform1f(uniforms.focus, focus * arc.clientWidth);
     gl.uniform1f(uniforms.time, elapsedSeconds);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
+  const resize = () => {
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    const { clientWidth: width, clientHeight: height } = container;
+    canvas.width = Math.max(1, Math.round(width * pixelRatio));
+    canvas.height = Math.max(1, Math.round(height * pixelRatio));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(uniforms.size, width, height);
+    gl.uniform1f(uniforms.ratio, pixelRatio);
+    const top =
+      arc.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    gl.uniform3f(uniforms.arc, top, arc.clientWidth, arc.clientHeight);
+  };
+
+  resize();
+
+  const isSettled = () =>
+    target.every((value, index) => Math.abs(value - light[index]) < SETTLED);
+
   function tick(now: number) {
     const delta = now - lastFrameAt;
     if (delta >= FRAME_INTERVAL_MS) {
-      elapsedSeconds += delta / 1000;
+      const seconds = Math.min(delta / 1000, MAX_STEP_SECONDS);
+      const ease = 1 - Math.exp(-seconds * EASE_RATE);
+      light = light.map(
+        (value, index) => value + (target[index] - value) * ease
+      );
+      if (running) {
+        elapsedSeconds += seconds;
+      }
       lastFrameAt = now;
       draw();
     }
-    frameHandle = requestAnimationFrame(tick);
+    frameHandle = running || !isSettled() ? requestAnimationFrame(tick) : 0;
   }
 
-  applyTheme();
-  resize();
+  const start = () => {
+    if (!frameHandle) {
+      lastFrameAt = performance.now();
+      frameHandle = requestAnimationFrame(tick);
+    }
+  };
 
   const size = new ResizeObserver(() => {
     resize();
     draw();
   });
   size.observe(container);
+  size.observe(arc);
 
-  const appearance = new MutationObserver(() => {
-    applyTheme();
-    draw();
-  });
+  const appearance = new MutationObserver(draw);
   appearance.observe(document.documentElement, {
     attributeFilter: ["class"],
     attributes: true,
   });
 
   return {
-    highlight(color: string, position: number) {
-      gl.uniform3f(uniforms.tint, ...rgb(color));
-      gl.uniform1f(uniforms.focus, position);
-      draw();
+    /** Move the light to `position`, in widths of the icon row from its center. */
+    highlight(color: string, position: number, animate: boolean) {
+      target = [...rgb(color), position];
+      if (animate && light.length > 0) {
+        start();
+      } else {
+        light = target;
+        draw();
+      }
     },
     setRunning(enabled: boolean) {
-      if (enabled && !frameHandle) {
-        lastFrameAt = performance.now();
-        frameHandle = requestAnimationFrame(tick);
-      } else if (!enabled) {
-        cancelAnimationFrame(frameHandle);
-        frameHandle = 0;
+      running = enabled;
+      if (enabled) {
+        start();
       }
     },
     stop() {

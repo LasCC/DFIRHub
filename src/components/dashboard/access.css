@@ -19,46 +19,32 @@
     box-shadow 0.22s;
 }
 .access-art {
+  --light-power: 0.6;
+  --light-size: 12rem;
   position: relative;
+  isolation: isolate;
   display: grid;
   overflow: hidden;
   place-items: center;
   height: clamp(112px, 9.4vw, 154px);
   border-radius: var(--radius-control);
-  background:
-    radial-gradient(
-      ellipse 66% 80% at 50% 70%,
-      color-mix(in srgb, var(--tint) 20%, transparent),
-      transparent 90%
-    ),
-    #111113;
+  background: #111113;
   box-shadow:
     0 1px #ffffff12,
     inset 0 2px 4px #0007;
 }
 .light .access-art {
-  background:
-    radial-gradient(
-      ellipse at 50% 78%,
-      color-mix(in srgb, var(--tint) 14%, transparent),
-      transparent 90%
-    ),
-    var(--muted);
+  background: var(--muted);
   box-shadow: inset 0 1px 5px #1717170c;
 }
-.access-art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(var(--tint) 0.78px, transparent 1px) center / 6px
-    6px;
-  mask-image: radial-gradient(
-    ellipse 85% 98% at 50% 50%,
-    #000 10%,
-    transparent 76%
-  );
-  opacity: 0.34;
-  transition: opacity 0.25s;
+.access-card:nth-child(4n + 2) .grain-light {
+  --light-turn: 90deg;
+}
+.access-card:nth-child(4n + 3) .grain-light {
+  --light-turn: 180deg;
+}
+.access-card:nth-child(4n) .grain-light {
+  --light-turn: 270deg;
 }
 .stack {
   display: grid;
@@ -164,8 +150,8 @@
 .access-card:is(:hover, :focus-visible) kbd {
   opacity: 1;
 }
-.access-card:is(:hover, :focus-visible) .access-art::before {
-  opacity: 0.55;
+.access-card:is(:hover, :focus-visible) .grain-light {
+  --light-power: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
   .access-card:is(:hover, :focus-visible) .stack i {

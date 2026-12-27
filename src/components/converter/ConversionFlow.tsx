@@ -10,7 +10,11 @@ interface FlowProps {
 // The same two files fan out at rest and separate into a path while processing.
 export function ConversionFlow({ target, state }: FlowProps) {
   return (
-    <div className="conversion-flow" data-state={state} aria-hidden="true">
+    <div
+      className="conversion-flow grain-light"
+      data-state={state}
+      aria-hidden="true"
+    >
       <div className="conversion-route">
         <span />
         <span />

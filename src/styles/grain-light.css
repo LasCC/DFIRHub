@@ -1,0 +1,68 @@
+/* Grainy light that an icon casts on the surface behind it. Put the class on
+   the icon, or on its surface with --light-x and --light-y, inside a stacking
+   context, and set --tint. --light-turn rotates the uneven patches of color, so
+   neighboring cards do not repeat. Use quarter turns, which keep the grain
+   sharp. */
+.grain-light {
+  --light-color: var(--tint);
+  --light-deep: oklch(
+    from var(--tint) calc(l - 0.16) calc(c + 0.03) calc(h - 16)
+  );
+  --light-warm: oklch(from var(--tint) l c calc(h + 18));
+  --light-power: 0.85;
+  --light-x: 50%;
+  --light-y: 50%;
+  --light-size: 22rem;
+  --light-turn: 0deg;
+}
+.light .grain-light {
+  /* Tints are dark enough for text here, so lift them for the glow. */
+  --light-color: oklch(from var(--tint) 0.75 max(c, 0.13) h);
+  --light-deep: oklch(from var(--tint) 0.7 max(c, 0.14) calc(h - 16));
+  --light-warm: oklch(from var(--tint) 0.8 max(c, 0.12) calc(h + 18));
+}
+.grain-light::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--light-y);
+  left: var(--light-x);
+  width: var(--light-size);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--light-turn);
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 27% 20% at 65% 35%,
+      color-mix(in srgb, var(--light-warm) 75%, transparent),
+      color-mix(in srgb, var(--light-warm) 24%, transparent) 50%,
+      transparent
+    ),
+    radial-gradient(
+      ellipse 33% 23% at 34% 60%,
+      color-mix(in srgb, var(--light-color) 80%, transparent),
+      color-mix(in srgb, var(--light-color) 26%, transparent) 50%,
+      transparent
+    ),
+    radial-gradient(
+      ellipse 47% 38% at 52% 50%,
+      color-mix(in srgb, var(--light-deep) 85%, transparent),
+      color-mix(in srgb, var(--light-deep) 30%, transparent) 50%,
+      transparent
+    );
+  mask: url("../assets/grain.png") 0 0 / 128px;
+  opacity: var(--light-power);
+  transition: opacity 0.25s;
+}
+/* One grain per device pixel. */
+@media (min-resolution: 2dppx) {
+  .grain-light::before {
+    mask-size: 64px;
+  }
+}
+@media (min-resolution: 3dppx) {
+  .grain-light::before {
+    mask-size: calc(128px / 3);
+  }
+}

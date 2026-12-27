@@ -4,31 +4,35 @@
 
 <style>
   evidence-field {
+    /* Full width until the row of icons looks lost, then fade the light out
+       before the edges of an ultrawide display. */
+    --edge-fade: clamp(0px, 50% - 56rem, 50rem);
     pointer-events: none;
     position: absolute;
     z-index: -1;
-    overflow: hidden;
-    color: var(--primary);
-    inset: 0;
-    width: min(100%, 126rem);
-    height: clamp(16rem, 18vw, 19.5rem);
-    margin-inline: auto;
-    mask-image: radial-gradient(
-      ellipse 51% 49% at 50% 49%,
-      black 22%,
-      #000b 62%,
-      transparent 98%
+    /* Continue behind the header. */
+    inset: -6rem 0 0;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #0004 calc(var(--edge-fade) / 2),
+      black var(--edge-fade) calc(100% - var(--edge-fade)),
+      #0004 calc(100% - var(--edge-fade) / 2),
+      transparent
     );
   }
+  /* A still horizon for browsers without WebGL and before the script runs. */
   evidence-field:not([data-ready]) {
-    background-image: radial-gradient(currentColor 1px, transparent 1.4px);
-    background-size: 8px 8px;
-    opacity: 0.24;
-  }
-  @media (max-width: 860px) {
-    evidence-field {
-      height: clamp(9rem, 34vw, 14rem);
-      opacity: 0.76;
-    }
+    --horizon: calc(10.25rem + min(9.35rem, 14.2vw));
+    --radius: min(104rem, 157vw);
+    background: radial-gradient(
+        circle at 50% calc(var(--horizon) + var(--radius)),
+        transparent calc(var(--radius) - 1.25rem),
+        color-mix(in srgb, var(--primary) 50%, transparent) var(--radius),
+        color-mix(in srgb, var(--primary) 26%, transparent)
+          calc(var(--radius) + 2rem),
+        transparent calc(var(--radius) + 11rem)
+      )
+      no-repeat;
   }
 </style>

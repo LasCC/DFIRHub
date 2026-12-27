@@ -101,7 +101,7 @@ export function AccessCards({
           style={{ "--tint": `var(--${source})` } as CSSProperties}
           title={name}
         >
-          <div className="access-art" aria-hidden="true">
+          <div className="access-art grain-light" aria-hidden="true">
             <div className="stack">
               <i />
               <i />

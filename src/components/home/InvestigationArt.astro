@@ -20,17 +20,6 @@ const middle = Math.floor(topics.length / 2);
       aria-label="Featured artifacts"
       style={{ "--edge": middle }}
     >
-      <svg
-        class="tracks"
-        viewBox="0 0 1000 200"
-        fill="none"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path d="M0 164Q500 -30 1000 164" />
-        <path d="M0 185Q500 -34 1000 185" stroke-dasharray="2 7" />
-        <path d="M0 140Q500 -23 1000 140" opacity=".48" />
-      </svg>
       {topics.map(({ id, title, icon, tint, href, example }, i) => (
         <a
           class="marker"
@@ -126,19 +115,9 @@ const middle = Math.floor(topics.length / 2);
     position: relative;
     container-type: inline-size;
     margin-inline: auto;
-    width: min(100%, 59rem);
+    width: min(100%, 66rem);
     aspect-ratio: 6;
     isolation: isolate;
-  }
-  .tracks {
-    position: absolute;
-    inset: 0 -12.5%;
-    width: 125%;
-    height: 100%;
-    pointer-events: none;
-    stroke: color-mix(in srgb, var(--console-accent) 28%, transparent);
-    stroke-width: 1;
-    mask-image: linear-gradient(90deg, transparent, black 24% 76%, transparent);
   }
   .marker {
     --distance: abs(var(--arc-slot));
@@ -159,14 +138,6 @@ const middle = Math.floor(topics.length / 2);
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
-  .art::before {
-    content: "";
-    position: absolute;
-    inset: -85%;
-    background: radial-gradient(closest-side, var(--tint), transparent);
-    opacity: 0.13;
-    z-index: -1;
-  }
   img {
     width: 100%;
     height: auto;
@@ -182,9 +153,6 @@ const middle = Math.floor(topics.length / 2);
     right: -7%;
     width: 61%;
     rotate: -6deg;
-  }
-  .marker[data-active] .art::before {
-    opacity: 0.32;
   }
   .marker[data-active] img:first-child {
     filter: drop-shadow(
@@ -253,7 +221,6 @@ const middle = Math.floor(topics.length / 2);
         translate: 42% 12%;
       }
     }
-    .art::before,
     .topic-label {
       transition: opacity 0.2s ease;
     }

@@ -1,5 +1,5 @@
 .landing {
-  overflow: clip;
+  overflow-x: clip;
   --section-gap: clamp(2.5rem, 5vw, 4rem);
 }
 .landing .hero {
@@ -13,7 +13,7 @@
 .landing .introduction {
   container-type: inline-size;
   max-width: clamp(60rem, 130svh, 72rem);
-  margin: 1.4rem auto 0;
+  margin: 2.6rem auto 0;
   position: relative;
   z-index: 1;
   text-align: center;
@@ -146,9 +146,6 @@
     padding-inline: 21px;
     padding-block: 2.6rem 3.75rem;
   }
-  .landing .introduction {
-    margin-top: 0.9rem;
-  }
   .landing .suggestions {
     font-size: 0.8rem;
   }
@@ -237,24 +234,15 @@
   overflow: hidden;
 }
 .landing-cards .access-art {
+  --light-x: 20%;
+  --light-y: 0%;
+  --light-size: clamp(13rem, 30vw, 21rem);
   flex: none;
   width: clamp(44px, 8vw, 64px);
   height: auto;
   overflow: visible;
-  isolation: isolate;
   background: none;
   box-shadow: none;
-}
-.landing-cards .access-art::before,
-.landing-cards .access-art::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -76% -58%;
-  mask-image: radial-gradient(ellipse, black, transparent 70%);
-}
-.landing-cards .access-art::after {
-  background: color-mix(in srgb, var(--tint) 20%, transparent);
 }
 .landing-cards .stack {
   width: 100%;
@@ -312,6 +300,9 @@
   gap: clamp(12px, 2.5vw, 24px);
 
   .access-art {
+    --light-x: 60%;
+    --light-y: 50%;
+    --light-size: clamp(19rem, 54vw, 40rem);
     width: min(36%, 178px);
   }
   .stack {
@@ -358,6 +349,11 @@
 }
 
 .landing-footer {
+  --tint: var(--artifacts);
+  --light-x: 1rem;
+  --light-y: 0.5rem;
+  --light-size: 27rem;
+  --footer-padding: clamp(20px, 3vw, 36px);
   position: relative;
   isolation: isolate;
   width: min(1152px, 100% - 32px);
@@ -368,28 +364,7 @@
   border-radius: var(--radius-panel);
   box-shadow: inset 0 1px var(--hairline);
   font-size: 14px;
-  padding: clamp(20px, 3vw, 36px) clamp(20px, 3vw, 36px) 14px;
-}
-.landing-footer::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(var(--artifacts) 0.9px, transparent 1.2px) center / 8px 8px,
-    radial-gradient(
-      ellipse 32rem 15rem at 0 0,
-      var(--artifacts),
-      transparent 70%
-    );
-  mask-image: radial-gradient(
-    ellipse 28rem 14rem at top left,
-    #000,
-    transparent
-  );
-  opacity: 0.14;
+  padding: var(--footer-padding) var(--footer-padding) 14px;
 }
 .footer-columns {
   display: grid;
