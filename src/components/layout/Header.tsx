@@ -1,16 +1,16 @@
 import {
   ArrowRight,
-  ArrowUpRight,
   Bookmark,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock3,
-  Database,
   Menu,
   PanelLeft,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
@@ -61,6 +61,25 @@ function section({ currentPath, collection }: HeaderProps) {
 
 const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
 const converter = NAV_ITEMS.find((item) => item.key === "converter");
+
+interface NavTextProps {
+  label: string;
+  count?: number;
+  shortcut?: string;
+}
+
+/** The collapsed rail shows this text as a tooltip beside the icon. */
+function NavText({ label, count, shortcut }: NavTextProps) {
+  return (
+    <span className="nav-text">
+      <span>{label}</span>
+      {count !== undefined && (
+        <span className="nav-count">{count.toLocaleString("en-US")}</span>
+      )}
+      {shortcut && <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>}
+    </span>
+  );
+}
 
 interface NavigationProps {
   active: ReturnType<typeof section>;
@@ -140,7 +159,11 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
         href={href}
         key={key}
         onClick={onNavigate}
-        title={`${label} (G ${shortcut.toUpperCase()})`}
+        style={
+          key === "dashboard"
+            ? undefined
+            : ({ "--tint": `var(--${key})` } as CSSProperties)
+        }
       >
         {key === "dashboard" || key === "home" ? (
           <Icon aria-hidden="true" className="nav-glyph" />
@@ -153,38 +176,40 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
             src={`/sources/${key}.svg`}
           />
         )}
-        <span>{label}</span>
-        <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
+        <NavText
+          count={
+            key === "artifacts"
+              ? counts.totalTargets
+              : breakdown.find((item) => item.key === key)?.count
+          }
+          label={label}
+          shortcut={shortcut}
+        />
       </a>
     );
   };
   return (
     <>
-      <nav aria-label="Main navigation" className="rail-links">
+      <nav aria-label="Main navigation" className="rail-links fade-y">
         <h2>Workspace</h2>
         {navLink(DASHBOARD_ITEM)}
         <a
           aria-current={personal && view === "saved" ? "page" : undefined}
           aria-label="Saved"
           href={`${DASHBOARD_PATH}?view=saved`}
-          title="Saved references"
           onClick={onNavigate}
         >
           <Bookmark aria-hidden="true" className="nav-glyph" />
-          <span>Saved</span>
-          {bookmarks.length > 0 && (
-            <span className="nav-count">{bookmarks.length}</span>
-          )}
+          <NavText count={bookmarks.length || undefined} label="Saved" />
         </a>
         <a
           aria-current={personal && view === "recent" ? "page" : undefined}
           aria-label="Recent"
           href={`${DASHBOARD_PATH}?view=recent`}
-          title="Recent references"
           onClick={onNavigate}
         >
           <Clock3 aria-hidden="true" className="nav-glyph" />
-          <span>Recent</span>
+          <NavText label="Recent" />
         </a>
         <h2>Reference</h2>
         {sources.map(navLink)}
@@ -211,42 +236,42 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
         <details className="index-size">
           <summary>
             <span>
-              <Database aria-hidden="true" size={15} />
-              Reference index
-              <ChevronRight aria-hidden="true" size={14} />
+              <strong>{total.toLocaleString("en-US")}</strong>
+              references
+              <ChevronUp aria-hidden="true" size={14} />
             </span>
             <span className="index-bar" aria-hidden="true">
               {breakdown.map(({ key, count }) => (
                 <i
                   key={key}
-                  style={{ flex: count, backgroundColor: `var(--${key})` }}
+                  style={{ flexGrow: count, backgroundColor: `var(--${key})` }}
                 />
               ))}
             </span>
-            <span>{total.toLocaleString("en-US")} references</span>
           </summary>
-          {breakdown.map(({ key, count, type, label }) => (
-            <a
-              key={key}
-              href={`${DASHBOARD_PATH}?type=${type}`}
-              onClick={onNavigate}
-            >
-              <i style={{ backgroundColor: `var(--${key})` }} />
-              {label}
-              <span>{count}</span>
-            </a>
-          ))}
+          <div className="index-types">
+            {breakdown.map(({ key, count, type, label }) => (
+              <a
+                key={key}
+                href={`${DASHBOARD_PATH}?type=${type}`}
+                onClick={onNavigate}
+              >
+                <i style={{ backgroundColor: `var(--${key})` }} />
+                {label}
+                <span>{count.toLocaleString("en-US")}</span>
+              </a>
+            ))}
+          </div>
         </details>
         <a
+          className="rail-github"
           href={GITHUB_URL}
           rel="noopener noreferrer"
           target="_blank"
-          title="DFIRHub on GitHub (opens in new tab)"
           aria-label="DFIRHub on GitHub (opens in new tab)"
         >
           <GitHubMark className="nav-glyph" />
-          <span>GitHub</span>
-          <ArrowUpRight aria-hidden="true" size={15} />
+          <NavText label="GitHub" />
         </a>
       </div>
     </>
@@ -313,6 +338,10 @@ export function Header(props: HeaderProps) {
     const update = () =>
       setCompact(document.documentElement.hasAttribute("data-rail"));
     update();
+    // The list scrolls on short windows. Start with the current tab in view.
+    document
+      .querySelector(".workspace-rail [aria-current]")
+      ?.scrollIntoView({ block: "nearest" });
     document.addEventListener("astro:page-load", update);
     return () => document.removeEventListener("astro:page-load", update);
   }, []);
@@ -328,13 +357,11 @@ export function Header(props: HeaderProps) {
   return (
     <>
       {!landing && (
-        <aside className="workspace-rail scrollbar-thin">
+        <aside className="workspace-rail">
           <div className="rail-brand">
             <Brand />
           </div>
-          <div className="rail-scroll scrollbar-thin">
-            <Navigation {...nav} />
-          </div>
+          <Navigation {...nav} />
         </aside>
       )}
       <header className={landing ? "landing-bar" : "workspace-bar"}>

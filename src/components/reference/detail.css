@@ -393,7 +393,9 @@
       position: sticky;
       top: var(--detail-offset);
       align-self: start;
-      max-height: calc(100dvh - var(--detail-offset) - 1rem);
+      max-height: calc(
+        100dvh - var(--detail-offset) - 1rem - var(--rail-inset)
+      );
       overflow-y: auto;
     }
     .detail-sidebar > * {
@@ -401,7 +403,11 @@
     }
     /* Leave room for the query controls and Log file on laptop screens. */
     [data-source="eventlogs"] .detail-sidebar .query-editor pre {
-      max-height: clamp(6rem, 100dvh - var(--detail-offset) - 26rem, 24rem);
+      max-height: clamp(
+        6rem,
+        100dvh - var(--detail-offset) - 26rem - var(--rail-inset),
+        24rem
+      );
     }
   }
 }

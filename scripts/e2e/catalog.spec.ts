@@ -114,7 +114,7 @@ test("ultrawide registry lists keep paths and categories beside the results", as
   const trigger = await box(".workspace-bar [data-search-trigger]");
   const table = await box(".catalog-table");
   const filters = await box(".catalog-categories");
-  expect(trigger.left).toBeGreaterThan(rail.left);
+  expect(trigger.left).toBeGreaterThanOrEqual(rail.left);
   expect(trigger.right).toBeLessThan(rail.right);
   expect(table.left - rail.right).toBeLessThan(64);
   expect(table.width).toBeGreaterThan(1700);

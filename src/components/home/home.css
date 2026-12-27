@@ -350,12 +350,14 @@
 
 .landing-footer {
   --tint: var(--artifacts);
-  --light-x: 1rem;
-  --light-y: 0.5rem;
-  --light-size: 27rem;
+  --light-x: 4rem;
+  --light-y: 0rem;
+  --light-size: 34rem;
+  --light-power: 0.5;
   --footer-padding: clamp(20px, 3vw, 36px);
   position: relative;
   isolation: isolate;
+  overflow: clip;
   width: min(1152px, 100% - 32px);
   margin: auto auto 16px;
   color: var(--muted-foreground);

@@ -388,7 +388,11 @@ button.converter-select:hover,
       0,
       var(--output-size)
     );
-  grid-template-rows: clamp(25rem, 100svh - 14.75rem, 54rem);
+  grid-template-rows: clamp(
+    25rem,
+    100svh - 14.75rem - var(--rail-inset),
+    54rem
+  );
 }
 
 /* Keep Monaco's native touch input over the line-number gutter, clear of the rule. */
@@ -1103,7 +1107,7 @@ button.converter-select:hover,
   }
 
   .converter[data-expanded="true"] .converter-panes {
-    grid-template-rows: max(25rem, 100svh - 8.25rem);
+    grid-template-rows: max(25rem, 100svh - 8.25rem - var(--rail-inset));
   }
 }
 
