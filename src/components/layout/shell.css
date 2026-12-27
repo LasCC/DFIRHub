@@ -153,28 +153,18 @@ img.nav-glyph {
   color: var(--console-accent);
 }
 .nav-text {
-  position: relative;
   display: flex;
   flex: 1;
   gap: 12px;
   align-items: center;
   min-width: 0;
 }
-.nav-text kbd,
 .nav-count {
   margin-left: auto;
   font-size: 12px;
   font-weight: 450;
-  color: var(--muted-foreground);
-}
-.nav-count {
   font-variant-numeric: tabular-nums;
-}
-.nav-text kbd {
-  position: absolute;
-  right: 0;
-  font-family: inherit;
-  opacity: 0;
+  color: var(--muted-foreground);
 }
 .rail-recent a {
   min-height: calc(var(--row) - 5px);
@@ -432,15 +422,6 @@ img.nav-glyph {
   .workspace-rail .rail-base {
     margin-right: var(--rail-inset);
   }
-  .workspace-rail a:is(:hover, :focus-visible) kbd {
-    opacity: 1;
-  }
-  html:not([data-rail])
-    .workspace-rail
-    a:is(:hover, :focus-visible)
-    .nav-count:not(:last-child) {
-    opacity: 0;
-  }
 
   html:not([data-rail]) .workspace-rail [aria-current] {
     border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2);
@@ -544,7 +525,7 @@ img.nav-glyph {
     left: calc(100% + 18px);
     display: flex;
     width: max-content;
-    padding: 7px 8px 7px 15px;
+    padding: 7px 15px;
     border: 1px solid var(--border);
     border-radius: 20px;
     background: var(--popover);
@@ -563,20 +544,6 @@ img.nav-glyph {
   [data-rail] .workspace-rail a:is(:hover, :focus-visible) .nav-text {
     opacity: 1;
     translate: 0;
-  }
-  [data-rail] .workspace-rail .nav-text > * {
-    position: static;
-    margin: 0;
-    opacity: 1;
-  }
-  [data-rail] .workspace-rail .nav-text > :last-child:not(kbd) {
-    padding-right: 7px;
-  }
-  [data-rail] .workspace-rail .nav-text kbd {
-    padding-inline: 8px;
-    border-radius: 11px;
-    background: var(--hairline);
-    font-size: 11px;
   }
 }
 /* Every collapsed icon fits above this height, so tooltips need no scroller. */
@@ -649,11 +616,6 @@ img.nav-glyph {
   gap: 10px;
   padding: 9px;
   color: inherit;
-}
-#landing-library kbd {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--muted-foreground);
 }
 .launch-dashboard {
   gap: 10px;
@@ -764,9 +726,6 @@ html:has(.nav-drawer[open]) {
   }
   .nav-drawer .rail-links a::before {
     right: 0;
-  }
-  .nav-drawer .rail-links kbd {
-    display: none;
   }
   .nav-drawer .rail-base {
     margin-top: auto;
@@ -907,7 +866,6 @@ html:has(.nav-drawer[open]) {
   .bar-rule,
   .rail-links a[href*="?view="],
   .index-size,
-  .rail-links kbd,
   [data-save-reference] {
     display: none;
   }

@@ -2,7 +2,6 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock3,
-  Keyboard,
   FolderOpen,
   Search,
 } from "lucide-react";
@@ -158,18 +157,6 @@ export function PageInspector({
       </div>
       <h3>{link.label}</h3>
       <p>{pageGuides[link.key]}</p>
-      {link.keys.length === 2 && (
-        <div className="inspect-code">
-          <div>
-            <Keyboard size={15} aria-hidden="true" />
-            Keyboard shortcut
-          </div>
-          <p className="inspect-keys">
-            Press <kbd>{link.keys[0].toUpperCase()}</kbd> then{" "}
-            <kbd>{link.keys[1].toUpperCase()}</kbd> outside search
-          </p>
-        </div>
-      )}
     </>
   );
 }

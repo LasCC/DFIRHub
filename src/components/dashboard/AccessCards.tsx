@@ -12,7 +12,6 @@ export interface Shortcut {
   href: string;
   name: string;
   caption: string;
-  shortcut?: string;
   description?: string;
 }
 
@@ -65,7 +64,7 @@ export function sourceCards({
       "Convert rules to Splunk, KQL or Elastic queries in your browser",
     ],
   };
-  return NAV_ITEMS.flatMap(({ key, label, href, shortcut }) => {
+  return NAV_ITEMS.flatMap(({ key, label, href }) => {
     if (key === "home" || key === "dashboard") {
       return [];
     }
@@ -75,7 +74,6 @@ export function sourceCards({
         source: key,
         name: key === "converter" ? "Sigma converter" : label,
         href,
-        shortcut,
         caption,
         description,
       },
@@ -92,7 +90,7 @@ export function AccessCards({
 }) {
   return (
     <div className={landing ? "access-cards landing-cards" : "access-cards"}>
-      {cards.map(({ source, name, href, shortcut, caption, description }) => (
+      {cards.map(({ source, name, href, caption, description }) => (
         <a
           className="access-card"
           data-source={source}
@@ -123,9 +121,6 @@ export function AccessCards({
             </div>
             <p>
               <span>{caption}</span>
-              {shortcut && (
-                <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
-              )}
             </p>
             {landing && <p className="access-description">{description}</p>}
           </div>

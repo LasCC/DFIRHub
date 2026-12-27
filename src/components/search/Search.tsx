@@ -344,7 +344,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
 
         {destinations.length > 0 && (
           <CommandGroup heading={hasQuery ? undefined : "Go to"}>
-            {destinations.map(({ href, key, label, keys }) => {
+            {destinations.map(({ href, key, label }) => {
               const Icon = pageIcons[key];
               return (
                 <CommandItem
@@ -361,22 +361,9 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
                     <Icon className="size-4" />
                   </span>
                   <span className="font-medium">{label}</span>
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto hidden items-center gap-1 sm:flex"
-                  >
-                    {keys.map((shortcut) => (
-                      <kbd
-                        key={shortcut}
-                        className="kbd h-5 min-w-5 border-overlay/10 bg-transparent px-1 uppercase"
-                      >
-                        {shortcut}
-                      </kbd>
-                    ))}
-                  </span>
                   <ArrowRight
                     aria-hidden="true"
-                    className="ml-auto size-4 text-muted-foreground sm:hidden"
+                    className="ml-auto size-4 text-muted-foreground"
                   />
                 </CommandItem>
               );

@@ -65,18 +65,16 @@ const converter = NAV_ITEMS.find((item) => item.key === "converter");
 interface NavTextProps {
   label: string;
   count?: number;
-  shortcut?: string;
 }
 
 /** The collapsed rail shows this text as a tooltip beside the icon. */
-function NavText({ label, count, shortcut }: NavTextProps) {
+function NavText({ label, count }: NavTextProps) {
   return (
     <span className="nav-text">
       <span>{label}</span>
       {count !== undefined && (
         <span className="nav-count">{count.toLocaleString("en-US")}</span>
       )}
-      {shortcut && <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>}
     </span>
   );
 }
@@ -150,7 +148,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
       count: counts.collectionCount,
     },
   ];
-  const navLink = ({ key, href, label, shortcut }: typeof DASHBOARD_ITEM) => {
+  const navLink = ({ key, href, label }: typeof DASHBOARD_ITEM) => {
     const Icon = NAV_ICONS[key];
     return (
       <a
@@ -183,7 +181,6 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
               : breakdown.find((item) => item.key === key)?.count
           }
           label={label}
-          shortcut={shortcut}
         />
       </a>
     );
@@ -384,7 +381,7 @@ export function Header(props: HeaderProps) {
                   Library <ChevronDown size={14} aria-hidden="true" />
                 </button>
                 <div popover="auto" id="landing-library">
-                  {sources.map(({ key, href, label, shortcut }) => (
+                  {sources.map(({ key, href, label }) => (
                     <a key={href} href={href}>
                       <img
                         alt=""
@@ -393,7 +390,6 @@ export function Header(props: HeaderProps) {
                         src={`/sources/${key}.svg`}
                       />
                       {label}
-                      <kbd aria-hidden="true">G {shortcut.toUpperCase()}</kbd>
                     </a>
                   ))}
                 </div>

@@ -131,12 +131,6 @@
   margin-top: 3px;
   line-height: 1.5;
 }
-.access-copy kbd {
-  opacity: 0;
-  font-weight: 400;
-  font-size: 10px;
-  transition: opacity 0.18s;
-}
 .access-card:is(:hover, :focus-visible) {
   border-color: color-mix(in srgb, var(--tint) 55%, var(--border));
   box-shadow:
@@ -146,9 +140,6 @@
 .access-card:is(:hover, :focus-visible) .access-name svg {
   transform: translate(1px, -1px);
   color: var(--tint);
-}
-.access-card:is(:hover, :focus-visible) kbd {
-  opacity: 1;
 }
 .access-card:is(:hover, :focus-visible) .grain-light {
   --light-power: 0.5;
@@ -193,8 +184,7 @@
     .dashboard .access-name h3 {
       font-size: 14px;
     }
-    .dashboard .access-name svg,
-    .dashboard .access-copy kbd {
+    .dashboard .access-name svg {
       display: none;
     }
     .dashboard .access-copy {
@@ -229,7 +219,6 @@
   .dashboard .access-name h3 {
     font-size: 14px;
   }
-  .access-copy kbd,
   .dashboard .access-name svg {
     display: none;
   }
@@ -240,9 +229,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.access-copy kbd {
-  flex-shrink: 0;
 }
 .light .stack i {
   background: linear-gradient(

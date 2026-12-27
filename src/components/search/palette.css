@@ -454,9 +454,7 @@
   border-color: var(--line);
   padding: 0.45rem 0.8rem;
 }
-.inspect-keys kbd,
-.palette-footer kbd,
-.palette-dialog .command-page kbd {
+.palette-footer kbd {
   min-width: 1.35rem;
   height: 1.32rem;
   border-radius: 0.35rem;
@@ -465,14 +463,6 @@
     inset 0 1px #fff1,
     0 1px 2px #0001;
   background: var(--wash);
-}
-.command-inspector .inspect-keys {
-  margin: 0.45rem 0 0;
-  font-size: 0.81rem;
-}
-.inspect-keys kbd {
-  display: inline-grid;
-  place-items: center;
 }
 .palette-icon[data-source="converter"] {
   --ink: var(--converter);
