@@ -7,18 +7,24 @@ import type { ThemePreference } from "@/hooks/useTheme";
 interface ThemeOption {
   value: ThemePreference;
   label: string;
+  name: string;
   Icon: typeof Sun;
 }
 
 const THEME_OPTIONS: ThemeOption[] = [
-  { value: "light", label: "Light theme", Icon: Sun },
-  { value: "auto", label: "Auto (match browser preference)", Icon: Monitor },
-  { value: "dark", label: "Dark theme", Icon: Moon },
+  { value: "light", label: "Light theme", name: "Light", Icon: Sun },
+  {
+    value: "auto",
+    label: "Auto (match browser preference)",
+    name: "Auto",
+    Icon: Monitor,
+  },
+  { value: "dark", label: "Dark theme", name: "Dark", Icon: Moon },
 ];
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const name = useId();
+  const group = useId();
 
   return (
     <div
@@ -26,7 +32,7 @@ export function ThemeToggle() {
       className="flex items-center gap-0.5 rounded-lg border border-overlay/[0.08] bg-overlay/[0.02] p-0.5"
       role="radiogroup"
     >
-      {THEME_OPTIONS.map(({ value, label, Icon }) => {
+      {THEME_OPTIONS.map(({ value, label, name, Icon }) => {
         const isActive = theme === value;
         return (
           <label
@@ -42,12 +48,15 @@ export function ThemeToggle() {
               aria-label={label}
               checked={isActive}
               className="absolute inset-0 cursor-pointer opacity-0"
-              name={name}
+              name={group}
               onChange={() => setTheme(value)}
               type="radio"
               value={value}
             />
             <Icon aria-hidden="true" className="h-4 w-4" />
+            <span aria-hidden="true" className="theme-name hidden">
+              {name}
+            </span>
           </label>
         );
       })}

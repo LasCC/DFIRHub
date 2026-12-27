@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
-@import "./grain-light.css";
+/* Layered, so each surface can override it whichever stylesheet loads first. */
+@import "./grain-light.css" layer(components);
 
 /* Dark variant follows the in-app theme class on <html>, not the OS
    color-scheme media query. The theme bootstrap toggles `.light`/`.dark`

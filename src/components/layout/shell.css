@@ -683,6 +683,8 @@ img.nav-glyph {
   padding: 0 14px 14px;
   border-radius: 24px;
   overflow-y: auto;
+  /* A classic scrollbar would square off the rounded edge. */
+  scrollbar-width: none;
   display: flex;
   width: min(300px, calc(100vw - 42px));
   height: calc(100dvh - 16px);
@@ -746,7 +748,13 @@ html:has(.nav-drawer[open]) {
     display: none;
   }
   .nav-drawer {
-    --row: 41px;
+    --row: 40px;
+  }
+  .nav-drawer .chrome-action {
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+    border-radius: 50%;
   }
   .nav-drawer .rail-links {
     mask: none;
@@ -762,7 +770,7 @@ html:has(.nav-drawer[open]) {
   }
   .nav-drawer .rail-base {
     margin-top: auto;
-    padding-top: 28px;
+    padding-top: 14px;
   }
   /* The drawer scrolls as a whole, so its source list opens downward. */
   .nav-drawer .index-size {
@@ -778,7 +786,7 @@ html:has(.nav-drawer[open]) {
     padding: 0 8px 10px;
   }
   .nav-drawer .rail-github {
-    top: 36px;
+    top: 22px;
     bottom: auto;
   }
   .index-types a {
@@ -859,10 +867,36 @@ html:has(.nav-drawer[open]) {
 }
 @media (max-width: 760px) {
   .drawer-theme {
-    display: flex;
-    margin: 4px 8px;
+    display: block;
+    margin-top: 6px;
+  }
+  .drawer-theme [role="radiogroup"] {
+    padding: 4px;
+    gap: 2px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--background);
+  }
+  .drawer-theme .theme-option {
+    flex: 1;
+    gap: 8px;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 14px;
+    font-weight: 520;
+  }
+  .drawer-theme .theme-option:has(:checked) {
+    background: var(--secondary);
+  }
+  .drawer-theme .theme-option svg {
+    width: 18px;
+    height: 18px;
+  }
+  .drawer-theme .theme-name {
+    display: inline;
   }
 }
+
 :where(.no-js) {
   .workspace-rail .rail-brand {
     margin-bottom: 0;
