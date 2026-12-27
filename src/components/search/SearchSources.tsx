@@ -41,8 +41,14 @@ export function SearchSources({
 }) {
   return (
     <fieldset
-      className="palette-sources scrollbar-thin min-w-0"
+      className="palette-sources scrollbar-none fade-x min-w-0"
       aria-label="Search in"
+      // A mouse wheel only scrolls vertically, and there is no bar to drag.
+      onWheel={({ currentTarget, deltaX, deltaY }) => {
+        if (Math.abs(deltaY) > Math.abs(deltaX)) {
+          currentTarget.scrollLeft += deltaY;
+        }
+      }}
     >
       <button
         type="button"
@@ -61,7 +67,13 @@ export function SearchSources({
             type="button"
             aria-pressed={active === kind}
             data-source={nav}
-            onClick={() => onChange(kind)}
+            onClick={(event) => {
+              event.currentTarget.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+              });
+              onChange(kind);
+            }}
           >
             <Icon aria-hidden="true" className="size-3.5 max-sm:hidden" />
             {label}

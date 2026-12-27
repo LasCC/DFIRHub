@@ -530,6 +530,15 @@
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
+  /* Only with another cue that the area scrolls, such as .fade-x or .fade-y. */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -745,10 +754,14 @@
   }
 }
 
+/* Fade the edge of a scroller only while more content sits past it. In .fade-x,
+   top and bottom mean left and right. */
+.fade-x,
 .fade-y {
   --fade-top: var(--fade-depth, min(12%, 3rem));
   --fade-bottom: var(--fade-depth, min(12%, 3rem));
   mask-image: linear-gradient(
+    var(--fade-to, to bottom),
     transparent,
     black var(--fade-top),
     black calc(100% - var(--fade-bottom)),
@@ -756,7 +769,13 @@
   );
 }
 
+.fade-x {
+  --fade-to: to right;
+  --fade-top: 0px;
+}
+
 @supports (animation-timeline: scroll()) {
+  .fade-x,
   .fade-y {
     --fade-top: 0px;
     --fade-bottom: 0px;
@@ -767,5 +786,8 @@
     animation-range:
       0.1px min(2rem, 100%),
       max(0%, 100% - 2rem) calc(100% - 0.1px);
+  }
+  .fade-x {
+    animation-timeline: scroll(self x);
   }
 }

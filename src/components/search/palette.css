@@ -151,7 +151,8 @@
   padding: 0 1rem 0.85rem;
   overflow-x: auto;
   overscroll-behavior: contain;
-  border-bottom: 1px solid var(--line);
+  --fade-depth: 3.5rem;
+  scroll-padding-inline: 3.5rem;
 }
 .palette-sources button,
 .inspect-save,
@@ -210,6 +211,7 @@
 }
 .command-results {
   display: grid;
+  border-top: 1px solid var(--line);
   min-height: 0;
   height: min(29.5rem, 61dvh);
   grid-template-rows: auto minmax(0, 1fr);
@@ -242,9 +244,8 @@
   grid-row: 2;
   min-width: 0;
   max-height: none;
-  mask-image: none;
   padding: 0 0.65rem 0.65rem;
-  scroll-padding: 0.1rem;
+  scroll-padding: 2.5rem;
 }
 .palette-dialog [cmdk-group-heading] {
   font-size: 0.77rem;
@@ -340,13 +341,25 @@
   isolation: isolate;
   display: none;
   margin: 0.65rem 0.65rem 0.65rem 0;
-  padding: 1.3rem;
+  padding: 1.3rem 1.3rem 0;
   background: var(--sunken);
   border-radius: 1rem;
   border: 1px solid var(--line);
   box-shadow: inset 0 2px 6px #00000008;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
+}
+/* Takes the place of the bottom padding, so it only shades text that continues
+   below. */
+.command-inspector::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: 2.75rem;
+  margin-inline: -1.3rem;
+  background: linear-gradient(transparent, var(--sunken) 90%);
+  pointer-events: none;
 }
 .inspect-heading,
 .inspect-meta,
@@ -725,7 +738,7 @@
     min-height: 3.9rem;
   }
   .command-inspector {
-    padding: 0.9rem;
+    padding: 0.9rem 0.9rem 0;
   }
   .palette-dialog .palette-footer {
     padding: 0.3rem 0.6rem;
@@ -781,6 +794,9 @@
 .palette-dialog[data-compact]
   :is(.palette-footer, .palette-sources, .rule-tools) {
   display: none;
+}
+.palette-dialog[data-compact] .command-results {
+  border-top: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .palette-dialog[data-state="open"] {

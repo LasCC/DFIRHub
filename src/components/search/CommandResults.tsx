@@ -116,7 +116,7 @@ export function CommandResults({
       {preview && (
         <section
           ref={panel}
-          className="command-inspector grain-light scrollbar-thin focus-ring"
+          className="command-inspector grain-light scrollbar-none focus-ring"
           aria-label={previewLabel}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long previews.
           tabIndex={0}

@@ -329,7 +329,7 @@ export const SigmaSearchDialog = ({
         value={query}
       />
       {!failed && (
-        <div className="rule-tools">
+        <div className="rule-tools scrollbar-none fade-x">
           <span className="rule-library">
             <ConverterIcon className="size-4" />
             SigmaHQ

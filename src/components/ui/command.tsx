@@ -219,7 +219,7 @@ const CommandList = (props: ComponentProps<typeof CommandPrimitive.List>) => {
   return (
     <CommandPrimitive.List
       ref={listRef}
-      className="scrollbar-thin fade-y [--fade-depth:1rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2"
+      className="scrollbar-none fade-y [--fade-depth:2.5rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2"
       {...props}
     />
   );
