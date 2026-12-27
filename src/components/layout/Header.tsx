@@ -62,23 +62,6 @@ function section({ currentPath, collection }: HeaderProps) {
 const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
 const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
-interface NavTextProps {
-  label: string;
-  count?: number;
-}
-
-/** The collapsed rail shows this text as a tooltip beside the icon. */
-function NavText({ label, count }: NavTextProps) {
-  return (
-    <span className="nav-text">
-      <span>{label}</span>
-      {count !== undefined && (
-        <span className="nav-count">{count.toLocaleString("en-US")}</span>
-      )}
-    </span>
-  );
-}
-
 interface NavigationProps {
   active: ReturnType<typeof section>;
   counts: HeaderProps["counts"];
@@ -87,7 +70,7 @@ interface NavigationProps {
 }
 
 function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
-  const { bookmarks, recent, view } = library;
+  const { recent, view } = library;
   const personal =
     active === "dashboard" && (view === "recent" || view === "saved");
   const total =
@@ -174,14 +157,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
             src={`/sources/${key}.svg`}
           />
         )}
-        <NavText
-          count={
-            key === "artifacts"
-              ? counts.totalTargets
-              : breakdown.find((item) => item.key === key)?.count
-          }
-          label={label}
-        />
+        <span className="nav-text">{label}</span>
       </a>
     );
   };
@@ -197,7 +173,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
           onClick={onNavigate}
         >
           <Bookmark aria-hidden="true" className="nav-glyph" />
-          <NavText count={bookmarks.length || undefined} label="Saved" />
+          <span className="nav-text">Saved</span>
         </a>
         <a
           aria-current={personal && view === "recent" ? "page" : undefined}
@@ -206,7 +182,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
           onClick={onNavigate}
         >
           <Clock3 aria-hidden="true" className="nav-glyph" />
-          <NavText label="Recent" />
+          <span className="nav-text">Recent</span>
         </a>
         <h2>Reference</h2>
         {sources.map(navLink)}
@@ -268,7 +244,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
           aria-label="DFIRHub on GitHub (opens in new tab)"
         >
           <GitHubMark className="nav-glyph" />
-          <NavText label="GitHub" />
+          <span className="nav-text">GitHub</span>
         </a>
       </div>
     </>

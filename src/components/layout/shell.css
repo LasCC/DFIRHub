@@ -152,20 +152,6 @@ img.nav-glyph {
 .rail-links [aria-current] svg.nav-glyph {
   color: var(--console-accent);
 }
-.nav-text {
-  display: flex;
-  flex: 1;
-  gap: 12px;
-  align-items: center;
-  min-width: 0;
-}
-.nav-count {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
-}
 .rail-recent a {
   min-height: calc(var(--row) - 5px);
   padding-left: 16px;
@@ -523,7 +509,7 @@ img.nav-glyph {
   [data-rail] .workspace-rail .nav-text {
     position: absolute;
     left: calc(100% + 18px);
-    display: flex;
+    display: block;
     width: max-content;
     padding: 7px 15px;
     border: 1px solid var(--border);
