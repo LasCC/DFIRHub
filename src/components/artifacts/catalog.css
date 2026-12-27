@@ -328,7 +328,7 @@ button.catalog-picker {
   --light-turn: 270deg;
 }
 .category-title:is(:hover, :focus-visible) {
-  --light-power: 1;
+  --light-power: 0.6;
 }
 
 .category-art {

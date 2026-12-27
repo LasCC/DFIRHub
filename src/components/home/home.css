@@ -353,7 +353,7 @@
   --light-x: 4rem;
   --light-y: 0rem;
   --light-size: 34rem;
-  --light-power: 0.5;
+  --light-power: 0.28;
   --footer-padding: clamp(20px, 3vw, 36px);
   position: relative;
   isolation: isolate;

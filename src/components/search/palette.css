@@ -330,7 +330,7 @@
   color: var(--tint);
 }
 .command-inspector {
-  --light-power: 0.75;
+  --light-power: 0.35;
   --light-x: 96%;
   --light-y: 0%;
   --light-size: 24rem;

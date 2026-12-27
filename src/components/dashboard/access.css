@@ -19,7 +19,7 @@
     box-shadow 0.22s;
 }
 .access-art {
-  --light-power: 0.6;
+  --light-power: 0.3;
   --light-size: 12rem;
   position: relative;
   isolation: isolate;
@@ -151,7 +151,7 @@
   opacity: 1;
 }
 .access-card:is(:hover, :focus-visible) .grain-light {
-  --light-power: 1;
+  --light-power: 0.5;
 }
 @media (prefers-reduced-motion: no-preference) {
   .access-card:is(:hover, :focus-visible) .stack i {
