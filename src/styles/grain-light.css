@@ -9,7 +9,7 @@
     from var(--tint) calc(l - 0.16) calc(c + 0.03) calc(h - 16)
   );
   --light-warm: oklch(from var(--tint) l c calc(h + 18));
-  --light-power: 0.4;
+  --light-power: 0.2;
   --light-x: 50%;
   --light-y: 50%;
   --light-size: 22rem;
