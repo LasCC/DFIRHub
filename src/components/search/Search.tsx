@@ -23,6 +23,7 @@ import {
 import { announce } from "@/lib/announce";
 import { categoryLabel, RESULT_KINDS } from "@/lib/references";
 import type { SearchHitKind, SearchSummary } from "@/lib/references";
+import { locationLink } from "@/lib/windowsPath";
 
 import { CategoryFilter } from "./CategoryFilter";
 import { CommandResults } from "./CommandResults";
@@ -51,7 +52,7 @@ const SearchTrigger = (props: ComponentProps<"button">) => {
       type="button"
     >
       <SearchIcon aria-hidden="true" className="size-4" />
-      <span className="hidden sm:inline">Search</span>
+      <span className="hidden sm:inline">Quick find</span>
       <kbd
         aria-hidden="true"
         className="kbd ml-1 gap-1 max-sm:hidden!"
@@ -72,6 +73,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   const handleCopied = tracking.flush;
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
+  const [pendingPreview, setPendingPreview] = useState<SearchSummary>();
   const {
     category,
     categoryCounts,
@@ -136,6 +138,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     (nextOpen: boolean) => {
       setOpen(nextOpen);
       reset();
+      setPendingPreview(undefined);
       setSelectedValue("");
       if (!nextOpen) {
         tracking.flush();
@@ -150,44 +153,40 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
 
   useSearchShortcut({ open, onOpenChange: changeOpen });
 
-  const runSearch = useCallback(
-    async (
-      nextQuery: string,
-      nextCategory: string | null,
-      nextKind: SearchHitKind | null,
-      filtering = false
-    ) => {
-      if (!filtering) {
-        tracking.cancel();
-      }
-      searchInputRef.current?.focus();
-      setSelectedValue("");
-      const outcome = await search(nextQuery, nextCategory, nextKind);
-      if (outcome === null) {
-        return;
-      }
-      // Preserve a page selected with the arrow keys while the index loaded.
-      setSelectedValue((value) => value || outcome.hits[0]?.url || "");
-      if (!filtering) {
-        tracking.schedule(nextQuery, outcome.total);
-      }
-    },
-    [search, tracking]
-  );
+  const runSearch = async (
+    nextQuery: string,
+    nextCategory: string | null,
+    nextKind: SearchHitKind | null,
+    filtering = false
+  ) => {
+    if (!filtering) {
+      tracking.cancel();
+    }
+    searchInputRef.current?.focus();
+    // Retain the reader's place through the debounce. Only the active
+    // selection can be opened, copied or saved.
+    if (!isLoading) {
+      setPendingPreview(selectedArtifact);
+    }
+    setSelectedValue("");
+    const outcome = await search(nextQuery, nextCategory, nextKind);
+    if (outcome === null) {
+      return;
+    }
+    // Preserve a page selected with the arrow keys while the index loaded.
+    setSelectedValue((value) => value || outcome.hits[0]?.url || "");
+    if (!filtering) {
+      tracking.schedule(nextQuery, outcome.total);
+    }
+  };
 
-  const handleQueryChange = useCallback(
-    (nextQuery: string) =>
-      runSearch(nextQuery, nextQuery.trim() ? category : null, kind),
-    [runSearch, category, kind]
-  );
+  const handleQueryChange = (nextQuery: string) =>
+    runSearch(nextQuery, nextQuery.trim() ? category : null, kind);
 
-  const handleCategoryChange = useCallback(
-    (nextCategory: string | null) => {
-      trackCategoryFilterUsed(nextCategory ?? "all", "global");
-      return runSearch(query, nextCategory, null, true);
-    },
-    [runSearch, query]
-  );
+  const handleCategoryChange = (nextCategory: string | null) => {
+    trackCategoryFilterUsed(nextCategory ?? "all", "global");
+    return runSearch(query, nextCategory, null, true);
+  };
 
   const handleSelect = (selection: SearchSummary | string) => {
     const url = typeof selection === "string" ? selection : selection.url;
@@ -196,9 +195,15 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     }
     setOpen(false);
     announce("Navigating to result");
-    navigate(url);
+    navigate(
+      typeof selection === "string"
+        ? url
+        : locationLink(url, selection.pathFilter)
+    );
   };
 
+  const previewHit =
+    selectedArtifact ?? (isLoading ? pendingPreview : undefined);
   const primaryAction = () => {
     if (selectedArtifact) {
       return {
@@ -219,7 +224,12 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
       };
     }
     return {
-      primaryActionLabel: showNoResults && !filterLabel ? "Search" : "",
+      primaryActionLabel:
+        isLoading && previewHit
+          ? RESULT_KINDS[previewHit.kind].action
+          : showNoResults && !filterLabel
+            ? "Search"
+            : "",
       onAction: () => handleQueryChange(selectedValue),
     };
   };
@@ -282,6 +292,11 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
               ? "Recent"
               : "Suggested"
         }
+        compactHeading={
+          hasQuery && !isLoading && !showUnavailable && total > hits.length
+            ? `${hits.length + destinations.length} of ${count}`
+            : undefined
+        }
         tools={
           hasQuery &&
           !kind &&
@@ -289,6 +304,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
             <CategoryFilter
               activeCategory={category}
               counts={categoryCounts}
+              pending={isLoading}
               onChange={handleCategoryChange}
             />
           )
@@ -313,14 +329,12 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
               </p>
             </>
           ) : (
-            selectedArtifact && (
+            previewHit && (
               <ReferenceInspector
-                hit={selectedArtifact}
-                saved={bookmarks.includes(selectedArtifact.url)}
+                hit={previewHit}
+                saved={bookmarks.includes(previewHit.url)}
                 query={trimmedQuery}
-                onSearch={(term) =>
-                  runSearch(term, null, selectedArtifact.kind)
-                }
+                onSearch={(term) => runSearch(term, null, previewHit.kind)}
               />
             )
           )
@@ -432,14 +446,12 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
         )}
       </CommandResults>
 
-      {!(showNoResults && filterLabel) &&
-        (!showUnavailable || destinations.length > 0) && (
-          <SearchFooter
-            reference={open ? selectedArtifact : undefined}
-            onCopied={handleCopied}
-            {...primaryAction()}
-          />
-        )}
+      <SearchFooter
+        reference={open ? previewHit : undefined}
+        onCopied={handleCopied}
+        pending={isLoading && !selectedQuickLink}
+        {...primaryAction()}
+      />
     </CommandDialog>
   );
 };

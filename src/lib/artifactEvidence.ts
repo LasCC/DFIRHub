@@ -1,26 +1,16 @@
 import type { KapeTarget } from "./kapefiles";
 import { getResolvedEntries } from "./kapefiles";
 import { hivesForTarget, SYSTEM_HIVE_TARGET } from "./registryHives";
+import { shortenWindowsPath } from "./windowsPath";
 
 const LEGACY_PATH_PATTERN = /windows\.old|documents and settings/iu;
 const TRANSACTION_LOG_PATTERN = /\.log\d?\*?$/iu;
 const MATCH_ALL_MASKS = new Set(["*", "*.*"]);
 const EXTENSION_MASK_PATTERN = /^\*\.[\w-]+$/u;
 const TRAILING_WILDCARD_PATTERN = /\*+$/u;
-const TRAILING_SEPARATOR_PATTERN = /[\\/]+$/u;
-const TRAILING_WILDCARD_SEGMENT_PATTERN = /(?:\\\*)+$/u;
 const MAX_LOCATION_LENGTH = 60;
 const LOG_ENTRY_NAME_PATTERN = /\blogs?\b/iu;
 const REGISTRY_HIVE_FILES = new Set(hivesForTarget(SYSTEM_HIVE_TARGET));
-
-const PATH_SHORTCUTS: [RegExp, string][] = [
-  [/^C:\\Users\\%user%\\AppData\\Roaming/iu, "%AppData%"],
-  [/^C:\\Users\\%user%\\AppData\\Local(?=\\|$)/iu, "%LocalAppData%"],
-  [/^C:\\Users\\%user%/iu, "%UserProfile%"],
-  [/^C:\\ProgramData/iu, "%ProgramData%"],
-  [/^C:\\Program Files\*/iu, "C:\\Program Files"],
-  [/^C:\\Windows/iu, "%SystemRoot%"],
-];
 
 function toReadableFileName(mask: string | undefined): string | null {
   if (
@@ -51,18 +41,6 @@ function limitPathDepth(path: string): string {
     segments.pop();
   }
   return segments.join("\\");
-}
-
-export function shortenWindowsPath(path: string): string {
-  const trimmed = path
-    .replace(TRAILING_SEPARATOR_PATTERN, "")
-    .replace(TRAILING_WILDCARD_SEGMENT_PATTERN, "");
-  for (const [pattern, replacement] of PATH_SHORTCUTS) {
-    if (pattern.test(trimmed)) {
-      return trimmed.replace(pattern, replacement);
-    }
-  }
-  return trimmed;
 }
 
 function uniqueCaseInsensitive(values: string[]): string[] {

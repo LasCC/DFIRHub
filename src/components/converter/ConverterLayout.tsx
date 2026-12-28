@@ -106,13 +106,19 @@ export const ConverterLayout = () => {
     () => (isSigmaInput ? readCorrelations(parsed) : null),
     [isSigmaInput, parsed]
   );
-  const { convert, isConverting, results, exportConversions, hasTargets } =
-    useConversion(
-      isSigmaInput ? converter : null,
-      rule,
-      correlations,
-      settings
-    );
+  const {
+    convert,
+    isConverting,
+    isInitialConversion,
+    results,
+    exportConversions,
+    hasTargets,
+  } = useConversion(
+    isSigmaInput ? converter : null,
+    rule,
+    correlations,
+    settings
+  );
   const { checks, engineDiagnostics, isChecking, retryChecks } = useRuleChecks(
     converter,
     isSigmaInput ? parsed : null,
@@ -229,9 +235,10 @@ export const ConverterLayout = () => {
       );
     }
     let engineStatus = null;
-    if (!isReady) {
+    if (!isReady || isInitialConversion) {
       engineStatus = (
         <EngineStatus
+          converting={isInitialConversion}
           target={flowTarget}
           version={PYSIGMA_VERSIONS[runtime]}
           error={error}

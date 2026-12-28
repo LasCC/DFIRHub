@@ -1,5 +1,5 @@
 ---
-import { ArrowDown, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUpDown, Eye } from "lucide-react";
 
 type Column = [label: string, field: string];
 const evidenceColumns = (detail = "Format"): Column[] => [
@@ -82,6 +82,13 @@ const hasRows = Astro.slots.has("default");
     </span>
   </div>
   <div class="catalog-table scroll-frame">
+    {(variant === "category" || variant === "artifacts") && (
+      <template data-path-toggle>
+        <button type="button" class="path-toggle" aria-expanded="false">
+          <Eye aria-hidden="true" size={16} />
+        </button>
+      </template>
+    )}
     <div
       class="scroll-viewport"
       role="region"

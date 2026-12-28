@@ -1,9 +1,8 @@
-import { shortenWindowsPath } from "../../lib/artifactEvidence";
-import { joinPathAndMask } from "../../lib/kapeEntries";
-import { describeTargetLocation } from "../../lib/kapefiles";
+import { targetLocations } from "../../lib/kapefiles";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { artifactPath } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
+import { shortenWindowsPath } from "../../lib/windowsPath";
 import { collectionRow } from "./collectionRow";
 import { targetRow } from "./targetRow";
 
@@ -16,6 +15,7 @@ interface CatalogEntry {
   description?: string;
   path?: string;
   location?: string;
+  paths?: string;
   detail: string;
   count?: string;
   eventId?: number;
@@ -33,14 +33,14 @@ export function catalogTarget(target: KapeTarget) {
     target.isCompound || row.category === "Compound"
       ? collectionRow(target)
       : null;
-  const location = describeTargetLocation(target);
+  // Keep the original casing and boundaries for the matching preview. The
+  // first path, like the detail page, prefers a current profile over XP.
+  const { location, otherPaths } = targetLocations(target);
   const preview = collection?.examples ?? shortenWindowsPath(location);
   const keywords = [
     row.description,
     collection?.search,
-    ...target.entries.map(({ path, fileMask }) =>
-      joinPathAndMask(path, fileMask)
-    ),
+    collection && [location, otherPaths].join(" "),
   ]
     .filter(Boolean)
     .join(" ");
@@ -51,6 +51,8 @@ export function catalogTarget(target: KapeTarget) {
     href: artifactPath(row.slug),
     isCollection: Boolean(collection),
     keywords,
+    // The primary location is already present on the link as data-full-path.
+    paths: !collection && location ? (otherPaths ?? "") : undefined,
     location: collection ? preview : location,
   };
 }

@@ -2,6 +2,7 @@ import { escapeRegExp } from "@/lib/escapeRegExp";
 import { isSearchHitKind } from "@/lib/references";
 import type { SearchHitKind, SearchSummary } from "@/lib/references";
 import { stripHtmlExtension } from "@/lib/routes";
+import { matchLocation } from "@/lib/windowsPath";
 
 export type CategoryCounts = Record<string, number>;
 
@@ -96,17 +97,30 @@ const stripLeadingTitle = (excerpt: string, title: string): string => {
   return stripped;
 };
 
-const toHit = async (result: PagefindResult): Promise<SearchHit> => {
+const toHit = async (
+  result: PagefindResult,
+  query: string
+): Promise<SearchHit> => {
   const { excerpt, meta, url } = await result.data();
   const cleanUrl = stripHtmlExtension(url);
   const title = meta.title ?? getArtifactSlug(cleanUrl);
+  const match =
+    meta.kind === "Artifact" && meta.location
+      ? matchLocation(
+          title,
+          query,
+          meta.location,
+          meta.alternates && decodeURIComponent(meta.alternates)
+        )
+      : undefined;
   return {
     category: meta.category ?? "",
     description: meta.preview,
     excerpt: stripLeadingTitle(excerpt, title),
     id: result.id,
     kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",
-    location: meta.location,
+    location: match?.location ?? meta.location,
+    pathFilter: match?.pathFilter,
     pathCount: Number(meta.paths) || 0,
     title,
     url: cleanUrl,
@@ -134,7 +148,9 @@ export const runPagefindSearch = async (
   if (!response) {
     return null;
   }
-  const hits = await Promise.all(response.results.slice(0, limit).map(toHit));
+  const hits = await Promise.all(
+    response.results.slice(0, limit).map((result) => toHit(result, query))
+  );
 
   // Pagefind can rank a mention ahead of the reference itself. Promote
   // exact matches within the loaded page and retain all other rankings.

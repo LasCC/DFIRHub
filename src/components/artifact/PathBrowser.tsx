@@ -5,8 +5,9 @@ import {
   ListFilter,
   Rows3,
   Search,
+  X,
 } from "lucide-react";
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyPath } from "../../lib/analytics";
@@ -18,6 +19,7 @@ import {
   pathParts,
 } from "../../lib/kapeEntries";
 import { artifactPath } from "../../lib/routes";
+import { matchesWindowsPath } from "../../lib/windowsPath";
 import { Panel } from "../ui/Panel";
 import { observeScrollFrame } from "../ui/scrollFrame";
 
@@ -98,11 +100,9 @@ function matchesEntry(
   }
   return (
     !query ||
-    [
-      joinPathAndMask(entry.path, entry.fileMask),
-      entry.name,
-      entry.comment,
-    ].some((text) => text?.toLowerCase().includes(query))
+    matchesWindowsPath(joinPathAndMask(entry.path, entry.fileMask), query) ||
+    entry.name?.toLowerCase().includes(query) ||
+    entry.comment?.toLowerCase().includes(query)
   );
 }
 
@@ -207,7 +207,38 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
       viewport.current.scrollTop = 0;
     }
   };
+  const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("");
+  const [openedWithFilter, setOpenedWithFilter] = useState(false);
+  useEffect(() => {
+    const readLocation = (event?: PopStateEvent) => {
+      const term = new URLSearchParams(location.search).get("path") ?? "";
+      setOpenedWithFilter(Boolean(term));
+      setFilter((!event && input.current?.value) || term);
+    };
+    readLocation();
+    window.addEventListener("popstate", readLocation);
+    return () => window.removeEventListener("popstate", readLocation);
+  }, []);
+  const changeFilter = (value: string) => {
+    resetScroll();
+    setFilter(value);
+    setCollapsedMatches(new Set());
+    // Keep an incoming catalog link reloadable without putting unrelated
+    // searches typed on this page into the URL.
+    if (openedWithFilter) {
+      const url = new URL(location.href);
+      if (!url.searchParams.has("path")) {
+        return;
+      }
+      if (value) {
+        url.searchParams.set("path", value);
+      } else {
+        url.searchParams.delete("path");
+      }
+      history.replaceState(history.state, "", url);
+    }
+  };
   const [compact, setCompact] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
@@ -272,7 +303,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
     }
   };
 
-  const showFilter = pathEntries.length > 5;
+  const showFilter = pathEntries.length > 5 || openedWithFilter;
   const hasProfilePaths = pathEntries.some(isPerUserEntry);
   const visibleCount = filteredGroups.reduce(
     (count, group) => count + group.entries.length,
@@ -295,6 +326,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
 
   return (
     <Panel
+      className="path-browser"
       actions={
         <button
           aria-label={
@@ -302,7 +334,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
               ? "Copy matching paths to clipboard"
               : "Copy all paths to clipboard"
           }
-          className="panel-action focus-ring"
+          className="panel-action focus-ring copy-paths"
           disabled={visibleCount === 0}
           onClick={handleCopyAll}
           type="button"
@@ -345,17 +377,29 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
             <div className="detail-search">
               <Search aria-hidden="true" size={15} />
               <input
+                ref={input}
                 aria-label="Filter paths"
-                onChange={(e) => {
-                  resetScroll();
-                  setFilter(e.target.value);
-                  setCollapsedMatches(new Set());
-                }}
+                onChange={(e) => changeFilter(e.target.value)}
                 placeholder="Filter paths"
                 spellCheck={false}
                 type="search"
                 value={filter}
               />
+              {filtering && (
+                <button
+                  type="button"
+                  className="clear-paths"
+                  aria-label="Clear path filters"
+                  title="Clear path filters"
+                  onClick={() => {
+                    changeFilter("");
+                    setActiveCategories(new Set());
+                    input.current?.focus();
+                  }}
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              )}
             </div>
             <button
               type="button"
@@ -371,28 +415,21 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
             {uniqueCategories.length > 1 && (
               <button
                 aria-controls="path-types"
+                aria-label={
+                  activeCategories.size
+                    ? `Types (${activeCategories.size})`
+                    : "Types"
+                }
                 aria-expanded={showTypes}
                 className="panel-action"
                 onClick={() => setShowTypes(!showTypes)}
                 type="button"
               >
                 <ListFilter aria-hidden="true" size={14} />
-                Types
-                {activeCategories.size > 0 && ` (${activeCategories.size})`}
-              </button>
-            )}
-            {filtering && (
-              <button
-                className="px-1 py-1 text-console-accent text-xs hover:underline"
-                onClick={() => {
-                  resetScroll();
-                  setFilter("");
-                  setActiveCategories(new Set());
-                  setCollapsedMatches(new Set());
-                }}
-                type="button"
-              >
-                Clear
+                <span>Types</span>
+                {activeCategories.size > 0 && (
+                  <span className="type-count">{activeCategories.size}</span>
+                )}
               </button>
             )}
             {uniqueCategories.length > 1 && (
@@ -450,7 +487,13 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                       isDistinctName(entry.name, group.name) &&
                       (!entry.comment ||
                         Boolean(
-                          query && entry.name?.toLowerCase().includes(query)
+                          query &&
+                          entry.name?.toLowerCase().includes(query) &&
+                          !entry.comment.toLowerCase().includes(query) &&
+                          !matchesWindowsPath(
+                            joinPathAndMask(entry.path, entry.fileMask),
+                            query
+                          )
                         ))
                     }
                     compact={compact}

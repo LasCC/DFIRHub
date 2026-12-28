@@ -1,4 +1,5 @@
 import type { HomeSearchItem } from "@/lib/homeSearch";
+import { matchLocation } from "@/lib/windowsPath";
 
 import type {
   CategoryCounts,
@@ -58,10 +59,21 @@ function scoreItem(item: HomeSearchItem, needle: string): number {
 
 export function searchLookupIndex(
   index: HomeSearchItem[],
-  needle: string
-): HomeSearchItem[] {
+  query: string
+): (HomeSearchItem & { pathFilter?: string })[] {
+  const needle = query.trim().toLowerCase();
   return index
-    .map((item) => ({ item, score: scoreItem(item, needle) }))
+    .map((item) => {
+      const match =
+        item.k === "Artifact" &&
+        matchLocation(item.n, query, item.w, item.paths);
+      return match
+        ? {
+            item: { ...item, w: match.location, pathFilter: match.pathFilter },
+            score: 4,
+          }
+        : { item, score: scoreItem(item, needle) };
+    })
     .filter(({ score }) => Number.isFinite(score))
     .toSorted(
       (left, right) =>
@@ -80,7 +92,7 @@ export function searchDevIndex(
   const kindCounts: CategoryCounts = {};
   const hits: SearchHit[] = [];
   let total = 0;
-  for (const item of searchLookupIndex(index, query.toLowerCase())) {
+  for (const item of searchLookupIndex(index, query)) {
     const source = lookupKind(item);
     const group = item.detail?.category ?? "";
     categoryCounts[group] = (categoryCounts[group] ?? 0) + 1;
@@ -97,6 +109,7 @@ export function searchDevIndex(
         id: item.h,
         kind: source,
         location: item.w,
+        pathFilter: item.pathFilter,
         pathCount: item.detail?.pathCount ?? 0,
         title:
           source === "EventLog"

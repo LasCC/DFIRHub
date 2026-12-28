@@ -106,6 +106,7 @@ export interface SearchSummary {
   category: string;
   description?: string;
   location?: string;
+  pathFilter?: string;
   kind: SearchHitKind;
   title: string;
   url: string;

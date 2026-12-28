@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import instrumentSans from "@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url";
 import { ClientRouter } from "astro:transitions";
 
 import Footer from "../components/layout/Footer.astro";
@@ -82,6 +83,13 @@ const fullTitle =
     <meta charset="UTF-8" />
     <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="preload"
+      href={instrumentSans}
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
     <meta name="generator" content={Astro.generator} />
 
     <meta name="theme-color" content="#101012" />
@@ -135,12 +143,25 @@ const fullTitle =
           );
         };
         // Keep the rail width stable through hydration and page swaps.
+        // Below 1060px the full sidebar leaves less than the converter's
+        // 48rem minimum for side-by-side editors. A manual choice wins.
+        const narrowEditor = matchMedia(
+          "(min-width: 1000px) and (max-width: 1059px)"
+        );
         const applyRail = (doc, url) => {
           const view = url.searchParams.get("view");
+          const root = doc.documentElement;
+          if (view === "saved" || view === "recent") {
+            root.dataset.libraryView = view;
+          } else {
+            delete root.dataset.libraryView;
+          }
           try {
-            doc.documentElement.toggleAttribute(
+            const rail = localStorage.getItem("dfirhub-rail");
+            root.toggleAttribute(
               "data-rail",
-              localStorage.getItem("dfirhub-rail") === "compact"
+              rail === "compact" ||
+                (!rail && url.pathname === "/converter" && narrowEditor.matches)
             );
             doc.documentElement.toggleAttribute(
               "data-hide-shortcuts",
@@ -168,6 +189,9 @@ const fullTitle =
         };
         if (!window.__dfirThemeBound) {
           window.__dfirThemeBound = true;
+          narrowEditor.addEventListener("change", () =>
+            applyRail(document, new URL(location.href))
+          );
           if (window.matchMedia) {
             window
               .matchMedia("(prefers-color-scheme: dark)")

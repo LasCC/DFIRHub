@@ -1,4 +1,13 @@
+/* Match Instrument Sans closely enough that the interpretation keeps its
+   line count while the web font loads above the query panel. */
+@font-face {
+  font-family: "Reference fallback";
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 102%;
+}
 .reference-detail {
+  font-family:
+    "Instrument Sans Variable", "Reference fallback", system-ui, sans-serif;
   --detail-color: var(--artifacts);
   --detail-space: clamp(0.875rem, 1.45vw, 1.35rem);
   /* Clear the app bar and section links on fragment navigation. */
@@ -7,6 +16,11 @@
   --text-xs: 0.8125rem;
   --text-sm: 0.9rem;
   overflow-wrap: anywhere;
+}
+/* OpenMono uses a 0.6em advance. Keep wrapped commands on the same lines
+   when switching from the system monospace font. */
+.reference-detail .shiki-wrapper code {
+  font-size-adjust: ch-width 0.6;
 }
 .reference-detail[data-source="collections"] {
   --detail-color: var(--collections);
@@ -659,6 +673,78 @@
 }
 .detail-search:focus-within {
   border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.detail-search input:focus-visible {
+  outline: none;
+}
+.path-browser .panel-toolbar {
+  container: path-controls / inline-size;
+}
+.path-browser .detail-search {
+  position: relative;
+  padding-right: 0;
+  flex-basis: 6rem;
+}
+.path-browser input {
+  padding-right: 2rem;
+}
+.path-browser input::-webkit-search-cancel-button {
+  display: none;
+}
+.clear-paths {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 100%;
+  color: var(--muted-foreground);
+  border-radius: var(--radius-inner);
+}
+.clear-paths:is(:hover, :focus-visible) {
+  color: var(--foreground);
+  background: var(--hairline);
+}
+.path-browser .type-count {
+  min-width: 1.15rem;
+  padding: 0 0.2rem;
+  border-radius: 4px;
+  color: var(--console-accent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.72rem;
+}
+@container path-controls (max-width: 21rem) {
+  .path-browser
+    .panel-action[aria-controls="path-types"]
+    span:not(.type-count) {
+    display: none;
+  }
+  .path-browser .panel-action {
+    min-width: 2.25rem;
+  }
+}
+@container reference (max-width: 23rem) {
+  .path-browser .panel-header .panel-title > img {
+    display: none;
+  }
+  .path-browser .panel-header .panel-title {
+    white-space: nowrap;
+  }
+  .path-browser .panel-header .trace-count {
+    padding-inline: 0.24rem;
+  }
+}
+@media (pointer: coarse) {
+  .path-browser .detail-search input {
+    min-height: 2.4rem;
+  }
+  .path-browser .panel-toolbar .panel-action {
+    min-height: 2.4rem;
+  }
+  .path-browser .detail-search input::placeholder {
+    font-size: 0.82rem;
+  }
 }
 .reference-detail
   .panel-toolbar
@@ -713,13 +799,13 @@
 .detail-tool .panel-card {
   border-top: 0;
 }
-.detail-tool .panel-action {
+.reference-detail .detail-evidence .panel-header .panel-action {
   background: var(--primary);
   border-color: transparent;
   color: var(--primary-foreground);
   font-weight: 620;
 }
-.detail-tool .panel-action:hover {
+.reference-detail .detail-evidence .panel-header .panel-action:hover {
   background-color: color-mix(in srgb, var(--primary) 88%, var(--foreground));
   border-color: transparent;
 }

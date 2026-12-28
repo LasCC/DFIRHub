@@ -10,6 +10,11 @@ import {
   SEARCH_QUERY_PARAM,
   searchListPath,
 } from "../../lib/routes";
+import {
+  locationLink,
+  matchLocation,
+  shortenWindowsPath,
+} from "../../lib/windowsPath";
 import { observeScrollFrame } from "../ui/scrollFrame";
 import { catalogMatches } from "./catalogMatches";
 import { scenarios } from "./scenarios";
@@ -25,21 +30,84 @@ function find<T extends Element = HTMLElement>(
   return element;
 }
 
+// Let only the folders shrink before the file name. Keep the text intact
+// for sorting, copying and assistive technology.
+function showLocation(cell: HTMLElement, path: string) {
+  const location = shortenWindowsPath(path);
+  const split = Math.max(0, location.lastIndexOf("\\"));
+  const folders = document.createElement("span");
+  folders.textContent = location.slice(0, split);
+  const file = document.createElement("span");
+  const name = document.createElement("bdi");
+  name.dir = "ltr";
+  name.textContent = location.slice(split);
+  file.append(name);
+  cell.replaceChildren(folders, file);
+}
+
 function readRows(container: HTMLElement) {
+  const toggle = container
+    .closest(".catalog-browser")
+    ?.querySelector<HTMLTemplateElement>("[data-path-toggle]")
+    ?.content.querySelector("button");
   return [...container.querySelectorAll<HTMLLIElement>("li[data-search]")].map(
-    (row) => ({
-      row,
-      category: row.parentElement?.dataset.category,
-      provider: row.dataset.provider,
-      eventId: row.dataset.eventId,
-      name: find(row, ".entry-name").textContent.trim().toLowerCase(),
-      search: row.dataset.search ?? "",
-      slug: row.dataset.slug,
-    })
+    (row) => {
+      const name = find(row, ".entry-name").textContent.trim();
+      const paths: string[] = [];
+      if (toggle && row.dataset.paths !== undefined) {
+        const link = find(row, "[data-full-path]");
+        const path = link.dataset.fullPath ?? "";
+        paths.push(path);
+        if (row.dataset.paths) {
+          paths.push(...row.dataset.paths.split("\n"));
+        }
+        showLocation(find(link, ".font-mono"), path);
+        const button = toggle.cloneNode(true) as HTMLButtonElement;
+        button.setAttribute("aria-label", `Preview full path for ${name}`);
+        row.append(button);
+      }
+      return {
+        row,
+        location: paths[0],
+        category: row.parentElement?.dataset.category,
+        provider: row.dataset.provider,
+        eventId: row.dataset.eventId,
+        name: name.toLowerCase(),
+        search: [row.dataset.search, ...paths, ...paths.map(shortenWindowsPath)]
+          .join(" ")
+          .toLowerCase(),
+        slug: row.dataset.slug,
+      };
+    }
   );
 }
 
 type Rows = ReturnType<typeof readRows>;
+
+function showMatchingPaths(matches: Rows, query: string) {
+  const restore: (() => void)[] = [];
+  for (const { row, name, location } of matches) {
+    if (!location || !row.dataset.paths) {
+      continue;
+    }
+    const match = matchLocation(name, query, location, row.dataset.paths);
+    if (!match?.pathFilter) {
+      continue;
+    }
+    const link = find<HTMLAnchorElement>(row, "[data-full-path]");
+    const cell = find(link, ".font-mono");
+    const href = link.pathname;
+    link.href = locationLink(href, match.pathFilter);
+    link.dataset.fullPath = match.location;
+    showLocation(cell, match.location);
+    restore.push(() => {
+      link.href = href;
+      link.dataset.fullPath = location;
+      showLocation(cell, location);
+    });
+  }
+  return restore;
+}
 
 function revealStart(root: HTMLElement) {
   find(root, ".scroll-viewport").scrollTop = 0;
@@ -59,6 +127,7 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
   let rows: Rows = [];
   let active: HTMLButtonElement | undefined;
   let descending = false;
+  let restorePaths: (() => void)[] = [];
 
   function render() {
     const field = active?.dataset.sort;
@@ -103,7 +172,12 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
     button.addEventListener("click", () => sort(button));
   }
 
-  return (matches: Rows) => {
+  return (matches: Rows, query: string) => {
+    // The same nodes can return to the directory, even after an empty result.
+    for (const restore of restorePaths) {
+      restore();
+    }
+    restorePaths = query ? showMatchingPaths(matches, query) : [];
     rows = matches;
     render();
   };
@@ -198,7 +272,7 @@ function catalogFilter(
       : [];
     results.classList.toggle("hidden", !matches.length);
     empty.classList.toggle("hidden", !list || Boolean(matches.length));
-    render(matches);
+    render(matches, query);
 
     const suffix = scope ? ` in ${scope}` : "";
     find(empty, "[data-empty-match]").hidden = !query;
@@ -227,7 +301,7 @@ function listFilter(root: HTMLElement) {
     const query = value.trim();
     root.toggleAttribute("data-filtering", Boolean(query));
     const matches = catalogMatches(rows, query);
-    render(matches);
+    render(matches, query);
     find(root, "[data-empty]").classList.toggle(
       "hidden",
       Boolean(matches.length)

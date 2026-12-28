@@ -14,7 +14,7 @@ export function observeScrollFrame(frame: HTMLElement | null) {
 
   const header = viewport.querySelector<HTMLElement>("[data-scroll-heading]");
   const removeHint = header ? bindPathPreview(viewport) : undefined;
-  const footer = () => frame.parentElement?.querySelector(".directory-footer");
+  const catalog = frame.classList.contains("catalog-table");
   const syncEdges = () => {
     const { scrollHeight, scrollTop, clientHeight } = viewport;
     // Give keyboard users a scroll target only when there are hidden rows.
@@ -34,12 +34,10 @@ export function observeScrollFrame(frame: HTMLElement | null) {
   const resize = () => {
     if (header) {
       // The toolbar may wrap after a resize or a change to the filters.
-      const start = frame.getBoundingClientRect().top + window.scrollY;
-      const reserved = footer()?.getBoundingClientRect().height ?? 0;
-      frame.style.setProperty(
-        "--scroll-offset",
-        `${Math.ceil(start + reserved)}px`
-      );
+      if (catalog) {
+        const start = frame.getBoundingClientRect().top + window.scrollY;
+        frame.style.setProperty("--scroll-offset", `${Math.ceil(start)}px`);
+      }
       frame.style.setProperty("--scroll-header", `${header.offsetHeight}px`);
     }
     syncEdges();
@@ -70,10 +68,6 @@ export function observeScrollFrame(frame: HTMLElement | null) {
     const page = frame.closest(".workspace-page");
     if (page) {
       observer.observe(page);
-    }
-    const pager = footer();
-    if (pager) {
-      observer.observe(pager);
     }
   }
   viewport.addEventListener("scroll", syncEdges, { passive: true });

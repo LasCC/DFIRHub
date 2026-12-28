@@ -1,5 +1,5 @@
-import type { Monaco, OnMount } from "@monaco-editor/react";
-import Editor from "@monaco-editor/react";
+import type { EditorProps, Monaco, OnMount } from "@monaco-editor/react";
+import Editor, { loader } from "@monaco-editor/react";
 import * as Menu from "@radix-ui/react-context-menu";
 import {
   ClipboardPaste,
@@ -62,6 +62,41 @@ export interface LineRevealRequest {
 }
 
 type CodeEditor = Parameters<OnMount>[0];
+
+// Monaco's loader appends its stylesheet just before it resolves. Mounting
+// before that stylesheet loads paints the native IME field above the YAML.
+function useEditorOptions() {
+  const [options, setOptions] = useState<EditorProps["options"]>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function prepare() {
+      // The native editor stays usable if the CDN is unavailable.
+      const monaco = await loader.init().catch(() => null);
+      if (!monaco || signal.aborted) {
+        return;
+      }
+      // Wrap hyphenated rule IDs like the native textarea on phones.
+      const breaks = monaco.editor.EditorOptions.wordWrapBreakAfterCharacters;
+      const ready = () =>
+        setOptions({
+          ...EDITOR_OPTIONS,
+          wordWrapBreakAfterCharacters: `${breaks.defaultValue}-`,
+        });
+      const styles = document.head.querySelector<HTMLLinkElement>(
+        'link[rel="stylesheet"][href$="/vs/editor/editor.main.css"]'
+      );
+      if (styles && !styles.sheet) {
+        styles.addEventListener("load", ready, { once: true, signal });
+      } else {
+        ready();
+      }
+    }
+    prepare();
+    return () => controller.abort();
+  }, []);
+  return options;
+}
 
 function EditorMenu({
   editor,
@@ -166,6 +201,7 @@ export const SigmaEditor = ({
     monaco: Monaco;
   } | null>(null);
   const theme = useResolvedTheme();
+  const options = useEditorOptions();
   const [editingPlainText, setEditingPlainText] = useState(false);
   const runConvert = useEffectEvent(() => onConvert?.());
 
@@ -313,18 +349,20 @@ export const SigmaEditor = ({
           <div className="h-full">
             {/* Sending an older render back to Monaco during fast typing can
                 overwrite newer edits. Only replace text from outside the editor. */}
-            <Editor
-              defaultValue={rule.text}
-              beforeMount={registerEditorThemes}
-              defaultLanguage="yaml"
-              height="100%"
-              loading={null}
-              onChange={(val) => onChange(val ?? "", "monaco")}
-              onMount={handleEditorMount}
-              options={EDITOR_OPTIONS}
-              theme={`dfirhub-${theme}`}
-              value={fromMonaco ? undefined : rule.text}
-            />
+            {options && (
+              <Editor
+                defaultValue={rule.text}
+                beforeMount={registerEditorThemes}
+                defaultLanguage="yaml"
+                height="100%"
+                loading={null}
+                onChange={(val) => onChange(val ?? "", "monaco")}
+                onMount={handleEditorMount}
+                options={options}
+                theme={`dfirhub-${theme}`}
+                value={fromMonaco ? undefined : rule.text}
+              />
+            )}
           </div>
         </Menu.Trigger>
         {instance && (
@@ -374,7 +412,7 @@ export const SigmaEditor = ({
       {(!instance || editingPlainText) && (
         <textarea
           aria-label="Sigma rule YAML"
-          className="converter-plain absolute inset-0 h-full w-full resize-none p-4"
+          className="converter-plain absolute inset-0 h-full w-full resize-none"
           onBlur={() => setEditingPlainText(false)}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setEditingPlainText(true)}

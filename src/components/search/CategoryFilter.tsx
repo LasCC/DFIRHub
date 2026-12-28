@@ -7,12 +7,14 @@ import type { CategoryCounts } from "./pagefindClient";
 interface CategoryFilterProps {
   activeCategory: string | null;
   counts: CategoryCounts;
+  pending: boolean;
   onChange: (category: string | null) => void;
 }
 
 export const CategoryFilter = ({
   activeCategory,
   counts,
+  pending,
   onChange,
 }: CategoryFilterProps) => {
   const categories = Object.keys(counts).filter((name) => counts[name] > 0);
@@ -25,7 +27,13 @@ export const CategoryFilter = ({
   categories.sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)));
 
   return (
-    <label className="relative -mr-1.5 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1.5 hover:bg-overlay/5 hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring">
+    <label
+      data-active={Boolean(activeCategory)}
+      title={
+        activeCategory ? categoryLabel(activeCategory) : "Filter by category"
+      }
+      className="category-filter relative -mr-1.5 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1.5 hover:bg-overlay/5 hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+    >
       <ListFilter aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="truncate">
         {activeCategory ? categoryLabel(activeCategory) : "All categories"}
@@ -33,6 +41,7 @@ export const CategoryFilter = ({
       <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
       <select
         aria-label="Filter by category"
+        disabled={pending}
         className="absolute inset-0 w-full cursor-pointer opacity-0"
         onChange={(event) => onChange(event.target.value || null)}
         value={activeCategory ?? ""}

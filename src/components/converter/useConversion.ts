@@ -20,6 +20,7 @@ import type { ConverterSettings } from "./useConverterSettings";
 interface Conversion {
   request: ConversionRequest;
   results?: Map<string, ConversionResult>;
+  initial?: boolean;
 }
 
 const EMPTY_RESULTS = new Map<string, ConversionResult>();
@@ -84,7 +85,7 @@ export function useConversion(
       pending.current?.owner.abort();
       const owner = new AbortController();
       pending.current = { request, owner };
-      setConversion({ request });
+      setConversion({ request, initial: trigger === "initial" });
       const results = await converter.convertTargets(request, owner.signal);
       if (owner.signal.aborted) {
         return false;
@@ -127,6 +128,11 @@ export function useConversion(
   }, [request, autoConvert, convert, current]);
 
   const results = current?.results ?? EMPTY_RESULTS;
+  // The first conversion runs even in manual mode. Keep the startup view
+  // mounted until its result arrives, including the frame before the effect.
+  const isConverting = Boolean(
+    request && !current?.results && (current || autoConvert || !conversion)
+  );
   const exportConversions = useMemo(() => {
     const queries = new Map<string, string>();
     for (const [backend, result] of results) {
@@ -141,8 +147,7 @@ export function useConversion(
     convert,
     results,
     exportConversions,
-    isConverting: Boolean(
-      request && !current?.results && (current || autoConvert)
-    ),
+    isConverting,
+    isInitialConversion: isConverting && (!conversion || !!conversion.initial),
   };
 }

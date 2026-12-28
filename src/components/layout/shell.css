@@ -251,11 +251,44 @@ img.nav-glyph {
   background: var(--control);
   box-shadow: var(--control-shadow);
 }
+.bar-tools [data-search-trigger] kbd {
+  min-width: 3rem;
+  justify-content: center;
+}
 .bar-tools [data-search-trigger]:hover {
   color: var(--foreground);
   border-color: var(--scrollbar-thumb);
 }
 @media screen and (min-width: 1000px) {
+  /* The library title already identifies the page. Put its utility
+     buttons on the same line and keep the switcher beside the brand. */
+  .library-bar {
+    position: absolute;
+    top: 24px;
+    right: var(--gutter);
+    background: transparent;
+  }
+  .library-bar::after,
+  :root:not([data-rail]) .workspace-bar .bar-rule,
+  .library-bar .bar-rule {
+    display: none;
+  }
+  .library-bar .bar-content {
+    height: 38px;
+    padding: 0;
+  }
+  :root:not([data-rail]) .workspace-bar .resize-rail {
+    position: fixed;
+    left: calc(var(--rail-left) + var(--rail-width) - var(--rail-inset) - 39px);
+    top: calc(var(--rail-inset) + 14px);
+  }
+  [data-rail] .library-bar .resize-rail {
+    position: fixed;
+    left: calc(
+      var(--rail-left) + var(--rail-width) - var(--rail-inset) + var(--gutter)
+    );
+    top: calc(var(--rail-inset) + 14px);
+  }
   .workspace-bar [data-search-trigger] {
     position: fixed;
     left: calc(var(--rail-left) + 11px);
@@ -442,7 +475,7 @@ img.nav-glyph {
   filter: brightness(1.07);
 }
 .launch-dashboard svg {
-  transition: transform 0.2s ease-out;
+  transition: transform 160ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .launch-dashboard:hover svg {
@@ -506,9 +539,7 @@ html:has(.nav-drawer[open]) {
     gap: 2px;
     align-items: center;
   }
-  .mobile-library + .workspace-crumb {
-    display: none;
-  }
+
   .mobile-library a {
     display: flex;
     align-items: center;

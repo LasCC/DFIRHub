@@ -1,10 +1,25 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import LZString from "lz-string";
 
 const STORAGE_KEY = "dfirhub-converter-settings";
+
+test("the converter only auto-collapses the sidebar before a width is chosen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1060, height: 800 });
+  await page.goto("/converter");
+  const rail = page.locator("astro-island:not([ssr]) .resize-rail");
+  await expect(rail).toHaveAccessibleName("Collapse sidebar");
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(rail).toHaveAccessibleName("Expand sidebar");
+  await rail.click();
+  await expect(rail).toHaveAccessibleName("Collapse sidebar");
+  await page.reload();
+  await expect(rail).toHaveAccessibleName("Collapse sidebar");
+});
 
 test("the keyboard selects targets and built-in pipelines", async ({
   page,
@@ -241,6 +256,53 @@ async function useLocalMonaco(page: Page) {
     }
   );
 }
+
+test.describe("Monaco startup", () => {
+  // WebKit can otherwise serve the stylesheet without visiting the route.
+  test.use({ serviceWorkers: "block" });
+
+  test("the editable fallback holds its place and focus while Monaco styles load", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await useLocalMonaco(page);
+    const styles = Promise.withResolvers<Route>();
+    await page.route("**/vs/editor/editor.main.css", (route) =>
+      styles.resolve(route)
+    );
+    await page.goto("/converter", { waitUntil: "domcontentloaded" });
+    const stylesheet = await styles.promise;
+    const fallback = page.locator(".converter-plain");
+    await expect(fallback).toBeEditable();
+    const origin = await fallback.evaluate((field) => {
+      const box = field.getBoundingClientRect();
+      const css = getComputedStyle(field);
+      const pixels = (value: string) => Number(value.replace("px", ""));
+      return {
+        x: box.x + pixels(css.paddingLeft),
+        y: box.y + pixels(css.paddingTop),
+        height: pixels(css.lineHeight),
+      };
+    });
+    await fallback.fill("title: Edited before startup");
+    await stylesheet.fallback();
+    const firstLine = page.locator(".monaco-editor .view-line").first();
+    await expect(firstLine).toHaveCSS("position", "absolute");
+    await expect(fallback).toBeFocused();
+    await fallback.blur();
+    await expect(fallback).toHaveCount(0);
+    await expect(firstLine).toHaveText("title: Edited before startup");
+    // Monaco may replace its virtual line as syntax highlighting arrives.
+    // Require a painted line at the original text position.
+    await expect
+      .poll(() => firstLine.boundingBox())
+      .toMatchObject({
+        x: expect.closeTo(origin.x, 0),
+        y: expect.closeTo(origin.y, 0),
+        height: origin.height,
+      });
+  });
+});
 
 test("the Sigma editor stays styled and editable after leaving and returning", async ({
   page,

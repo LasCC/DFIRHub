@@ -1,7 +1,7 @@
 import {
   ChevronDown,
   ChevronUp,
-  SlidersHorizontal,
+  PencilLine,
   X,
   Pin,
   ArrowUpRight,
@@ -58,7 +58,7 @@ function Editor({
       aria-labelledby="edit-access"
       closedby="any"
       ref={dialog}
-      className="shortcut-editor animate-scale-in scrollbar-thin"
+      className="shortcut-editor scrollbar-thin"
     >
       <header>
         <h2 id="edit-access">Customize quick access</h2>
@@ -77,7 +77,7 @@ function Editor({
       </p>
       <ol>
         {draft.map(({ href, source, name }, index) => (
-          <li key={href}>
+          <li key={index}>
             <img
               src={referenceImage(href, source, draft[index].activity)}
               alt=""
@@ -264,7 +264,7 @@ export function QuickAccess({
               }
             }}
           >
-            <Pin aria-hidden="true" size={14} />
+            <Pin aria-hidden="true" size={15} />
             Quick access <ChevronDown aria-hidden="true" size={14} />
           </button>
         </h2>
@@ -277,8 +277,7 @@ export function QuickAccess({
           aria-haspopup="dialog"
           onClick={() => setEditing(true)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />{" "}
-          <span>Customize</span>
+          <PencilLine size={14} aria-hidden="true" /> <span>Customize</span>
         </button>
       </div>
       {error && (
@@ -286,15 +285,15 @@ export function QuickAccess({
           Storage unavailable. These shortcuts will reset when you leave.
         </p>
       )}
-      <div id="shortcuts" hidden={!visible}>
+      <div id="shortcuts" className="fade-x" hidden={!visible}>
         {cards.map(({ href, name, activity, source, caption }) => {
           const content = (
             <>
               <img
                 src={referenceImage(href, source, activity)}
                 alt=""
-                width="32"
-                height="32"
+                width="40"
+                height="40"
               />
               <span>{name}</span>
             </>

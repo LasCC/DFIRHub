@@ -2,32 +2,105 @@
   container: directory / inline-size;
 }
 .directory {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: calc(100dvh - var(--bar-height) - 46px);
   scroll-margin-top: calc(var(--bar-height) + 12px);
+}
+.directory:has(.personal-empty, .directory-activity, .directory-error) {
+  max-height: none;
+}
+.directory > :not(.directory-list) {
+  flex: none;
 }
 .directory h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: clamp(1.375rem, 3cqi, 1.8rem);
-  font-weight: 640;
+  font-size: clamp(1.45rem, 3cqi, 1.875rem);
+  font-weight: 645;
   letter-spacing: -0.035em;
   line-height: 1.25;
 }
-.directory-tools,
-#shortcuts,
-.directory-list,
-.directory-activity,
-.directory-error {
-  grid-column: 1 / -1;
-  min-width: 0;
+@media screen and (min-width: 1000px) {
+  .dashboard {
+    padding-top: 24px;
+  }
+  .directory {
+    max-height: calc(100dvh - 48px);
+    scroll-margin-top: 24px;
+  }
+  .directory h1 {
+    min-height: 38px;
+    padding-right: 285px;
+  }
+  [data-rail] .directory h1 {
+    padding-left: 42px;
+  }
+}
+/* The search and headings are server-rendered. A personal list needs local
+   storage, so never substitute the first 50 public entries during hydration. */
+.pending-name,
+.library-pending {
+  display: none;
+}
+[data-library-view] .directory[data-ready="false"] > :not(h1, .library-pending),
+[data-library-view]
+  .directory[data-ready="false"]
+  :is(.library-name, .result-count) {
+  display: none;
+}
+[data-library-view="saved"] [data-name="saved"],
+[data-library-view="recent"] [data-name="recent"] {
+  display: inline;
+}
+[data-library-view] .library-pending {
+  display: grid;
+  place-items: center;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.library-pending,
+.personal-empty {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  background: var(--card);
+  min-height: min(45dvh, 23rem);
+}
+.personal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem 1.25rem;
+  gap: 8px;
+}
+.empty-art {
+  width: min(174px, 52vw);
+  height: auto;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 10px 9px #28140014);
+}
+.personal-empty h2 {
+  font-size: 1.28rem;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+.personal-empty p {
+  max-width: 39ch;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.personal-empty a {
+  margin-top: 14px;
+  min-height: 38px;
+  padding-inline: 14px;
 }
 .quick-access {
-  display: contents;
+  min-width: 0;
 }
 .access-heading,
 .access-heading h2 button,
@@ -38,8 +111,8 @@
   align-items: center;
 }
 .access-heading {
-  gap: 6px;
-  justify-self: end;
+  justify-content: space-between;
+  margin: -4px 0 6px;
 }
 .access-heading h2 button,
 .edit-shortcuts {
@@ -48,8 +121,16 @@
   font-weight: 500;
   gap: 7px;
   border-radius: var(--radius-inner);
-  padding: 0 9px;
+  padding: 0 6px;
   color: var(--muted-foreground);
+}
+.access-heading h2 button {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 560;
+}
+.access-heading:has([aria-expanded="false"]) {
+  margin-bottom: -5px;
 }
 .access-heading h2 button:hover {
   background: var(--hairline);
@@ -57,25 +138,26 @@
 }
 .access-heading h2 button > svg:last-child {
   transform: rotate(-90deg);
-  transition: transform 0.18s;
+  transition: transform 160ms var(--ease-out);
 }
 .access-heading h2 button[aria-expanded="true"] > svg:last-child {
   transform: none;
 }
-[data-hide-shortcuts] .dashboard astro-island[ssr] #shortcuts {
+[data-hide-shortcuts] .directory[data-ready="false"] #shortcuts {
   display: none;
 }
 #shortcuts:not([hidden]) {
-  grid-row: 3;
+  --fade-depth: 0px;
   display: grid;
-  grid-auto-columns: minmax(9rem, 1fr);
+  grid-auto-columns: minmax(8.65rem, 1fr);
   grid-auto-flow: column;
   gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
-  padding-bottom: 4px;
+  padding-bottom: 1px;
+  overscroll-behavior-x: contain;
 }
 .quick-access .access-card {
   position: relative;
@@ -83,24 +165,27 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: clamp(7px, 0.8cqi, 14px);
-  padding: 12px clamp(10px, 1cqi, 18px);
+  gap: clamp(6px, 0.65cqi, 12px);
+  padding: 10px clamp(8px, 0.85cqi, 16px);
   overflow: clip;
-  border-radius: 11px;
-  border: 1px solid var(--border);
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--tint) 13%, var(--border));
+  box-shadow:
+    inset 0 1px var(--hairline),
+    0 2px 3px #00000005;
   background: linear-gradient(
     115deg,
-    color-mix(in srgb, var(--tint) 7%, var(--card)),
-    var(--card) 90%
+    color-mix(in srgb, var(--tint) 13%, var(--card)),
+    var(--card) 85%
   );
   font-size: 14px;
-  font-weight: 545;
+  font-weight: 560;
   letter-spacing: -0.015em;
   text-align: left;
   scroll-snap-align: start;
   transition:
-    background-color 140ms,
-    border-color 140ms;
+    border-color 140ms ease,
+    transform 160ms var(--ease-out);
 }
 .quick-access .access-card::before {
   content: "";
@@ -115,7 +200,7 @@
   );
   background-size: 5px 5px;
   opacity: 0.32;
-  mask-image: radial-gradient(ellipse 4rem 5rem at 0% 40%, black, transparent);
+  mask-image: radial-gradient(ellipse 5rem 5rem at 0% 40%, black, transparent);
 }
 .quick-access .access-card span {
   overflow: hidden;
@@ -124,15 +209,15 @@
 }
 .quick-access .access-card img {
   flex: none;
-  filter: drop-shadow(0 2px 3px #0001);
-  transition: transform 180ms ease;
+  filter: drop-shadow(0 3px 4px #0002);
+  transition: transform 160ms var(--ease-out);
 }
 .quick-access .access-card svg {
   flex: none;
   margin-left: auto;
   color: var(--muted-foreground);
 }
-.quick-access .access-card:is(:hover, :focus-visible, [aria-pressed="true"]) {
+.quick-access .access-card:is(:focus-visible, [aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--tint) 62%, var(--border));
   background: color-mix(in srgb, var(--tint) 9%, var(--card));
 }
@@ -140,6 +225,9 @@
   box-shadow: inset 0 -2px var(--tint);
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .quick-access .access-card:hover {
+    border-color: color-mix(in srgb, var(--tint) 45%, var(--border));
+  }
   .quick-access .access-card:hover img {
     transform: translateY(-1px) rotate(-3deg);
   }
@@ -148,8 +236,8 @@
   outline-offset: -3px !important;
 }
 .result-count {
-  padding: 3px 7px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--muted-foreground);
@@ -159,9 +247,51 @@
   font-variant-numeric: tabular-nums;
 }
 .directory-tools {
-  gap: 10px;
-  grid-row: 2;
-  margin-top: 4px;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--input);
+  box-shadow: var(--control-shadow);
+  border-radius: 13px;
+  padding-inline: 4px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.directory-tools:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+}
+.directory-tools .directory-input,
+.directory-tools .directory-picker {
+  border: 0;
+  background: transparent;
+  height: 48px;
+}
+.directory-input > svg {
+  color: var(--console-accent);
+  flex: none;
+}
+.directory-tools .directory-input {
+  font-size: 15px;
+  gap: 12px;
+}
+.directory-tools .directory-picker {
+  margin-inline: 0 4px;
+  height: 36px;
+}
+.directory-tools .directory-picker::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  width: 1px;
+  height: 21px;
+  background: var(--border);
+}
+.directory-tools .directory-picker:has(:checked:not([value=""])) {
+  color: var(--console-accent);
+}
+.directory-tools .directory-picker:is(:hover, :focus-within) {
+  background: var(--hairline);
 }
 .directory-activity {
   display: flex;
@@ -232,7 +362,7 @@
   padding-inline: 33px 28px;
   height: 100%;
   field-sizing: content;
-  min-width: 9rem;
+  min-width: 8rem;
   font-weight: 500;
   border-radius: inherit;
 }
@@ -243,15 +373,44 @@
 .directory-tools :is(input, select):focus-visible {
   outline: none !important;
 }
-.directory-tools :is(.directory-input, .directory-picker):focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
-}
 .directory-list {
   border-radius: var(--radius-panel);
   overflow: clip;
   border: 1px solid var(--border);
   background-color: var(--card);
+  box-shadow: 0 2px 5px #00000005;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Fit the pager and rows from the very first paint, even before JS loads. */
+.directory-list .scroll-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 13rem;
+}
+.directory-list .scroll-viewport {
+  max-height: none;
+}
+.directory:has(.directory-error) .scroll-viewport {
+  max-height: 55dvh;
+}
+@media (height < 600px) {
+  .dashboard .directory {
+    max-height: none;
+  }
+  .directory-list .scroll-viewport {
+    max-height: max(13rem, 45dvh);
+  }
+}
+.directory-list:has(.scroll-frame) {
+  min-height: 13.125rem;
+}
+.directory-list:has(.directory-footer) {
+  min-height: calc(13.125rem + 54px);
+}
+.directory-list:has(.directory-empty) {
+  flex: none;
 }
 .directory-list table {
   width: 100%;
@@ -375,7 +534,7 @@
   color: var(--foreground);
 }
 .directory-list .expand-row svg {
-  transition: transform 0.18s ease-out;
+  transition: transform 160ms var(--ease-out);
 }
 .directory-list .expand-row[aria-expanded="true"] svg {
   transform: rotate(90deg);
@@ -424,16 +583,17 @@
   padding: 18px 24px 18px 46px;
 }
 .directory-preview p {
+  margin-bottom: 10px;
   max-width: 84ch;
   line-height: 1.65;
 }
 .directory-preview code {
   display: block;
-  margin-block: 8px;
+  margin-bottom: 8px;
   color: var(--foreground);
   white-space: pre-wrap;
   user-select: all;
-  font-size: 12px;
+  font-size: 13px;
 }
 .directory-preview a,
 .directory-empty :is(a, button) {
@@ -448,6 +608,7 @@
   text-decoration: underline;
 }
 .directory-footer {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -495,15 +656,16 @@
 .clear-history {
   font-size: 13px;
   color: var(--muted-foreground);
-  padding: 4px;
-  justify-self: end;
+  padding: 0 8px;
+  flex: none;
 }
 .clear-history:hover {
   color: var(--foreground);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .quick-access .access-card:active,
   .directory-list td button:active {
-    transform: scale(0.94);
+    transform: scale(0.97);
   }
 }
 @container (max-width:900px) {
@@ -519,9 +681,39 @@
     width: 37%;
   }
 }
+@container (710px < width <= 1010px) {
+  #shortcuts:not([hidden]) {
+    gap: 7px;
+    grid-auto-columns: minmax(7rem, 1fr);
+  }
+  .quick-access .access-card {
+    font-size: 13px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .quick-access .access-card img {
+    width: 29px;
+    height: 29px;
+  }
+}
+@container (710px < width <= 850px) {
+  .quick-access .access-card {
+    flex-direction: column;
+    padding-block: 9px;
+    gap: 4px;
+  }
+  .quick-access .access-card span {
+    max-width: 100%;
+  }
+  .quick-access .access-card svg {
+    position: absolute;
+    top: 9px;
+    right: 7px;
+  }
+}
 @container (max-width:710px) {
   .directory {
-    gap: 10px;
+    gap: 13px;
   }
   .directory-tools {
     gap: 8px;
@@ -529,7 +721,7 @@
   .access-heading {
     gap: 2px;
   }
-  .access-heading :is(.edit-shortcuts span, h2 button > svg:first-child) {
+  .clear-history span {
     display: none;
   }
   .access-heading h2 button,
@@ -538,18 +730,19 @@
   }
   #shortcuts:not([hidden]) {
     gap: 7px;
+    --fade-depth: 22px;
     grid-auto-columns: max-content;
     scrollbar-width: none;
     padding-bottom: 1px;
   }
   .quick-access .access-card {
     gap: 7px;
-    padding: 8px 11px;
+    padding: 8px 10px;
     font-size: 13px;
   }
   .quick-access .access-card img {
-    width: 23px;
-    height: 23px;
+    width: 27px;
+    height: 27px;
   }
   .quick-access .access-card span {
     max-width: 9rem;
@@ -561,7 +754,7 @@
   }
   .directory-input,
   .directory-picker {
-    height: 39px;
+    height: 42px;
   }
   .directory-input input {
     font-size: 16px;
@@ -618,14 +811,14 @@
     padding: 14px 18px;
   }
   .directory-footer {
-    padding-inline: 10px;
+    padding-inline: 8px;
     gap: 8px;
   }
   .directory-footer nav {
     gap: 2px;
   }
   .directory-footer button {
-    width: 26px;
+    width: 28px;
     height: 32px;
   }
 }
@@ -634,13 +827,20 @@
     font-size: 20px;
     gap: 7px;
   }
-  .directory h1 .result-count {
-    position: absolute;
-    clip-path: inset(50%);
+  .directory-tools .directory-input {
+    padding-inline: 7px 0;
+    height: 42px;
+    gap: 7px;
   }
-  .access-heading h2 button {
-    font-size: 12px;
-    gap: 3px;
+  .directory-input > svg {
+    width: 17px;
+  }
+  .directory-tools .directory-picker {
+    height: 34px;
+    margin-right: 0;
+  }
+  .directory-tools .directory-picker select {
+    max-width: 8.5rem;
   }
   .directory-input input::placeholder {
     color: transparent;
@@ -648,7 +848,7 @@
   .directory-input:has(input:placeholder-shown)::after {
     content: "Search";
     position: absolute;
-    margin-left: 26px;
+    margin-left: 24px;
     font-size: 14px;
     pointer-events: none;
   }
@@ -669,7 +869,12 @@
 }
 @container (max-width: 316px) {
   .directory h1 {
-    font-size: 18px;
+    font-size: 19px;
+  }
+}
+@media (pointer: coarse) {
+  .directory-picker select {
+    font-size: 1rem;
   }
 }
 .shortcut-editor .directory-picker select {

@@ -1,3 +1,5 @@
+const AFTER_SEPARATOR = /(?<=[\\/])/u;
+
 // One popover per table, including when a filter moves existing rows between
 // the grid and list. The top layer keeps long paths outside the scroll clip.
 export function bindPathPreview(viewport: HTMLElement) {
@@ -16,16 +18,23 @@ export function bindPathPreview(viewport: HTMLElement) {
       ? target.closest<HTMLElement>("[data-full-path]")
       : null;
 
+  function clearTrigger() {
+    active?.removeAttribute("aria-describedby");
+    if (active instanceof HTMLButtonElement) {
+      active.setAttribute("aria-expanded", "false");
+    }
+    active = null;
+  }
+
   function dismiss() {
     clearTimeout(timer);
-    active?.removeAttribute("aria-describedby");
-    active = null;
+    clearTrigger();
     if (hint.matches(":popover-open")) {
       hint.hidePopover();
     }
   }
 
-  function show(link: HTMLElement) {
+  function show(link: HTMLElement, trigger = link) {
     const path = link.dataset.fullPath;
     if (!path || !viewport.contains(link)) {
       return;
@@ -36,19 +45,29 @@ export function bindPathPreview(viewport: HTMLElement) {
     );
     // A fully readable, unabbreviated path doesn't need a second label.
     if (
+      trigger === link &&
       cell?.clientWidth &&
       cell.scrollWidth <= cell.clientWidth &&
-      cell.textContent === path
+      cell.textContent === path &&
+      [...cell.children].every((part) => part.scrollWidth <= part.clientWidth)
     ) {
       dismiss();
       return;
     }
-    if (active !== link) {
-      active?.removeAttribute("aria-describedby");
+    if (active !== trigger) {
+      clearTrigger();
     }
-    active = link;
-    link.setAttribute("aria-describedby", hint.id);
-    hint.textContent = path;
+    active = trigger;
+    trigger.setAttribute("aria-describedby", hint.id);
+    if (trigger instanceof HTMLButtonElement) {
+      trigger.setAttribute("aria-expanded", "true");
+    }
+    // Let long paths wrap between folders before breaking a filename.
+    hint.replaceChildren(
+      ...path
+        .split(AFTER_SEPARATOR)
+        .flatMap((part) => [part, document.createElement("wbr")])
+    );
     if (!hint.matches(":popover-open")) {
       hint.showPopover();
     }
@@ -59,19 +78,46 @@ export function bindPathPreview(viewport: HTMLElement) {
       start - 12,
       document.documentElement.clientWidth - hint.offsetWidth - 10
     );
-    const top =
-      rect.bottom + hint.offsetHeight + 10 <= innerHeight
-        ? rect.bottom + 3
-        : rect.top - hint.offsetHeight - 3;
+    const above = rect.top - hint.offsetHeight - 3;
+    const below = rect.bottom + 3;
+    const bottom = innerHeight - hint.offsetHeight - 10;
+    // A tap on the last result can use the blank space below the list.
+    const useBelow =
+      trigger !== link &&
+      !row.parentElement?.nextElementSibling &&
+      below <= bottom;
+    const top = above < 10 || useBelow ? below : above;
     hint.style.left = `${Math.max(10, left)}px`;
-    hint.style.top = `${Math.max(10, top)}px`;
+    hint.style.top = `${Math.max(10, Math.min(top, bottom))}px`;
   }
 
+  document.addEventListener(
+    "click",
+    ({ target }) => {
+      const toggle =
+        target instanceof Element &&
+        target.closest<HTMLButtonElement>(".path-toggle");
+      if (toggle && viewport.contains(toggle) && active !== toggle) {
+        const link = rowOf(toggle.previousElementSibling);
+        if (link) {
+          clearTimeout(timer);
+          show(link, toggle);
+        }
+      } else if (active instanceof HTMLButtonElement) {
+        dismiss();
+      }
+    },
+    { signal }
+  );
   viewport.addEventListener(
     "pointerover",
     (event) => {
       const row = rowOf(event.target);
-      if (!row || event.pointerType === "touch") {
+      if (
+        !row ||
+        event.pointerType === "touch" ||
+        row === rowOf(event.relatedTarget)
+      ) {
         return;
       }
       clearTimeout(timer);
@@ -86,15 +132,16 @@ export function bindPathPreview(viewport: HTMLElement) {
   viewport.addEventListener(
     "pointerout",
     (event) => {
-      if (rowOf(event.target) !== rowOf(event.relatedTarget)) {
+      if (
+        event.pointerType !== "touch" &&
+        rowOf(event.target) !== rowOf(event.relatedTarget)
+      ) {
         clearTimeout(timer);
         timer = window.setTimeout(dismiss, 120);
       }
     },
     { signal }
   );
-  hint.addEventListener("pointerenter", () => clearTimeout(timer), { signal });
-  hint.addEventListener("pointerleave", dismiss, { signal });
   viewport.addEventListener(
     "focusin",
     (event) => {

@@ -46,14 +46,13 @@ const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
 export const isLegacyProfile = (entry: KapeTargetEntry) =>
   LEGACY_PROFILE_PATTERN.test(entry.path);
 
-export function describeTargetLocation(target: KapeTarget): string {
-  const first =
-    target.entries.find((entry) => !isLegacyProfile(entry)) ??
-    target.entries[0];
-  if (!first) {
-    return "";
-  }
-  return joinPathAndMask(first.path, first.fileMask);
+// Ship extra paths as one string. A line break cannot occur in a Windows
+// filename, whereas spaces and pipes can occur in collection patterns.
+export function targetLocations(target: KapeTarget) {
+  const [location = "", ...rest] = target.entries
+    .toSorted((a, b) => Number(isLegacyProfile(a)) - Number(isLegacyProfile(b)))
+    .map((entry) => joinPathAndMask(entry.path, entry.fileMask));
+  return { location, otherPaths: rest.length ? rest.join("\n") : undefined };
 }
 
 interface RawKapeTarget {

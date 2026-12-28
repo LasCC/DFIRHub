@@ -1,3 +1,4 @@
+import { hasOpenDialog } from "../layout/keyboardNavigation";
 import { startShaderBackground } from "./shader";
 
 const ROTATE_MS = 5000;
@@ -7,52 +8,62 @@ export function startCarousel(root: HTMLElement) {
   const markers = [...root.querySelectorAll<HTMLAnchorElement>("[data-topic]")];
   const groups = root.querySelectorAll<HTMLElement>("[data-examples]");
   const button = root.querySelector<HTMLButtonElement>(".motion");
+  const lookup = root.querySelector<HTMLElement>(".lookup");
   const field = root.querySelector<HTMLElement>("evidence-field");
   const input = root.querySelector<HTMLInputElement>("#home-search");
-  if (!(arc && field && button && input && markers.length)) {
+  if (!(arc && field && button && lookup && input && markers.length)) {
     return;
   }
   const defaultHint = input.placeholder;
+  const searchIsland = input.closest("astro-island");
   const shader = startShaderBackground(field, arc);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
-  const middle = Math.floor(markers.length / 2);
+  let current = Math.floor(markers.length / 2);
   let timer: number | undefined;
   let visible = false;
   let paused = false;
+  let pointing = Boolean(
+    root.querySelector(".arc:hover, .lookup:hover, [data-examples]:hover")
+  );
+  let dialogOpen = hasOpenDialog();
 
-  const select = (marker: HTMLAnchorElement) => {
-    for (const link of markers) {
-      link.toggleAttribute("data-active", link === marker);
+  // Astro signals hydration as React schedules its first render. Give that
+  // render a paint before changing the server-rendered placeholder.
+  let searchReady = !searchIsland?.hasAttribute("ssr");
+  const updateHint = () => {
+    if (!searchReady || signal.aborted) {
+      return;
     }
+    const example = markers[current].dataset.example;
+    input.placeholder = example ? `Search for ${example}` : defaultHint;
+  };
+  const searchHydrated = () => {
+    searchReady = true;
+    updateHint();
+  };
+  searchIsland?.addEventListener(
+    "astro:hydrate",
+    () => requestAnimationFrame(() => window.setTimeout(searchHydrated, 0)),
+    { once: true, signal }
+  );
+
+  // Only the spotlight advances. Each link keeps its position and tab order.
+  const select = (index: number, animate = true) => {
+    const marker = markers[index];
+    markers[current].removeAttribute("data-active");
+    marker.dataset.active = "";
+    current = index;
     for (const group of groups) {
       group.hidden = group.dataset.examples !== marker.dataset.topic;
     }
-    const example = marker.dataset.example;
-    input.placeholder = example ? `Search for ${example}` : defaultHint;
-    const offset =
-      marker === markers[middle] ? 0 : marker.offsetLeft - arc.clientWidth / 2;
+    updateHint();
     shader?.highlight(
       marker.style.getPropertyValue("--tint"),
-      offset / arc.clientWidth,
-      !motion.matches
+      (index + 0.5) / markers.length - 0.5,
+      animate && !motion.matches && !paused
     );
-  };
-
-  const rotate = () => {
-    // Keep keyboard order aligned with the visible arc as it moves left.
-    const first = markers.shift();
-    if (!first) {
-      return;
-    }
-    markers.push(first);
-    arc.append(first);
-    for (const [index, marker] of markers.entries()) {
-      marker.toggleAttribute("data-wrapping", marker === first);
-      marker.style.setProperty("--arc-slot", String(index - middle));
-    }
-    select(markers[middle]);
   };
 
   const schedule = () => {
@@ -66,17 +77,18 @@ export function startCarousel(root: HTMLElement) {
       !document.hidden &&
       !paused &&
       !motion.matches &&
-      !root.querySelector(".lookup:focus-within");
+      !dialogOpen &&
+      !lookup.matches(":focus-within");
     shader?.setRunning(running);
-    if (
-      running &&
-      !root.querySelector("a:focus, .arc:hover, [data-examples]:hover")
-    ) {
-      timer = window.setInterval(rotate, ROTATE_MS);
+    if (running && !pointing && !root.querySelector("a:focus")) {
+      timer = window.setInterval(
+        () => select((current + 1) % markers.length),
+        ROTATE_MS
+      );
     }
   };
 
-  for (const marker of markers) {
+  for (const [index, marker] of markers.entries()) {
     marker.addEventListener(
       "pointerenter",
       (event) => {
@@ -84,12 +96,12 @@ export function startCarousel(root: HTMLElement) {
           event.pointerType !== "touch" &&
           !root.querySelector("[data-examples] a:focus")
         ) {
-          select(marker);
+          select(index);
         }
       },
       { signal }
     );
-    marker.addEventListener("focus", () => select(marker), { signal });
+    marker.addEventListener("focus", () => select(index, false), { signal });
   }
   arc.addEventListener(
     "keydown",
@@ -122,25 +134,42 @@ export function startCarousel(root: HTMLElement) {
     },
     { signal }
   );
-  for (const area of [arc, ...groups]) {
-    area.addEventListener("pointerenter", schedule, { signal });
-    area.addEventListener("pointerleave", schedule, { signal });
+  // Pointer events include a held touch without leaving a sticky :hover on tap.
+  const trackPointer = (event: PointerEvent) => {
+    pointing = event.type === "pointerenter";
+    schedule();
+  };
+  for (const area of [arc, lookup, ...groups]) {
+    area.addEventListener("pointerenter", trackPointer, { signal });
+    area.addEventListener("pointerleave", trackPointer, { signal });
   }
   root.addEventListener("focusin", schedule, { signal });
   root.addEventListener("focusout", () => queueMicrotask(schedule), { signal });
   document.addEventListener("visibilitychange", schedule, { signal });
+  // Native dialogs toggle in place. The command palette mounts in a body portal.
+  const syncDialogs = () => {
+    const open = hasOpenDialog();
+    if (open !== dialogOpen) {
+      dialogOpen = open;
+      schedule();
+    }
+  };
+  document.addEventListener("toggle", syncDialogs, { capture: true, signal });
+  const dialogs = new MutationObserver(syncDialogs);
+  dialogs.observe(document.body, { childList: true });
   motion.addEventListener("change", schedule, { signal });
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     schedule();
   });
   visibility.observe(arc);
-  select(markers[middle]);
+  select(current, false);
   schedule();
 
   return () => {
     controller.abort();
     window.clearInterval(timer);
+    dialogs.disconnect();
     visibility.disconnect();
     shader?.stop();
   };

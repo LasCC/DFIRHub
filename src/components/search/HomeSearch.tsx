@@ -7,6 +7,7 @@ import { referenceImage } from "@/lib/applicationIcons";
 import type { HomeSearchItem } from "@/lib/homeSearch";
 import { RESULT_KINDS } from "@/lib/references";
 import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "@/lib/routes";
+import { locationLink } from "@/lib/windowsPath";
 
 import { HighlightedText } from "./HighlightedText";
 import { lookupKind, loadLookupIndex, searchLookupIndex } from "./lookupIndex";
@@ -25,8 +26,8 @@ export const HomeSearch = () => {
 
   const needle = query.trim().toLowerCase();
   const matches = useMemo(
-    () => (index && needle ? searchLookupIndex(index, needle) : []),
-    [index, needle]
+    () => (index && query.trim() ? searchLookupIndex(index, query) : []),
+    [index, query]
   );
   const results = matches.slice(0, MAX_SUGGESTIONS);
   const showList = open && index !== undefined && needle.length > 0;
@@ -97,9 +98,9 @@ export const HomeSearch = () => {
   });
   useEffect(() => readInitialField(), []);
 
-  const openResult = (item: HomeSearchItem) => {
+  const openResult = (item: (typeof matches)[number]) => {
     tracking.select(item.h);
-    navigate(item.h);
+    navigate(locationLink(item.h, item.pathFilter));
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -217,7 +218,7 @@ export const HomeSearch = () => {
                     aria-selected={position === activeIndex}
                     key={item.h}
                     className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2.5 py-2"
-                    href={item.h}
+                    href={locationLink(item.h, item.pathFilter)}
                     id={`home-search-option-${position}`}
                     onClick={() => tracking.select(item.h)}
                     onMouseDown={(event) => event.preventDefault()}

@@ -58,5 +58,5 @@
   font: 400 0.8rem / 1.65 var(--font-mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  user-select: all;
+  pointer-events: none;
 }

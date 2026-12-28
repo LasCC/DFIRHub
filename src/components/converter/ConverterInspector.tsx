@@ -113,6 +113,12 @@ export const ConverterInspector = ({
           type="button"
         >
           <span className="font-medium text-foreground">Rule checks</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-3 w-3 text-muted-foreground transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
           <span aria-hidden="true" className="text-muted-foreground/60">
             ·
           </span>
@@ -123,12 +129,6 @@ export const ConverterInspector = ({
             />
           )}
           <span className={status.tone}>{status.label}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className={`h-3 w-3 text-muted-foreground transition-transform ${
-              open ? "rotate-180" : ""
-            }`}
-          />
         </button>
 
         <span className="pr-2 text-muted-foreground text-xs tabular-nums">

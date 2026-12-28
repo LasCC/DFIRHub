@@ -37,7 +37,7 @@ import {
 import { artifactPages } from "../../lib/families/kape";
 import { isPerUserEntry, toScriptEntry } from "../../lib/kapeEntries";
 import {
-  describeTargetLocation,
+  targetLocations,
   findCollectionsContaining,
   findTargetByReference,
   getCollectionMembers,
@@ -151,6 +151,7 @@ const pathCount = resolvedEntries.length;
 const hasScripts = guide && !guide.ntfsMetadata && pathCount > 0;
 const searchKind = target.isCompound ? "Collection" : "Artifact";
 const hasPerUserData = resolvedEntries.some(isPerUserEntry);
+const mixedScope = hasPerUserData && !resolvedEntries.every(isPerUserEntry);
 
 const MAX_INCLUDED_LINKS = 20;
 const includedArtifacts = target.referencedTargets
@@ -204,7 +205,7 @@ const jsonLd = buildArticleJsonLd(page, {
     kind: searchKind,
     category: target.category,
     paths: pathCount,
-    location: describeTargetLocation(target),
+    ...targetLocations(target),
   }}
   current={target.name}
   breadcrumbs={[
@@ -229,7 +230,7 @@ const jsonLd = buildArticleJsonLd(page, {
           <UserRound size={15} aria-hidden="true" />
           Scope
         </dt>
-        <dd>Per user</dd>
+        <dd>{mixedScope ? "User and system" : "Per user"}</dd>
       </div>
     )}
     {target.isCompound && (
@@ -330,6 +331,7 @@ const jsonLd = buildArticleJsonLd(page, {
     {guide ? (
       <QueryPanel
         title="Artifact query"
+        example={guide.example}
         queries={guide.queries}
         help={
           guide.ntfsMetadata

@@ -9,10 +9,11 @@ import Panel from "../ui/Panel.astro";
 interface Props {
   title: string;
   queries: ReferenceQuery[];
+  example?: string;
   help: string;
 }
 
-const { title, queries, help } = Astro.props;
+const { title, queries, help, example } = Astro.props;
 const labels: Record<string, string> = {
   live: "Live",
   powershell: "PowerShell",
@@ -26,7 +27,7 @@ const labels: Record<string, string> = {
 
 <Panel
   headingId="query-heading"
-  class="query-panel"
+  class={example ? "query-panel" : "query-panel compact-query"}
   hint={{ label: "About query methods", text: help }}
 >
   <Fragment slot="title">
@@ -54,14 +55,6 @@ const labels: Record<string, string> = {
             : labels[query.id]}
         </label>
         <div class="query-result">
-          <CopyButton
-            label="Command"
-            format={query.id}
-            text={query.code}
-            variant="action"
-          >
-            <Copy size={13} aria-hidden="true" />Copy
-          </CopyButton>
           <div class="query-editor">
             <div class="query-label">
               <p>{query.label}</p>
@@ -77,6 +70,24 @@ const labels: Record<string, string> = {
               </label>
             </div>
             <CodeBlock code={query.code} language={query.language} />
+            <div class="query-actions" data-pagefind-ignore>
+              {example && query.id !== "verify" && (
+                <span class="query-target">
+                  Example <code>{example}</code>
+                </span>
+              )}
+              <CopyButton
+                label="Command"
+                format={query.id}
+                text={query.code}
+                variant="action"
+              >
+                <Copy size={13} aria-hidden="true" />Copy<span class="command-label">
+                  {" "}
+                  command
+                </span>
+              </CopyButton>
+            </div>
           </div>
           {query.note && <p class="panel-footer">{query.note}</p>}
         </div>
@@ -89,9 +100,6 @@ const labels: Record<string, string> = {
 <style>
   .query-panel {
     position: relative;
-  }
-  .query-panel :global(.panel-header) {
-    padding-right: 6rem;
   }
   /* Keep the native radio group. The first grid row is the track and
      the selected method's example occupies the full row underneath. */
@@ -123,7 +131,9 @@ const labels: Record<string, string> = {
     box-shadow:
       var(--control-shadow),
       inset 0 0 0 1px var(--border);
-    transition: transform 230ms cubic-bezier(0.18, 0.82, 0.28, 1);
+  }
+  .query-formats:not(:has(:focus-visible))::after {
+    transition: transform 180ms var(--ease-out);
   }
   .query-formats:has(> label:nth-of-type(2) :checked)::after {
     transform: translateX(100%);
@@ -217,15 +227,62 @@ const labels: Record<string, string> = {
       min-height: 2.25rem;
     }
   }
-  .query-result :global(.copy-action) {
+  .query-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    padding: 0.5rem 0.55rem 0.5rem 0.85rem;
+    border-top: 1px solid var(--hairline);
+  }
+  .query-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.79rem;
+    color: var(--muted-foreground);
+    margin-right: auto;
+  }
+  .query-target code {
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+    font-size: 0.8rem;
+  }
+  .query-actions :global(.copy-action) {
+    min-width: 9.125rem;
+  }
+  /* Keep the log file within reach on laptop screens. Panels without a
+     file pattern have room for the action beside the heading. */
+  .compact-query :global(.panel-header) {
+    padding-right: 10.5rem;
+  }
+  .compact-query .query-actions {
     position: absolute;
     top: 0.625rem;
     right: 0.75rem;
+    padding: 0;
+    border: 0;
+  }
+  @container reference (max-width: 24rem) {
+    .compact-query :global(.panel-header) {
+      padding-right: 6rem;
+    }
+    .compact-query .command-label {
+      display: none;
+    }
+    .compact-query .query-actions :global(.copy-action) {
+      min-width: 4.65rem;
+    }
   }
   label:not(:has(:checked)) + .query-result {
     display: none;
   }
   @media print {
+    .compact-query :global(.panel-header) {
+      padding-right: 1rem;
+    }
     label:not(:has(:checked)) + .query-result {
       display: block;
     }

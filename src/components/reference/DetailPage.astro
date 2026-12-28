@@ -26,6 +26,7 @@ interface Props {
     category: string;
     paths: number;
     location?: string;
+    otherPaths?: string;
   };
   current: string;
   breadcrumbs: { name: string; path: string }[];
@@ -101,6 +102,14 @@ const crumb =
     <span hidden data-pagefind-meta={`paths:${search.paths}`}></span>
     {search.location && (
       <span hidden data-pagefind-meta={`location:${search.location}`}></span>
+    )}
+    {/* Pagefind folds whitespace in metadata, including the line breaks
+        that separate paths. Preserve those boundaries and literal spaces. */}
+    {search.kind === "Artifact" && search.otherPaths && (
+      <span
+        hidden
+        data-pagefind-meta={`alternates:${encodeURIComponent(search.otherPaths)}`}
+      ></span>
     )}
 
     <div class="workspace-page">

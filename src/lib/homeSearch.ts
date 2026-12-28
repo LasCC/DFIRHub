@@ -4,7 +4,7 @@ import { loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
 import { getFeaturedTopics } from "./homepage";
 import {
-  describeTargetLocation,
+  targetLocations,
   getResolvedEntries,
   loadAllTargets,
 } from "./kapefiles";
@@ -32,6 +32,8 @@ export interface HomeSearchItem {
   k: HomeSearchKind;
   /** Where the evidence lives: a path, a registry key or a log file */
   w: string;
+  /** Other locations, separated by newlines. */
+  paths?: string;
   /** Extra text to match: description, category, event ID */
   t: string;
   /** Details for the command palette before Pagefind runs at build time. */
@@ -45,27 +47,31 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     getFeaturedTopics().flatMap((topic) => topic.links),
     (link) => link.href
   );
-  const artifacts: HomeSearchItem[] = loadAllTargets().map((target) => ({
-    h: artifactPath(target.slug),
-    k: target.isCompound ? "Collection" : "Artifact",
-    n: target.name,
-    t: [
-      target.category,
-      target.description ?? "",
-      ...target.referencedTargets,
-      ...(aliases.get(artifactPath(target.slug)) ?? []).map(
-        (link) => link.name
-      ),
-    ].join(" "),
-    w: describeTargetLocation(target),
-    detail: dev
-      ? {
-          category: target.category,
-          description: target.description,
-          pathCount: getResolvedEntries(target).length,
-        }
-      : undefined,
-  }));
+  const artifacts: HomeSearchItem[] = loadAllTargets().map((target) => {
+    const { location, otherPaths } = targetLocations(target);
+    return {
+      h: artifactPath(target.slug),
+      k: target.isCompound ? "Collection" : "Artifact",
+      n: target.name,
+      t: [
+        target.category,
+        target.description ?? "",
+        ...target.referencedTargets,
+        ...(aliases.get(artifactPath(target.slug)) ?? []).map(
+          (link) => link.name
+        ),
+      ].join(" "),
+      w: location,
+      paths: target.isCompound ? undefined : otherPaths,
+      detail: dev
+        ? {
+            category: target.category,
+            description: target.description,
+            pathCount: getResolvedEntries(target).length,
+          }
+        : undefined,
+    };
+  });
   const registry: HomeSearchItem[] = loadRegistryArtifacts().map((artifact) => {
     const [first] = artifact.entries;
     return {

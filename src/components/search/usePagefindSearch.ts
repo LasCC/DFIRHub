@@ -55,14 +55,11 @@ export function usePagefindSearch() {
         return null;
       }
 
-      // Keep the list in place while Pagefind debounces the next keystroke.
+      // Keep counts with the visible results until their replacements arrive.
+      // Dropping them early makes the category control blink on every key.
       setState((previous) => ({
         ...previous,
         ...request,
-        categoryCounts:
-          previous.query.trim() === trimmedQuery ? previous.categoryCounts : {},
-        kindCounts:
-          previous.query.trim() === trimmedQuery ? previous.kindCounts : {},
         status: "loading",
       }));
       try {

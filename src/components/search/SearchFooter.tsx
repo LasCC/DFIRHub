@@ -24,6 +24,7 @@ interface SearchFooterProps {
   onAction: () => void;
   onCopied?: () => void;
   primaryActionLabel: string;
+  pending?: boolean;
 }
 
 const Key = ({ children }: { children: ReactNode }) => (
@@ -35,7 +36,9 @@ const Key = ({ children }: { children: ReactNode }) => (
 function CopySelection({
   selection,
   onCopied,
+  pending,
 }: {
+  pending: boolean;
   selection:
     | ReturnType<typeof getReferenceCopy>
     | { kind: "rule"; label: string; value: string };
@@ -72,6 +75,9 @@ function CopySelection({
   }, [value, onCopied, kind, feedback, label]);
 
   useEffect(() => {
+    if (pending) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       const field = document.activeElement;
       if (
@@ -94,10 +100,11 @@ function CopySelection({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [copy]);
+  }, [copy, pending]);
 
   return (
     <button
+      disabled={pending}
       aria-keyshortcuts="Control+C Meta+C"
       className="copy-reference focus-ring flex h-11 items-center gap-1.5 rounded-md px-2 hover:bg-overlay/5 hover:text-foreground max-sm:mx-auto max-sm:text-console-accent sm:h-8"
       onClick={copy}
@@ -123,6 +130,7 @@ export const SearchFooter = ({
   onAction,
   onCopied,
   primaryActionLabel,
+  pending = false,
 }: SearchFooterProps) => {
   const selection = reference
     ? getReferenceCopy(reference)
@@ -142,13 +150,18 @@ export const SearchFooter = ({
       </span>
       {selection && (
         <>
-          <CopySelection selection={selection} onCopied={onCopied} />
+          <CopySelection
+            pending={pending}
+            selection={selection}
+            onCopied={onCopied}
+          />
           <span className="hidden h-4 w-px bg-overlay/10 sm:block" />
         </>
       )}
       {primaryActionLabel && (
         <button
           className="palette-primary focus-ring inline-flex items-center gap-2 px-2"
+          disabled={pending}
           onClick={onAction}
           onMouseDown={(event) => event.preventDefault()}
           type="button"

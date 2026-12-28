@@ -1,5 +1,6 @@
 import type { Reference } from "@/lib/dashboard";
 import { isSearchHitKind } from "@/lib/references";
+import { matchLocation } from "@/lib/windowsPath";
 
 const columns = ["name", "category", "kind", "location"] as const;
 export type SortColumn = (typeof columns)[number];
@@ -55,12 +56,26 @@ const collator = new Intl.Collator("en", {
 export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
   const needle = query.q.toLowerCase().trim();
   const terms = needle.split(spaces);
-  const hits = rows.filter((row) => {
+  const hits: (Reference & { pathFilter?: string })[] = [];
+  for (const row of rows) {
     if (query.type && row.kind !== query.type) {
-      return false;
+      continue;
     }
     if (!needle) {
-      return true;
+      hits.push(row);
+      continue;
+    }
+    if (row.kind === "Artifact") {
+      const match = matchLocation(
+        row.name,
+        query.q,
+        row.location,
+        row.otherPaths
+      );
+      if (match) {
+        hits.push({ ...row, ...match });
+        continue;
+      }
     }
     const search = [
       row.name,
@@ -72,8 +87,10 @@ export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
     ]
       .join(" ")
       .toLowerCase();
-    return terms.every((term) => search.includes(term));
-  });
+    if (terms.every((term) => search.includes(term))) {
+      hits.push(row);
+    }
+  }
   const { sort } = query;
   if (sort) {
     const descending = sort.startsWith("-");

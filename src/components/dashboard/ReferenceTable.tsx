@@ -8,13 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
-  Clock3,
   Copy,
-  Library,
   Link2,
   ListFilter,
   Search,
   X,
+  Trash2,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
@@ -27,6 +26,7 @@ import { isSearchHitKind, RESULT_KINDS } from "@/lib/references";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 import type { getSiteCounts } from "@/lib/siteCounts";
+import { locationLink } from "@/lib/windowsPath";
 
 import {
   clearHistory,
@@ -121,6 +121,7 @@ export function ReferenceTable({
 }) {
   const { bookmarks, recent, view } = useLibraryState();
   const [query, setQuery] = useState(initialQuery);
+  const [ready, setReady] = useState(false);
   const [expanded, setExpanded] = useState("");
   const [error, setError] = useState("");
   const [copied, markCopied] = useCopyFeedbackKeyed<string>(1500);
@@ -133,8 +134,20 @@ export function ReferenceTable({
     : activities.find(({ icon }) => icon === query.activity);
 
   useEffect(() => {
-    const update = () =>
-      setQuery(parseQuery(new URLSearchParams(location.search)));
+    const update = (event?: PopStateEvent) => {
+      const current = parseQuery(new URLSearchParams(location.search));
+      // Preserve text typed into the server-rendered field before hydration.
+      if (!event && input.current?.value) {
+        current.q = input.current.value;
+        current.page = 1;
+        updateDirectoryUrl(current);
+      }
+      if (input.current) {
+        input.current.value = current.q;
+      }
+      setQuery(current);
+      setReady(true);
+    };
     update();
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
@@ -167,6 +180,9 @@ export function ReferenceTable({
   const visible = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const change = (patch: Partial<DirectoryQuery>) => {
     const next = { ...query, page: 1, ...patch };
+    if (input.current && input.current.value !== next.q) {
+      input.current.value = next.q;
+    }
     if (viewport.current) {
       viewport.current.scrollTop = 0;
     }
@@ -222,354 +238,428 @@ export function ReferenceTable({
       );
     }
   };
-  const TitleIcon =
-    view === "recent" ? Clock3 : view === "saved" ? Bookmark : Library;
-  const title =
-    view === "recent"
+  const emptyLibrary = personal && !sourceRows.length;
+  const savedView = view === "saved";
+  const title = savedView
+    ? "Saved references"
+    : view === "recent"
       ? "Recently viewed"
-      : view === "saved"
-        ? "Saved references"
-        : "Reference library";
+      : "Reference library";
 
   return (
     <section
       aria-labelledby="directory-title"
       className="directory"
       ref={table}
+      data-ready={ready}
     >
       <h1 id="directory-title">
-        {title}
-        <span aria-live="polite" className="result-count">
-          {hits.length.toLocaleString("en-US")}
-        </span>
+        <span className="library-name">{title}</span>
+        {!ready && (
+          <>
+            <span className="pending-name" data-name="saved">
+              Saved references
+            </span>
+            <span className="pending-name" data-name="recent">
+              Recently viewed
+            </span>
+          </>
+        )}
+        {!emptyLibrary && (
+          <span aria-live="polite" className="result-count">
+            {hits.length.toLocaleString("en-US")}
+          </span>
+        )}
       </h1>
-      {!personal && (
-        <QuickAccess
-          rows={rows}
-          counts={counts}
-          bookmarks={bookmarks}
-          activities={activities}
-          active={query.activity}
-          onActivity={(id) => change({ ...initialQuery, activity: id })}
-        />
+      {!ready && (
+        <output className="library-pending">Loading references…</output>
       )}
-      {view === "recent" && sourceRows.length > 0 && (
-        <button className="clear-history" onClick={clear} type="button">
-          Clear history
-        </button>
-      )}
-      <div className="directory-tools">
-        <div className="directory-input">
-          <Search size={16} aria-hidden="true" />
-          <input
-            ref={input}
-            type="search"
-            data-search-input
-            aria-label="Filter references"
-            value={query.q}
-            placeholder="Search by name, file path, event ID or keyword"
-            spellCheck="false"
-            autoComplete="off"
-            onChange={(e) => change({ q: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) {
-                return;
-              }
-              if (e.key === "ArrowDown" || e.key === "Enter") {
-                e.preventDefault();
-                const first = firstItem();
-                if (e.key === "Enter") {
-                  first?.click();
-                } else {
-                  first?.focus();
-                }
-              } else if (e.key === "Escape" && query.q) {
-                e.preventDefault();
-                e.stopPropagation();
-                change({ q: "" });
-              }
-            }}
+      {emptyLibrary ? (
+        <div className="personal-empty">
+          <img
+            className="empty-art"
+            src={savedView ? "/library/saved.webp" : "/library/recent.webp"}
+            alt=""
+            width="174"
+            height="116"
           />
-          {query.q ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                change({ q: "" });
-                input.current?.focus();
-              }}
-            >
-              <X size={14} />
-            </button>
-          ) : (
-            <kbd aria-hidden="true" className="kbd">
-              /
-            </kbd>
-          )}
-        </div>
-        <div className="directory-picker">
-          <ListFilter aria-hidden="true" size={16} />
-          <select
-            aria-label="Filter by reference type"
-            value={query.type}
-            onChange={(e) => {
-              const type = e.target.value;
-              change({ type: isSearchHitKind(type) ? type : "" });
-            }}
+          <h2>
+            {savedView
+              ? "No saved references yet"
+              : "No recently viewed references"}
+          </h2>
+          <p>
+            {savedView
+              ? "Use the bookmark button on a reference to save it in this browser."
+              : "Your last five references will appear here as you browse."}
+          </p>
+          <a
+            className="panel-action panel-action-primary"
+            href={DASHBOARD_PATH}
           >
-            <option value="">All types</option>
-            {Object.entries(RESULT_KINDS).map(([key, { label }]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown aria-hidden="true" size={13} />
+            Browse all references <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
         </div>
-      </div>
-      {activity && (
-        <div className="directory-activity">
-          <div>
-            <h2>{activity.question}</h2>
-            <p>{activity.note}</p>
+      ) : (
+        <>
+          <div className="directory-tools">
+            <div className="directory-input">
+              <Search size={19} aria-hidden="true" />
+              <input
+                ref={input}
+                type="search"
+                data-search-input
+                aria-label="Filter references"
+                defaultValue={query.q}
+                placeholder={
+                  savedView
+                    ? "Search saved references"
+                    : view === "recent"
+                      ? "Search recent references"
+                      : "Search by name, path, event ID or keyword"
+                }
+                spellCheck="false"
+                autoComplete="off"
+                onInput={(e) => change({ q: e.currentTarget.value })}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) {
+                    return;
+                  }
+                  if (e.key === "ArrowDown" || e.key === "Enter") {
+                    e.preventDefault();
+                    const first = firstItem();
+                    if (e.key === "Enter") {
+                      first?.click();
+                    } else {
+                      first?.focus();
+                    }
+                  } else if (e.key === "Escape" && query.q) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    change({ q: "" });
+                  }
+                }}
+              />
+              {query.q ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    change({ q: "" });
+                    input.current?.focus();
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              ) : (
+                <kbd aria-hidden="true" className="kbd">
+                  /
+                </kbd>
+              )}
+            </div>
+            <div className="directory-picker">
+              <ListFilter aria-hidden="true" size={16} />
+              <select
+                aria-label="Filter by reference type"
+                value={query.type}
+                onChange={(e) => {
+                  const type = e.target.value;
+                  change({ type: isSearchHitKind(type) ? type : "" });
+                }}
+              >
+                <option value="">All types</option>
+                {Object.entries(RESULT_KINDS).map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" size={13} />
+            </div>
+            {view === "recent" && (
+              <button
+                className="clear-history chrome-action"
+                onClick={clear}
+                type="button"
+                aria-label="Clear history"
+                title="Clear history"
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>Clear history</span>
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            className="panel-action"
-            onClick={() => change(initialQuery)}
-          >
-            <X size={14} aria-hidden="true" /> All references
-          </button>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="directory-error">
-          {error}
-        </p>
-      )}
-      <div className="directory-list">
-        <div className="scroll-frame" ref={observeScrollFrame}>
-          <section
-            className="scroll-viewport"
-            ref={viewport}
-            aria-label="Reference results"
-            data-scroll-focus
-          >
-            <table aria-labelledby="directory-title">
-              <thead data-scroll-heading>
-                <tr>
-                  {headings.map(([key, name]) => {
-                    const order =
-                      query.sort === key
-                        ? "ascending"
-                        : query.sort === `-${key}`
-                          ? "descending"
-                          : undefined;
-                    const Icon =
-                      order === "ascending"
-                        ? ArrowUp
-                        : order === "descending"
-                          ? ArrowDown
-                          : ChevronsUpDown;
-                    return (
-                      <th
-                        key={key}
-                        className={`col-${key}`}
-                        scope="col"
-                        aria-sort={order}
-                      >
-                        <button type="button" onClick={() => sortBy(key)}>
-                          {name} <Icon aria-hidden="true" size={13} />
-                        </button>
-                      </th>
-                    );
-                  })}
-                  <th className="col-actions" scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row, index) => {
-                  const { url, name, category, location, kind, description } =
-                    row;
-                  const {
-                    singular: label,
-                    nav: icon,
-                    locationLabel,
-                  } = RESULT_KINDS[kind];
-                  const field =
-                    kind === "Collection" ? "collection link" : locationLabel;
-                  const saved = bookmarks.includes(url);
-                  const open = expanded === url;
-                  const copyLabel = copied === url ? "Copied" : `Copy ${field}`;
-                  const saveLabel = saved ? "Remove bookmark" : "Save";
-                  return (
-                    <Fragment key={url}>
-                      <tr className="directory-row" data-expanded={open}>
-                        <td className="col-name">
-                          <div>
-                            <button
-                              className="expand-row"
-                              type="button"
-                              aria-expanded={open}
-                              aria-controls={
-                                open ? `preview-${index}` : undefined
-                              }
-                              aria-label={`Preview ${name}`}
-                              onClick={() => setExpanded(open ? "" : url)}
+          {!personal && (
+            <QuickAccess
+              rows={rows}
+              counts={counts}
+              bookmarks={bookmarks}
+              activities={activities}
+              active={query.activity}
+              onActivity={(id) => change({ ...initialQuery, activity: id })}
+            />
+          )}
+          {activity && (
+            <div className="directory-activity">
+              <div>
+                <h2>{activity.question}</h2>
+                <p>{activity.note}</p>
+              </div>
+              <button
+                type="button"
+                className="panel-action"
+                onClick={() => change(initialQuery)}
+              >
+                <X size={14} aria-hidden="true" /> All references
+              </button>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="directory-error">
+              {error}
+            </p>
+          )}
+          <div className="directory-list">
+            {visible.length > 0 && (
+              <div className="scroll-frame" ref={observeScrollFrame}>
+                <section
+                  className="scroll-viewport"
+                  ref={viewport}
+                  aria-label="Reference results"
+                  data-scroll-focus
+                >
+                  <table aria-labelledby="directory-title">
+                    <thead data-scroll-heading>
+                      <tr>
+                        {headings.map(([key, name]) => {
+                          const order =
+                            query.sort === key
+                              ? "ascending"
+                              : query.sort === `-${key}`
+                                ? "descending"
+                                : undefined;
+                          const Icon =
+                            order === "ascending"
+                              ? ArrowUp
+                              : order === "descending"
+                                ? ArrowDown
+                                : ChevronsUpDown;
+                          return (
+                            <th
+                              key={key}
+                              className={`col-${key}`}
+                              scope="col"
+                              aria-sort={order}
                             >
-                              <ChevronRight aria-hidden="true" size={15} />
-                            </button>
-                            <a
-                              href={url}
-                              data-artifact-link
-                              data-full-path={
-                                kind !== "Collection" && location
-                                  ? location
-                                  : undefined
-                              }
-                              title={name}
-                              onKeyDown={(e) => {
-                                if (
-                                  e.key === "ArrowDown" ||
-                                  e.key === "ArrowUp"
-                                ) {
-                                  e.preventDefault();
-                                  const links =
-                                    table.current?.querySelectorAll<HTMLAnchorElement>(
-                                      "[data-artifact-link]"
-                                    );
-                                  if (e.key === "ArrowUp" && !index) {
-                                    input.current?.focus();
-                                  } else {
-                                    links?.[
-                                      index + (e.key === "ArrowUp" ? -1 : 1)
-                                    ]?.focus();
-                                  }
-                                } else if (
-                                  e.key === "ArrowRight" ||
-                                  e.key === "ArrowLeft"
-                                ) {
-                                  e.preventDefault();
-                                  setExpanded(
-                                    e.key === "ArrowRight" ? url : ""
-                                  );
-                                }
-                              }}
-                            >
-                              <img
-                                alt=""
-                                src={referenceImage(
-                                  url,
-                                  icon,
-                                  row.artworkCategory === "task-list"
-                                    ? undefined
-                                    : (row.artworkCategory ?? category)
-                                )}
-                                width="23"
-                                height="23"
-                                loading="lazy"
-                                decoding="async"
-                              />
-                              <span>
-                                {name}
-                                <small>
-                                  {label} · {category}
-                                </small>
-                              </span>
-                            </a>
-                          </div>
-                        </td>
-                        <td className="col-kind">
-                          <span>
-                            <i style={{ background: `var(--${icon})` }} />
-                            {label}
-                          </span>
-                        </td>
-                        <td className="col-category" title={category}>
-                          {category}
-                        </td>
-                        <td className="col-location">
-                          <code>{location}</code>
-                        </td>
-                        <td className="col-actions">
-                          <div>
-                            {location && (
-                              <button
-                                type="button"
-                                title={copyLabel}
-                                aria-label={`${copyLabel} for ${name}`}
-                                onClick={() => copy(row)}
-                              >
-                                {copied === url ? (
-                                  <Check size={16} className="copied" />
-                                ) : kind === "Collection" ? (
-                                  <Link2 size={15} />
-                                ) : (
-                                  <Copy size={15} />
-                                )}
+                              <button type="button" onClick={() => sortBy(key)}>
+                                {name} <Icon aria-hidden="true" size={13} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              title={saveLabel}
-                              aria-label={`${saveLabel} ${name}`}
-                              aria-pressed={saved}
-                              onClick={() =>
-                                setError(
-                                  toggleBookmark(url)
-                                    ? ""
-                                    : "Browser storage unavailable. Could not update your bookmarks."
-                                )
-                              }
-                            >
-                              <Bookmark
-                                size={16}
-                                fill={saved ? "currentColor" : "none"}
-                              />
-                            </button>
-                          </div>
-                        </td>
+                            </th>
+                          );
+                        })}
+                        <th className="col-actions" scope="col">
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
-                      {open && (
-                        <tr
-                          className="directory-preview"
-                          id={`preview-${index}`}
-                        >
-                          <td colSpan={5}>
-                            <div>
-                              {description && <p>{description}</p>}
-                              {location && (
-                                <code>
-                                  {kind === "Collection" && "Includes "}
-                                  {location}
-                                </code>
-                              )}
-                              {kind === "Collection" && error && (
-                                <code>{new URL(url, SITE_URL).href}</code>
-                              )}
-                              <a href={url}>
-                                Open {name}{" "}
-                                <ArrowUpRight aria-hidden="true" size={14} />
-                              </a>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </section>
-        </div>
-        {visible.length ? (
-          <Pager page={page} total={hits.length} onPage={goToPage} />
-        ) : (
-          <output className="directory-empty">
-            {sourceRows.length ? (
-              <>
+                    </thead>
+                    <tbody>
+                      {visible.map((row, index) => {
+                        const {
+                          url,
+                          name,
+                          category,
+                          location,
+                          kind,
+                          description,
+                        } = row;
+                        const {
+                          singular: label,
+                          nav: icon,
+                          locationLabel,
+                        } = RESULT_KINDS[kind];
+                        const field =
+                          kind === "Collection"
+                            ? "collection link"
+                            : locationLabel;
+                        const saved = bookmarks.includes(url);
+                        const href = locationLink(url, row.pathFilter);
+                        const open = expanded === url;
+                        const copyLabel =
+                          copied === url ? "Copied" : `Copy ${field}`;
+                        const saveLabel = saved ? "Remove bookmark" : "Save";
+                        return (
+                          <Fragment key={url}>
+                            <tr className="directory-row" data-expanded={open}>
+                              <td className="col-name">
+                                <div>
+                                  <button
+                                    className="expand-row"
+                                    type="button"
+                                    aria-expanded={open}
+                                    aria-controls={
+                                      open ? `preview-${index}` : undefined
+                                    }
+                                    aria-label={`Preview ${name}`}
+                                    onClick={() => setExpanded(open ? "" : url)}
+                                  >
+                                    <ChevronRight
+                                      aria-hidden="true"
+                                      size={15}
+                                    />
+                                  </button>
+                                  <a
+                                    href={href}
+                                    data-artifact-link
+                                    data-full-path={
+                                      kind !== "Collection" && location
+                                        ? location
+                                        : undefined
+                                    }
+                                    title={name}
+                                    onKeyDown={(e) => {
+                                      if (
+                                        e.key === "ArrowDown" ||
+                                        e.key === "ArrowUp"
+                                      ) {
+                                        e.preventDefault();
+                                        const links =
+                                          table.current?.querySelectorAll<HTMLAnchorElement>(
+                                            "[data-artifact-link]"
+                                          );
+                                        if (e.key === "ArrowUp" && !index) {
+                                          input.current?.focus();
+                                        } else {
+                                          links?.[
+                                            index +
+                                              (e.key === "ArrowUp" ? -1 : 1)
+                                          ]?.focus();
+                                        }
+                                      } else if (
+                                        e.key === "ArrowRight" ||
+                                        e.key === "ArrowLeft"
+                                      ) {
+                                        e.preventDefault();
+                                        setExpanded(
+                                          e.key === "ArrowRight" ? url : ""
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    <img
+                                      alt=""
+                                      src={referenceImage(
+                                        url,
+                                        icon,
+                                        row.artworkCategory === "task-list"
+                                          ? undefined
+                                          : (row.artworkCategory ?? category)
+                                      )}
+                                      width="23"
+                                      height="23"
+                                      loading="lazy"
+                                      decoding="async"
+                                    />
+                                    <span>
+                                      {name}
+                                      <small>
+                                        {label} · {category}
+                                      </small>
+                                    </span>
+                                  </a>
+                                </div>
+                              </td>
+                              <td className="col-kind">
+                                <span>
+                                  <i style={{ background: `var(--${icon})` }} />
+                                  {label}
+                                </span>
+                              </td>
+                              <td className="col-category" title={category}>
+                                {category}
+                              </td>
+                              <td className="col-location">
+                                <code>{location}</code>
+                              </td>
+                              <td className="col-actions">
+                                <div>
+                                  {location && (
+                                    <button
+                                      type="button"
+                                      title={copyLabel}
+                                      aria-label={`${copyLabel} for ${name}`}
+                                      onClick={() => copy(row)}
+                                    >
+                                      {copied === url ? (
+                                        <Check size={16} className="copied" />
+                                      ) : kind === "Collection" ? (
+                                        <Link2 size={15} />
+                                      ) : (
+                                        <Copy size={15} />
+                                      )}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    title={saveLabel}
+                                    aria-label={`${saveLabel} ${name}`}
+                                    aria-pressed={saved}
+                                    onClick={() =>
+                                      setError(
+                                        toggleBookmark(url)
+                                          ? ""
+                                          : "Browser storage unavailable. Could not update your bookmarks."
+                                      )
+                                    }
+                                  >
+                                    <Bookmark
+                                      size={16}
+                                      fill={saved ? "currentColor" : "none"}
+                                    />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                            {open && (
+                              <tr
+                                className="directory-preview"
+                                id={`preview-${index}`}
+                              >
+                                <td colSpan={5}>
+                                  <div>
+                                    {location && (
+                                      <code>
+                                        {kind === "Collection" && "Includes "}
+                                        {location}
+                                      </code>
+                                    )}
+                                    {kind === "Collection" && error && (
+                                      <code>{new URL(url, SITE_URL).href}</code>
+                                    )}
+                                    {description && <p>{description}</p>}
+                                    <a href={href}>
+                                      Open {name}{" "}
+                                      <ArrowUpRight
+                                        aria-hidden="true"
+                                        size={14}
+                                      />
+                                    </a>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </section>
+              </div>
+            )}
+            {visible.length ? (
+              <Pager page={page} total={hits.length} onPage={goToPage} />
+            ) : (
+              <output className="directory-empty">
+                <Search size={25} aria-hidden="true" />
                 <span>No references match these filters.</span>
                 <button
                   type="button"
@@ -580,21 +670,11 @@ export function ReferenceTable({
                 >
                   Reset filters
                 </button>
-              </>
-            ) : (
-              <>
-                <TitleIcon size={28} aria-hidden="true" />
-                <span>
-                  {view === "saved"
-                    ? "Use the bookmark button on a reference to save it in this browser."
-                    : "Your last five references will appear here as you browse."}
-                </span>
-                <a href={DASHBOARD_PATH}>Browse all references</a>
-              </>
+              </output>
             )}
-          </output>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

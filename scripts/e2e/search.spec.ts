@@ -106,6 +106,96 @@ test("a narrow screen keeps the selected rule in view when the list wraps", asyn
   ).toBeHidden();
 });
 
+for (const width of [1440, 320]) {
+  test(`search keeps the list in place and locks stale actions while typing at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const { dialog, input, list, selected } = await openSearch(page);
+    await input.fill("Chrome");
+    await expect(selected).toContainText("Chrome");
+    await expect(list).toHaveAttribute("aria-busy", "false");
+    await page.evaluate(() => document.fonts.ready);
+    // Sample the busy render itself. It may be gone by the next Playwright poll.
+    const snapshots = await dialog.evaluateHandle((root) => {
+      const results = root.querySelector<HTMLElement>("[cmdk-list]");
+      if (!results) {
+        throw new Error("Missing search results");
+      }
+      const geometry = () => {
+        const {
+          top,
+          left,
+          height,
+          width: listWidth,
+        } = results.getBoundingClientRect();
+        return { top, left, height, listWidth };
+      };
+      const before = geometry();
+      const observer = new MutationObserver(() => {
+        if (results.getAttribute("aria-busy") === "true") {
+          observer.disconnect();
+          capture.push({
+            list: geometry(),
+            locked: Boolean(root.querySelector(".command-inspector[inert]")),
+            copyDisabled: Boolean(
+              root.querySelector(".copy-reference:disabled")
+            ),
+          });
+        }
+      });
+      const capture: {
+        list: typeof before;
+        locked: boolean;
+        copyDisabled: boolean;
+      }[] = [];
+      observer.observe(results, {
+        attributes: true,
+        attributeFilter: ["aria-busy"],
+      });
+      return () => ({ before, capture, after: geometry() });
+    });
+    await input.fill("Prefetch");
+    await expect(selected).toContainText("*.pf");
+    await expect(list).toHaveAttribute("aria-busy", "false");
+    const { before, capture, after } = await snapshots.evaluate((read) =>
+      read()
+    );
+    expect(capture).toEqual([
+      { list: before, locked: true, copyDisabled: true },
+    ]);
+    expect(after).toEqual(before);
+    await expect(dialog.locator(".copy-reference")).toBeEnabled();
+  });
+}
+
+test("a filename search previews and opens the matching locations while saving the canonical reference", async ({
+  page,
+}) => {
+  const { dialog, input } = await openSearch(page);
+  const query = "Connection_Trace.txt";
+  await input.fill(query);
+  const preview = dialog.getByRole("region", { name: "Reference details" });
+  await expect(preview.getByRole("heading")).toHaveText("AnyDesk");
+  const location = String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`;
+  await expect(preview.locator("code")).toHaveText(location);
+  await expect(dialog.locator(".copy-reference")).toHaveAttribute(
+    "title",
+    location
+  );
+  await input.press("Control+s");
+  await expect(
+    preview.getByRole("button", { name: "Remove saved reference" })
+  ).toBeVisible();
+  await input.press("Enter");
+  await expect(page).toHaveURL(`/artifact/anydesk?path=${query}`);
+  await expect(page.locator(".path-entry")).toHaveCount(2);
+  await page.goto("/dashboard?view=saved");
+  const saved = page.getByRole("table").getByRole("link");
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toHaveAttribute("href", "/artifact/anydesk");
+});
+
 test("global search previews and bookmarks a reference without navigating", async ({
   page,
 }) => {

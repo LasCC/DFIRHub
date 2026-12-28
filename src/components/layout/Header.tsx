@@ -223,16 +223,7 @@ export function Header(props: HeaderProps) {
   const library = useLibraryState();
   const landing = currentPath === HOME_PATH;
   const active = section(props);
-  const workspaceTitle =
-    library.view === "recent"
-      ? "Recent"
-      : library.view === "saved"
-        ? "Saved"
-        : "Dashboard";
-  const title =
-    active === "dashboard"
-      ? workspaceTitle
-      : NAV_ITEMS.find((item) => item.key === active)?.label;
+  const title = NAV_ITEMS.find((item) => item.key === active)?.label;
   const nav = { active, currentPath, library };
   const trail = breadcrumbs ?? [
     { name: "Workspace", path: DASHBOARD_PATH },
@@ -246,8 +237,11 @@ export function Header(props: HeaderProps) {
     document
       .querySelector(".workspace-rail [aria-current]")
       ?.scrollIntoView({ block: "nearest" });
-    document.addEventListener("astro:page-load", update);
-    return () => document.removeEventListener("astro:page-load", update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributeFilter: ["data-rail"],
+    });
+    return () => observer.disconnect();
   }, []);
   const resize = () => {
     const collapsed = document.documentElement.toggleAttribute("data-rail");
@@ -268,7 +262,15 @@ export function Header(props: HeaderProps) {
           <Navigation {...nav} />
         </aside>
       )}
-      <header className={landing ? "landing-bar" : "workspace-bar"}>
+      <header
+        className={
+          landing
+            ? "landing-bar"
+            : active === "dashboard"
+              ? "workspace-bar library-bar"
+              : "workspace-bar"
+        }
+      >
         <div className="bar-content">
           <button
             type="button"
@@ -317,31 +319,32 @@ export function Header(props: HeaderProps) {
                 <PanelLeft size={17} />
               </button>
               <span className="bar-rule" />
-              {active === "dashboard" && (
+              {active === "dashboard" ? (
                 <nav aria-label="Library views" className="mobile-library">
                   <LibraryLinks {...nav} mobile />
                 </nav>
-              )}
-              <nav className="workspace-crumb" aria-label="Breadcrumb">
-                {trail.map(({ name, path, label }, index) =>
-                  index === trail.length - 1 ? (
-                    <span
-                      key={`current-${path}`}
-                      aria-current="page"
-                      title={name}
-                    >
-                      {label ?? name}
-                    </span>
-                  ) : (
-                    <span key={path}>
-                      <a href={path} title={name}>
+              ) : (
+                <nav className="workspace-crumb" aria-label="Breadcrumb">
+                  {trail.map(({ name, path, label }, index) =>
+                    index === trail.length - 1 ? (
+                      <span
+                        key={`current-${path}`}
+                        aria-current="page"
+                        title={name}
+                      >
                         {label ?? name}
-                      </a>
-                      <ChevronRight aria-hidden="true" size={13} />
-                    </span>
-                  )
-                )}
-              </nav>
+                      </span>
+                    ) : (
+                      <span key={path}>
+                        <a href={path} title={name}>
+                          {label ?? name}
+                        </a>
+                        <ChevronRight aria-hidden="true" size={13} />
+                      </span>
+                    )
+                  )}
+                </nav>
+              )}
             </>
           )}
           <div className="bar-tools">

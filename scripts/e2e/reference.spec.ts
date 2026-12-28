@@ -337,6 +337,36 @@ test("query hints stay readable on hover, focus and Escape", async ({
   await expect(help).toBeFocused();
 });
 
+for (const width of [1280, 320]) {
+  test(`filtering paths keeps the toolbar steady and copies just the matches at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/artifact/chrome");
+    const paths = page.locator("astro-island:not([ssr]) .path-browser");
+    const filter = paths.getByRole("searchbox", { name: "Filter paths" });
+    const compact = paths.getByRole("button", { name: "Compact paths" });
+    await expect(filter).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await compact.boundingBox();
+    await filter.fill("Cookies");
+    const rows = paths.locator(".path-entry code");
+    await expect(rows).toHaveCount(3);
+    expect(await compact.boundingBox()).toEqual(before);
+    await paths
+      .getByRole("button", { name: "Copy matching paths to clipboard" })
+      .click();
+    const expected = (await rows.allTextContents()).join("\n");
+    await expect.poll(() => clipboard(page)).toBe(expected);
+    await paths.getByRole("button", { name: "Clear path filters" }).click();
+    await expect(filter).toBeFocused();
+    await expect(filter).toHaveValue("");
+    await expect(
+      page.locator(".query-result:visible .query-target")
+    ).toContainText("History*");
+  });
+}
+
 test("compact mode keeps matching paths, copy and wrapping independent", async ({
   page,
 }) => {

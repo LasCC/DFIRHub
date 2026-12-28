@@ -10,6 +10,55 @@ const dashboard = async (page: Page) => {
   await expect(toolbar(page)).toBeVisible();
 };
 
+test.describe("opening the library on a slow connection", () => {
+  test.use({ serviceWorkers: "block" });
+
+  async function delayLibrary(page: Page, url: string) {
+    const gate = Promise.withResolvers<null>();
+    await page.route("**/ReferenceTable.*", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto(url, { waitUntil: "commit" });
+    return () => gate.resolve(null);
+  }
+
+  test("Saved never displays the public catalog while reading this browser's bookmarks", async ({
+    page,
+  }) => {
+    const release = await delayLibrary(page, "/dashboard?view=saved");
+    try {
+      await expect(page.locator(".library-pending")).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Saved references", exact: true })
+      ).toBeVisible();
+      await expect(page.locator(".directory-row").first()).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(
+      page.getByRole("heading", { name: "No saved references yet" })
+    ).toBeVisible();
+    await expect(page.locator(".library-pending")).toBeHidden();
+  });
+
+  test("a search typed before the library loads is applied to the table and URL", async ({
+    page,
+  }) => {
+    const release = await delayLibrary(page, "/dashboard");
+    const input = page.getByRole("searchbox", { name: "Filter references" });
+    try {
+      await input.fill("4624");
+    } finally {
+      release();
+    }
+    await expect(toolbar(page)).toBeVisible();
+    await expect(input).toHaveValue("4624");
+    await expect(page).toHaveURL("/dashboard?q=4624");
+    await expect(page.locator(".directory-row").first()).toContainText("4624");
+  });
+});
+
 test("the public landing page and dashboard are separate crawlable routes", async ({
   page,
 }) => {
@@ -113,6 +162,32 @@ test("paths are previewable, and search, sort and pagination survive navigation"
   await filter.fill("no-result-xxxxxxxxxxx");
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect(page).toHaveURL("/dashboard");
+});
+
+test("home and the library open the same secondary file, including its original spelling", async ({
+  page,
+}) => {
+  const query = "Connection_Trace.TXT";
+  const href = `/artifact/anydesk?path=${query}`;
+  await page.goto("/");
+  await page.locator("#home-search").fill(query);
+  const home = page
+    .locator("#home-search-options")
+    .getByRole("option", { name: /AnyDesk/u });
+  await expect(home).toHaveAttribute("href", href);
+  const location = String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`;
+  await expect(home).toContainText(location);
+  await dashboard(page);
+  await toolbar(page).getByRole("searchbox").fill(query);
+  const row = page.locator('.directory-row:has(a[title="AnyDesk"])');
+  await expect(row.locator("a")).toHaveAttribute("href", href);
+  await expect(row.locator("code")).toHaveText(location);
+  await row.getByRole("button", { name: "Preview AnyDesk" }).click();
+  const preview = page.locator(".directory-preview");
+  await expect(preview.locator("code")).toHaveText(location);
+  await preview.getByRole("link").click();
+  await expect(page).toHaveURL(href);
+  await expect(page.locator(".path-entry")).toHaveCount(2);
 });
 
 test("expanded previews keep names visible and actions at the table edge across widths", async ({

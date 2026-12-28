@@ -17,7 +17,14 @@ describe("reference titles", () => {
       "https://github.com/a/b/blob/main/Microsoft-Windows-Kernel.csv",
       "Microsoft-Windows-Kernel.csv",
     ],
-    ["https://www.youtube.com/watch?v=f4RAtR_3zcs", "YouTube video"],
+    ["https://www.youtube.com/watch?v=f4RAtR_3zcs", "Prefetch Deep Dive"],
+    ["https://youtu.be/prEghfj3bPI", "Quick Win files · Prefetch, part 1"],
+    ["https://www.youtube.com/watch?v=other", "YouTube video"],
+    ["https://www.forensafe.com/blogs/prefetch.html", "Prefetch"],
+    [
+      "https://www.sans.org/security-resources/posters/windows-forensic-analysis/170/download",
+      "Windows forensic analysis",
+    ],
     ["https://forensics.wiki/index.php?title=Jump_Lists", "Jump Lists"],
     // Nothing readable in the last part: keep the path.
     ["https://core.ac.uk/download/pdf/1.pdf", "/download/pdf/1.pdf"],

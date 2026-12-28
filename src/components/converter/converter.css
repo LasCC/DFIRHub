@@ -120,10 +120,18 @@
     scale 140ms var(--ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .converter
-    :is(.converter-copy, .converter-submit, .converter-compare):enabled:active {
+    :is(
+      .converter-copy,
+      .converter-submit,
+      .converter-compare,
+      .converter-utility,
+      .converter-icon,
+      .converter-jump
+    ):enabled:active {
     scale: 0.97;
+    transition-duration: 80ms;
   }
 }
 
@@ -622,7 +630,12 @@ button.converter-select:hover,
   background: var(--editor);
   color: var(--editor-foreground);
   caret-color: var(--console-accent);
-  font: 400 0.8125rem / 1.6 var(--font-mono);
+  /* Match Monaco's three line-number digits, decorations and folding control
+     on the left, and its 9px scrollbar plus 2px for the caret on the right. */
+  font:
+    400 13px / 21px "OpenMono",
+    monospace;
+  padding: 16px 11px 16px calc(round(3ch, 1px) + 26px);
   tab-size: 2;
 }
 
@@ -930,6 +943,10 @@ button.converter-select:hover,
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
+.converter-startup > span:last-of-type {
+  min-width: 4.5ch;
+  text-align: right;
+}
 .converter-startup progress {
   grid-column: 1/-1;
   width: 100%;
@@ -1099,7 +1116,6 @@ button.converter-select:hover,
   .conversion-flow:not([data-state="active"]) .flow-sheet {
     animation: conversion-fan 0.42s cubic-bezier(0.18, 0.8, 0.2, 1.15) backwards;
   }
-  .converter-query-code,
   .converter-state,
   #converter-inspector-body,
   .converter-picker[data-state="open"] {
@@ -1220,6 +1236,12 @@ button.converter-select:hover,
   .converter-results {
     flex: auto;
     max-height: 65svh;
+  }
+  /* Keep the page in place if someone jumps to Output during startup.
+     Longer queries can still grow to the scroll limit above. */
+  .converter-results > .converter-query,
+  .converter-comparison {
+    min-height: min(23rem, 65svh);
   }
   .converter-divider,
   .converter-icon {

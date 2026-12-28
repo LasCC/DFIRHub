@@ -4,11 +4,7 @@ import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
-import {
-  describeTargetLocation,
-  loadAllTargets,
-  referenceName,
-} from "./kapefiles";
+import { targetLocations, loadAllTargets, referenceName } from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
 import { toLivePath } from "./registryQueries";
@@ -21,6 +17,7 @@ export interface Reference {
   category: string;
   artworkCategory?: string;
   location: string;
+  otherPaths?: string;
   description: string;
   keywords?: string;
 }
@@ -56,9 +53,9 @@ export function buildDirectory(): Reference[] {
     kind: target.isCompound ? "Collection" : "Artifact",
     name: target.name,
     category: target.category,
-    location: target.isCompound
-      ? target.referencedTargets.map(referenceName).join(", ")
-      : describeTargetLocation(target),
+    ...(target.isCompound
+      ? { location: target.referencedTargets.map(referenceName).join(", ") }
+      : targetLocations(target)),
     description: getArtifactInsight(target.slug)?.proves ?? target.description,
   }));
   const registry = loadRegistryArtifacts().map<Reference>((entry) => {

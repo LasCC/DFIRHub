@@ -69,10 +69,9 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   return (
     <dialog
       aria-labelledby="keyboard-shortcuts-title"
-      className="w-[calc(100%-2rem)] max-w-xl animate-scale-in rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:animate-in backdrop:bg-background/80"
+      className="w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-background/80"
       closedby="any"
       ref={dialogRef}
-      style={{ animationDuration: "200ms" }}
     >
       <div className="flex items-center justify-between border-border border-b px-5 py-4">
         <div className="flex items-center gap-3">

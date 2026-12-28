@@ -44,34 +44,69 @@ test("the featured icons update examples without replacing the search query", as
   await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
-test("the arc moves left and pauses for reading, input and reduced motion", async ({
+test("the spotlight cycles in place and pauses for reading, input and reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
   await page.goto("/");
-  const first = page.locator("[data-topic]").first();
   const active = page.locator("[data-examples]:visible");
+  const heading = page.locator(".hero h1");
   const pause = page.getByRole("button", { name: "Pause animation" });
   await expect(pause).toBeVisible();
+  const targets = () =>
+    page
+      .locator("[data-topic], [data-examples]:visible a, .motion")
+      .evaluateAll((links) =>
+        links.map((link) => {
+          const { x, y, width, height } = link.getBoundingClientRect();
+          return [link.getAttribute("data-topic"), x, y, width, height];
+        })
+      );
+  const initial = await targets();
   await pause.click();
   await page.clock.fastForward(6000);
-  await expect(first).toHaveAttribute("data-topic", "terminal");
+  await expect(active).toHaveAttribute("data-examples", "featured");
   await page.getByRole("button", { name: "Play animation" }).click();
   await page.clock.fastForward(5100);
-  await expect(first).toHaveAttribute("data-topic", "cloud");
   await expect(active).toHaveAttribute("data-examples", "linux");
+  expect(await targets()).toEqual(initial);
   await active.getByRole("link", { name: "SSH logins" }).hover();
   await page.clock.fastForward(6000);
-  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "linux");
+  await heading.hover();
+  await page.clock.fastForward(5100);
+  await expect(active).toHaveAttribute("data-examples", "containers");
+  expect(await targets()).toEqual(initial);
   await page.locator("#home-search").click();
   await page.clock.fastForward(6000);
-  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "containers");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(pause).toBeHidden();
-  await page.locator("h1").click();
+  await heading.click();
   await page.clock.fastForward(6000);
-  await expect(first).toHaveAttribute("data-topic", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "containers");
+});
+
+test("global search suspends the spotlight until the dialog closes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/");
+  const active = page.locator("[data-examples]:visible");
+  await expect(page.locator(".motion")).toBeVisible();
+  await page
+    .locator("astro-island:not([ssr])")
+    .getByRole("button", { name: "Open search dialog" })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.clock.fastForward(6000);
+  await expect(active).toHaveAttribute("data-examples", "featured");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.clock.fastForward(5100);
+  await expect(active).toHaveAttribute("data-examples", "linux");
 });
 
 test("the library links published sources and the cloud storage guide", async ({

@@ -22,6 +22,7 @@ const TRANSACTION_LOG = /\.log\*$/iu;
 interface ArtifactGuide {
   path: string;
   title: string;
+  example?: string;
   note: string;
   queries: ReferenceQuery[];
   ntfsMetadata?: boolean;
@@ -266,13 +267,15 @@ export function buildArtifactQueries(
     queries.push(copy);
   }
   queries.push(VERIFY);
+  const example = entry.fileMask || undefined;
   const path = offlineOnly ? offline : live;
   const parts = path.split("\\");
   const wildcard = parts.findIndex((part) => WILDCARD.test(part));
   if (wildcard === 1) {
-    return { path, title: "Folder pattern", note, queries };
+    return { path, title: "Folder pattern", example, note, queries };
   }
   return {
+    example,
     path: wildcard === -1 ? path : parts.slice(0, wildcard).join("\\"),
     title: offlineOnly
       ? "Folder on the image"

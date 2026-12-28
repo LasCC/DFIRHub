@@ -64,28 +64,33 @@
   border-color: color-mix(in srgb, var(--primary) 35%, transparent);
 }
 .landing .suggestions {
+  --motion-size: 2rem;
   margin: 1.35rem auto 0;
-  max-width: 41rem;
-  min-height: 2rem;
-  display: flex;
-  justify-content: center;
+  max-width: 38rem;
+  display: grid;
+  /* The button is hidden until the carousel connects. Keep its track reserved. */
+  grid-template-columns: minmax(0, 1fr) var(--motion-size);
   align-items: center;
   gap: 0.5rem;
   font-size: 0.82rem;
   color: var(--muted-foreground);
 }
 .landing .suggestions nav:not([hidden]) {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .landing .suggestions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .landing .suggestions a,
 .landing .motion:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 2rem;
+  min-height: var(--motion-size);
   border-radius: var(--radius-control);
   transition:
     color 0.15s,
@@ -97,19 +102,20 @@
   background-color: var(--rail);
   border: 1px solid var(--border);
   color: color-mix(in srgb, var(--foreground) 76%, var(--muted-foreground));
-  padding: 0.23rem 0.65rem;
+  padding: 0.23rem 0.45rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   font-weight: 490;
 }
-.landing .suggestions a:is(:hover, :focus-visible) {
+.landing .suggestions img {
+  flex: none;
+}
+.landing .suggestions a:is(:hover, :focus-visible, :active) {
   color: var(--foreground);
   background: var(--card);
   border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
 }
-.landing .motion:not([hidden]) {
-  flex: none;
-  width: 2rem;
-}
-.landing .motion:is(:hover, :focus-visible) {
+.landing .motion:is(:hover, :focus-visible, :active) {
   background-color: var(--secondary);
   color: var(--foreground);
 }
@@ -117,15 +123,14 @@
 .landing .motion:not([data-paused]) .play {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .landing .hero:not(:focus-within) .suggestions nav:not([hidden]) {
-    animation: examples-in 180ms var(--ease-out);
+    animation: examples-in 150ms var(--ease-out);
   }
 }
 @keyframes examples-in {
   from {
-    opacity: 0.45;
-    transform: translateX(4px);
+    opacity: 0.6;
   }
 }
 .landing .section-title {
@@ -159,7 +164,7 @@
     gap: 0.375rem;
   }
   .landing .suggestions a {
-    padding-inline: 0.5rem;
+    padding-inline: 0.375rem;
   }
   .landing .lookup {
     margin-top: 1.5rem;
@@ -180,20 +185,23 @@
     max-width: 23rem;
     margin-top: 0.85rem;
   }
+  .landing .suggestions {
+    max-width: 22rem;
+    --motion-size: 2.25rem;
+  }
   .landing .suggestions nav:not([hidden]) {
-    display: grid;
-    width: min(100%, 17.5rem);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .landing .suggestions a {
     justify-content: flex-start;
     padding-inline: clamp(0.375rem, 2.4vw, 0.875rem);
-    line-height: 1.25;
     text-align: left;
-    min-height: 2.25rem;
   }
 }
 @media (max-width: 360px) {
+  .landing .suggestions {
+    margin-inline: -0.5rem;
+  }
   .landing .suggestions a {
     font-size: 0.73rem;
     gap: 4px;
@@ -204,9 +212,8 @@
   }
 }
 @media (pointer: coarse) {
-  .landing .suggestions a,
-  .landing .motion:not([hidden]) {
-    min-height: 2.5rem;
+  .landing .suggestions {
+    --motion-size: 2.75rem;
   }
 }
 [data-reveal][data-armed] {

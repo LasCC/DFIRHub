@@ -19,7 +19,7 @@ const middle = Math.floor(topics.length / 2);
     <nav
       class="arc"
       aria-label="Featured artifacts"
-      style={{ "--edge": middle }}
+      style={{ "--count": topics.length }}
     >
       {topics.map(({ id, title, icon, tint, href, example }, i) => (
         <a
@@ -28,7 +28,7 @@ const middle = Math.floor(topics.length / 2);
           data-example={example}
           data-active={i === middle ? "" : undefined}
           href={href}
-          style={{ "--arc-slot": i - middle, "--tint": tint }}
+          style={{ "--position": i - middle, "--tint": tint }}
         >
           <span class="art">
             <img alt="" width="128" height="128" src={icon} />
@@ -115,11 +115,6 @@ const middle = Math.floor(topics.length / 2);
 </script>
 
 <style>
-  @property --arc-slot {
-    syntax: "<number>";
-    inherits: true;
-    initial-value: 0;
-  }
   .arc {
     position: relative;
     container-type: inline-size;
@@ -129,17 +124,18 @@ const middle = Math.floor(topics.length / 2);
     isolation: isolate;
   }
   .marker {
-    --distance: abs(var(--arc-slot));
-    --x: calc(14.45cqw * var(--arc-slot));
+    --distance: abs(var(--position));
+    --x: calc(100cqw / var(--count) * var(--position));
     position: absolute;
     top: calc(38% + 4% * var(--distance) * var(--distance));
     left: calc(50% + var(--x));
-    width: max(2.75rem, 14.2%);
+    width: calc(100% / var(--count));
+    min-height: 2.75rem;
     aspect-ratio: 1;
     translate: -50% -50%;
     display: grid;
     place-items: center;
-    border-radius: 50%;
+    border-radius: 22%;
   }
   .art {
     position: relative;
@@ -150,10 +146,10 @@ const middle = Math.floor(topics.length / 2);
   .art img:first-child {
     width: 100%;
     height: auto;
-    rotate: calc(var(--arc-slot) * 5deg);
+    rotate: calc(var(--position) * 5deg);
   }
   .art:has(.lens) img:first-child {
-    rotate: calc(var(--arc-slot) * 5deg - 9deg);
+    rotate: calc(var(--position) * 5deg - 9deg);
     translate: -6% -2%;
   }
   .lens {
@@ -163,22 +159,16 @@ const middle = Math.floor(topics.length / 2);
     width: 61%;
     rotate: -6deg;
   }
-  .marker[data-active] img:first-child {
-    filter: drop-shadow(
-      0 0 8px color-mix(in srgb, var(--tint) 32%, transparent)
-    );
-  }
-  .marker:is(:hover, :focus-visible) {
-    z-index: 1;
-  }
   .marker:focus-visible {
-    outline: 2px solid var(--console-accent);
-    outline-offset: 3px;
+    z-index: 1;
+    outline: 2px solid var(--foreground);
+    box-shadow: 0 0 0 2px var(--background);
+    outline-offset: -2px;
   }
   .topic-label {
     position: absolute;
     left: 50%;
-    bottom: calc(110% - 8% * var(--distance) + 4px);
+    bottom: calc(100% + 10px);
     translate: clamp(
         calc(10px - 50vw - var(--x)),
         -50%,
@@ -203,37 +193,28 @@ const middle = Math.floor(topics.length / 2);
     opacity: 1;
   }
   @media (hover: hover) and (pointer: fine) {
+    .marker:hover {
+      z-index: 1;
+    }
     .marker[data-active]:hover .topic-label {
       opacity: 1;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .marker {
-      transition: --arc-slot 850ms cubic-bezier(0.35, 0, 0.1, 1);
+    .arc:not(:focus-within) .art {
+      transition: transform 240ms var(--ease-out);
     }
-    .marker[data-wrapping] {
-      transition: none;
-      animation: wrap 850ms ease-in-out;
+    .marker[data-active] .art {
+      transform: translateY(-4%) scale(1.06);
     }
-    .art {
-      transition:
-        transform 0.24s var(--ease-out),
-        translate 0.5s var(--ease-out),
-        opacity 0.32s;
-    }
-    @starting-style {
-      .marker:not([data-wrapping]) .art {
-        opacity: 0;
-        translate: 16% 6%;
-      }
+    .arc .marker:active .art {
+      transform: scale(0.97);
+      transition-duration: 120ms;
     }
   }
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .marker:hover .topic-label {
-      transition: opacity 0.12s var(--ease-out);
-    }
-    .marker[data-active]:hover .art {
-      transform: translateY(-4%) scale(1.06);
+      transition: opacity 125ms var(--ease-out);
     }
     .lens {
       transition: transform 0.24s var(--ease-out);
@@ -242,36 +223,14 @@ const middle = Math.floor(topics.length / 2);
       transform: translate(-8%, -6%) scale(1.05);
     }
   }
-  @keyframes wrap {
-    from {
-      --arc-slot: calc(-1 * var(--edge));
-    }
-    36% {
-      --arc-slot: calc(-0.88 - var(--edge));
-      opacity: 0;
-    }
-    36.1% {
-      --arc-slot: calc(0.88 + var(--edge));
-      opacity: 0;
-    }
-    to {
-      --arc-slot: var(--edge);
-      opacity: 1;
-    }
-  }
-  @media (760px < width <= 960px) {
-    .topic-label {
-      bottom: calc(110% + 4px);
-    }
-  }
   @media (max-width: 760px) {
     .arc {
-      width: calc(100% + 24px);
-      margin-inline: -12px;
+      width: calc(100% + 30px);
+      margin-inline: -15px;
       aspect-ratio: 4.3;
     }
     .art {
-      width: calc(101% - var(--distance) * 12%);
+      width: calc(92% - var(--distance) * 9%);
     }
     .topic-label {
       bottom: calc(110% + 4px + 0.93cqw * var(--distance) * var(--distance));

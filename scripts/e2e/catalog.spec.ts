@@ -432,9 +432,17 @@ test("a shortened Windows location reveals the original path on hover and keyboa
 }) => {
   await page.goto("/category/apps");
   const frame = page.locator(".catalog-table");
+  const downloader = frame.getByRole("link", { name: /^4KVideoDownloader/u });
+  await downloader.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("4K Video Downloader");
+  const preview = await tip.boundingBox();
+  const row = await downloader.boundingBox();
+  expect(preview && row && preview.y + preview.height <= row.y).toBe(true);
+  await expect(tip).toHaveCSS("pointer-events", "none");
+
   const link = frame.getByRole("link", { name: /^1Password/u });
   await expect(link).toBeVisible();
-  const tip = page.getByRole("tooltip");
   await link.hover();
   await expect(tip).toContainText(
     String.raw`C:\Users\%user%\AppData\Local\1password`
@@ -454,4 +462,106 @@ test("a shortened Windows location reveals the original path on hover and keyboa
   expect(await frame.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
   await page.locator("main").getByRole("searchbox").fill("1password");
   await expect(frame).not.toHaveAttribute("data-below");
+});
+
+test("a filename search uses the matching path and restores the original result", async ({
+  page,
+}) => {
+  await page.goto("/category/apps");
+  const input = page.locator("#category-search");
+  const link = page.locator('#category-targets a[href^="/artifact/anydesk"]');
+  await input.fill("Connection_Trace.TXT");
+  await input.press("ArrowDown");
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAttribute(
+    "href",
+    "/artifact/anydesk?path=Connection_Trace.TXT"
+  );
+  await expect(link.locator(".entry-detail")).toHaveText(
+    String.raw`%AppData%\AnyDesk\connection_trace.txt`
+  );
+  await expect(page.getByRole("tooltip")).toHaveText(
+    String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`
+  );
+  await input.fill("AnyDesk");
+  await expect(link).toHaveAttribute("href", "/artifact/anydesk");
+  await expect(link.locator(".entry-detail")).toHaveText(
+    String.raw`%AppData%\AnyDesk\*.trace`
+  );
+
+  await page.goto("/artifacts?q=connection_trace.txt");
+  const result = page.locator(
+    '[data-catalog-rows] a[href="/artifact/anydesk?path=connection_trace.txt"]'
+  );
+  await expect(result.locator(".entry-summary")).toContainText(
+    "connection_trace.txt"
+  );
+  await page.locator("#artifacts-search").press("Escape");
+  await expect(
+    page.locator('.catalog-group a[href="/artifact/anydesk"]')
+  ).toBeVisible();
+});
+
+test("a shortened location finds the same file in Apps and on the artifact", async ({
+  page,
+}) => {
+  await page.goto("/category/apps");
+  const query = String.raw`%AppData%\AnyDesk\connection_trace.txt`;
+  await page.locator("#category-search").fill(query);
+  const link = page.locator(
+    '#category-targets a[href^="/artifact/anydesk?path="]'
+  );
+  await expect(link.locator(".entry-detail")).toHaveText(query);
+  await link.click();
+  await expect(
+    page.getByRole("searchbox", { name: "Filter paths" })
+  ).toHaveValue(query);
+  const result = page.locator(".path-entry code");
+  await expect(result).toHaveCount(1);
+  await expect(result).toHaveText(
+    String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`
+  );
+  await page.getByRole("button", { name: "Clear path filters" }).click();
+  await expect(page).toHaveURL("/artifact/anydesk");
+  await expect(result).toHaveCount(11);
+});
+
+test.describe("touch path previews", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("the filename stays visible and the preview is separate from the row link", async ({
+    page,
+  }) => {
+    await page.goto("/category/apps");
+    const file = page.locator(
+      '#category-targets a[href="/artifact/1password"] .entry-detail > span:last-child'
+    );
+    await expect(file).toContainText("1Password10.sqlite");
+    expect(await file.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true
+    );
+    const toggle = page.getByRole("button", {
+      name: "Preview full path for 1Password",
+    });
+    await toggle.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toHaveText(
+      String.raw`C:\Users\%user%\AppData\Local\1password\data\1Password10.sqlite`
+    );
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.tap();
+    await expect(tip).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.locator("#category-search").fill("connection_trace.txt");
+    const link = page.locator(
+      '#category-targets a[href="/artifact/anydesk?path=connection_trace.txt"]'
+    );
+    await expect(link.locator("button")).toHaveCount(0);
+    await link.tap();
+    await expect(page).toHaveURL("/artifact/anydesk?path=connection_trace.txt");
+    await expect(
+      page.getByRole("searchbox", { name: "Filter paths" })
+    ).toHaveValue("connection_trace.txt");
+    await expect(page.locator(".path-entry")).toHaveCount(2);
+  });
 });

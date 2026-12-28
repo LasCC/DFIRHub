@@ -19,7 +19,7 @@ const search = [row.name, row.slug, row.description, row.keywords]
   .toLowerCase();
 ---
 
-<li data-search={search}>
+<li data-search={search} data-paths={row.paths}>
   <a
     class="catalog-link"
     data-artifact-link

@@ -17,6 +17,7 @@ interface CommandResultsProps {
   values: string[];
   onSelect: (value: string) => void;
   heading: string;
+  compactHeading?: string;
   tools?: ReactNode;
 }
 
@@ -34,6 +35,7 @@ export function CommandResults({
   values,
   onSelect,
   heading,
+  compactHeading,
   tools,
 }: CommandResultsProps) {
   const [reading, setReading] = useState(false);
@@ -71,15 +73,19 @@ export function CommandResults({
     <div
       className="command-results"
       data-reading={inspect}
-      data-split={Boolean(preview)}
+      data-split={Boolean(preview || busy)}
     >
       <div className="command-line">
-        <span aria-live="polite">{heading}</span>
+        <span aria-live="polite" className="command-count">
+          <span>{heading}</span>
+          {compactHeading && <span aria-hidden="true">{compactHeading}</span>}
+        </span>
         {tools}
         {preview && (
           <button
             type="button"
             ref={toggle}
+            disabled={busy && !inspect}
             className="inspect-toggle focus-ring"
             aria-label={inspect ? "Back to results" : "Show preview"}
             onClick={() => (inspect ? backToList() : setReading(true))}
@@ -119,6 +125,7 @@ export function CommandResults({
       {preview && (
         <section
           ref={panel}
+          inert={busy}
           className="command-inspector scrollbar-thin focus-ring"
           aria-label={previewLabel}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long previews.

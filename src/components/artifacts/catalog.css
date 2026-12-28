@@ -650,6 +650,53 @@ button.catalog-picker {
   font-weight: 400;
 }
 
+/* Collapse the middle of Windows paths before clipping the file name. */
+.catalog-table :where([data-paths]) .font-mono:where(:has(> span)) {
+  display: flex;
+}
+.catalog-table [data-paths] .font-mono > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalog-table [data-paths] .font-mono > span:last-child {
+  flex: none;
+  max-width: 100%;
+  direction: rtl;
+  text-align: left;
+}
+.path-toggle {
+  display: none;
+}
+.catalog-table [data-paths] {
+  position: relative;
+}
+.catalog-table [data-paths] .path-toggle {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  translate: 0 -50%;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-control);
+  color: var(--muted-foreground);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.catalog-table .path-toggle:is(:active, [aria-expanded="true"]) {
+  color: var(--catalog-color);
+  background: color-mix(in srgb, var(--catalog-color) 10%, transparent);
+}
+@media (any-pointer: coarse) {
+  .catalog-table .path-toggle {
+    display: grid;
+  }
+  .catalog-table .catalog-link:has(+ .path-toggle)::after {
+    visibility: hidden;
+  }
+}
+
 .catalog-empty {
   align-self: start;
   padding: 3rem 1.25rem;
@@ -1044,6 +1091,29 @@ button.catalog-picker {
   }
   .catalog-table .entry-summary {
     display: none;
+  }
+  .catalog-table [data-paths] [href*="?path="] .entry-summary {
+    display: flex;
+    font-size: 0.75rem;
+  }
+  .catalog-table [data-paths] [href*="?path="] .entry-detail:not(.font-mono) {
+    display: none;
+  }
+  .catalog-table .path-toggle {
+    display: grid;
+  }
+  .catalog-table [data-paths] .catalog-link {
+    padding-inline-end: 1.5rem;
+  }
+  .catalog-table .catalog-link:has(+ .path-toggle)::after {
+    visibility: hidden;
+  }
+  /* The count sits next to the name, leaving the full second line for the path. */
+  .catalog-table [data-paths] .entry-count {
+    grid-area: 1 / 2;
+  }
+  .catalog-table [data-paths] .font-mono {
+    grid-area: 2 / 1 / 3 / 3;
   }
   .catalog-table .entry-detail {
     grid-area: 2 / 1;
