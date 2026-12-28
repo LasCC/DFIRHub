@@ -1,10 +1,8 @@
 const MAX_PIXEL_RATIO = 1.5;
 const FRAME_INTERVAL_MS = 1000 / 24;
 const MAX_STEP_SECONDS = 0.1;
-const EASE_RATE = 3.4;
+const EASE_RATE = 5;
 const SETTLED = 0.002;
-// The swell is flat at zero, so the still frame starts partway through it.
-const START_SECONDS = 14;
 const FALLBACK_ACCENT: [number, number, number] = [1, 0.58, 0.37];
 const ACCENT_HEX_PATTERN =
   /^#(?<red>[0-9a-f]{2})(?<green>[0-9a-f]{2})(?<blue>[0-9a-f]{2})$/iu;
@@ -26,12 +24,11 @@ const FRAGMENT_SOURCE = `
   uniform vec2 u_size;
   uniform vec3 u_arc;
   uniform vec3 u_tint;
+  uniform vec3 u_secondary;
   uniform float u_focus;
   uniform float u_ratio;
   uniform float u_time;
   uniform float u_dark;
-
-  const vec3 CREAM = vec3(1., .945, .87);
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
@@ -39,46 +36,61 @@ const FRAGMENT_SOURCE = `
     return fract((q.x + q.y) * q.z);
   }
 
-  // Warm tints share the brand hue, so they borrow red to keep the rim visible.
-  float heat(vec3 c) {
-    return clamp((c.r - c.b - .35) * 2.6, 0., 1.) * clamp((.78 - c.g) * 5., 0., 1.);
+  float peak(float distance, float width) {
+    float v = distance / width;
+    return exp(-v * v);
   }
 
-  // Positions are in CSS pixels from the top center. u_arc holds the top, width
-  // and height of the icon row, which sits on the horizon.
+  // Add colored light on graphite and subtract the opposite channels on ivory.
+  vec3 pigment(vec3 tint) {
+    vec3 rich = tint * mix(vec3(1.), tint, .76);
+    vec3 ink = 1. - .96 * tint * mix(vec3(1.), tint, .33);
+    return mix(ink, rich, u_dark);
+  }
+
   void main() {
-    vec2 p = vec2(gl_FragCoord.x, u_size.y * u_ratio - gl_FragCoord.y) / u_ratio;
-    p.x -= u_size.x * .5;
-    float g = hash(floor(p * max(u_ratio, 1.)) + 7.) - .5;
+    // Measure against the icon row, including its taller proportions on phones.
+    vec2 p = gl_FragCoord.xy / u_ratio;
+    float x = .65 * (p.x - u_size.x * .5) / u_arc.y;
+    float y = .122 * (u_size.y - p.y - u_arc.x) / u_arc.z + .09;
+    float focus = .65 * u_focus;
+    float bend = .65 * .75;
+    float curve = sqrt(1. + x * x / (bend * bend));
+    float horizon = .204 + .122 * 2.15 * (curve - 1.) + .002 * sin(x * 9. + u_time * .4);
+    float slope = .122 * 2.15 * x / (bend * bend * curve);
+    float d = (horizon - y) / sqrt(1. + slope * slope);
+    if (d < -.04 || abs(x) > .54) {
+      gl_FragColor = vec4(0.);
+      return;
+    }
 
-    float bend = u_arc.y * .75;
-    float curve = sqrt(1. + p.x * p.x / (bend * bend));
-    float swell = p.x * .0052 + u_time * .42;
-    float horizon = u_arc.x + u_arc.z * (.85 + 2.15 * (curve - 1.));
-    horizon += 7. * sin(swell) + 4. * sin(p.x * .011 - u_time * .3);
-    float slope = u_arc.z * 2.15 * p.x / (bend * bend * curve) + .036 * cos(swell);
-    float d = (horizon - p.y) / sqrt(1. + slope * slope);
+    // Each band drifts at a different speed. Keep the grain still between frames.
+    float g = hash(floor(gl_FragCoord.xy) + 7.) - .5;
+    float haze = max(d, 0.) + g * .002;
+    float wave = sin(x * 15. + u_time * .42)
+      + .47 * sin(x * 33. - u_time * .27 + .9) + .25 * sin(x * 55. + u_time * .29);
+    float ribbons = 1. + .21 * sin(x * 57. - y * 12. - u_time * .35)
+      + .14 * sin(x * 102. + d * 23. + u_time * .56);
+    float height = .11 + .033 * wave;
+    float strength = .16 + .62 * peak(x - focus, .349);
+    float primary = smoothstep(-.17, .23, focus - x + .045 * wave);
+    vec3 band = mix(pigment(u_secondary), pigment(u_tint), primary);
+    vec3 glow = band * (.4 * peak(haze, .137) + .61 * ribbons * peak(haze, height * .65))
+      * smoothstep(-.002, .002, d) * strength;
 
-    float along = exp(-pow(abs(p.x - u_focus) / (u_arc.y * .5), 2.));
-    float wide = exp(-pow(abs(p.x - u_focus * .4) / (u_arc.y * 1.15), 2.));
-    float power = .18 * wide + .82 * along;
-    float reach = u_arc.z * (.45 + 1.05 * wide + .2 * sin(u_time * .3));
-    float h = max(0., d + g * (3. + abs(d) * .55)) / reach;
+    float drift = .16 * sin(u_time * .46 - .4);
+    vec3 rim = mix(1. - .98 * u_tint, mix(u_tint, vec3(1.), .3), u_dark);
+    vec3 core = mix(1. - .98 * u_tint * u_tint, mix(u_tint, vec3(1.), .8), u_dark);
+    glow += rim * (.49 * peak(d, .011) + .38 * peak(d, .002)) * peak(x - focus, .385);
+    glow += core * .29 * peak(d, .0017) * (.3 + peak(x - focus - drift, .285));
+    glow *= (1. + g * .27) * (1. - smoothstep(.365, .537, abs(x)))
+      * mix(.45, 1., smoothstep(.002, .059, y));
+    glow += g * .037 * smoothstep(.012, .29, max(max(glow.r, glow.g), glow.b));
 
-    vec3 hot = mix(u_tint * .86, mix(CREAM, u_tint, .05), u_dark);
-    vec3 far = mix(mix(u_tint, vec3(1.), .55), u_tint * u_tint * u_tint * .62 + u_tint * .05, u_dark);
-    vec3 sky = mix(hot, mix(u_tint, CREAM, .35 * u_dark), smoothstep(.0, .07, h));
-    sky = mix(sky, u_tint, smoothstep(.05, .2, h));
-    sky = mix(sky, far, smoothstep(.16, .62, h));
-    vec3 brand = mix(vec3(.957, .439, .173), vec3(1., .541, .271), u_dark);
-    vec3 rim = mix(mix(u_tint, brand, .5), vec3(.75, .12, .2), .35 * heat(u_tint));
-
-    float above = (1. - smoothstep(.45, 1.15, h)) * mix(.3, 1., power);
-    float below = exp(-max(0., g * 9. - d) / (4. + 13. * wide)) * mix(.25, .95, power);
-    float side = smoothstep(-1.2, 1.2, d);
-    float alpha = mix(below, above, side) * (1. + g * .22) * mix(.88, 1., u_dark);
-    alpha = clamp(alpha * (1. - smoothstep(.66, 1., p.y / u_size.y)), 0., 1.);
-    gl_FragColor = vec4(clamp(mix(rim, sky, side), 0., 1.) * alpha, alpha);
+    // Premultiply so the glow fades into the actual page color at the edges.
+    glow = clamp(glow * mix(.72, 1., u_dark), 0., 1.);
+    float alpha = max(max(glow.r, glow.g), glow.b);
+    gl_FragColor = vec4(mix(alpha - glow, glow, u_dark), alpha);
   }
 `;
 
@@ -157,24 +169,26 @@ export function startShaderBackground(
     focus: gl.getUniformLocation(program, "u_focus"),
     ratio: gl.getUniformLocation(program, "u_ratio"),
     size: gl.getUniformLocation(program, "u_size"),
+    secondary: gl.getUniformLocation(program, "u_secondary"),
     time: gl.getUniformLocation(program, "u_time"),
     tint: gl.getUniformLocation(program, "u_tint"),
   };
 
   let frameHandle = 0;
   let lastFrameAt = 0;
-  let elapsedSeconds = START_SECONDS;
+  let elapsedSeconds = 0;
   let running = false;
-  // Red, green, blue and horizontal position of the light.
+  // Both RGB tints and the horizontal position follow the same easing curve.
   let light: number[] = [];
   let target: number[] = [];
 
   const draw = () => {
     const isDark = document.documentElement.classList.contains("dark");
-    const [red, green, blue, focus] = light;
+    const [red, green, blue, red2, green2, blue2, focus] = light;
     gl.uniform1f(uniforms.dark, isDark ? 1 : 0);
     gl.uniform3f(uniforms.tint, red, green, blue);
-    gl.uniform1f(uniforms.focus, focus * arc.clientWidth);
+    gl.uniform3f(uniforms.secondary, red2, green2, blue2);
+    gl.uniform1f(uniforms.focus, focus);
     gl.uniform1f(uniforms.time, elapsedSeconds);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -237,8 +251,13 @@ export function startShaderBackground(
 
   return {
     /** Move the light to `position`, in widths of the icon row from its center. */
-    highlight(color: string, position: number, animate: boolean) {
-      target = [...rgb(color), position];
+    highlight(
+      color: string,
+      secondary: string,
+      position: number,
+      animate: boolean
+    ) {
+      target = [...rgb(color), ...rgb(secondary), position];
       if (animate && light.length > 0) {
         start();
       } else {

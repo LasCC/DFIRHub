@@ -46,6 +46,7 @@ interface Topic {
   title: string;
   icon: string;
   tint: string;
+  secondaryTint: string;
   example?: string;
   catalog?: string;
   examples: Source[];
@@ -58,6 +59,7 @@ const TOPICS: Topic[] = [
     example: "~/.bash_history",
     icon: "/sources/terminal.svg",
     tint: "#42d5a5",
+    secondaryTint: "#99e879",
     examples: [
       { evidence: "linux/shell-history", label: "Shell history" },
       { artifact: "powershellconsole", label: "PowerShell" },
@@ -71,6 +73,7 @@ const TOPICS: Topic[] = [
     example: "CloudTrail",
     icon: "/sources/cloud.svg",
     tint: "#ad8aff",
+    secondaryTint: "#fa87ce",
     catalog: CLOUD_PATH,
     examples: [
       { evidence: "cloud/aws-cloudtrail", label: "CloudTrail" },
@@ -85,6 +88,7 @@ const TOPICS: Topic[] = [
     example: "Amcache.hve",
     icon: "/categories/windows.svg",
     tint: "#409cff",
+    secondaryTint: "#58dff6",
     catalog: ARTIFACTS_PATH,
     examples: [
       { artifact: "prefetch" },
@@ -98,6 +102,7 @@ const TOPICS: Topic[] = [
     title: "Prefetch",
     icon: "/sources/artifacts.svg",
     tint: "#ff883e",
+    secondaryTint: "#a58aff",
     examples: [
       { artifact: "prefetch" },
       { evidence: "linux/ssh-logins", label: "SSH logins" },
@@ -111,6 +116,7 @@ const TOPICS: Topic[] = [
     example: "/var/log/auth.log",
     icon: "/sources/linux.svg",
     tint: "#ffbb4a",
+    secondaryTint: "#ff705a",
     catalog: LINUX_INDEX_PATH,
     examples: [
       { evidence: "linux/ssh-logins", label: "SSH logins" },
@@ -125,6 +131,7 @@ const TOPICS: Topic[] = [
     example: "Docker events",
     icon: "/sources/containers.svg",
     tint: "#38daba",
+    secondaryTint: "#559fff",
     catalog: CONTAINERS_PATH,
     examples: [
       { evidence: "containers/docker-events" },
@@ -139,6 +146,7 @@ const TOPICS: Topic[] = [
     example: "auditID",
     icon: "/sources/kubernetes.svg",
     tint: "#738eff",
+    secondaryTint: "#bb85ff",
     catalog: KUBERNETES_PATH,
     examples: [
       { evidence: "kubernetes/api-audit" },

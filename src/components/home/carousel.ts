@@ -58,11 +58,21 @@ export function startCarousel(root: HTMLElement) {
       group.hidden = group.dataset.examples !== marker.dataset.topic;
     }
     updateHint();
-    shader?.highlight(
-      marker.style.getPropertyValue("--tint"),
-      (markers.indexOf(marker) - middle) / markers.length,
-      animate && !motion.matches && !paused
-    );
+    const tint = marker.style.getPropertyValue("--tint");
+    const secondary = marker.style.getPropertyValue("--secondary-tint");
+    const position = (markers.indexOf(marker) - middle) / markers.length;
+    if (shader) {
+      shader.highlight(
+        tint,
+        secondary,
+        position,
+        animate && !motion.matches && !paused
+      );
+    } else {
+      field.style.setProperty("--tint", tint);
+      field.style.setProperty("--secondary-tint", secondary);
+      field.style.setProperty("--focus", String(position));
+    }
   };
 
   const rotate = () => {

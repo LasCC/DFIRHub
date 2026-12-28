@@ -4,12 +4,18 @@
 
 DFIRHub shows where Windows, Linux, containers, Kubernetes and cloud services record activity, how to collect the evidence and what you can infer from it. Search by app name, file path, registry key or event ID.
 
+## Explore by topic
+
+On the [homepage](https://dfirhub.com), hover over an icon or use <kbd>Tab</kbd> and the arrow keys to explore a topic. The Aurora glow takes its colors from the selected icon. The search hint and four suggested links change with it, keeping anything you’ve typed intact.
+
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-mobile-dark.png">
-  <source media="(max-width: 600px)" srcset="docs/screenshots/dashboard-mobile-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
-  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub reference library with activity shortcuts and saved Prefetch and UserAssist entries. The expanded Prefetch row shows the path to .pf files.">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/homepage-mobile-dark.png">
+  <source media="(max-width: 600px)" srcset="docs/screenshots/homepage-mobile-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/homepage-dark.png">
+  <img src="docs/screenshots/homepage-light.png" alt="DFIRHub homepage with the Prefetch folder centered over an amber and violet glow. The search box offers links to Prefetch, SSH logins, event 4624 and UserAssist.">
 </picture>
+
+The icons move right every five seconds, bringing Windows to the center first. Use **Pause animation** beside the suggestions to hold a topic in place. If you prefer reduced motion, the icons stay still and you can choose a topic yourself.
 
 ## Investigate a program launch
 
@@ -17,7 +23,14 @@ DFIRHub shows where Windows, Linux, containers, Kubernetes and cloud services re
 
 On the dashboard, choose **Execution** to narrow the library to program launches. Expand a row to see where to find the evidence. Open the reference for collection commands. Bookmark the references you use most, then choose **Customize** to pin them to **Quick access**. Saved and recent references stay in your browser.
 
-To browse by category, open the chevron beside a library in the sidebar. For example, expand **Registry** and choose **Program execution**. Select the library name to open the full catalog.
+To browse by category, expand a library using the chevron beside its name. For example, expand **Registry** and choose **Program execution**. A purple line connects the two, and the number beside the category shows how many references it contains. Select the library name to open the full catalog.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-mobile-dark.png">
+  <source media="(max-width: 600px)" srcset="docs/screenshots/dashboard-mobile-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
+  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub reference library with activity shortcuts and saved Prefetch and UserAssist entries. The expanded Prefetch row shows the path to .pf files.">
+</picture>
 
 <details>
 <summary>See the Prefetch paths and PowerShell query</summary>

@@ -12,7 +12,7 @@
     z-index: -1;
     /* Continue behind the inset header up to the viewport edge. */
     --header-height: 78px;
-    --arc-rise: min(8.65rem, 14.2vw);
+    --arc-rise: min(9.5rem, 15.57vw - 5px);
     inset: calc(-1 * var(--header-height)) 0 0;
     mask-image: linear-gradient(
       90deg,
@@ -26,21 +26,36 @@
   @media (max-width: 760px) {
     evidence-field {
       --header-height: 64px;
-      --arc-rise: 19vw;
+      --arc-rise: calc(21.7vw - 3px);
     }
   }
-  /* A still horizon for browsers without WebGL and before the script runs. */
+  /* A still aurora for browsers without WebGL and before the script runs. */
   evidence-field:not([data-ready]) {
     --horizon: calc(var(--header-height) + var(--hero-top) + var(--arc-rise));
     --radius: min(104rem, 157vw);
-    background: radial-gradient(
+    --focus-x: calc(50% + var(--focus, 0) * min(61rem, 100vw - 2rem));
+    --spread: min(13rem, 14vw);
+    --band: ellipse min(36rem, 54vw) calc(1.5 * var(--arc-rise));
+    background:
+      radial-gradient(
         circle at 50% calc(var(--horizon) + var(--radius)),
-        transparent calc(var(--radius) - 1.25rem),
-        color-mix(in srgb, var(--primary) 50%, transparent) var(--radius),
-        color-mix(in srgb, var(--primary) 26%, transparent)
-          calc(var(--radius) + 2rem),
-        transparent calc(var(--radius) + 11rem)
-      )
-      no-repeat;
+        var(--background) calc(var(--radius) - 1rem),
+        color-mix(in srgb, var(--tint) 22%, var(--background))
+          calc(var(--radius) - 2px),
+        color-mix(in srgb, var(--tint) 52%, var(--foreground)) var(--radius),
+        color-mix(in srgb, var(--tint) 30%, transparent)
+          calc(var(--radius) + 4px),
+        transparent calc(var(--radius) + 1.25rem)
+      ),
+      radial-gradient(
+        var(--band) at calc(var(--focus-x) - var(--spread)) var(--horizon),
+        color-mix(in srgb, var(--tint) 68%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        var(--band) at calc(var(--focus-x) + var(--spread)) var(--horizon),
+        color-mix(in srgb, var(--secondary-tint) 55%, transparent),
+        transparent
+      );
   }
 </style>

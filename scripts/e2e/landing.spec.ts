@@ -44,6 +44,36 @@ test("the featured icons update examples without replacing the search query", as
   await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
+for (const renderer of ["default", "CSS fallback"]) {
+  test(`the ${renderer} glow follows the focused icon with reduced motion`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    if (renderer === "CSS fallback") {
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+      });
+    }
+    await page.goto("/");
+    const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+    const warmth = async () => {
+      // Sample the same area without the icons or labels tinting the result.
+      const field = await arc.screenshot({
+        style: ".hero-inner { opacity: 0 }",
+      });
+      const [red, , blue] = await sharp(field)
+        .resize(1, 1, { fit: "fill" })
+        .raw()
+        .toBuffer();
+      return red - blue;
+    };
+    await arc.getByRole("link", { name: "Windows artifacts" }).focus();
+    await expect.poll(warmth).toBeLessThan(0);
+    await arc.getByRole("link", { name: "Prefetch" }).focus();
+    await expect.poll(warmth).toBeGreaterThan(0);
+  });
+}
+
 test("the icons rotate right and pause for reading, input and reduced motion", async ({
   page,
 }) => {

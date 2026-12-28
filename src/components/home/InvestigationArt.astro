@@ -13,7 +13,13 @@ const { topics } = Astro.props;
 const middle = Math.floor(topics.length / 2);
 ---
 
-<artifact-carousel class="hero relative isolate block">
+<artifact-carousel
+  class="hero relative isolate block"
+  style={{
+    "--tint": topics[middle].tint,
+    "--secondary-tint": topics[middle].secondaryTint,
+  }}
+>
   <ShaderBackground />
   <div class="hero-inner mx-auto px-4">
     <nav
@@ -21,33 +27,39 @@ const middle = Math.floor(topics.length / 2);
       aria-label="Featured artifacts"
       style={{ "--count": topics.length }}
     >
-      {topics.map(({ id, title, icon, tint, href, example }, i) => (
-        <a
-          class="marker"
-          data-topic={id}
-          data-example={example}
-          data-active={i === middle ? "" : undefined}
-          href={href}
-          style={{ "--position": i - middle, "--tint": tint }}
-        >
-          <span class="art">
-            <img alt="" width="128" height="128" src={icon} />
-            {id === "featured" && (
-              <img
-                class="lens"
-                alt=""
-                width="80"
-                height="80"
-                src="/sources/loupe.svg"
-              />
-            )}
-          </span>
-          <span class="topic-label">
-            {title}
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </span>
-        </a>
-      ))}
+      {topics.map(
+        ({ id, title, icon, tint, secondaryTint, href, example }, i) => (
+          <a
+            class="marker"
+            data-topic={id}
+            data-example={example}
+            data-active={i === middle ? "" : undefined}
+            href={href}
+            style={{
+              "--position": i - middle,
+              "--tint": tint,
+              "--secondary-tint": secondaryTint,
+            }}
+          >
+            <span class="art">
+              <img alt="" width="128" height="128" src={icon} />
+              {id === "featured" && (
+                <img
+                  class="lens"
+                  alt=""
+                  width="80"
+                  height="80"
+                  src="/sources/loupe.svg"
+                />
+              )}
+            </span>
+            <span class="topic-label">
+              {title}
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </span>
+          </a>
+        )
+      )}
     </nav>
     <div class="introduction">
       <slot />
@@ -144,6 +156,10 @@ const middle = Math.floor(topics.length / 2);
     scale: calc(0.92 - 0.14 * var(--distance));
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
+  }
+  .marker[data-active] .art {
+    filter: drop-shadow(0 6px 6px #12092033)
+      drop-shadow(0 0 12px color-mix(in srgb, var(--tint) 48%, transparent));
   }
   .art img:first-child {
     width: 100%;
