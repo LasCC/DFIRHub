@@ -26,54 +26,59 @@ const items = links.map((link) => ({
 ---
 
 {items.length > 0 && (
-  <ul
-    aria-labelledby={labelledBy}
-    tabindex={events ? 0 : undefined}
-    class:list={[
-      "reference-links",
-      events
-        ? "related-events scrollbar-thin fade-y divide-y divide-border"
-        : "related-topics",
-      spacing,
-    ]}
+  <div
+    class={events ? "scroll-frame" : "contents"}
+    data-evidence-frame={events || undefined}
   >
-    {items.map((link) => (
-      <li>
-        <a href={link.href} data-artifact-link>
-          {link.icon && (
-            <img
-              src={link.icon}
-              width="16"
-              height="16"
-              loading="lazy"
-              alt=""
-              class="shrink-0"
-            />
-          )}
-          {link.eventId !== undefined && (
-            <span class="font-mono text-xs text-(--eventlogs) tabular-nums">
-              {link.eventId}
-            </span>
-          )}
-          <span>
-            {link.label}
-            {link.channel && (
-              <span class="ml-1.5 text-xs text-muted-foreground">
-                ({link.channel})
+    <ul
+      aria-labelledby={labelledBy}
+      tabindex={events ? 0 : undefined}
+      class:list={[
+        "reference-links",
+        events
+          ? "related-events scroll-viewport divide-y divide-border"
+          : "related-topics",
+        spacing,
+      ]}
+    >
+      {items.map((link) => (
+        <li>
+          <a href={link.href} data-artifact-link>
+            {link.icon && (
+              <img
+                src={link.icon}
+                width="16"
+                height="16"
+                loading="lazy"
+                alt=""
+                class="shrink-0"
+              />
+            )}
+            {link.eventId !== undefined && (
+              <span class="font-mono text-xs text-(--eventlogs) tabular-nums">
+                {link.eventId}
               </span>
             )}
-          </span>
-          {events && (
-            <ChevronRight
-              className="shrink-0 text-muted-foreground"
-              size={14}
-              aria-hidden="true"
-            />
-          )}
-        </a>
-      </li>
-    ))}
-  </ul>
+            <span>
+              {link.label}
+              {link.channel && (
+                <span class="ml-1.5 text-xs text-muted-foreground">
+                  ({link.channel})
+                </span>
+              )}
+            </span>
+            {events && (
+              <ChevronRight
+                className="shrink-0 text-muted-foreground"
+                size={14}
+                aria-hidden="true"
+              />
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
 )}
 
 <style>
@@ -104,7 +109,7 @@ const items = links.map((link) => ({
     flex-wrap: wrap;
     gap: 0.4rem;
   }
-  .related-topics:only-child {
+  div:only-child > .related-topics {
     padding: 0.85rem 1rem;
   }
   .related-topics li {

@@ -236,15 +236,17 @@ const jsonLd = buildArticleJsonLd(page, {
         <span class="trace-count">{fieldCount}</span>
       </Fragment>
       {fieldCount > 5 && <EvidenceFilter label="Filter fields and values" />}
-      <ul
-        class="event-fields scrollbar-thin fade-y divide-y divide-border"
-        aria-labelledby="fields-heading"
-        tabindex="0"
-      >
-        {eventFields.map((field) => (
-          <EventFieldRow field={field} primary={field.isKey} />
-        ))}
-      </ul>
+      <div class="scroll-frame" data-evidence-frame>
+        <ul
+          class="event-fields scroll-viewport divide-y divide-border"
+          aria-labelledby="fields-heading"
+          tabindex="0"
+        >
+          {eventFields.map((field) => (
+            <EventFieldRow field={field} primary={field.isKey} />
+          ))}
+        </ul>
+      </div>
     </Panel>
   )}
 

@@ -26,11 +26,7 @@ import type { SearchHitKind, SearchSummary } from "@/lib/references";
 
 import { CategoryFilter } from "./CategoryFilter";
 import { CommandResults } from "./CommandResults";
-import {
-  pageIcons,
-  PageInspector,
-  ReferenceInspector,
-} from "./ReferenceInspector";
+import { PageInspector, ReferenceInspector } from "./ReferenceInspector";
 import {
   BROWSE_ALL_VALUE,
   SUGGESTED_QUERIES,
@@ -40,7 +36,7 @@ import {
 } from "./searchActions";
 import { SearchFooter } from "./SearchFooter";
 import { SearchResultItem } from "./SearchResultItem";
-import { SearchSources } from "./SearchSources";
+import { PageIcon, SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
 
 const SearchTrigger = (props: ComponentProps<"button">) => {
@@ -256,7 +252,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
           }
         }}
         onValueChange={handleQueryChange}
-        placeholder="Search DFIRHub…"
+        placeholder="Artifacts, paths or IDs"
         ref={searchInputRef}
         value={query}
       />
@@ -344,30 +340,21 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
 
         {destinations.length > 0 && (
           <CommandGroup heading={hasQuery ? undefined : "Go to"}>
-            {destinations.map(({ href, key, label }) => {
-              const Icon = pageIcons[key];
-              return (
-                <CommandItem
-                  className="command-page"
-                  key={href}
-                  onSelect={() => handleSelect(href)}
-                  value={href}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="palette-icon"
-                    data-source={key}
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="font-medium">{label}</span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="ml-auto size-4 text-muted-foreground"
-                  />
-                </CommandItem>
-              );
-            })}
+            {destinations.map(({ href, key, label }) => (
+              <CommandItem
+                className="command-page"
+                key={href}
+                onSelect={() => handleSelect(href)}
+                value={href}
+              >
+                <PageIcon page={key} />
+                <span className="font-medium">{label}</span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="ml-auto size-4 text-muted-foreground"
+                />
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
 

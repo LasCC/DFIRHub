@@ -260,6 +260,12 @@ test("the Sigma editor stays styled and editable after leaving and returning", a
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("title: Restored");
   await expect(line).toHaveText("title: Restored");
+
+  // Edits stay local to Monaco, but loading another example must replace them.
+  await page.getByRole("button", { name: "Examples" }).click();
+  const example = "Suspicious Scheduled Task Creation";
+  await page.getByRole("menuitem", { name: example }).click();
+  await expect(line).toHaveText(`title: ${example}`);
 });
 
 test("right-click Paste replaces the selection and has a native fallback", async ({

@@ -2,6 +2,7 @@
 import { ReferenceTable } from "../components/dashboard/ReferenceTable";
 import Layout from "../layouts/Layout.astro";
 import { buildDirectory } from "../lib/dashboard";
+import { getActivities } from "../lib/homepage";
 import { DASHBOARD_PATH, HOME_PATH } from "../lib/routes";
 import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../lib/seo";
 import { getSiteCounts } from "../lib/siteCounts";
@@ -26,7 +27,11 @@ const navigation = buildBreadcrumbJsonLd([
     slot="head"
   />
   <main class="workspace-page dashboard flex-1" id="main-content" tabindex="-1">
-    <h1 class="sr-only">Forensics dashboard</h1>
-    <ReferenceTable rows={directory} counts={getSiteCounts()} client:load />
+    <ReferenceTable
+      rows={directory}
+      activities={getActivities()}
+      counts={getSiteCounts()}
+      client:load
+    />
   </main>
 </Layout>

@@ -10,20 +10,28 @@
     pointer-events: none;
     position: absolute;
     z-index: -1;
-    /* Continue behind the header. */
-    inset: -6rem 0 0;
+    /* Continue behind the inset header up to the viewport edge. */
+    --header-height: 78px;
+    --arc-rise: min(8.65rem, 14.2vw);
+    inset: calc(-1 * var(--header-height)) 0 0;
     mask-image: linear-gradient(
       90deg,
-      transparent,
+      transparent calc(var(--edge-fade) / 10),
       #0004 calc(var(--edge-fade) / 2),
       black var(--edge-fade) calc(100% - var(--edge-fade)),
       #0004 calc(100% - var(--edge-fade) / 2),
-      transparent
+      transparent calc(100% - var(--edge-fade) / 10)
     );
+  }
+  @media (max-width: 760px) {
+    evidence-field {
+      --header-height: 64px;
+      --arc-rise: 19vw;
+    }
   }
   /* A still horizon for browsers without WebGL and before the script runs. */
   evidence-field:not([data-ready]) {
-    --horizon: calc(10.25rem + min(9.35rem, 14.2vw));
+    --horizon: calc(var(--header-height) + var(--hero-top) + var(--arc-rise));
     --radius: min(104rem, 157vw);
     background: radial-gradient(
         circle at 50% calc(var(--horizon) + var(--radius)),

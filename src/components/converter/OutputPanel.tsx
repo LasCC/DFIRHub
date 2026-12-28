@@ -77,6 +77,7 @@ export const OutputPanel = ({
           <button
             aria-label={copied ? "Copied" : `Copy query for ${backend}`}
             className="converter-copy"
+            data-copied={copied}
             disabled={!query}
             onClick={handleCopy}
             type="button"

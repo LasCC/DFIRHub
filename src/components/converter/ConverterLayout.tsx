@@ -2,7 +2,6 @@ import {
   ArrowDown,
   Check,
   Columns,
-  FileCode2,
   Maximize2,
   Minimize2,
   Search,
@@ -71,6 +70,7 @@ function rejectedInputName(input: RuleInputKind): string | null {
 export const ConverterLayout = () => {
   const {
     rule,
+    fromMonaco,
     setRule,
     settings,
     updateSettings,
@@ -320,7 +320,9 @@ export const ConverterLayout = () => {
               {converted ? (
                 <Check aria-hidden="true" size={15} />
               ) : (
-                <kbd className="text-xs">{isMac ? "⌘↵" : "Ctrl+↵"}</kbd>
+                !isConverting && (
+                  <kbd className="text-xs">{isMac ? "⌘↵" : "Ctrl+↵"}</kbd>
+                )
               )}
             </button>
           )}
@@ -371,7 +373,12 @@ export const ConverterLayout = () => {
           >
             <div className="converter-pane-heading">
               <h2 id="converter-heading">
-                <FileCode2 aria-hidden="true" size={17} />
+                <img
+                  alt=""
+                  height={21}
+                  src="/sources/document.svg"
+                  width={18}
+                />
                 Sigma rule
               </h2>
               <div className="flex items-center gap-1">
@@ -395,6 +402,7 @@ export const ConverterLayout = () => {
               </div>
             </div>
             <SigmaEditor
+              fromMonaco={fromMonaco}
               engineDiagnostics={engineDiagnostics}
               lineToReveal={lineToReveal}
               onChange={setRule}

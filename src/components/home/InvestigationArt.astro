@@ -1,6 +1,7 @@
 ---
 import { ArrowUpRight, Pause, Play } from "lucide-react";
 
+import { referenceImage } from "../../lib/applicationIcons";
 import type { getHomepageData } from "../../lib/homepage";
 import ShaderBackground from "../layout/ShaderBackground.astro";
 
@@ -51,15 +52,23 @@ const middle = Math.floor(topics.length / 2);
     <div class="introduction">
       <slot />
       <div class="suggestions">
-        <span class="try">Try</span>
         {topics.map(({ id, title, links }, i) => (
           <nav
             data-examples={id}
             aria-label={`Examples for ${title}`}
             hidden={i !== middle}
           >
-            {links.map(({ href, name }) => (
-              <a href={href}>{name}</a>
+            {links.map(({ href, name, source }) => (
+              <a href={href}>
+                <img
+                  src={referenceImage(href, source)}
+                  alt=""
+                  width="17"
+                  height="17"
+                  loading={i === middle ? "eager" : "lazy"}
+                />
+                {name}
+              </a>
             ))}
           </nav>
         ))}
@@ -115,7 +124,7 @@ const middle = Math.floor(topics.length / 2);
     position: relative;
     container-type: inline-size;
     margin-inline: auto;
-    width: min(100%, 66rem);
+    width: min(100%, 61rem);
     aspect-ratio: 6;
     isolation: isolate;
   }
@@ -138,7 +147,7 @@ const middle = Math.floor(topics.length / 2);
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
-  img {
+  .art img:first-child {
     width: 100%;
     height: auto;
     rotate: calc(var(--arc-slot) * 5deg);
@@ -193,7 +202,7 @@ const middle = Math.floor(topics.length / 2);
   .marker[data-active]:focus-visible .topic-label {
     opacity: 1;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .marker[data-active]:hover .topic-label {
       opacity: 1;
     }
@@ -206,32 +215,31 @@ const middle = Math.floor(topics.length / 2);
       transition: none;
       animation: wrap 850ms ease-in-out;
     }
-    .lens {
-      transition: transform 0.36s cubic-bezier(0.16, 0.84, 0.22, 1.12);
-    }
     .art {
       transition:
-        transform 0.36s cubic-bezier(0.16, 0.84, 0.22, 1.12),
-        translate 0.75s cubic-bezier(0.15, 0.78, 0.19, 1.06),
-        opacity 0.45s;
+        transform 0.24s var(--ease-out),
+        translate 0.5s var(--ease-out),
+        opacity 0.32s;
     }
     @starting-style {
       .marker:not([data-wrapping]) .art {
         opacity: 0;
-        translate: 42% 12%;
+        translate: 16% 6%;
       }
     }
-    .topic-label {
-      transition: opacity 0.2s ease;
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .marker:hover .topic-label {
+      transition: opacity 0.12s var(--ease-out);
     }
-    .marker[data-active]:is(:hover, :focus-visible) .art {
-      transform: translate(-4%, -8%) scale(1.13);
+    .marker[data-active]:hover .art {
+      transform: translateY(-4%) scale(1.06);
     }
-    .hero:has(.lookup:focus-within) .lens {
-      transform: translate(-20%, -16%) scale(1.1);
+    .lens {
+      transition: transform 0.24s var(--ease-out);
     }
     .marker:hover .lens {
-      transform: translate(-16%, -12%) scale(1.08);
+      transform: translate(-8%, -6%) scale(1.05);
     }
   }
   @keyframes wrap {

@@ -34,11 +34,11 @@ test("the public landing page and dashboard are separate crawlable routes", asyn
     "content",
     "https://dfirhub.com/og/pages/dashboard.png"
   );
-  await expect(page.locator(".access-card")).toHaveCount(9);
-  await expect(page.locator('.access-card[href="/cloud"]')).toContainText(
+  await expect(page.locator("#shortcuts .access-card")).toHaveCount(6);
+  await expect(navigation(page).locator('a[href="/cloud"]')).toContainText(
     "Cloud"
   );
-  await expect(page.locator('.access-card[href="/linux"]')).toContainText(
+  await expect(navigation(page).locator('a[href="/linux"]')).toContainText(
     "Linux artifacts"
   );
   await expect(
@@ -46,6 +46,33 @@ test("the public landing page and dashboard are separate crawlable routes", asyn
   ).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/");
+});
+
+test("activity shortcuts filter the library and can be reopened from the URL", async ({
+  page,
+}) => {
+  await dashboard(page);
+  const execution = page.getByRole("button", {
+    name: "Execution",
+    exact: true,
+  });
+  await execution.click();
+  await expect(page).toHaveURL("/dashboard?activity=program-execution");
+  await page.reload();
+  await expect(execution).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("heading", { name: "Did this program run?" })
+  ).toBeVisible();
+  await expect(page.locator(".directory-row")).toHaveCount(5);
+  await page.getByRole("button", { name: "Preview Prefetch" }).click();
+  await expect(page.locator(".directory-preview")).toContainText(
+    "Run count and recent run times"
+  );
+  await page.getByRole("button", { name: "All references" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(execution).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".directory-preview")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next page" })).toBeEnabled();
 });
 
 test("paths are previewable, and search, sort and pagination survive navigation", async ({
@@ -102,9 +129,11 @@ test("expanded previews keep names visible and actions at the table edge across 
     await expect(table.getByRole("columnheader")).toHaveCount(columns);
     const layout = await table.evaluate((element) => {
       const right = element.getBoundingClientRect().right;
+      const viewport = element.closest(".scroll-viewport");
       const names = element.querySelectorAll(".col-name a > span");
       const ends = element.querySelectorAll("tr > :last-child");
       return {
+        fitsHorizontally: viewport?.scrollWidth === viewport?.clientWidth,
         namesVisible:
           names.length > 0 && [...names].every((name) => name.clientWidth > 0),
         rowsFullWidth: [...ends].every(
@@ -113,6 +142,7 @@ test("expanded previews keep names visible and actions at the table edge across 
       };
     });
     expect(layout, `Expanded reference table at ${width}px`).toEqual({
+      fitsHorizontally: true,
       namesVisible: true,
       rowsFullWidth: true,
     });
@@ -175,7 +205,12 @@ test("bookmark and pin a reference, open it from Saved and clear history indepen
   await expect(
     page.locator('.access-card[href="/artifact/prefetch"]')
   ).toHaveCount(0);
-  await expect(page.locator(".access-card")).toHaveCount(9);
+  await expect(page.locator("#shortcuts")).toHaveCount(0);
+  await navigation(page).getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.locator("#shortcuts .access-card")).toHaveCount(6);
+  await expect(
+    page.locator('#shortcuts [href="/artifact/prefetch"]')
+  ).toHaveCount(0);
 });
 
 test("the rail and quick access remember their width and visibility", async ({
@@ -207,6 +242,29 @@ test("the rail and quick access remember their width and visibility", async ({
   expect(
     await page.evaluate(() => document.body.scrollWidth)
   ).toBeLessThanOrEqual(320);
+});
+
+test("phone navigation keeps saved and recent references one tap away", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await dashboard(page);
+  const views = page.getByRole("navigation", { name: "Library views" });
+  await page
+    .getByRole("button", { name: "Save Prefetch", exact: true })
+    .click();
+  await views.getByRole("link", { name: "Saved" }).click();
+  await expect(page.locator(".directory-row")).toHaveCount(1);
+  await views.getByRole("link", { name: "Recent" }).click();
+  await expect(page.locator("#directory-title")).toContainText(
+    "Recently viewed"
+  );
+  await views.getByRole("link", { name: "Library" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(views).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await page.getByRole("radio", { name: "Light theme" }).check();
+  await expect(page.locator("html")).toHaveClass(/light/u);
 });
 
 test("storage restrictions leave filtering and links available", async ({

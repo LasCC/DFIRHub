@@ -1,73 +1,154 @@
 .dashboard {
-  container-type: inline-size;
-}
-.quick-access {
-  margin-bottom: 30px;
-}
-.access-heading h2 button,
-.directory-tools h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  list-style: none;
-  font-size: 19px;
-  font-weight: 580;
-  letter-spacing: -0.03em;
-  line-height: 1.35;
-}
-.access-heading h2 button {
-  width: fit-content;
-  cursor: pointer;
-  border-radius: 6px;
-}
-
-.access-heading h2 button > svg {
-  color: var(--muted-foreground);
-  transform: rotate(-90deg);
-  transition: transform 0.2s;
-}
-.access-heading h2 button[aria-expanded="true"] > svg {
-  transform: rotate(0);
-}
-.access-heading h2 button:hover > svg {
-  color: var(--foreground);
-}
-.quick-access .access-cards {
-  margin-top: 15px;
-}
-.section-symbol {
-  border-radius: var(--radius-control);
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--border), var(--overlay) 7%);
-  background:
-    linear-gradient(130deg, var(--hairline), transparent), var(--control);
-  box-shadow: var(--control-shadow);
-}
-.quick-access .section-symbol svg {
-  fill: var(--primary);
-  stroke: var(--primary);
+  container: directory / inline-size;
 }
 .directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
   scroll-margin-top: calc(var(--bar-height) + 12px);
 }
+.directory h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(1.375rem, 3cqi, 1.8rem);
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
 .directory-tools,
-.directory-controls,
-.directory-tools h2,
+#shortcuts,
+.directory-list,
+.directory-activity,
+.directory-error {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.quick-access {
+  display: contents;
+}
+.access-heading,
+.access-heading h2 button,
+.directory-tools,
 .directory-picker,
 .directory-input {
   display: flex;
   align-items: center;
 }
-.directory-tools {
-  gap: 12px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
+.access-heading {
+  gap: 6px;
+  justify-self: end;
+}
+.access-heading h2 button,
+.edit-shortcuts {
+  height: 34px;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 7px;
+  border-radius: var(--radius-inner);
+  padding: 0 9px;
+  color: var(--muted-foreground);
+}
+.access-heading h2 button:hover {
+  background: var(--hairline);
+  color: var(--foreground);
+}
+.access-heading h2 button > svg:last-child {
+  transform: rotate(-90deg);
+  transition: transform 0.18s;
+}
+.access-heading h2 button[aria-expanded="true"] > svg:last-child {
+  transform: none;
+}
+[data-hide-shortcuts] .dashboard astro-island[ssr] #shortcuts {
+  display: none;
+}
+#shortcuts:not([hidden]) {
+  grid-row: 3;
+  display: grid;
+  grid-auto-columns: minmax(9rem, 1fr);
+  grid-auto-flow: column;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  padding-bottom: 4px;
+}
+.quick-access .access-card {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 0.8cqi, 14px);
+  padding: 12px clamp(10px, 1cqi, 18px);
+  overflow: clip;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--tint) 7%, var(--card)),
+    var(--card) 90%
+  );
+  font-size: 14px;
+  font-weight: 545;
+  letter-spacing: -0.015em;
+  text-align: left;
+  scroll-snap-align: start;
+  transition:
+    background-color 140ms,
+    border-color 140ms;
+}
+.quick-access .access-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle,
+    var(--tint) 0.7px,
+    transparent 0.9px
+  );
+  background-size: 5px 5px;
+  opacity: 0.32;
+  mask-image: radial-gradient(ellipse 4rem 5rem at 0% 40%, black, transparent);
+}
+.quick-access .access-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-access .access-card img {
+  flex: none;
+  filter: drop-shadow(0 2px 3px #0001);
+  transition: transform 180ms ease;
+}
+.quick-access .access-card svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.quick-access .access-card:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--tint) 62%, var(--border));
+  background: color-mix(in srgb, var(--tint) 9%, var(--card));
+}
+.quick-access .access-card[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--tint);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .quick-access .access-card:hover img {
+    transform: translateY(-1px) rotate(-3deg);
+  }
+}
+.quick-access .access-card:focus-visible {
+  outline-offset: -3px !important;
 }
 .result-count {
-  padding: 2px 6px;
+  padding: 3px 7px;
   border-radius: 6px;
   background: var(--card);
   border: 1px solid var(--border);
@@ -77,17 +158,38 @@
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
-.directory-controls {
+.directory-tools {
   gap: 10px;
-  margin-left: auto;
+  grid-row: 2;
+  margin-top: 4px;
+}
+.directory-activity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.directory-activity div {
+  flex: 1 1 23rem;
+  max-width: 84ch;
+}
+.directory-activity h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.directory-activity p {
+  color: var(--muted-foreground);
 }
 .directory-input,
 .directory-picker {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   color: var(--muted-foreground);
-  height: 35px;
-  font-size: 13px;
+  height: 42px;
+  font-size: 14px;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
@@ -95,9 +197,9 @@
 .directory-input {
   background: var(--card);
   padding: 0 7px 0 11px;
-  width: clamp(210px, 21vw, 320px);
+  flex: 1;
+  min-width: 0;
   gap: 9px;
-  box-shadow: inset 0 1px 2px #0001;
 }
 .directory-input input {
   min-width: 0;
@@ -113,10 +215,8 @@
 }
 .directory-picker {
   position: relative;
-  background: var(--control);
-  box-shadow: var(--control-shadow);
+  background: var(--card);
   color: var(--foreground);
-  border-color: color-mix(in srgb, var(--overlay) 6%, var(--border));
 }
 .directory-picker > svg {
   position: absolute;
@@ -132,6 +232,7 @@
   padding-inline: 33px 28px;
   height: 100%;
   field-sizing: content;
+  min-width: 9rem;
   font-weight: 500;
   border-radius: inherit;
 }
@@ -139,10 +240,10 @@
   background: var(--popover);
   color: var(--foreground);
 }
-.directory-controls :is(input, select):focus-visible {
+.directory-tools :is(input, select):focus-visible {
   outline: none !important;
 }
-.directory-controls :is(.directory-input, .directory-picker):focus-within {
+.directory-tools :is(.directory-input, .directory-picker):focus-within {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
 }
@@ -155,18 +256,19 @@
 .directory-list table {
   width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 .directory-list thead {
-  background: var(--sunken);
-  color: var(--muted-foreground);
+  background: var(--table-heading);
+  color: color-mix(in srgb, var(--muted-foreground) 78%, var(--foreground));
 }
 .directory-list th {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 0.785rem;
+  font-weight: 560;
   padding: 0 10px;
-  height: 38px;
+  height: 41px;
 }
 .directory-list th button {
   display: flex;
@@ -187,7 +289,7 @@
 .directory-list th:first-child {
   padding-left: 45px;
 }
-.directory-list tbody tr {
+.directory-list tbody tr + tr td {
   border-top: 1px solid var(--hairline);
 }
 .directory-list td {
@@ -197,14 +299,15 @@
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
-  height: 48px;
+  height: 51px;
 }
 .directory-row {
   position: relative;
   transition: background-color 0.15s;
 }
 .directory-row:is(:hover, :focus-within, [data-expanded="true"]) {
-  background-color: color-mix(in srgb, var(--overlay) 4%, transparent);
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+  box-shadow: inset 3px 0 var(--primary);
 }
 .directory-list .col-name {
   width: 31%;
@@ -219,8 +322,8 @@
 }
 .directory-list td.col-name {
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 510;
+  font-size: 0.89rem;
+  font-weight: 540;
 }
 .directory-list .col-name a {
   min-width: 0;
@@ -261,6 +364,7 @@
   position: relative;
   z-index: 1;
   transition:
+    transform 160ms var(--ease-out),
     color 0.16s,
     background-color 0.16s;
 }
@@ -294,7 +398,8 @@
   border-radius: 50%;
 }
 .directory-list .col-location code {
-  font-size: 12px;
+  font-size: 0.79rem;
+  color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground));
   font-weight: 400;
 }
 .directory-list .col-actions {
@@ -349,8 +454,8 @@
   flex-wrap: wrap;
   padding: 10px 16px;
   min-height: 50px;
-  background: var(--sunken);
-  border-top: 1px solid var(--hairline);
+  background: var(--card);
+  border-top: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -391,40 +496,14 @@
   font-size: 13px;
   color: var(--muted-foreground);
   padding: 4px;
+  justify-self: end;
 }
 .clear-history:hover {
   color: var(--foreground);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .quick-access .access-card {
-    animation: page-enter 0.34s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
-  .quick-access .access-card:nth-child(2) {
-    animation-delay: 0.035s;
-  }
-  .quick-access .access-card:nth-child(3) {
-    animation-delay: 0.07s;
-  }
-  .quick-access .access-card:nth-child(4) {
-    animation-delay: 0.105s;
-  }
-  .quick-access .access-card:nth-child(5) {
-    animation-delay: 0.14s;
-  }
-  .quick-access .access-card:nth-child(6) {
-    animation-delay: 0.175s;
-  }
-  .directory-preview td > div {
-    animation: slide-down 0.2s ease-out;
-  }
-  .directory-list button[aria-pressed="true"] svg,
-  .directory-list .copied {
-    animation: save 0.26s ease-out;
-  }
-  @keyframes save {
-    50% {
-      transform: scale(1.2) rotate(-8deg);
-    }
+  .directory-list td button:active {
+    transform: scale(0.94);
   }
 }
 @container (max-width:900px) {
@@ -432,6 +511,7 @@
      would give empty columns a share of the table's available width. */
   .directory-list .col-category {
     visibility: hidden;
+    overflow: hidden;
     width: 0;
     padding: 0;
   }
@@ -440,27 +520,44 @@
   }
 }
 @container (max-width:710px) {
-  .directory-tools h2,
-  .access-heading h2 button {
-    font-size: 17px;
-  }
-  .quick-access {
-    margin-bottom: 19px;
-  }
-  .quick-access .access-cards {
-    margin-top: 8px;
+  .directory {
+    gap: 10px;
   }
   .directory-tools {
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-  .directory-controls {
-    width: 100%;
     gap: 8px;
   }
-  .directory-input {
-    flex: 1;
+  .access-heading {
+    gap: 2px;
+  }
+  .access-heading :is(.edit-shortcuts span, h2 button > svg:first-child) {
+    display: none;
+  }
+  .access-heading h2 button,
+  .edit-shortcuts {
+    padding-inline: 5px;
+  }
+  #shortcuts:not([hidden]) {
+    gap: 7px;
+    grid-auto-columns: max-content;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .quick-access .access-card {
+    gap: 7px;
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .quick-access .access-card img {
+    width: 23px;
+    height: 23px;
+  }
+  .quick-access .access-card span {
+    max-width: 9rem;
+  }
+  .directory-tools .directory-picker select {
     min-width: 0;
+    max-width: 10.5rem;
+    text-overflow: ellipsis;
   }
   .directory-input,
   .directory-picker {
@@ -478,6 +575,7 @@
   .directory-list .col-kind,
   .directory-list .col-location {
     visibility: hidden;
+    overflow: hidden;
     width: 0;
     padding: 0;
   }
@@ -507,6 +605,12 @@
     height: 36px;
     width: 34px;
   }
+  .directory-list th {
+    height: 40px;
+  }
+  .directory-list th button {
+    white-space: nowrap;
+  }
   .directory-list th:first-child {
     padding-left: 38px;
   }
@@ -525,19 +629,47 @@
     height: 32px;
   }
 }
-@container (max-width:360px) {
-  .directory-footer > span {
-    width: 100%;
-    text-align: center;
+@container (max-width:420px) {
+  .directory h1 {
+    font-size: 20px;
+    gap: 7px;
   }
-  .directory-footer nav {
-    margin: auto;
+  .directory h1 .result-count {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .access-heading h2 button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .directory-input input::placeholder {
+    color: transparent;
+  }
+  .directory-input:has(input:placeholder-shown)::after {
+    content: "Search";
+    position: absolute;
+    margin-left: 26px;
+    font-size: 14px;
+    pointer-events: none;
   }
   .directory-picker svg:first-child {
     display: none;
   }
   .directory-picker select {
     padding-left: 8px;
+  }
+}
+@container (max-width: 370px) {
+  .directory-footer > span {
+    display: none;
+  }
+  .directory-footer nav {
+    margin: auto;
+  }
+}
+@container (max-width: 316px) {
+  .directory h1 {
+    font-size: 18px;
   }
 }
 .shortcut-editor .directory-picker select {
@@ -548,10 +680,11 @@
   outline-offset: -2px;
 }
 .directory-row [data-artifact-link] {
-  scroll-margin-block: 72px;
+  scroll-margin-block: 10px;
 }
 :where(.no-js) {
-  .directory-tools :is(.directory-controls, .clear-history),
+  .directory-tools,
+  .quick-access,
   .directory-list .col-actions,
   .directory-list .expand-row,
   .directory-footer,
@@ -562,8 +695,7 @@
   .directory-list td:first-child {
     padding-left: 14px;
   }
-  .directory-list th button,
-  .access-heading button {
+  .directory-list th button {
     pointer-events: none;
   }
 }

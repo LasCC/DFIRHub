@@ -1,0 +1,62 @@
+/* Overlay the rows, keeping the header, scrollbar and row actions usable. */
+@media screen {
+  .scroll-frame {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+  .scroll-viewport {
+    overflow-y: auto;
+    max-height: max(13rem, 100dvh - var(--scroll-offset, 14rem) - 1.5rem);
+    scroll-padding-block: calc(var(--scroll-header, 0px) + 1rem) 1rem;
+    outline-offset: -2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  [data-scroll-heading] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--table-heading);
+    box-shadow: 0 1px var(--border);
+  }
+  .scroll-frame::before,
+  .scroll-frame::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset-inline: 0;
+    height: 1.5rem;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(var(--scroll-shadow), transparent);
+    transition: opacity 140ms ease;
+  }
+  .scroll-frame::before {
+    top: var(--scroll-header, 0px);
+  }
+  .scroll-frame::after {
+    bottom: 0;
+    transform: scaleY(-1);
+  }
+  .scroll-frame[data-above]::before,
+  .scroll-frame[data-below]::after {
+    opacity: 1;
+  }
+}
+.path-preview {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 9px 12px;
+  max-width: min(78ch, 100vw - 20px);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+  font: 400 0.8rem / 1.65 var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: all;
+}

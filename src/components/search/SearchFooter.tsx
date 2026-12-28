@@ -106,7 +106,9 @@ function CopySelection({
       type="button"
     >
       <Icon aria-hidden="true" className="size-3.5" />
-      {result ? (result.success ? "Copied" : "Copy failed") : `Copy ${label}`}
+      <span className="min-w-[6.25em] text-left">
+        {result ? (result.success ? "Copied" : "Copy failed") : `Copy ${label}`}
+      </span>
       <span aria-hidden="true" className="ml-1 hidden gap-1 sm:flex">
         <Key>{isMac ? "⌘" : "Ctrl"}</Key>
         <Key>C</Key>

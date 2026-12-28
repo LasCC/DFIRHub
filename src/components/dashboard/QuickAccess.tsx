@@ -3,19 +3,25 @@ import {
   ChevronUp,
   SlidersHorizontal,
   X,
-  Zap,
+  Pin,
+  ArrowUpRight,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
+import { categoryTint } from "@/lib/categoryArtwork";
 import type { Reference } from "@/lib/dashboard";
+import type { getActivities } from "@/lib/homepage";
 import { RESULT_KINDS } from "@/lib/references";
+import { DASHBOARD_PATH } from "@/lib/routes";
 import type { getSiteCounts } from "@/lib/siteCounts";
 
-import { AccessCards, sourceCards, resolveCards } from "./AccessCards";
+import { sourceCards, resolveCards } from "./AccessCards";
 import type { Shortcut } from "./AccessCards";
 
+const DEFAULT_SLOTS = 6;
 const PINS = "dfirhub-quick-links";
 const VISIBILITY = "dfirhub-quick";
 
@@ -66,14 +72,14 @@ function Editor({
         </button>
       </header>
       <p>
-        Reorder shortcuts or replace them with references you’ve bookmarked in
-        this browser.
+        Choose an activity, a library section or a saved reference for each
+        shortcut.
       </p>
       <ol>
         {draft.map(({ href, source, name }, index) => (
           <li key={href}>
             <img
-              src={referenceImage(href, source)}
+              src={referenceImage(href, source, draft[index].activity)}
               alt=""
               width="26"
               height="26"
@@ -84,12 +90,23 @@ function Editor({
                 value={href}
                 onChange={(e) => choose(index, e.target.value)}
               >
+                <optgroup label="Activities">
+                  {defaults
+                    .filter((item) => item.activity)
+                    .map((item) => (
+                      <option value={item.href} key={item.href}>
+                        {item.name}
+                      </option>
+                    ))}
+                </optgroup>
                 <optgroup label="Sources and tools">
-                  {defaults.map((item) => (
-                    <option value={item.href} key={item.href}>
-                      {item.name}
-                    </option>
-                  ))}
+                  {defaults
+                    .filter((item) => !item.activity)
+                    .map((item) => (
+                      <option value={item.href} key={item.href}>
+                        {item.name}
+                      </option>
+                    ))}
                 </optgroup>
                 {saved.length > 0 && (
                   <optgroup label="Saved references">
@@ -128,7 +145,7 @@ function Editor({
         <button
           className="chrome-action"
           type="button"
-          onClick={() => setDraft(defaults)}
+          onClick={() => setDraft(defaults.slice(0, DEFAULT_SLOTS))}
         >
           Reset to defaults
         </button>
@@ -151,7 +168,13 @@ export function QuickAccess({
   rows,
   counts,
   bookmarks,
+  activities,
+  active,
+  onActivity,
 }: {
+  activities: ReturnType<typeof getActivities>;
+  active: string;
+  onActivity: (id: string) => void;
   rows: Reference[];
   counts: ReturnType<typeof getSiteCounts>;
   bookmarks: string[];
@@ -167,7 +190,16 @@ export function QuickAccess({
   const [editing, setEditing] = useState(false);
   const [visible, setVisible] = useState(true);
   const [error, setError] = useState(false);
-  const defaults = sourceCards(counts);
+  const defaults: Shortcut[] = [
+    ...activities.map(({ icon, topic, question }) => ({
+      href: `${DASHBOARD_PATH}?activity=${icon}`,
+      activity: icon,
+      name: topic,
+      caption: question,
+      source: "artifacts",
+    })),
+    ...sourceCards(counts),
+  ];
   const saved = useMemo(
     () =>
       rows
@@ -180,7 +212,13 @@ export function QuickAccess({
         })),
     [rows, bookmarks]
   );
-  const cards = resolveCards(order, defaults, saved);
+  // Existing custom layouts can contain all nine of the original shortcuts.
+  const cards = resolveCards(
+    order,
+    defaults,
+    saved,
+    Math.max(DEFAULT_SLOTS, Math.min(order.length, 9))
+  );
   useEffect(() => {
     const sync = () => {
       try {
@@ -226,20 +264,21 @@ export function QuickAccess({
               }
             }}
           >
-            <span className="section-symbol">
-              <Zap aria-hidden="true" size={16} />
-            </span>
-            Quick access <ChevronDown aria-hidden="true" size={16} />
+            <Pin aria-hidden="true" size={14} />
+            Quick access <ChevronDown aria-hidden="true" size={14} />
           </button>
         </h2>
         <button
           ref={customize}
-          className="panel-action edit-shortcuts"
+          className="chrome-action edit-shortcuts"
+          title="Customize quick access"
+          aria-label="Customize"
           type="button"
           aria-haspopup="dialog"
           onClick={() => setEditing(true)}
         >
-          <SlidersHorizontal size={14} aria-hidden="true" /> Customize
+          <SlidersHorizontal size={15} aria-hidden="true" />{" "}
+          <span>Customize</span>
         </button>
       </div>
       {error && (
@@ -248,7 +287,43 @@ export function QuickAccess({
         </p>
       )}
       <div id="shortcuts" hidden={!visible}>
-        <AccessCards cards={cards} />
+        {cards.map(({ href, name, activity, source, caption }) => {
+          const content = (
+            <>
+              <img
+                src={referenceImage(href, source, activity)}
+                alt=""
+                width="32"
+                height="32"
+              />
+              <span>{name}</span>
+            </>
+          );
+          return activity ? (
+            <button
+              type="button"
+              className="access-card"
+              key={href}
+              title={caption}
+              aria-pressed={active === activity}
+              style={{ "--tint": categoryTint(activity) } as CSSProperties}
+              onClick={() => onActivity(active === activity ? "" : activity)}
+            >
+              {content}
+            </button>
+          ) : (
+            <a
+              key={href}
+              href={href}
+              className="access-card"
+              title={name}
+              style={{ "--tint": `var(--${source})` } as CSSProperties}
+            >
+              {content}
+              <ArrowUpRight aria-hidden="true" size={14} />
+            </a>
+          );
+        })}
       </div>
       {editing && (
         <Editor

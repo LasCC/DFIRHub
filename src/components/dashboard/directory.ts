@@ -5,12 +5,14 @@ const columns = ["name", "category", "kind", "location"] as const;
 export type SortColumn = (typeof columns)[number];
 export type Sort = SortColumn | `-${SortColumn}` | "";
 export interface DirectoryQuery {
+  activity: string;
   q: string;
   type: Reference["kind"] | "";
   sort: Sort;
   page: number;
 }
 export const initialQuery: DirectoryQuery = {
+  activity: "",
   q: "",
   type: "",
   sort: "",
@@ -22,6 +24,7 @@ export function parseQuery(params: URLSearchParams): DirectoryQuery {
   const sort = params.get("sort");
   const page = Number(params.get("page"));
   return {
+    activity: params.get("activity") ?? "",
     q: params.get("q") ?? "",
     type: isSearchHitKind(type) ? type : "",
     sort: columns.some((column) => sort === column || sort === `-${column}`)

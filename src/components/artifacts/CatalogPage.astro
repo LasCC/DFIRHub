@@ -1,6 +1,4 @@
 ---
-import { ChevronRight } from "lucide-react";
-
 import Layout from "../../layouts/Layout.astro";
 import { HOME_PATH } from "../../lib/routes";
 import {
@@ -25,7 +23,11 @@ const trail: Props["breadcrumbs"] = [
 ];
 ---
 
-<Layout title={title} description={description}>
+<Layout
+  title={title}
+  description={description}
+  breadcrumbs={breadcrumbs.length > 1 ? breadcrumbs : undefined}
+>
   <Fragment slot="head">
     <script
       is:inline
@@ -47,31 +49,6 @@ const trail: Props["breadcrumbs"] = [
       class="workspace-page catalog-page"
       data-section={breadcrumbs[0]?.path}
     >
-      {breadcrumbs.length > 1 && (
-        <nav class="mb-4 text-xs text-muted-foreground" aria-label="Breadcrumb">
-          <ol class="flex flex-wrap items-center gap-2">
-            {trail.map((item, index) => (
-              <li class="flex items-center gap-2">
-                {index > 0 && (
-                  <ChevronRight className="size-3" aria-hidden="true" />
-                )}
-                {index === trail.length - 1 ? (
-                  <span class="text-foreground" aria-current="page">
-                    {item.label ?? item.name}
-                  </span>
-                ) : (
-                  <a
-                    href={item.path}
-                    class="focus-ring rounded-sm transition-colors hover:text-foreground"
-                  >
-                    {item.name}
-                  </a>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
       <slot name="header" />
       <slot />
     </div>

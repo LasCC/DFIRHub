@@ -383,3 +383,75 @@ test("short catalogs show descriptions in larger cards on a desktop", async ({
   await page.goto("/linux");
   await expect(summaries.first()).toBeHidden();
 });
+
+for (const path of [
+  "/category/apps",
+  "/registry?view=list",
+  "/eventlogs?view=list",
+  "/dashboard",
+]) {
+  test(`scrolling ${path} pins column headings and shadows only the hidden rows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto(path);
+    const frame = page.locator(".scroll-frame:has([data-scroll-heading])");
+    const viewport = frame.locator(".scroll-viewport");
+    const headers = frame.locator("[data-scroll-heading]");
+    const opacity = (part: string) =>
+      frame.evaluate(
+        (el, pseudo) => getComputedStyle(el, pseudo).opacity,
+        part
+      );
+    await expect.poll(() => opacity("::after")).toBe("1");
+    await expect.poll(() => opacity("::before")).toBe("0");
+    const start = await headers.evaluate(
+      (el) => el.getBoundingClientRect().top
+    );
+    await viewport.evaluate((el) => {
+      el.scrollTop = 90;
+    });
+    await expect.poll(() => opacity("::before")).toBe("1");
+    await expect.poll(() => opacity("::after")).toBe("1");
+    await viewport.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect.poll(() => opacity("::after")).toBe("0");
+    await expect.poll(() => opacity("::before")).toBe("1");
+    expect(
+      await headers.evaluate((el) => el.getBoundingClientRect().top)
+    ).toBeCloseTo(start, 0);
+    await headers.getByRole("button").first().click();
+    await expect.poll(() => opacity("::before")).toBe("0");
+    await expect.poll(() => opacity("::after")).toBe("1");
+  });
+}
+
+test("a shortened Windows location reveals the original path on hover and keyboard focus", async ({
+  page,
+}) => {
+  await page.goto("/category/apps");
+  const frame = page.locator(".catalog-table");
+  const link = frame.getByRole("link", { name: /^1Password/u });
+  await expect(link).toBeVisible();
+  const tip = page.getByRole("tooltip");
+  await link.hover();
+  await expect(tip).toContainText(
+    String.raw`C:\Users\%user%\AppData\Local\1password`
+  );
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  await page.locator("main").getByRole("searchbox").press("ArrowDown");
+  await expect(link).toBeFocused();
+  await expect(tip).toBeVisible();
+  await expect(link).toHaveAccessibleDescription(
+    (await tip.textContent()) ?? ""
+  );
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(link).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 760 });
+  expect(await frame.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator("main").getByRole("searchbox").fill("1password");
+  await expect(frame).not.toHaveAttribute("data-below");
+});

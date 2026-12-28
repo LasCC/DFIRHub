@@ -182,30 +182,38 @@ const jsonLd = buildArticleJsonLd(page, {
       >Copy all</CopyButton>
     </Fragment>
     {keyCount > 5 && <EvidenceFilter label="Filter keys and values" />}
-    <ul class="scrollbar-thin max-h-[480px] divide-y divide-border overflow-y-auto">
-      {keyRows.map(({ entry, hiveFile, path }) => (
-        <li data-evidence-row>
-          <CopyRow label="Key path" kind="key" text={path}>
-            {entry.comment && (
-              <span class="mb-1 block text-sm font-medium text-foreground">
-                {entry.comment}
-              </span>
-            )}
-            <PathText path={path} />
-            <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {entry.valueName && (
-                <span>
-                  Value{" "}
-                  <span class="font-mono text-primary">{entry.valueName}</span>
+    <div class="scroll-frame" data-evidence-frame>
+      <ul
+        tabindex="0"
+        aria-labelledby="keys-heading"
+        class="scroll-viewport evidence-rows divide-y divide-border"
+      >
+        {keyRows.map(({ entry, hiveFile, path }) => (
+          <li data-evidence-row>
+            <CopyRow label="Key path" kind="key" text={path}>
+              {entry.comment && (
+                <span class="mb-1 block text-sm font-medium text-foreground">
+                  {entry.comment}
                 </span>
               )}
-              <span>{`${hiveFile} hive`}</span>
-              {entry.recursive && <span>Includes subkeys</span>}
-            </span>
-          </CopyRow>
-        </li>
-      ))}
-    </ul>
+              <PathText path={path} />
+              <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {entry.valueName && (
+                  <span>
+                    Value{" "}
+                    <span class="font-mono text-primary">
+                      {entry.valueName}
+                    </span>
+                  </span>
+                )}
+                <span>{`${hiveFile} hive`}</span>
+                {entry.recursive && <span>Includes subkeys</span>}
+              </span>
+            </CopyRow>
+          </li>
+        ))}
+      </ul>
+    </div>
     {keyNotes.length > 0 && (
       <Fragment slot="footer">
         {keyNotes.map((note) => (

@@ -2,6 +2,7 @@
 @import "@fontsource-variable/instrument-sans";
 /* Layered, so each surface can override it whichever stylesheet loads first. */
 @import "./grain-light.css" layer(components);
+@import "../components/ui/scrollFrame.css";
 
 /* Dark variant follows the in-app theme class on <html>, not the OS
    color-scheme media query. The theme bootstrap toggles `.light`/`.dark`
@@ -65,19 +66,23 @@
   --cloud: #b7a0ff;
   --collections: #f9c551;
   --converter: #56dbb3;
-  --rail: #171718;
-  --deck: #1a1a1c; /* behind the workspace page */
-  --radius-panel: 20px;
-  --radius-control: 12px;
-  --radius-inner: 9px;
-  --control: linear-gradient(#2c2c2e, #222224);
-  --control-shadow: inset 0 1px #ffffff0d, 0 1px 3px #0005;
-  --hairline: #ffffff10;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --table-heading: #202023;
+  --scroll-shadow: rgb(0 0 0 / 52%);
+  --rail: #121214;
+  --deck: #19191c;
+  --radius-panel: 14px;
+  --radius-control: 9px;
+  --radius-inner: 6px;
+  --control: #2a2a2e;
+  --control-shadow: inset 0 1px #ffffff0a, 0 1px 2px #0003;
+  --hairline: #ffffff0f;
 
   /* Surface layers (dark: elevated = lighter) */
-  --surface-0: #101011; /* page background */
-  --surface-1: #19191b; /* cards/sections */
-  --surface-2: #222224; /* raised elements */
+  --surface-0: #101012; /* page background */
+  --surface-1: #19191c; /* cards/sections */
+  --surface-2: #242428; /* raised elements */
 
   --background: var(--surface-0);
   --foreground: #f6f5f4;
@@ -91,14 +96,14 @@
   --secondary: var(--surface-2);
 
   --muted: var(--surface-2);
-  --muted-foreground: #a5a5ab;
+  --muted-foreground: #aaaab2;
 
   --accent: #f59e0b;
 
   --destructive: #ef4444;
 
-  --border: #303033;
-  --input: #303033;
+  --border: #303035;
+  --input: #34343a;
   --ring: #ff874d;
 
   /* Elevation overlay tint (used at low alpha for hairlines/fills) */
@@ -112,7 +117,7 @@
   --editor-foreground: #e1ddda;
   --editor-selection: #442f24;
   /* Base color painted on <html> behind everything */
-  --app-base: #101011;
+  --app-base: var(--surface-0);
 
   /* Console panels (landing page, artifact page): follow the theme */
   --console: #121213;
@@ -137,14 +142,16 @@
   --cloud: #7242c7;
   --collections: #895500;
   --converter: #00765d;
-  --rail: #f7f7f8;
-  --deck: #ececef;
-  --control: linear-gradient(#fff, #f8f8f9);
+  --table-heading: #f5f5f6;
+  --scroll-shadow: rgb(28 24 20 / 16%);
+  --rail: #f4f4f4;
+  --deck: #f6f5f3;
+  --control: #fff;
   --control-shadow: inset 0 1px #fff, 0 1px 3px #14141a0e;
   --hairline: #11111612;
 
   /* Surface layers (light: base grey, cards white) */
-  --surface-0: #ffffff; /* page background */
+  --surface-0: #fcfbfa; /* page background */
   --surface-1: #ffffff; /* cards/sections */
   --surface-2: #f6f6f7; /* raised elements */
 
@@ -161,7 +168,7 @@
   --secondary: #e9e9ec;
 
   --muted: #f6f6f7;
-  --muted-foreground: #52525b;
+  --muted-foreground: #61616a;
 
   --accent: #b45309;
 
@@ -173,12 +180,12 @@
 
   /* Dark tint so `bg-overlay/[0.02]` becomes a subtle dark wash */
   --overlay: #18181b;
-  --sunken: #f0f0f2;
+  --sunken: #f4f3f2;
   --panel: #f6f6f7;
   --editor: #faf8f6;
   --editor-foreground: #343136;
   --editor-selection: #f6e5d9;
-  --app-base: #ffffff;
+  --app-base: var(--surface-0);
 
   --console: #f6f6f7;
   --console-foreground: #18181b;
@@ -664,7 +671,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 

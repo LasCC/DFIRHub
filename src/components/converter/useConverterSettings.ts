@@ -113,7 +113,11 @@ function normalize(settings: ConverterSettings) {
 export function useConverterSettings() {
   const [session, setSession] = useState(() => {
     const initial = initialSession();
-    return { ...initial, settings: normalize(initial.settings) };
+    return {
+      ...initial,
+      settings: normalize(initial.settings),
+      fromMonaco: false,
+    };
   });
   const { rule, shared, settings } = session;
   const providerPipelines = optionsFor(settings);
@@ -140,8 +144,12 @@ export function useConverterSettings() {
     }));
   }
 
-  function setRule(text: string) {
-    setSession((current) => ({ ...current, rule: text }));
+  function setRule(text: string, origin?: "monaco") {
+    setSession((current) => ({
+      ...current,
+      rule: text,
+      fromMonaco: origin === "monaco",
+    }));
   }
 
   function shareUrl() {
@@ -156,6 +164,7 @@ export function useConverterSettings() {
 
   return {
     rule,
+    fromMonaco: session.fromMonaco,
     setRule,
     settings,
     updateSettings,

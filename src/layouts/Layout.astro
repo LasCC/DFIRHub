@@ -17,7 +17,6 @@ import {
   THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
 } from "../lib/site";
-import { getSiteCounts } from "../lib/siteCounts";
 
 interface Props {
   title: string;
@@ -27,6 +26,7 @@ interface Props {
   type?: "website" | "article";
   noindex?: boolean;
   collection?: boolean;
+  breadcrumbs?: { name: string; path: string; label?: string }[];
 }
 
 const section = sectionMeta(
@@ -84,7 +84,7 @@ const fullTitle =
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
 
-    <meta name="theme-color" content="#101011" />
+    <meta name="theme-color" content="#101012" />
     <meta name="color-scheme" content="light dark" />
 
     <!-- Theme bootstrap: resolve light/dark/auto and apply before first paint
@@ -123,7 +123,7 @@ const fullTitle =
           if (meta) {
             meta.setAttribute(
               "content",
-              mode === "dark" ? "#101011" : "#ffffff"
+              mode === "dark" ? "#101012" : "#fcfbfa"
             );
           }
         };
@@ -135,17 +135,24 @@ const fullTitle =
           );
         };
         // Keep the rail width stable through hydration and page swaps.
-        const applyRail = (doc) => {
+        const applyRail = (doc, url) => {
+          const view = url.searchParams.get("view");
           try {
             doc.documentElement.toggleAttribute(
               "data-rail",
               localStorage.getItem("dfirhub-rail") === "compact"
             );
+            doc.documentElement.toggleAttribute(
+              "data-hide-shortcuts",
+              view === "saved" ||
+                view === "recent" ||
+                localStorage.getItem("dfirhub-quick") === "closed"
+            );
           } catch {
             // Use the full sidebar if storage is unavailable.
           }
         };
-        applyRail(document);
+        applyRail(document, new URL(location.href));
         apply();
         window.__dfirTheme = {
           get: read,
@@ -182,7 +189,7 @@ const fullTitle =
           // (dark) palette for a frame when the user is in light mode.
           document.addEventListener("astro:before-swap", (e) => {
             applyTo(e.newDocument);
-            applyRail(e.newDocument);
+            applyRail(e.newDocument, e.to);
           });
         }
       })();
@@ -257,7 +264,7 @@ const fullTitle =
       <Header
         client:load
         currentPath={canonicalPath}
-        counts={getSiteCounts()}
+        breadcrumbs={Astro.props.breadcrumbs}
         collection={collection}
       />
       <slot />

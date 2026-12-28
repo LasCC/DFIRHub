@@ -5,6 +5,7 @@ import { escapeRegExp } from "@/lib/escapeRegExp";
 interface HighlightedTextProps {
   query: string;
   text: string;
+  wrapPath?: boolean;
 }
 
 interface TextSegment {
@@ -14,6 +15,22 @@ interface TextSegment {
 }
 
 const TERM_SEPARATORS = /[\s.\\/_-]+/u;
+const PATH_PARTS = /[^/\\]+|[/\\]/gu;
+
+// Keep directory names intact where possible without adding characters to
+// text selected and copied from the inspector.
+function pathParts(text: string) {
+  return [...text.matchAll(PATH_PARTS)].map((part) =>
+    part[0] === "/" || part[0] === "\\" ? (
+      <span className="text-muted-foreground" key={part.index}>
+        {part[0]}
+        <wbr />
+      </span>
+    ) : (
+      part[0]
+    )
+  );
+}
 
 const splitByQueryTerms = (text: string, query: string): TextSegment[] => {
   const terms = query
@@ -40,6 +57,7 @@ const splitByQueryTerms = (text: string, query: string): TextSegment[] => {
 export function HighlightedText({
   query,
   text,
+  wrapPath,
 }: HighlightedTextProps): ReactNode {
   return splitByQueryTerms(text, query).map((segment) =>
     segment.isMatch ? (
@@ -50,7 +68,9 @@ export function HighlightedText({
         {segment.text}
       </mark>
     ) : (
-      <span key={segment.offset}>{segment.text}</span>
+      <span key={segment.offset}>
+        {wrapPath ? pathParts(segment.text) : segment.text}
+      </span>
     )
   );
 }

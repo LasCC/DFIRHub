@@ -31,6 +31,7 @@ function fitKeyboard(dialog: HTMLDivElement | null) {
       viewport.scale === 1 && viewport.height < window.innerHeight - 1;
     dialog.style.top = inset ? `calc(${viewport.offsetTop}px + 0.75rem)` : "";
     dialog.style.maxHeight = inset ? `calc(${viewport.height}px - 1.5rem)` : "";
+    dialog.toggleAttribute("data-short", viewport.height < 415);
     dialog.toggleAttribute("data-compact", viewport.height < 270);
   };
   resize();
@@ -74,11 +75,11 @@ const CommandDialog = ({
     <Dialog.Root {...props}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-xs duration-150 dark:bg-black/55 data-[state=closed]:animate-out data-[state=open]:animate-in" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-xs dark:bg-black/55" />
         <Dialog.Content
           aria-describedby={undefined}
           ref={fitKeyboard}
-          className={`palette-dialog fixed left-1/2 z-50 flex -translate-x-1/2 flex-col overflow-hidden border border-overlay/15 text-foreground duration-150 data-[state=closed]:animate-out data-[state=open]:animate-in ${className ?? ""}`}
+          className={`palette-dialog fixed left-1/2 z-50 flex -translate-x-1/2 flex-col overflow-hidden text-foreground ${className ?? ""}`}
           onOpenAutoFocus={() => {
             previousFocus.current = getReturnFocus();
           }}
@@ -219,7 +220,7 @@ const CommandList = (props: ComponentProps<typeof CommandPrimitive.List>) => {
   return (
     <CommandPrimitive.List
       ref={listRef}
-      className="scrollbar-none fade-y [--fade-depth:2.5rem] min-h-0 max-h-[min(32rem,65dvh)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-3 p-2"
+      className="scroll-viewport h-full min-h-0 overflow-x-hidden overscroll-contain"
       {...props}
     />
   );
@@ -261,11 +262,14 @@ const CommandEmpty = ({
   children: ReactNode;
   title: string;
 }) => (
-  <div className="space-y-1 px-2.5 py-5 text-muted-foreground text-sm">
-    <output className="block wrap-anywhere font-medium text-foreground">
-      {title}
-    </output>
-    {children}
+  <div className="flex items-start gap-3 px-2.5 py-5 text-muted-foreground text-sm">
+    <img alt="" className="size-9 shrink-0" src="/sources/loupe.svg" />
+    <div className="min-w-0 space-y-1">
+      <output className="block wrap-anywhere font-medium text-foreground">
+        {title}
+      </output>
+      {children}
+    </div>
   </div>
 );
 

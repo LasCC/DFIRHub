@@ -60,11 +60,9 @@ export const ConverterPicker = ({
       title={`${label}: ${value}`}
       className="converter-select"
     >
-      <span className="converter-label">{label}:</span>
-      <span className="converter-value">
-        {icon}
-        <span>{value}</span>
-      </span>
+      <span className="converter-choice-icon">{icon}</span>
+      <span className="converter-label">{label}</span>
+      <span className="converter-value">{value}</span>
       <ChevronDown aria-hidden="true" size={16} />
     </Menu.Trigger>
     <ConverterMenu

@@ -6,7 +6,7 @@ import {
   Rows3,
   Search,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 
 import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
 import { trackCopyPath } from "../../lib/analytics";
@@ -19,6 +19,7 @@ import {
 } from "../../lib/kapeEntries";
 import { artifactPath } from "../../lib/routes";
 import { Panel } from "../ui/Panel";
+import { observeScrollFrame } from "../ui/scrollFrame";
 
 interface PathBrowserProps {
   target: { name: string; slug: string; isCompound: boolean };
@@ -138,22 +139,19 @@ const PathEntry = ({
 
   return (
     <button
-      className="path-entry group relative flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left transition-colors hover:z-10 hover:bg-primary/5"
+      className="path-entry group relative flex w-full cursor-pointer items-start justify-between px-4 py-3 text-left transition-colors hover:bg-primary/5"
       onClick={() => onCopy(fullPath)}
       type="button"
     >
       <span className="sr-only">Copy path: </span>
       <img
         alt=""
-        className="mr-3 shrink-0 max-sm:hidden"
+        className="mt-0.5 mr-3 shrink-0 max-sm:hidden"
         width="17"
         height="20"
         src="/sources/document.svg"
       />
       <div className="min-w-0 flex-1">
-        {showName && (
-          <div className="mb-0.5 font-medium text-sm">{entry.name}</div>
-        )}
         <code className="block font-mono text-sm leading-6 wrap-anywhere">
           {segments.map((seg, index) => (
             <span
@@ -169,6 +167,9 @@ const PathEntry = ({
             </span>
           ))}
         </code>
+        {showName && (
+          <div className="mt-1 text-muted-foreground text-xs">{entry.name}</div>
+        )}
         {!compact && entry.comment && (
           <p className="mt-1 text-muted-foreground text-xs">{entry.comment}</p>
         )}
@@ -200,6 +201,12 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
   const [expandedTargets, setExpandedTargets] = useState<Set<string>>(
     () => new Set(target.isCompound && groups[0] ? [groups[0].slug] : [])
   );
+  const viewport = useRef<HTMLElement>(null);
+  const resetScroll = () => {
+    if (viewport.current) {
+      viewport.current.scrollTop = 0;
+    }
+  };
   const [filter, setFilter] = useState("");
   const [compact, setCompact] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
@@ -340,6 +347,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
               <input
                 aria-label="Filter paths"
                 onChange={(e) => {
+                  resetScroll();
                   setFilter(e.target.value);
                   setCollapsedMatches(new Set());
                 }}
@@ -377,6 +385,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
               <button
                 className="px-1 py-1 text-console-accent text-xs hover:underline"
                 onClick={() => {
+                  resetScroll();
                   setFilter("");
                   setActiveCategories(new Set());
                   setCollapsedMatches(new Set());
@@ -399,6 +408,7 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
                     className="cursor-pointer rounded-md border border-border px-2 py-1 text-muted-foreground text-xs hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-console-accent"
                     key={cat}
                     onClick={() => {
+                      resetScroll();
                       setActiveCategories((previous) =>
                         toggleMember(previous, cat)
                       );
@@ -415,81 +425,96 @@ export const PathBrowser = ({ target, groups }: PathBrowserProps) => {
         ) : undefined
       }
     >
-      {/* Paths List */}
-      <div className="scrollbar-thin fade-y max-h-[480px] overflow-y-auto">
-        <div className="divide-y divide-border">
-          {filteredGroups.map((group) => {
-            const expanded = revealMatches
-              ? !collapsedMatches.has(group.slug)
-              : expandedTargets.has(group.slug);
-            const entries =
-              (!target.isCompound || expanded) &&
-              group.entries.map((entry, index) => (
-                <PathEntry
-                  copiedPath={copiedPath}
-                  entry={entry}
-                  key={index}
-                  onCopy={handleCopyPath}
-                  showName={!compact && isDistinctName(entry.name, group.name)}
-                  compact={compact}
-                />
-              ));
-            // Flat list for individual targets
-            if (!target.isCompound) {
-              return entries;
-            }
-            // Grouped view for compound targets
-            return (
-              <div key={group.slug}>
-                <div className="flex items-center justify-between bg-overlay/[0.02] transition-colors hover:bg-overlay/[0.04]">
-                  <button
-                    aria-expanded={expanded}
-                    className="focus-ring flex-1 px-4 py-2.5 text-left font-medium text-sm"
-                    onClick={() => {
-                      const toggle = revealMatches
-                        ? setCollapsedMatches
-                        : setExpandedTargets;
-                      toggle((previous) => toggleMember(previous, group.slug));
-                    }}
-                    type="button"
-                  >
-                    <ChevronRight
-                      aria-hidden="true"
-                      className={`mr-1.5 inline-block h-3.5 w-3.5 align-middle text-(--detail-color) transition-transform ${expanded ? "rotate-90" : ""}`}
-                    />
-                    {group.name}
-                    <span className="ml-2 whitespace-nowrap text-muted-foreground text-xs">
-                      {group.entries.length} path
-                      {group.entries.length === 1 ? "" : "s"}
-                    </span>
-                  </button>
-                  {group.slug !== target.slug && (
-                    <a
-                      aria-label={`View ${group.name}`}
-                      className="px-4 py-2 text-primary text-xs transition-colors hover:text-primary/80"
-                      data-artifact-link=""
-                      href={artifactPath(group.slug)}
+      <div className="scroll-frame" ref={observeScrollFrame}>
+        <section
+          className="scroll-viewport evidence-rows"
+          ref={viewport}
+          data-scroll-focus
+          aria-label="Evidence locations"
+        >
+          <div className="divide-y divide-border">
+            {filteredGroups.map((group) => {
+              const expanded = revealMatches
+                ? !collapsedMatches.has(group.slug)
+                : expandedTargets.has(group.slug);
+              const entries =
+                (!target.isCompound || expanded) &&
+                group.entries.map((entry, index) => (
+                  <PathEntry
+                    copiedPath={copiedPath}
+                    entry={entry}
+                    key={index}
+                    onCopy={handleCopyPath}
+                    showName={
+                      !compact &&
+                      isDistinctName(entry.name, group.name) &&
+                      (!entry.comment ||
+                        Boolean(
+                          query && entry.name?.toLowerCase().includes(query)
+                        ))
+                    }
+                    compact={compact}
+                  />
+                ));
+              // Flat list for individual targets
+              if (!target.isCompound) {
+                return entries;
+              }
+              // Grouped view for compound targets
+              return (
+                <div key={group.slug}>
+                  <div className="flex items-center justify-between bg-overlay/[0.02] transition-colors hover:bg-overlay/[0.04]">
+                    <button
+                      aria-expanded={expanded}
+                      className="focus-ring flex-1 px-4 py-2.5 text-left font-medium text-sm"
+                      onClick={() => {
+                        const toggle = revealMatches
+                          ? setCollapsedMatches
+                          : setExpandedTargets;
+                        toggle((previous) =>
+                          toggleMember(previous, group.slug)
+                        );
+                      }}
+                      type="button"
                     >
-                      View
-                    </a>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={`mr-1.5 inline-block h-3.5 w-3.5 align-middle text-(--detail-color) transition-transform ${expanded ? "rotate-90" : ""}`}
+                      />
+                      {group.name}
+                      <span className="ml-2 whitespace-nowrap text-muted-foreground text-xs">
+                        {group.entries.length} path
+                        {group.entries.length === 1 ? "" : "s"}
+                      </span>
+                    </button>
+                    {group.slug !== target.slug && (
+                      <a
+                        aria-label={`View ${group.name}`}
+                        className="px-4 py-2 text-primary text-xs transition-colors hover:text-primary/80"
+                        data-artifact-link=""
+                        href={artifactPath(group.slug)}
+                      >
+                        View
+                      </a>
+                    )}
+                  </div>
+                  {expanded && (
+                    <div className="divide-y divide-border bg-sunken">
+                      {entries}
+                    </div>
                   )}
                 </div>
-                {expanded && (
-                  <div className="divide-y divide-border bg-sunken">
-                    {entries}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* No results state */}
-        {visibleCount === 0 && filtering && (
-          <div className="px-4 py-6 text-center text-muted-foreground text-xs">
-            No paths match the current filter
+              );
+            })}
           </div>
-        )}
+
+          {/* No results state */}
+          {visibleCount === 0 && filtering && (
+            <div className="px-4 py-6 text-center text-muted-foreground text-xs">
+              No paths match the current filter
+            </div>
+          )}
+        </section>
       </div>
     </Panel>
   );

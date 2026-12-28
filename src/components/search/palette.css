@@ -1,59 +1,27 @@
 .palette-dialog,
 #home-search-results {
+  --tint: var(--console-accent);
+  --line: var(--border);
+  --wash: color-mix(in srgb, var(--overlay) 5%, transparent);
   border: 1px solid color-mix(in srgb, var(--overlay) 16%, transparent);
   box-shadow:
-    inset 0 1px color-mix(in srgb, var(--overlay) 6%, transparent),
-    0 1px 3px #0002,
-    0 8px 18px #0002,
-    0 26px 70px -12px #0005;
+    inset 0 1px color-mix(in srgb, var(--overlay) 5%, transparent),
+    0 1px 3px #0001,
+    0 8px 18px #0001,
+    0 26px 70px -12px #0004;
   background: var(--card);
   text-align: left;
 }
 
-.palette-dialog [cmdk-item],
 #home-search-options [role="option"] {
-  transition: background-color 100ms;
+  min-height: 3.5rem;
+  border-radius: var(--radius-control);
 }
 
-#home-search-options [aria-selected="true"] {
-  background:
-    linear-gradient(
-      110deg,
-      color-mix(in srgb, var(--overlay) 4%, transparent),
-      transparent 70%
-    ),
-    color-mix(in srgb, var(--overlay) 6%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--overlay) 7%, transparent);
-}
-
-.palette-icon,
-.palette-sources button {
-  --ink: var(--console-accent);
-}
-
-:is(.palette-icon, .palette-sources button)[data-source="artifacts"] {
-  --ink: var(--artifacts);
-}
-:is(.palette-icon, .palette-sources button)[data-source="registry"] {
-  --ink: var(--registry);
-}
-:is(.palette-icon, .palette-sources button)[data-source="containers"] {
-  --ink: var(--containers);
-}
-:is(.palette-icon, .palette-sources button)[data-source="kubernetes"] {
-  --ink: var(--kubernetes);
-}
-:is(.palette-icon, .palette-sources button)[data-source="cloud"] {
-  --ink: var(--cloud);
-}
-:is(.palette-icon, .palette-sources button)[data-source="linux"] {
-  --ink: var(--linux);
-}
-:is(.palette-icon, .palette-sources button)[data-source="eventlogs"] {
-  --ink: var(--eventlogs);
-}
-:is(.palette-icon, .palette-sources button)[data-source="collections"] {
-  --ink: var(--collections);
+#home-search-options [aria-selected="true"],
+.palette-dialog [cmdk-item][aria-selected="true"] {
+  background: color-mix(in srgb, var(--tint) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 22%, transparent);
 }
 
 .palette-icon {
@@ -62,15 +30,8 @@
   width: 1.75rem;
   height: 1.75rem;
   flex: none;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 0.5rem;
-  transition: background-color 130ms;
-}
-
-[aria-selected="true"] .palette-icon {
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  object-fit: contain;
+  color: var(--tint);
 }
 
 @media (forced-colors: active) {
@@ -99,47 +60,41 @@
 
 /* Search stays in one place while results, scopes and previews change. */
 .palette-dialog {
-  --tint: var(--console-accent);
-  --line: color-mix(in srgb, var(--overlay) 10%, transparent);
-  --wash: color-mix(in srgb, var(--overlay) 5%, transparent);
-  top: clamp(0.75rem, calc((100dvh - 40rem) * 0.32), 8rem);
-  width: min(58rem, calc(100vw - 3rem));
+  top: clamp(0.75rem, calc((100dvh - 41rem) * 0.4), 9rem);
+  width: min(60rem, calc(100vw - 3rem));
   max-width: none;
   max-height: calc(100dvh - 2rem);
-  border-radius: 1.5rem;
-  background:
-    linear-gradient(to bottom, var(--wash), transparent 6rem), var(--card);
+  border-radius: 1.25rem;
   box-shadow:
-    inset 0 1px var(--line),
-    0 0 0 5px #1111,
+    inset 0 1px var(--hairline),
     0 4px 12px #0002,
-    0 30px 120px -15px #0007;
+    0 30px 100px -15px #0006;
 }
 .palette-dialog.sigma-palette {
   --console-accent: var(--converter);
   width: min(61rem, calc(100vw - 3rem));
 }
 .palette-dialog [cmdk-input-wrapper] {
-  border: 0;
-  gap: 0.875rem;
-  padding: 0 1.35rem;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  border-radius: var(--radius-control);
+  margin: 0.75rem;
+  gap: 0.75rem;
+  padding: 0 0.85rem;
 }
-.palette-dialog [cmdk-input-wrapper] > svg {
-  width: 1.38rem;
-  height: 1.38rem;
-  stroke-width: 2;
+.palette-dialog [cmdk-input-wrapper]:focus-within {
+  border-color: color-mix(in srgb, var(--tint) 55%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 9%, transparent);
 }
 .palette-dialog [cmdk-input] {
-  height: 4rem;
-  font-size: 1.12rem;
-  letter-spacing: -0.02em;
+  height: 3rem;
+  font-size: 1.06rem;
+  letter-spacing: -0.01em;
 }
 .palette-dialog [cmdk-input-wrapper] button:last-child {
   background: var(--control);
   box-shadow: var(--control-shadow);
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  padding-inline: 0.5rem;
+  border-radius: var(--radius-inner);
 }
 .palette-sources,
 .rule-tools {
@@ -148,11 +103,17 @@
   gap: 0.35rem;
   flex: none;
   min-width: 0;
-  padding: 0 1rem 0.85rem;
+  padding: 0 0.75rem 0.65rem;
   overflow-x: auto;
   overscroll-behavior: contain;
-  --fade-depth: 3.5rem;
-  scroll-padding-inline: 3.5rem;
+}
+.palette-sources {
+  --fade-depth: 2rem;
+  scroll-padding-inline: var(--fade-depth);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+  gap: 0.2rem;
 }
 .palette-sources button,
 .inspect-save,
@@ -173,19 +134,41 @@
   font-size: 0.81rem;
   font-weight: 550;
   white-space: nowrap;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   color: var(--muted-foreground);
   transition:
     color 0.14s,
     background-color 0.14s,
     border-color 0.14s;
 }
-.palette-sources button span {
-  font: 500 0.69rem var(--font-mono);
-  border-radius: 0.32rem;
+.palette-sources button {
+  flex-direction: column;
+  min-height: 3.7rem;
+  min-width: 3rem;
+  padding: 0 0.25rem;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.palette-sources button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.palette-sources button > svg,
+.source-art {
+  order: -1;
+  height: 1.4rem;
+}
+.source-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.source-art span {
+  position: absolute;
+  left: calc(100% + 0.25rem);
+  font: 500 0.7rem var(--font-mono);
   color: var(--muted-foreground);
-  background: var(--wash);
-  padding: 0.02rem 0.28rem;
 }
 .palette-sources button:is(:hover, [aria-pressed="true"]),
 .rule-ideas button:hover,
@@ -196,7 +179,6 @@
   background: var(--wash);
   color: var(--foreground);
 }
-.palette-sources button[aria-pressed="true"],
 .rule-filter,
 .inspect-save,
 .inspect-pages button {
@@ -205,9 +187,10 @@
   border-color: var(--line);
   color: var(--foreground);
 }
-.palette-sources button:is([aria-pressed="true"], :hover) svg,
-.palette-sources button[aria-pressed="true"] span {
-  color: var(--ink);
+.palette-sources button[aria-pressed="true"] {
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 8%, transparent);
+  border-color: color-mix(in srgb, var(--tint) 25%, transparent);
 }
 .command-results {
   display: grid;
@@ -240,12 +223,15 @@
 .command-line label {
   font-size: 0.77rem;
 }
-.command-results [cmdk-list] {
+.command-results .scroll-frame {
   grid-row: 2;
   min-width: 0;
+  min-height: 0;
+}
+.command-results [cmdk-list] {
   max-height: none;
   padding: 0 0.65rem 0.65rem;
-  scroll-padding: 2.5rem;
+  scroll-padding-block: 1.5rem;
 }
 .palette-dialog [cmdk-group-heading] {
   font-size: 0.77rem;
@@ -253,113 +239,45 @@
   padding: 0.5rem 0.6rem;
 }
 .palette-dialog [cmdk-item] {
-  border-radius: 0.85rem;
-  position: relative;
+  border-radius: var(--radius-control);
   min-height: 2.7rem;
-  padding: 0.48rem 0.7rem;
-  gap: 0.7rem;
-  font-size: 0.88rem;
+  padding: 0.5rem 0.75rem;
+  gap: 0.75rem;
+  font-size: 0.9rem;
   line-height: 1.35;
 }
 .palette-dialog [cmdk-item].palette-hit,
 .palette-dialog [cmdk-item].rule-result {
-  min-height: 3.6rem;
-}
-.palette-dialog [cmdk-item][aria-selected="true"] {
-  background:
-    linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--tint) 8%, transparent),
-      transparent 78%
-    ),
-    var(--wash);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--tint) 17%, transparent),
-    inset 0 1px var(--hairline);
-}
-.palette-dialog [cmdk-item][aria-selected="true"]::before {
-  content: "";
-  position: absolute;
-  inset: auto auto auto 0;
-  height: 1.25rem;
-  width: 3px;
-  background: var(--tint);
-  border-radius: 0 4px 4px 0;
-}
-.palette-dialog [cmdk-item] :is(.text-muted-foreground, .hit-category) {
-  color: color-mix(in srgb, var(--foreground) 70%, var(--card));
+  min-height: 3.65rem;
 }
 .palette-dialog [cmdk-item] .font-medium {
-  font-weight: 550;
-}
-.palette-hit .palette-icon,
-.inspect-heading .palette-icon {
-  width: 2.03rem;
-  height: 2.03rem;
-  border-radius: 0.64rem;
-}
-.palette-icon:has(img) {
-  background: var(--wash);
-  border-color: var(--line);
-}
-.palette-icon img {
-  width: 1.35rem;
-  height: 1.35rem;
-  object-fit: contain;
+  font-weight: 560;
 }
 .hit-category {
   flex: none;
   max-width: 23%;
   text-align: right;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   display: grid;
+  color: var(--muted-foreground);
   gap: 0.14rem;
   font-variant-numeric: tabular-nums;
 }
-.hit-category > span:only-child {
-  padding: 0.17rem 0.4rem;
-  border-radius: 0.44rem;
-  background: var(--wash);
-}
 .command-page .palette-icon {
-  background: transparent;
-  border: 0;
-  width: 2rem;
+  height: 1.45rem;
   color: var(--muted-foreground);
 }
-.command-page[aria-selected="true"] .palette-icon {
-  color: var(--tint);
-}
 .command-inspector {
-  --light-power: 0.2;
-  --light-x: 96%;
-  --light-y: 0%;
-  --light-size: 24rem;
   min-width: 0;
   min-height: 0;
-  position: relative;
-  isolation: isolate;
   display: none;
-  margin: 0.65rem 0.65rem 0.65rem 0;
-  padding: 1.3rem 1.3rem 0;
+  margin: 0.7rem 0.7rem 0.7rem 0;
+  padding: 1.3rem;
   background: var(--sunken);
-  border-radius: 1rem;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--line);
-  box-shadow: inset 0 2px 6px #00000008;
   overflow: hidden auto;
   overscroll-behavior: contain;
-}
-/* Takes the place of the bottom padding, so it only shades text that continues
-   below. */
-.command-inspector::after {
-  content: "";
-  display: block;
-  position: sticky;
-  bottom: 0;
-  height: 2.75rem;
-  margin-inline: -1.3rem;
-  background: linear-gradient(transparent, var(--sunken) 90%);
-  pointer-events: none;
 }
 .inspect-heading,
 .inspect-meta,
@@ -389,7 +307,10 @@
 .inspect-save,
 .rule-status {
   margin-left: auto;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
+}
+.inspect-save {
+  min-width: 5.2rem;
 }
 .inspect-save[aria-pressed="true"],
 .inspect-save:hover,
@@ -406,8 +327,29 @@
   letter-spacing: -0.032em;
   overflow-wrap: anywhere;
 }
+.inspect-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.inspect-title .palette-icon {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.inspect-title .palette-icon svg {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.inspect-title h3 {
+  margin: 0;
+}
+.inspect-title .inspect-meta {
+  flex-wrap: wrap;
+  row-gap: 0.12rem;
+  margin-top: 0.2rem;
+}
 .command-inspector p {
-  margin-top: 0.95rem;
+  margin-top: 1rem;
   font-size: 0.9rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -418,25 +360,26 @@
   padding-right: 0.55rem;
 }
 .inspect-code {
-  margin: 1.15rem 0;
-  padding: 0.7rem 0.85rem;
+  margin-top: 1.35rem;
+  padding: 0.8rem 0.9rem;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0.78rem;
+  border-radius: var(--radius-control);
 }
 .inspect-code > div {
-  text-transform: capitalize;
   gap: 0.4rem;
 }
 .inspect-code code {
   display: block;
-  font: 400 0.78rem/1.6 var(--font-mono);
+  font: 400 0.82rem/1.6 var(--font-mono);
   overflow-wrap: anywhere;
   user-select: all;
   margin-top: 0.38rem;
 }
 .inspect-suggestions {
   margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 .inspect-suggestions > div {
   gap: 0.35rem;
@@ -477,34 +420,32 @@
     0 1px 2px #0001;
   background: var(--wash);
 }
-.palette-icon[data-source="converter"] {
-  --ink: var(--converter);
-}
 .palette-primary {
   display: inline-flex;
   min-width: 0;
   height: 2.2rem;
   padding-left: 0.8rem;
-  border-radius: 0.73rem;
+  border-radius: var(--radius-control);
   font-weight: 600;
   font-size: 0.8125rem;
   color: var(--primary-foreground);
-  background: linear-gradient(#fff1, transparent), var(--primary);
+  background: var(--primary);
   box-shadow:
-    inset 0 1px #ffffff38,
-    inset 0 -1px #0002,
-    0 2px 5px #0002;
+    inset 0 1px #ffffff20,
+    0 1px 2px #0002;
 }
 .sigma-palette .palette-primary {
-  background: linear-gradient(#fff1, transparent), var(--converter);
+  background: var(--converter);
 }
 .palette-primary span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.palette-primary:hover {
-  filter: brightness(1.075);
+@media (hover: hover) and (pointer: fine) {
+  .palette-primary:hover {
+    filter: brightness(1.075);
+  }
 }
 .palette-primary kbd {
   background: #0001;
@@ -515,7 +456,7 @@
   border-color: #fff3;
 }
 .palette-primary:active {
-  transform: translateY(1px);
+  filter: brightness(0.94);
 }
 
 .rule-library {
@@ -616,6 +557,9 @@
   padding-top: 0.13rem;
 }
 @media (width >= 52rem) {
+  .palette-sources {
+    mask-image: none;
+  }
   .command-results[data-split="true"] {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
@@ -626,9 +570,12 @@
   }
 }
 @media (width < 52rem) {
+  .source-art span {
+    display: none;
+  }
   .palette-dialog,
   .palette-dialog.sigma-palette {
-    width: min(41rem, calc(100vw - 1.25rem));
+    width: min(43rem, calc(100vw - 1.25rem));
     border-radius: 1.3rem;
   }
   .command-results {
@@ -647,7 +594,7 @@
   .inspect-pages button {
     padding: 0 0.6rem;
   }
-  .command-results[data-reading="true"] [cmdk-list] {
+  .command-results[data-reading="true"] .scroll-frame {
     display: none;
   }
   .command-results[data-reading="true"] .command-inspector {
@@ -665,17 +612,36 @@
     display: none;
   }
 }
+@media (width < 40rem) or (52rem <= width < 62rem) {
+  .inspect-title {
+    gap: 0.55rem;
+  }
+  .inspect-title h3 {
+    font-size: 1.1rem;
+  }
+  .inspect-title .palette-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+  .inspect-save {
+    min-width: 2.1rem;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (width < 40rem) {
   .palette-dialog [cmdk-input-wrapper] {
-    gap: 0.6rem;
-    padding: 0 0.85rem;
+    gap: 0.55rem;
+    margin: 0.6rem;
+    padding: 0 0.65rem;
   }
   .palette-dialog [cmdk-input] {
-    height: 3.4rem;
+    height: 2.75rem;
     font-size: 1rem;
   }
   .palette-dialog [cmdk-input-wrapper] > svg {
-    width: 1.2rem;
+    width: 1.1rem;
   }
   .palette-dialog [cmdk-input-wrapper] button:last-child {
     box-shadow: none;
@@ -685,19 +651,16 @@
   }
   .palette-sources,
   .rule-tools {
-    gap: 0.15rem;
+    gap: 0.2rem;
     padding: 0 0.55rem 0.52rem;
-    justify-content: space-between;
   }
   .palette-sources button {
-    font-size: clamp(0.65rem, 3.12vw, 0.8rem);
-    padding: 0 0.36rem;
-    gap: 0;
-    min-height: 2.1rem;
+    padding: 0 0.55rem;
+    min-height: 3.45rem;
+    font-size: 0.75rem;
   }
   .rule-tools {
     gap: 0.3rem;
-    justify-content: flex-start;
   }
   .rule-filter {
     font-size: 0.77rem;
@@ -738,7 +701,7 @@
     min-height: 3.9rem;
   }
   .command-inspector {
-    padding: 0.9rem 0.9rem 0;
+    padding: 0.9rem;
   }
   .palette-dialog .palette-footer {
     padding: 0.3rem 0.6rem;
@@ -764,9 +727,6 @@
   }
 }
 @media (width < 23rem) {
-  .palette-sources button {
-    padding: 0 0.22rem;
-  }
   .rule-filter svg:first-child {
     display: none;
   }
@@ -784,12 +744,30 @@
   .command-results {
     height: 26rem;
   }
-  .palette-dialog [cmdk-input] {
-    height: 2.8rem;
-  }
 }
-.palette-dialog[data-compact] [cmdk-input] {
+/* The visual viewport shrinks independently of media queries when the phone
+   keyboard opens. Keep at least one full result visible in landscape. */
+.palette-dialog[data-short] [cmdk-input-wrapper] {
+  margin: 0.3rem 0.55rem;
+}
+.palette-dialog[data-short] [cmdk-input] {
   height: 2.45rem;
+}
+.palette-dialog[data-short] :is(.palette-sources, .rule-tools) {
+  padding-bottom: 0.3rem;
+}
+.palette-dialog[data-short] .command-line {
+  min-height: 2.1rem;
+  padding-block: 0;
+}
+.palette-dialog[data-short] .palette-sources button {
+  min-height: 2rem;
+}
+.palette-dialog[data-short] .palette-sources :is(.source-art, svg) {
+  display: none;
+}
+.palette-dialog[data-short] .palette-footer {
+  height: 2.85rem;
 }
 .palette-dialog[data-compact]
   :is(.palette-footer, .palette-sources, .rule-tools) {
@@ -797,25 +775,4 @@
 }
 .palette-dialog[data-compact] .command-results {
   border-top: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .palette-dialog[data-state="open"] {
-    animation: palette-appear 0.19s cubic-bezier(0.15, 0.83, 0.21, 1);
-  }
-  .palette-dialog [cmdk-item][aria-selected="true"]::before,
-  .inspect-content {
-    animation: inspect-appear 0.15s ease-out;
-  }
-}
-@keyframes inspect-appear {
-  from {
-    opacity: 0.5;
-    transform: translateX(-3px);
-  }
-}
-@keyframes palette-appear {
-  from {
-    opacity: 0;
-    transform: translateY(-0.5rem) scale(0.985);
-  }
 }

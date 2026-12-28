@@ -38,6 +38,7 @@ export const TargetIcon = ({ id }: { id: string }) => {
     return (
       <svg
         aria-hidden="true"
+        className="converter-splunk"
         fill="currentColor"
         height="16"
         viewBox="20.7 10.1 3.7 3.7"

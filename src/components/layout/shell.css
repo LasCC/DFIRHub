@@ -1,36 +1,19 @@
 .workspace {
-  /* Keep the fixed rail and search aligned with the rest of the workspace
-     when the whole frame is centered on an ultrawide display. */
   --workspace-width: 168rem;
   --rail-left: calc(
     var(--rail-inset) + max(0px, (100% - var(--workspace-width)) / 2)
   );
-  --rail-width: clamp(248px, 11vw, 280px);
+  --rail-width: clamp(236px, 16.8vw, 270px);
   --rail-inset: 12px;
-  --page-radius: 28px;
-  --bar-height: calc(3.5rem + var(--rail-inset));
-  --gutter: clamp(16px, 2vw, 32px);
+  --bar-height: 3.75rem;
+  --gutter: clamp(16px, 2.45vw, 44px);
   max-width: var(--workspace-width);
   margin-inline: auto;
-  padding: 0 var(--rail-inset) var(--rail-inset) var(--rail-width);
-  transition: padding-left 200ms ease;
-}
-/* Fixed edges around the page: they round its corners and cover the content
-   that scrolls past them. */
-.workspace::before {
-  content: "";
-  position: fixed;
-  z-index: 50;
-  inset: var(--rail-inset) var(--rail-left) var(--rail-inset)
-    calc(var(--rail-left) + var(--rail-width) - var(--rail-inset));
-  border-radius: var(--page-radius);
-  box-shadow: 0 0 0 100vmax var(--deck);
-  pointer-events: none;
-  transition: left 200ms ease;
+  padding-left: var(--rail-width);
 }
 .workspace-rail,
 .nav-drawer {
-  --row: clamp(34px, 3.9vh, 40px);
+  --row: clamp(34px, 4.3vh, 40px);
   flex-direction: column;
   background: var(--deck);
   color: var(--foreground);
@@ -41,8 +24,13 @@
   inset: var(--rail-inset) auto var(--rail-inset) var(--rail-left);
   display: flex;
   width: calc(var(--rail-width) - var(--rail-inset));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px var(--hairline),
+    0 4px 16px #00000008;
   z-index: 51;
-  transition: width 200ms ease;
+  padding-inline: 10px;
 }
 .rail-brand,
 .brand-link,
@@ -58,248 +46,132 @@
 .rail-brand {
   flex: none;
   justify-content: space-between;
-  min-height: 58px;
+  min-height: 61px;
   padding-inline: 8px;
 }
 .brand-link {
   gap: 10px;
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 680;
   letter-spacing: -0.05em;
   color: var(--foreground);
   line-height: 1;
 }
 .brand-link img {
+  flex: none;
   filter: drop-shadow(0 2px 2px #0002);
 }
-.rail-links h2 {
-  font-size: 11px;
-  font-weight: 560;
-  margin: 20px 14px 7px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+.rail-links h2:not(.sr-only) {
+  font-size: 12px;
+  font-weight: 540;
+  margin: clamp(16px, 2.6vh, 28px) 12px 7px;
   color: var(--muted-foreground);
 }
-.rail-links > h2:first-child {
-  margin-top: 16px;
-}
-.rail-links a {
+.rail-links a,
+.rail-github {
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-height: var(--row);
-  padding: 0 24px 0 14px;
-  border-radius: calc(var(--row) / 2);
-  font-weight: 490;
+  margin-block: 2px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-weight: 475;
   line-height: 1.35;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--foreground) 50%, var(--muted-foreground));
-  transition: color 0.14s;
+  color: color-mix(in srgb, var(--foreground) 56%, var(--muted-foreground));
+  transition:
+    color 140ms,
+    background 140ms;
 }
 .rail-links a:focus-visible,
-.rail-base :is(a, summary):focus-visible {
+.rail-github:focus-visible {
   outline-offset: -2px !important;
 }
-/* The hover pill stops short of the page, so only the current tab joins it. */
-.rail-links a:not([aria-current])::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 1px 12px 1px 0;
-  border-radius: inherit;
-  background: var(--hairline);
-  opacity: 0;
-  transition: opacity 0.14s;
-}
-.rail-links a:hover::before {
-  opacity: 1;
-}
-.rail-links a:is(:hover, [aria-current]),
+.rail-links a:hover,
 .rail-github:hover,
 .chrome-action:hover,
 .landing-nav :is(a, button):hover,
 .landing-nav button:has(+ :popover-open) {
   color: var(--foreground);
-}
-.chrome-action:hover,
-.landing-nav :is(a, button):hover,
-.landing-nav button:has(+ :popover-open) {
   background: var(--hairline);
 }
 .nav-glyph {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex: none;
-  stroke-width: 1.8;
-}
-svg.nav-glyph {
-  margin-inline: 1.5px;
+  stroke-width: 1.75;
+  color: var(--muted-foreground);
 }
 img.nav-glyph {
   width: 21px;
   height: 21px;
-  transition: transform 0.18s ease-out;
+  margin-inline: -2px;
 }
-.rail-links a:hover img.nav-glyph {
-  transform: translateY(-1px) rotate(-5deg);
-}
-.rail-links [aria-current] {
-  background: var(--background);
+.rail-links a[aria-current] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--console-accent) 12%, var(--deck));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--console-accent) 9%, transparent);
   font-weight: 600;
 }
-.rail-links [aria-current] svg.nav-glyph {
+.rail-links a[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 15px;
+  background: var(--console-accent);
+  border-radius: 0 3px 3px 0;
+}
+.rail-links [aria-current] .nav-glyph {
   color: var(--console-accent);
+  stroke-width: 2;
+}
+.rail-count {
+  margin-left: auto;
+  background: var(--hairline);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
 }
 .rail-recent a {
-  min-height: calc(var(--row) - 5px);
-  padding-left: 16px;
-  gap: 14.5px;
   font-size: 13px;
+  min-height: calc(var(--row) - 4px);
 }
 .rail-recent span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-/* Reference index: the total, its make-up by source, and the source links. */
 .rail-base {
-  position: relative;
-  flex: none;
   margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-block: 9px;
 }
-.index-size {
-  display: flex;
-  flex-direction: column-reverse;
-  border-radius: 20px;
-  background: var(--background);
-}
-.index-size summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 14px 16px 16px;
-  border-radius: inherit;
-}
-.index-size summary::-webkit-details-marker {
-  display: none;
-}
-.index-size summary > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--muted-foreground);
-}
-.index-size strong {
-  font-size: 15px;
-  font-weight: 640;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  color: var(--foreground);
-}
-.index-size summary svg {
-  margin-left: 1px;
-  opacity: 0.7;
-  transition: transform 0.18s;
-}
-.index-size[open] summary svg {
-  transform: rotate(180deg);
-}
-.index-size summary:hover > span:first-child {
-  color: var(--foreground);
-}
-.index-bar {
-  display: flex;
-  gap: 2px;
-  height: 6px;
-  margin-top: 12px;
-}
-.index-bar i {
-  flex: 1 1 6px;
-  border-radius: 3px;
-}
-.index-types {
-  padding: 10px 8px 0;
-}
-.index-types a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 28px;
-  padding-inline: 8px;
-  border-radius: 14px;
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-.index-types a:hover {
-  color: var(--foreground);
-  background: var(--hairline);
-}
-.index-types i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.index-types span {
+.rail-github .external {
   margin-left: auto;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.rail-github {
-  position: absolute;
-  right: 9px;
-  bottom: 29px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
   color: var(--muted-foreground);
-  transition:
-    color 0.14s,
-    background-color 0.14s;
-}
-.rail-github:hover {
-  background: var(--hairline);
-}
-.rail-github .nav-text {
-  display: none;
 }
 .workspace-bar,
 .landing-bar {
-  background: var(--background);
-  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 52;
-}
-/* The bar draws only the top of the page. The strip above it is the deck. */
-.workspace-bar {
-  border-bottom: 0;
-  background: none;
-}
-.workspace-bar::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: var(--rail-inset) 0 0;
-  border-radius: var(--page-radius) var(--page-radius) 0 0;
   background: var(--background);
 }
 .workspace-bar::after {
   content: "";
   position: absolute;
   height: 1px;
-  background: var(--border);
   inset: auto var(--gutter) 0;
+  background: var(--border);
 }
 .bar-content {
   height: var(--bar-height);
-  padding-top: var(--rail-inset, 0px);
-  gap: 15px;
   padding-inline: var(--gutter);
+  gap: 14px;
 }
 .chrome-action {
   gap: 7px;
@@ -309,8 +181,8 @@ img.nav-glyph {
   border-radius: var(--radius-inner);
   color: var(--muted-foreground);
   transition:
-    color 0.14s,
-    background-color 0.14s;
+    color 140ms,
+    background-color 140ms;
   font-size: 13px;
 }
 .open-drawer {
@@ -321,20 +193,31 @@ img.nav-glyph {
 }
 .bar-rule {
   background-color: var(--border);
-  height: 17px;
+  height: 16px;
   width: 1px;
+  flex: none;
 }
-.workspace-crumb {
+.workspace-crumb,
+.workspace-crumb span:not([aria-current]) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   gap: 10px;
   color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 460;
+  font-size: 13px;
+  font-weight: 480;
+}
+.workspace-crumb :is(a, [aria-current]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .workspace-crumb a:hover,
-.workspace-crumb span {
+.workspace-crumb [aria-current] {
   color: var(--foreground);
 }
 .workspace-crumb svg {
+  flex: none;
   opacity: 0.6;
 }
 .bar-tools {
@@ -345,11 +228,11 @@ img.nav-glyph {
   padding: 0 8px;
 }
 .bar-tools [role="radiogroup"] {
-  height: 34px;
+  height: 32px;
   padding: 3px;
   gap: 1px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-control);
   background: var(--rail);
 }
 .theme-option:has(:focus-visible) {
@@ -358,8 +241,8 @@ img.nav-glyph {
 }
 .bar-tools .theme-option {
   width: 28px;
-  height: 26px;
-  border-radius: 14px;
+  height: 24px;
+  border-radius: 5px;
 }
 .bar-tools .theme-option svg {
   width: 15px;
@@ -375,165 +258,103 @@ img.nav-glyph {
 @media screen and (min-width: 1000px) {
   .workspace-bar [data-search-trigger] {
     position: fixed;
-    left: var(--rail-left);
+    left: calc(var(--rail-left) + 11px);
     top: calc(var(--rail-inset) + 62px);
-    width: calc(var(--rail-width) - var(--rail-inset) * 2);
-    height: 40px;
-    padding-inline: 15px;
+    width: calc(var(--rail-width) - var(--rail-inset) - 22px);
+    height: 37px;
+    padding-inline: 11px 8px;
     justify-content: flex-start;
-    gap: 13px;
-    border: 0;
-    border-radius: 20px;
-    background: var(--background);
+    gap: 10px;
+    border-radius: var(--radius-control);
+    background: var(--card);
     transition:
-      width 200ms ease,
-      color 0.16s;
+      border-color 140ms ease,
+      color 140ms ease;
   }
   .workspace-bar [data-search-trigger] kbd {
     margin-left: auto;
+    font-size: 10px;
+    background: var(--rail);
   }
   .workspace-rail .rail-brand {
-    margin-bottom: 50px;
+    margin-bottom: 54px;
   }
   .workspace-rail .rail-links {
-    --fade-depth: 28px;
+    --fade-depth: 15px;
     flex: 1;
     min-height: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
-    scroll-padding-block: 32px;
+    scroll-padding-block: 20px;
     scrollbar-width: none;
-    padding-bottom: 18px;
+    padding-bottom: 16px;
   }
-  .workspace-rail .rail-base {
-    margin-right: var(--rail-inset);
-  }
-
-  html:not([data-rail]) .workspace-rail [aria-current] {
-    border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2);
-  }
-  /* Curve the page edge into the current tab. */
-  html:not([data-rail]) .workspace-rail [aria-current]::before,
-  html:not([data-rail]) .workspace-rail [aria-current]::after {
-    --corner: 18px;
-    content: "";
-    position: absolute;
-    right: 0;
-    width: var(--corner);
-    height: var(--corner);
-    pointer-events: none;
-    background: radial-gradient(
-      circle at 0 var(--y),
-      transparent calc(var(--corner) - 0.5px),
-      var(--background) var(--corner)
-    );
-  }
-  html:not([data-rail]) .workspace-rail [aria-current]::before {
-    --y: 0;
-    bottom: 100%;
-  }
-  html:not([data-rail]) .workspace-rail [aria-current]::after {
-    --y: 100%;
-    top: 100%;
-  }
-
-  /* Collapsed: a dock of round icons with their text in tooltips. */
   [data-rail] .workspace {
-    --rail-width: 84px;
+    --rail-width: 76px;
   }
   [data-rail] .workspace-rail {
-    --row: clamp(28px, 4.9vh, 42px);
-    width: 60px;
+    --row: clamp(30px, 4.7vh, 42px);
     align-items: center;
-    padding-bottom: 9px;
-    border-radius: 30px;
-    background: var(--background);
   }
-  [data-rail] .workspace-rail :is(.brand-link span, .rail-recent, details) {
+  [data-rail]
+    .workspace-rail
+    :is(.brand-link span, .rail-recent, .rail-count, .external) {
     display: none;
   }
   [data-rail] .workspace-rail .rail-brand {
     padding: 0;
-    margin-bottom: 44px;
   }
   [data-rail] .workspace-rail .rail-links {
     padding-bottom: 0;
   }
-  [data-rail] .workspace-rail h2 {
-    width: 20px;
-    height: 2px;
-    margin: 8px auto;
-    border-radius: 2px;
+  [data-rail] .workspace-rail h2:not(.sr-only) {
+    width: 22px;
+    height: 1px;
+    margin: 10px auto;
     background: var(--border);
     font-size: 0;
   }
   [data-rail] .workspace-rail :is(.rail-links a, .rail-github) {
-    position: relative;
-    inset: auto;
-    display: grid;
-    place-items: center;
-    width: var(--row);
-    height: var(--row);
-    min-height: 0;
-    margin-bottom: 2px;
-    padding: 0;
-    border-radius: 50%;
-  }
-  [data-rail] .workspace-rail .rail-links a::before {
-    inset: 0;
-  }
-  [data-rail] .workspace-rail .rail-base {
-    margin: 0;
-  }
-  [data-rail] .workspace-rail [aria-current] {
-    background: color-mix(
-      in srgb,
-      var(--tint, var(--console-accent)) 22%,
-      transparent
-    );
-    box-shadow: inset 0 0 0 1.5px
-      color-mix(in srgb, var(--tint, var(--console-accent)) 65%, transparent);
-  }
-  [data-rail] .workspace-bar [data-search-trigger] {
-    left: calc(var(--rail-left) + 10px);
+    justify-content: center;
     width: 40px;
     padding: 0;
-    justify-content: center;
   }
-  [data-rail] .workspace-bar [data-search-trigger]:hover {
-    background: var(--hairline);
+  [data-rail] .workspace-bar [data-search-trigger] {
+    left: calc(var(--rail-left) + 12px);
+    width: 40px;
+    justify-content: center;
+    padding: 0;
   }
   [data-rail] .workspace-bar [data-search-trigger] :is(span, kbd) {
     display: none;
   }
   [data-rail] .workspace-rail .nav-text {
     position: absolute;
-    left: calc(100% + 18px);
-    display: block;
+    left: calc(100% + 17px);
     width: max-content;
-    padding: 7px 15px;
+    padding: 7px 12px;
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: var(--radius-control);
     background: var(--popover);
     box-shadow: var(--shadow-lg);
     color: var(--foreground);
     font-size: 13px;
-    font-weight: 540;
-    line-height: 22px;
+    font-weight: 530;
     opacity: 0;
-    translate: -6px;
     pointer-events: none;
-    transition:
-      opacity 0.14s,
-      translate 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition: opacity 140ms;
   }
   [data-rail] .workspace-rail a:is(:hover, :focus-visible) .nav-text {
     opacity: 1;
-    translate: 0;
   }
 }
-/* Every collapsed icon fits above this height, so tooltips need no scroller. */
-@media screen and (min-width: 1000px) and (min-height: 580px) {
+/* Saved and Recent remain directly accessible above the library. */
+@media screen and (max-height: 850px) {
+  .workspace-rail .rail-recent {
+    display: none;
+  }
+}
+@media screen and (min-width: 1000px) and (min-height: 655px) {
   [data-rail] .workspace-rail .rail-links {
     overflow: visible;
     mask: none;
@@ -623,13 +444,15 @@ img.nav-glyph {
 .launch-dashboard svg {
   transition: transform 0.2s ease-out;
 }
-.launch-dashboard:hover svg {
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .launch-dashboard:hover svg {
+    transform: translateX(2px);
+  }
 }
 .nav-drawer:modal {
   margin: 8px;
   padding: 0 14px 14px;
-  border-radius: 24px;
+  border-radius: 14px;
   overflow-y: auto;
   /* A classic scrollbar would square off the rounded edge. */
   scrollbar-width: none;
@@ -637,7 +460,7 @@ img.nav-glyph {
   width: min(300px, calc(100vw - 42px));
   height: calc(100dvh - 16px);
   max-height: calc(100dvh - 16px);
-  animation: rail-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: rail-in 300ms var(--ease-drawer);
 }
 .nav-drawer::backdrop {
   background: #08080999;
@@ -674,10 +497,47 @@ html:has(.nav-drawer[open]) {
 .workspace-footer a:last-child {
   margin-left: auto;
 }
+.mobile-library {
+  display: none;
+}
 @media (max-width: 999px) {
+  .mobile-library {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+  }
+  .mobile-library + .workspace-crumb {
+    display: none;
+  }
+  .mobile-library a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+    min-height: 36px;
+    padding-inline: clamp(7px, 2vw, 13px);
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 540;
+    color: var(--muted-foreground);
+  }
+  .mobile-library a[aria-current] {
+    color: var(--console-accent);
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  .mobile-library .nav-glyph {
+    color: inherit;
+    width: 15px;
+    height: 15px;
+  }
+  .mobile-library a:active {
+    background-color: var(--secondary);
+  }
+
   .workspace {
-    --rail-width: 0px;
     --rail-inset: 0px;
+    --bar-height: 3.5rem;
+    --rail-width: 0px;
   }
   .workspace-rail,
   .resize-rail,
@@ -692,11 +552,8 @@ html:has(.nav-drawer[open]) {
   .bar-content {
     gap: 8px;
   }
-  .workspace::before {
-    display: none;
-  }
   .nav-drawer {
-    --row: 40px;
+    --row: 44px;
   }
   .nav-drawer .chrome-action {
     width: 44px;
@@ -710,44 +567,31 @@ html:has(.nav-drawer[open]) {
   .nav-drawer .rail-links a {
     padding-right: 14px;
   }
-  .nav-drawer .rail-links a::before {
-    right: 0;
-  }
   .nav-drawer .rail-base {
     margin-top: auto;
     padding-top: 14px;
-  }
-  /* The drawer scrolls as a whole, so its source list opens downward. */
-  .nav-drawer .index-size {
-    flex-direction: column;
-  }
-  .nav-drawer .index-size:not([open]) summary svg {
-    transform: rotate(180deg);
-  }
-  .nav-drawer .index-size[open] summary svg {
-    transform: none;
-  }
-  .nav-drawer .index-types {
-    padding: 0 8px 10px;
-  }
-  .nav-drawer .rail-github {
-    top: 22px;
-    bottom: auto;
-  }
-  .index-types a {
-    min-height: 34px;
   }
 }
 @media (max-width: 760px) {
   .bar-tools {
     gap: 8px;
   }
-  .workspace-crumb :is(a, svg),
+  .workspace-crumb span:not([aria-current], :nth-last-child(2)),
   .shortcut-action span,
-  .landing-bar [role="radiogroup"] {
+  .bar-tools [role="radiogroup"] {
+    display: none;
+  }
+  .workspace-crumb span:nth-last-child(2) {
+    gap: 5px;
+    max-width: 53%;
+    flex-shrink: 0;
+  }
+  .workspace-crumb span:first-child:nth-last-child(2):has([href="/dashboard"]) {
     display: none;
   }
   .workspace-crumb {
+    flex: 1;
+    gap: 5px;
     font-weight: 550;
   }
   .landing-bar {
@@ -781,14 +625,12 @@ html:has(.nav-drawer[open]) {
   .shortcut-action {
     display: none;
   }
-  .bar-tools .theme-option {
-    width: 25px;
-  }
   .landing-bar .bar-tools {
     gap: 3px;
   }
 }
 @media (max-width: 365px) {
+  .mobile-library .nav-glyph,
   .landing-bar .brand-link img,
   .launch-dashboard svg {
     display: none;
@@ -798,7 +640,6 @@ html:has(.nav-drawer[open]) {
   .workspace {
     padding: 0;
   }
-  .workspace::before,
   .workspace-rail,
   .workspace-bar,
   .landing-bar,
@@ -851,7 +692,6 @@ html:has(.nav-drawer[open]) {
   .resize-rail,
   .bar-rule,
   .rail-links a[href*="?view="],
-  .index-size,
   [data-save-reference] {
     display: none;
   }

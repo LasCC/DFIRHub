@@ -81,18 +81,36 @@ const hasRows = Astro.slots.has("default");
       {status}
     </span>
   </div>
-  <div class="catalog-table">
-    <div class="catalog-columns" role="group" aria-label="Sort results">
-      {columns[variant].map(([name, field]) => (
-        <button type="button" data-sort={field} aria-label={`Sort by ${name}`}>
-          {name}
-          <ArrowUpDown aria-hidden="true" size={12} />
-          <ArrowDown aria-hidden="true" size={12} />
-        </button>
-      ))}
+  <div class="catalog-table scroll-frame">
+    <div
+      class="scroll-viewport"
+      role="region"
+      aria-labelledby={titleId}
+      tabindex="0"
+    >
+      <div>
+        <div
+          class="catalog-columns"
+          data-scroll-heading
+          role="group"
+          aria-label="Sort results"
+        >
+          {columns[variant].map(([name, field]) => (
+            <button
+              type="button"
+              data-sort={field}
+              aria-label={`Sort by ${name}`}
+            >
+              {name}
+              <ArrowUpDown aria-hidden="true" size={12} />
+              <ArrowDown aria-hidden="true" size={12} />
+            </button>
+          ))}
+        </div>
+        <ul id={listId} data-catalog-rows>
+          <slot />
+        </ul>
+      </div>
     </div>
-    <ul id={listId} data-catalog-rows>
-      <slot />
-    </ul>
   </div>
 </section>

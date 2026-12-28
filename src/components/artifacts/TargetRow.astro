@@ -24,7 +24,7 @@ const search = [row.name, row.slug, row.description, row.keywords]
     class="catalog-link"
     data-artifact-link
     href={row.href}
-    title={target.description}
+    data-full-path={row.isCollection ? undefined : row.location}
   >
     <span class="entry-name">
       {image ? (
@@ -32,14 +32,13 @@ const search = [row.name, row.slug, row.description, row.keywords]
       ) : (
         <LayoutGrid aria-hidden="true" />
       )}
-      {row.name}
+      <span>{row.name}</span>
     </span>
     <span
       class:list={[
         "entry-detail",
         !row.isCollection && "font-mono font-normal",
       ]}
-      title={row.location}
     >
       {row.description}
     </span>

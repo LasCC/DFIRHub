@@ -8,14 +8,14 @@ DFIRHub shows where Windows, Linux, containers, Kubernetes and cloud services re
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-mobile-dark.png">
   <source media="(max-width: 600px)" srcset="docs/screenshots/dashboard-mobile-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
-  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub dashboard with nine Quick access cards above the reference library. Prefetch and UserAssist are saved, and the Prefetch preview shows the path to .pf files.">
+  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub reference library with activity shortcuts and saved Prefetch and UserAssist entries. The expanded Prefetch row shows the path to .pf files.">
 </picture>
 
 ## Investigate a program launch
 
 **Did `notepad.exe` run?** Check [Prefetch](https://dfirhub.com/artifact/prefetch) for run times. [UserAssist](https://dfirhub.com/registry/userassist) can show a launch from Explorer. If Windows logged process creation, [event 4688](https://dfirhub.com/eventlogs/security/4688) can tell you which process started it.
 
-On the dashboard, expand a row to see where to find the evidence. Open the reference for collection commands. Bookmark the references you use most, then choose **Customize** to pin them to **Quick access**. Saved and recent references stay in your browser.
+On the dashboard, choose **Execution** to narrow the library to program launches. Expand a row to see where to find the evidence. Open the reference for collection commands. Bookmark the references you use most, then choose **Customize** to pin them to **Quick access**. Saved and recent references stay in your browser.
 
 <details>
 <summary>See the Prefetch paths and PowerShell query</summary>

@@ -473,13 +473,16 @@ export function getFeaturedTopics() {
   });
 }
 
-export function getHomepageData() {
-  const questions = ACTIVITIES.map(({ sources, ...activity }) => ({
+export function getActivities() {
+  return ACTIVITIES.map(({ sources, ...activity }) => ({
     ...activity,
     links: sources.flatMap((source) => {
       const link = resolve(source);
       return link ? [{ ...link, clue: source.clue }] : [];
     }),
   })).filter((row) => row.links.length > 0);
-  return { topics: getFeaturedTopics(), questions };
+}
+
+export function getHomepageData() {
+  return { topics: getFeaturedTopics(), questions: getActivities() };
 }

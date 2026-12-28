@@ -1,5 +1,8 @@
 .tool-page {
   container: tool / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: min(70rem, 100svh - var(--bar-height) - var(--rail-inset));
 }
 
 .converter-heading {
@@ -7,31 +10,30 @@
   align-items: center;
   grid-template-columns: auto minmax(0, 1fr) auto;
   column-gap: 0.875rem;
-  margin-bottom: 1.375rem;
+  margin-bottom: 1.25rem;
 }
 
 .converter-heading h1 {
-  font-size: clamp(1.375rem, 3cqi, 1.625rem);
-  font-weight: 600;
+  font-size: clamp(1.375rem, 3cqi, 1.8rem);
+  font-weight: 640;
   letter-spacing: -0.035em;
   line-height: 1.2;
 }
 
-.converter-heading :is(p, span:not(.info-hint, [role="tooltip"])) {
-  color: var(--muted-foreground);
-  font-size: 0.84375rem;
-  line-height: 1.5;
-}
-
 .converter-heading p {
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
 }
 
 .converter-heading > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4375rem;
   font-size: 0.8125rem;
+  font-weight: 480;
+  color: var(--muted-foreground);
 }
 
 .converter-heading > span svg {
@@ -44,17 +46,23 @@
 }
 
 .converter {
-  --pane-bar:
-    linear-gradient(
-      color-mix(in srgb, var(--overlay) 3%, transparent),
-      transparent
-    ),
-    var(--card);
   --edge: color-mix(in srgb, var(--overlay) 14%, transparent);
   --edge-hover: color-mix(in srgb, var(--overlay) 26%, transparent);
+  --active: color-mix(in srgb, var(--primary) 10%, var(--card));
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.875rem;
+  grid-template-rows: auto minmax(25rem, 1fr);
+  gap: 1rem;
+}
+
+.converter-controls,
+.converter-input,
+.converter-output {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: 0 2px 4px -2px #0001;
 }
 
 .converter-controls,
@@ -73,15 +81,21 @@
 
 .converter-controls {
   font: 500 0.8125rem / 1.3 var(--font-sans);
-  gap: 0.875rem;
+  gap: 1rem;
+  padding: 0.375rem;
 }
 
 .converter-settings {
   min-width: 0;
+  flex: 1;
+  max-width: 39rem;
+  gap: 1rem;
+  align-items: stretch;
 }
 
 .converter-actions {
   flex: none;
+  margin-right: 0.25rem;
 }
 
 .converter-select,
@@ -100,74 +114,94 @@
   border-radius: var(--radius-control);
   cursor: pointer;
   transition:
-    background-color 140ms,
-    color 140ms,
-    border-color 140ms,
-    scale 120ms;
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    scale 140ms var(--ease-out);
 }
 
-.converter button:enabled:active {
-  scale: 0.985;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .converter
+    :is(.converter-copy, .converter-submit, .converter-compare):enabled:active {
+    scale: 0.97;
+  }
 }
 
-.converter-select,
-.converter-compare,
-.converter-icon {
-  padding-inline: 0.6875rem;
+.converter-compare {
+  padding-inline: 0.75rem;
   border: 1px solid var(--edge);
   box-shadow: var(--control-shadow);
   background: var(--control);
-  min-width: 0;
 }
 
 .converter-icon {
   width: 2.25rem;
-  padding-inline: 0;
   color: var(--muted-foreground);
-}
-
-.converter-picker {
-  font: 400 0.84375rem / 1.25rem var(--font-sans);
 }
 
 .converter-select {
-  flex: 0 1 18.5rem;
-  width: 18.5rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon label arrow"
+    "icon value arrow";
+  align-content: center;
+  flex: 1;
+  gap: 0.125rem 0.75rem;
+  padding: 0.375rem 0.75rem;
+  height: auto;
+  min-height: 3rem;
+  min-width: 0;
   text-align: left;
 }
 
+.converter-select + .converter-select::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  width: 1px;
+  height: 2rem;
+  top: calc(50% - 1rem);
+  background: var(--border);
+}
+
 .converter-select.converter-preset {
-  background: var(--card);
-  box-shadow: none;
   cursor: default;
 }
+
+.converter-choice-icon {
+  grid-area: icon;
+}
+
+.converter-choice-icon > * {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.converter-splunk {
+  color: var(--converter);
+}
+
 .converter-label {
+  grid-area: label;
   color: var(--muted-foreground);
-  font-weight: 400;
+  font-size: 0.75rem;
+  line-height: 1.25;
 }
 
 .converter-value {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 0.5rem;
-}
-
-.converter-value span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  grid-area: value;
+  font-size: 0.875rem;
+  font-weight: 570;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .converter-select > svg {
+  grid-area: arrow;
   color: var(--muted-foreground);
-  margin-left: auto;
-  transition: transform 160ms ease;
-}
-
-.converter-value > :first-child,
-.converter-select > svg {
-  flex: none;
+  transition: transform 150ms var(--ease-out);
 }
 
 .converter-mode:not(.converter-compare),
@@ -182,18 +216,18 @@
 }
 
 .converter-compare[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--converter) 10%, var(--card));
-  border-color: color-mix(in srgb, var(--converter) 40%, var(--border));
+  color: var(--console-accent);
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
 }
 
-.converter-compare[aria-pressed="true"] svg,
 .converter-utility[aria-pressed="true"] svg {
-  color: var(--converter);
+  color: var(--console-accent);
 }
 
 .converter-switch {
-  width: 1.75rem;
-  height: 1rem;
+  width: 2rem;
+  height: 1.125rem;
   border-radius: 1rem;
   background: var(--muted-foreground);
   padding: 2px;
@@ -203,12 +237,12 @@
 .converter-switch::before {
   content: "";
   display: block;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.875rem;
+  height: 0.875rem;
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 2px #0003;
-  transition: transform 180ms cubic-bezier(0.25, 1, 0.45, 1.2);
+  transition: transform 180ms var(--ease-out);
 }
 
 [aria-pressed="true"] .converter-switch {
@@ -221,9 +255,12 @@
 
 button.converter-select:hover,
 .converter-icon:hover,
-.converter-compare:hover,
 .converter-select[aria-expanded="true"] {
+  background: var(--muted);
   color: var(--foreground);
+}
+
+.converter-compare:hover {
   border-color: var(--edge-hover);
 }
 
@@ -232,6 +269,7 @@ button.converter-select:hover,
 }
 
 .converter-menu {
+  --menu-shadow: color-mix(in srgb, var(--scroll-shadow) 56%, transparent);
   z-index: 50;
   max-width: calc(100vw - 1.5rem);
   max-height: min(27rem, var(--radix-dropdown-menu-content-available-height));
@@ -239,35 +277,40 @@ button.converter-select:hover,
   overscroll-behavior: contain;
   scroll-padding: 0.25rem;
   border: 1px solid color-mix(in srgb, var(--overlay) 15%, transparent);
-  background: var(--popover);
+  /* The local layers scroll away to reveal the edge shadows. */
+  background:
+    linear-gradient(var(--popover) 50%, transparent) top / 100% 1.5rem local,
+    linear-gradient(transparent, var(--popover) 50%) bottom / 100% 1.5rem local,
+    linear-gradient(var(--menu-shadow), transparent) top / 100% 0.75rem,
+    linear-gradient(transparent, var(--menu-shadow)) bottom / 100% 0.75rem,
+    var(--popover);
+  background-repeat: no-repeat;
   color: var(--foreground);
   box-shadow:
     0 8px 26px rgb(0 0 0 / 16%),
     0 2px 6px rgb(0 0 0 / 8%);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-panel);
   padding: 0.375rem;
   user-select: none;
 }
 
 .converter-menu [role^="menuitem"] {
   cursor: pointer;
-  border-radius: var(--radius-inner);
+  border-radius: var(--radius-control);
   outline: none;
 }
 
 .converter-picker {
+  font: 450 0.84375rem / 1.25rem var(--font-sans);
   width: max(15rem, var(--radix-dropdown-menu-trigger-width));
   max-height: var(--radix-dropdown-menu-content-available-height);
-  border-radius: 16px;
-  padding: 0.25rem;
 }
 
 .picker-label {
-  padding: 0.25rem 0.625rem 0.125rem;
+  padding: 0.375rem 0.625rem 0.25rem;
   color: var(--muted-foreground);
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.035em;
 }
 
 .picker-group + .picker-group::before,
@@ -283,17 +326,21 @@ button.converter-select:hover,
   display: flex;
   gap: 0.625rem;
   align-items: center;
-  min-height: 2rem;
+  min-height: 2.25rem;
   padding: 0.25rem 0.625rem;
 }
 
-.converter-picker [aria-checked="true"] {
-  background: color-mix(in srgb, var(--overlay) 7%, transparent);
-  font-weight: 500;
+.converter-picker [role^="menuitem"] :is(svg, img) {
+  flex: none;
 }
 
-.converter-menu [data-highlighted] {
-  background: color-mix(in srgb, var(--overlay) 11%, transparent);
+.converter-picker [aria-checked="true"] {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  font-weight: 560;
+}
+
+.converter-menu [data-highlighted]:not([aria-checked="true"]) {
+  background: color-mix(in srgb, var(--overlay) 8%, transparent);
   color: var(--foreground);
 }
 
@@ -339,7 +386,7 @@ button.converter-select:hover,
 .converter-jump:hover,
 .converter-utility:hover:enabled,
 .converter-utility[aria-expanded="true"] {
-  background: var(--secondary);
+  background: var(--muted);
   color: var(--foreground);
 }
 
@@ -353,6 +400,11 @@ button.converter-select:hover,
     inset 0 1px #fff3,
     0 1px 2px #0002;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.converter-submit {
+  min-width: 8rem;
 }
 
 .converter-submit:disabled,
@@ -382,17 +434,19 @@ button.converter-select:hover,
   border-color: var(--edge-hover);
 }
 
+.converter-copy[data-copied="true"]:enabled {
+  color: var(--converter);
+  background: color-mix(in srgb, var(--converter) 10%, var(--card));
+  border-color: color-mix(in srgb, var(--converter) 30%, var(--border));
+}
+
 .converter-panes {
   display: grid;
-  grid-template-columns: minmax(0, var(--input-size)) 0.875rem minmax(
+  grid-template-columns: minmax(0, var(--input-size)) 1rem minmax(
       0,
       var(--output-size)
     );
-  grid-template-rows: clamp(
-    25rem,
-    100svh - 14.75rem - var(--rail-inset),
-    54rem
-  );
+  grid-template-rows: minmax(0, 1fr);
 }
 
 /* Keep Monaco's native touch input over the line-number gutter, clear of the rule. */
@@ -428,15 +482,17 @@ button.converter-select:hover,
   background: var(--console-accent);
   border-radius: 1px;
   opacity: 0;
-  scale: 1 0.3;
-  transition:
-    scale 180ms ease-out,
-    opacity 140ms;
+  transition: opacity 140ms var(--ease-out);
 }
 
-.converter-divider:is(:active, :hover, :focus-visible)::before {
+.converter-divider:is(:active, :focus-visible)::before {
   opacity: 0.6;
-  scale: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .converter-divider:hover::before {
+    opacity: 0.6;
+  }
 }
 
 .converter-divider svg {
@@ -458,12 +514,9 @@ button.converter-select:hover,
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--border);
   overflow: hidden;
   background: var(--editor);
-  box-shadow: 0 1px 3px #0001;
-  transition: border-color 160ms;
+  transition: border-color 160ms var(--ease-out);
 }
 
 .converter-input:focus-within,
@@ -473,11 +526,10 @@ button.converter-select:hover,
 
 .converter-pane-heading {
   flex: none;
-  background: var(--pane-bar);
-  box-shadow: inset 0 1px color-mix(in srgb, var(--overlay) 4%, transparent);
+  background: var(--card);
   border-bottom: 1px solid var(--border);
-  padding: 0.5625rem 0.75rem 0.5625rem 1rem;
-  min-height: 3.125rem;
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  min-height: 3.375rem;
 }
 
 .converter-pane-heading h2 {
@@ -485,8 +537,8 @@ button.converter-select:hover,
   align-items: center;
   min-width: 0;
   gap: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 570;
+  font-size: 0.9375rem;
+  font-weight: 590;
   letter-spacing: -0.015em;
   line-height: 1.3;
 }
@@ -496,14 +548,19 @@ button.converter-select:hover,
   flex: none;
 }
 
+.converter-output .converter-pane-heading h2 :is(img, svg) {
+  width: 1.1875rem;
+  height: 1.1875rem;
+}
+
 .converter-utility,
 .converter-copy {
-  height: 1.875rem;
+  height: 2rem;
   font-size: 0.8125rem;
 }
 
 .converter-copy {
-  min-width: 6.75rem;
+  min-width: 7.375rem;
   padding-inline: 0.625rem;
 }
 
@@ -511,6 +568,7 @@ button.converter-select:hover,
   flex: 1;
   overflow: auto;
   overflow-wrap: anywhere;
+  scroll-padding-block: 3.5rem 2.5rem;
 }
 
 .converter-query .converter-pane-heading,
@@ -524,7 +582,6 @@ button.converter-select:hover,
   position: static;
   background: transparent;
   border-bottom: none;
-  box-shadow: none;
   padding-bottom: 0;
   min-height: 2.5rem;
 }
@@ -541,11 +598,16 @@ button.converter-select:hover,
   background: var(--card);
   border-top: 1px solid var(--border);
   padding: 0.25rem 0.5rem;
-  min-height: 2.5rem;
+  min-height: 2.5625rem;
 }
 
 .converter-footer .converter-utility {
   font-size: 0.75rem;
+}
+
+.converter-query .converter-footer {
+  position: sticky;
+  bottom: 0;
 }
 
 .converter-checks {
@@ -577,7 +639,7 @@ button.converter-select:hover,
   color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
 }
 .converter-search-rules svg {
-  color: var(--converter);
+  color: var(--console-accent);
 }
 
 .converter-query-code[data-wrap="false"] pre {
@@ -1098,6 +1160,7 @@ button.converter-select:hover,
 
 .tool-page:has(.converter[data-expanded="true"]) {
   padding-block: 0.75rem;
+  min-height: calc(100svh - var(--bar-height) - var(--rail-inset));
 }
 
 @container tool (width >= 48rem) {
@@ -1106,15 +1169,22 @@ button.converter-select:hover,
     display: none;
   }
 
-  .converter[data-expanded="true"] .converter-panes {
-    grid-template-rows: max(25rem, 100svh - 8.25rem - var(--rail-inset));
+  /* The editor and output scroll inside the space left by the toolbar. */
+  .converter-panes {
+    contain: size;
   }
 }
 
 @container tool (width < 62rem) {
-  .converter-label,
+  .converter-submit {
+    min-width: 7.5rem;
+  }
   .converter-submit kbd {
     display: none;
+  }
+  .converter-select {
+    column-gap: 0.5rem;
+    padding-inline: 0.5rem;
   }
 }
 
@@ -1126,7 +1196,9 @@ button.converter-select:hover,
 
 @container tool (width < 48rem) {
   .converter {
-    gap: 0.5rem;
+    grid-template-rows: auto auto;
+    gap: 0.75rem;
+    flex: none;
   }
   .converter-heading {
     margin-bottom: 1rem;
@@ -1155,25 +1227,18 @@ button.converter-select:hover,
   }
   .converter-controls {
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.375rem;
   }
   .converter-actions,
   .converter-settings {
     width: 100%;
-  }
-  .converter-settings {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .converter-select {
-    width: 100%;
-  }
-  .converter-label {
-    display: inline;
+    max-width: none;
   }
   .converter-actions {
     justify-content: space-between;
-    font-size: 0.8125rem;
+    margin: 0;
+    border-top: 1px solid var(--hairline);
+    padding: 0.375rem 0.125rem 0;
   }
   .converter-submit,
   .converter-jump {
@@ -1188,6 +1253,7 @@ button.converter-select:hover,
   }
   .converter-heading img {
     width: 2.25rem;
+    height: 2.25rem;
     grid-row: span 2;
   }
   .converter-heading p {
@@ -1204,32 +1270,21 @@ button.converter-select:hover,
     width: 0.875rem;
   }
   .converter-select {
-    position: relative;
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 0.375rem 1.5rem 0.375rem 0.625rem;
-    height: auto;
-    gap: 0.125rem;
+    grid-template-areas:
+      "label label arrow"
+      "icon value value";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 0.1875rem 0.4375rem;
+    padding: 0.25rem 0.5rem;
   }
-  .converter-label {
-    padding: 0;
-    border: 0;
-    font-size: 0.75rem;
-    line-height: 1rem;
-  }
-  .converter-select > svg {
-    position: absolute;
-    top: calc(50% - 0.5rem);
-    right: 0.5rem;
+  .converter-choice-icon > * {
+    width: 1.125rem;
+    height: 1.125rem;
   }
   .converter-value {
-    gap: 0.375rem;
-    max-width: 100%;
+    font-size: 0.8125rem;
     line-height: 1.125rem;
-  }
-  .converter-value span {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
   .converter-actions {
     gap: 0.25rem;
@@ -1240,16 +1295,33 @@ button.converter-select:hover,
     gap: 0.375rem;
     padding-inline: 0.5rem;
   }
+  .converter-submit {
+    min-width: 6.625rem;
+  }
+}
+
+@container tool (width < 23rem) {
+  .converter-actions:has(.converter-submit) .converter-auto-label {
+    display: none;
+  }
 }
 
 @container tool (width < 21rem) {
+  .converter-choice-icon {
+    display: none;
+  }
+  .converter-select {
+    grid-template-areas:
+      "label label arrow"
+      "value value value";
+    padding-inline: 0.25rem;
+  }
   .converter-actions {
     font-size: 0.75rem;
   }
   .converter-mode svg,
   .converter-jump svg,
-  .converter-submit svg,
-  .converter-value > :first-child {
+  .converter-submit svg {
     display: none;
   }
   .converter-mode:not(.converter-compare),
@@ -1267,7 +1339,7 @@ button.converter-select:hover,
     gap: 0.25rem;
   }
   .converter-copy {
-    min-width: 6.125rem;
+    min-width: 7rem;
     padding-inline: 0.5rem;
     gap: 0.375rem;
   }
@@ -1285,7 +1357,7 @@ button.converter-select:hover,
   .converter-query .converter-copy span {
     display: none;
   }
-  .converter-input h2 svg,
+  .converter-input h2 img,
   .converter-checks .converter-footer > span {
     display: none;
   }

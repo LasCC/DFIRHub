@@ -1,34 +1,60 @@
-import { LayoutGrid } from "lucide-react";
+import { Bookmark, Clock3, Home, LayoutGrid } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-import { NAV_ICONS } from "@/components/layout/navigationIcons";
-import { applicationIconForPath } from "@/lib/applicationIcons";
+import { referenceImage } from "@/lib/applicationIcons";
+import type { NavShortcut } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
-import type { SearchHitKind } from "@/lib/references";
+import type { SearchHitKind, SearchSummary } from "@/lib/references";
 
 import type { CategoryCounts } from "./pagefindClient";
 
-export const ResultIcon = ({
-  kind,
-  url,
-}: {
-  kind: SearchHitKind;
-  url: string;
-}) => {
-  const image = applicationIconForPath(url);
-  const { nav } = RESULT_KINDS[kind];
-  const Icon = NAV_ICONS[nav];
+export function ResultIcon({ hit }: { hit: SearchSummary }) {
+  const { nav } = RESULT_KINDS[hit.kind];
   return (
-    <span className="palette-icon" data-source={nav} aria-hidden="true">
-      {image ? (
-        <img src={image} alt="" width={21} height={21} />
-      ) : (
-        <Icon className="size-4" />
-      )}
-    </span>
+    <img
+      alt=""
+      className="palette-icon"
+      src={referenceImage(hit.url, nav, hit.category)}
+      width={28}
+      height={28}
+    />
   );
+}
+
+type Page = NavShortcut["key"] | "saved" | "recent";
+
+const pageIcons: Partial<Record<Page, LucideIcon>> = {
+  dashboard: LayoutGrid,
+  home: Home,
+  saved: Bookmark,
+  recent: Clock3,
 };
 
+export function PageIcon({ page }: { page: Page }) {
+  const Icon = pageIcons[page];
+  if (Icon) {
+    return (
+      <span className="palette-icon" aria-hidden="true">
+        <Icon className="size-4" />
+      </span>
+    );
+  }
+  return (
+    <img
+      className="palette-icon"
+      src={`/sources/${page}.svg`}
+      alt=""
+      width={24}
+      height={24}
+    />
+  );
+}
+
 const sources = Object.keys(RESULT_KINDS) as SearchHitKind[];
+
+function showActiveSource(button: HTMLButtonElement | null) {
+  button?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 export function SearchSources({
   active,
@@ -52,36 +78,28 @@ export function SearchSources({
     >
       <button
         type="button"
+        ref={active === null ? showActiveSource : undefined}
         aria-pressed={active === null}
         onClick={() => onChange(null)}
       >
-        <LayoutGrid aria-hidden="true" size={14} className="max-sm:hidden" />{" "}
+        <LayoutGrid aria-hidden="true" size={19} />
         All
       </button>
       {sources.map((kind) => {
         const { nav, label } = RESULT_KINDS[kind];
-        const Icon = NAV_ICONS[nav];
         return (
           <button
             key={kind}
             type="button"
             aria-pressed={active === kind}
-            data-source={nav}
-            onClick={(event) => {
-              event.currentTarget.scrollIntoView({
-                block: "nearest",
-                inline: "nearest",
-              });
-              onChange(kind);
-            }}
+            ref={active === kind ? showActiveSource : undefined}
+            onClick={() => onChange(kind)}
           >
-            <Icon aria-hidden="true" className="size-3.5 max-sm:hidden" />
             {label}
-            {counts[kind] > 0 && (
-              <span className="text-[11px] tabular-nums max-sm:hidden">
-                {counts[kind]}
-              </span>
-            )}
+            <span className="source-art">
+              <img alt="" src={`/sources/${nav}.svg`} width={22} height={22} />
+              {counts[kind] > 0 && <span>{counts[kind]}</span>}
+            </span>
           </button>
         );
       })}

@@ -43,10 +43,12 @@ export interface KapeTarget {
 
 // Prefer a current Windows path over the XP-era profile folder.
 const LEGACY_PROFILE_PATTERN = /documents and settings/iu;
+export const isLegacyProfile = (entry: KapeTargetEntry) =>
+  LEGACY_PROFILE_PATTERN.test(entry.path);
 
 export function describeTargetLocation(target: KapeTarget): string {
   const first =
-    target.entries.find((entry) => !LEGACY_PROFILE_PATTERN.test(entry.path)) ??
+    target.entries.find((entry) => !isLegacyProfile(entry)) ??
     target.entries[0];
   if (!first) {
     return "";

@@ -15,6 +15,7 @@ interface CatalogEntry {
   name: string;
   description?: string;
   path?: string;
+  location?: string;
   detail: string;
   count?: string;
   eventId?: number;

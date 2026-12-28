@@ -460,3 +460,34 @@ for (const platform of ["containers", "kubernetes", "cloud"]) {
     });
   }
 }
+
+test("the artifact outline opens on narrow screens and leads from paths to interpretation and tools", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/artifact/anydesk");
+  const sections = page.getByRole("navigation", { name: "On this page" });
+  await expect(sections.locator('[aria-current="location"]')).toHaveText(
+    "Paths on disk"
+  );
+  await expect(page.locator(".path-entry").first()).toBeInViewport();
+  const open = page.getByRole("button", { name: "Show all sections" });
+  await open.click();
+  await expect(
+    sections.getByRole("link", { name: "References" })
+  ).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await jump(page, "What it shows");
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#insight-heading")).toBeFocused();
+  const tops = await page.evaluate(() =>
+    ["paths-heading", "insight-heading", "query-heading"].map(
+      (id) =>
+        document.querySelector(`#${id}`)?.getBoundingClientRect().top ?? -1
+    )
+  );
+  expect(tops[0]).toBeLessThan(tops[1]);
+  expect(tops[1]).toBeLessThan(tops[2]);
+});

@@ -1,6 +1,6 @@
 import { navigate } from "astro:transitions/client";
 import { ArrowRight, Search as SearchIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { createSearchTracker, trackSearchUnavailable } from "@/lib/analytics";
 import { referenceImage } from "@/lib/applicationIcons";
@@ -17,6 +17,7 @@ const MAX_SUGGESTIONS = 8;
 
 export const HomeSearch = () => {
   const tracking = useMemo(() => createSearchTracker("home"), []);
+  const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState<HomeSearchItem[] | null>();
   const [open, setOpen] = useState(false);
@@ -83,6 +84,18 @@ export const HomeSearch = () => {
     openSearch();
     setActiveIndex(-1);
   };
+
+  // The server-rendered field may already contain text when React attaches.
+  const readInitialField = useEffectEvent(() => {
+    const input = field.current;
+    if (input?.value) {
+      setQuery(input.value);
+      if (input === document.activeElement) {
+        openSearch();
+      }
+    }
+  });
+  useEffect(() => readInitialField(), []);
 
   const openResult = (item: HomeSearchItem) => {
     tracking.select(item.h);
@@ -154,10 +167,10 @@ export const HomeSearch = () => {
             role="combobox"
             className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground max-sm:placeholder:text-sm"
             onBlur={() => setOpen(false)}
-            onChange={(event) => handleChange(event.target.value)}
+            onInput={(event) => handleChange(event.currentTarget.value)}
             onFocus={openSearch}
             onKeyDown={handleKeyDown}
-            value={query}
+            ref={field}
           />
           {results.length > 0 && needle ? (
             <button
@@ -179,7 +192,7 @@ export const HomeSearch = () => {
         {showList && (
           <div
             id="home-search-results"
-            className="animate-slide-down absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
+            className="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
           >
             {index === null ? (
               <output className="block px-4 py-5 text-sm text-muted-foreground">
@@ -193,7 +206,7 @@ export const HomeSearch = () => {
             ) : (
               <div
                 aria-label="Search results"
-                className="scrollbar-thin max-h-[min(45dvh,24rem)] overflow-y-auto overscroll-contain p-1.5"
+                className="scrollbar-thin max-h-[min(45dvh,24rem)] overflow-y-auto overscroll-contain scroll-py-1.5 p-1.5"
                 id="home-search-options"
                 // A native select cannot contain navigable suggestions with file paths.
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
@@ -216,12 +229,13 @@ export const HomeSearch = () => {
                   >
                     <img
                       alt=""
-                      width="24"
-                      height="24"
-                      className="row-span-2"
+                      width="28"
+                      height="28"
+                      className="row-span-2 size-7 object-contain"
                       src={referenceImage(
                         item.h,
-                        RESULT_KINDS[lookupKind(item)].nav
+                        RESULT_KINDS[lookupKind(item)].nav,
+                        item.detail?.category
                       )}
                     />
                     <span

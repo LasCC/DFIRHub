@@ -44,6 +44,7 @@ import {
   getResolvedEntries,
   getTargetBySlug,
   getTargetsByCategory,
+  isLegacyProfile,
   targetSourcePath,
 } from "../../lib/kapefiles";
 import { artifactCaption } from "../../lib/ogCaptions";
@@ -73,7 +74,10 @@ const pathGroups = getCollectionMembers(target).map(
   ({ name, slug, entries }) => ({
     name,
     slug,
-    entries,
+    // Use the same current profile paths as the catalog before older XP paths.
+    entries: entries.toSorted(
+      (a, b) => Number(isLegacyProfile(a)) - Number(isLegacyProfile(b))
+    ),
   })
 );
 const resolvedEntries = getResolvedEntries(target);
@@ -141,6 +145,8 @@ const showDescription =
   Boolean(target.description) &&
   target.description.trim().toLowerCase() !== target.name.toLowerCase();
 
+const summary =
+  insight?.proves ?? (showDescription ? target.description : undefined);
 const pathCount = resolvedEntries.length;
 const hasScripts = guide && !guide.ntfsMetadata && pathCount > 0;
 const searchKind = target.isCompound ? "Collection" : "Artifact";
@@ -205,10 +211,8 @@ const jsonLd = buildArticleJsonLd(page, {
     { name: "Artifacts", path: ARTIFACTS_PATH },
     { name: target.category, path: categoryHref },
   ]}
-  summary={
-    insight?.proves ?? (showDescription ? target.description : undefined)
-  }
-  sidebarLabel="Collect and related information"
+  summary={summary}
+  sidebarLabel="Interpretation and collection tools"
 >
   <Fragment slot="heading">
     {target.name.split(/(?<=[a-z])(?=[A-Z])/u).map((part, i) => (
@@ -219,42 +223,6 @@ const jsonLd = buildArticleJsonLd(page, {
     ))}
   </Fragment>
   <Fragment slot="metadata">
-    {facts.map(({ label, values, Icon }) => (
-      <div>
-        <dt>
-          <Icon size={15} aria-hidden="true" />
-          {label}
-          {values.length > 1 && "s"}
-        </dt>
-        <dd>
-          {values.length === 1 ? (
-            <code>{values[0]}</code>
-          ) : (
-            <details class="group">
-              <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                <code>{values[0]}</code>
-                <span
-                  class="ml-2 whitespace-nowrap text-console-accent group-hover:underline"
-                  data-pagefind-ignore
-                >
-                  <span class="group-open:hidden">
-                    +{values.length - 1} more
-                  </span>
-                  <span class="hidden group-open:inline">Show less</span>
-                </span>
-              </summary>
-              <ul class="mt-1 max-h-52 overflow-y-auto pr-2 scrollbar-thin">
-                {values.slice(1).map((value) => (
-                  <li>
-                    <code>{value}</code>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </dd>
-      </div>
-    ))}
     {hasPerUserData && (
       <div data-pagefind-ignore>
         <dt>
@@ -281,7 +249,7 @@ const jsonLd = buildArticleJsonLd(page, {
   <Fragment slot="evidence">
     <div data-pagefind-ignore={target.isCompound ? "all" : undefined}>
       <PathBrowser
-        client:idle
+        client:load
         target={{
           name: target.name,
           slug: target.slug,
@@ -290,11 +258,71 @@ const jsonLd = buildArticleJsonLd(page, {
         groups={pathGroups}
       />
     </div>
-    {insight?.tip && (
-      <p class="detail-note">
-        <Info size={16} aria-hidden="true" />
-        {insight.tip}
-      </p>
+    {facts.length > 0 && (
+      <details class="path-index group">
+        <summary>
+          <FolderOpen size={16} aria-hidden="true" /> File names and folders
+          <ChevronDown
+            size={15}
+            aria-hidden="true"
+            className="ml-auto group-open:rotate-180"
+          />
+        </summary>
+        <dl>
+          {facts.map(({ label, values, Icon }) => (
+            <div>
+              <dt>
+                <Icon size={15} aria-hidden="true" />
+                {label}
+                {values.length > 1 && "s"}
+              </dt>
+              <dd>
+                <ul class="scrollbar-thin">
+                  {values.map((value) => (
+                    <li>
+                      <code>{value}</code>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    )}
+  </Fragment>
+
+  <Fragment slot="interpretation">
+    {(summary || insight?.tip) && (
+      <section
+        class="detail-interpretation panel"
+        aria-labelledby="insight-heading"
+      >
+        <h2 id="insight-heading" class="panel-title">
+          <img
+            width="22"
+            height="22"
+            src={
+              target.isCompound
+                ? "/categories/compound.svg"
+                : "/categories/task-list.svg"
+            }
+            alt=""
+          />
+          {target.isCompound
+            ? "Collection scope"
+            : insight?.proves
+              ? "What it shows"
+              : "About this artifact"}
+        </h2>
+        {summary && <p class="detail-summary">{summary}</p>}
+        {insight?.tip && (
+          <p class="detail-note">
+            <Info size={16} aria-hidden="true" />
+            {insight.tip}
+          </p>
+        )}
+      </section>
     )}
   </Fragment>
 

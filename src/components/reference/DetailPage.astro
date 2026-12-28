@@ -1,12 +1,11 @@
 ---
-import { Bookmark, Check, ChevronRight, Link2 } from "lucide-react";
+import { Bookmark, Check, Link2, List, X } from "lucide-react";
 
 import type { SearchSummary } from "@/lib/references";
 import { RESULT_KINDS } from "@/lib/references";
 
 import Layout from "../../layouts/Layout.astro";
 import { referenceImage } from "../../lib/applicationIcons";
-import { categoryTint } from "../../lib/categoryArtwork";
 import type { ReferencePage } from "../../lib/families/page";
 import { tokenStyles } from "../../lib/highlight";
 import { HOME_PATH } from "../../lib/routes";
@@ -66,6 +65,7 @@ const crumb =
 
 <Layout
   {...layout}
+  breadcrumbs={[...breadcrumbs, { name: crumb, path: page.path }]}
   collection={search.kind === "Collection"}
   type="article"
   image={page.imagePath}
@@ -104,32 +104,11 @@ const crumb =
     )}
 
     <div class="workspace-page">
-      <nav
-        class="detail-breadcrumb"
-        aria-label="Breadcrumb"
-        data-pagefind-ignore
-      >
-        <ol role="list">
-          {links.map((link) => (
-            <li>
-              <a href={link.path}>{link.name}</a>
-              <ChevronRight size={13} aria-hidden="true" />
-            </li>
-          ))}
-          <li aria-current="page" title={current}>
-            <span>{crumb}</span>
-          </li>
-        </ol>
-      </nav>
-
-      <header
-        class="detail-heading"
-        style={`--art-color: ${categoryTint(category)}`}
-      >
+      <header class="detail-heading">
         <div class="detail-profile">
           <div
             class:list={[
-              "detail-art grain-light",
+              "detail-art",
               art.startsWith("/apps/") && "detail-app",
             ]}
             aria-hidden="true"
@@ -142,25 +121,12 @@ const crumb =
           >
             <slot name="heading" />
           </h1>
-          {summary && (
-            <p
-              id={isArtifact ? "insight-heading" : undefined}
-              class="detail-summary"
-            >
-              {summary}
-            </p>
-          )}
+          {!isArtifact && summary && <p class="detail-summary">{summary}</p>}
           <dl class="detail-facts">
             <slot name="metadata" />
           </dl>
         </div>
-      </header>
-
-      <div class="detail-bar" data-pagefind-ignore>
-        <nav class="detail-sections" aria-label="On this page">
-          <ol role="list"></ol>
-        </nav>
-        <div class="detail-actions">
+        <div class="detail-actions" data-pagefind-ignore>
           <button
             type="button"
             class="panel-action"
@@ -190,6 +156,23 @@ const crumb =
             <span class="copy-action-done">Copied</span>
           </button>
         </div>
+      </header>
+
+      <div class="detail-bar" data-pagefind-ignore>
+        <nav class="detail-sections" aria-label="On this page">
+          <ol role="list" id="section-links"></ol>
+        </nav>
+        <button
+          type="button"
+          class="section-toggle chrome-action"
+          aria-controls="section-links"
+          aria-expanded="false"
+          aria-label="Show all sections"
+          title="Show all sections"
+        >
+          <List aria-hidden="true" size={18} />
+          <X aria-hidden="true" size={18} />
+        </button>
       </div>
 
       <div class="detail-grid">
@@ -199,15 +182,14 @@ const crumb =
           </div>
           <slot />
         </div>
-        <aside
-          data-pagefind-ignore
-          aria-label={sidebarLabel}
-          class="detail-sidebar scrollbar-thin"
-        >
-          <div class="detail-tool">
+        <aside aria-label={sidebarLabel} class="detail-sidebar scrollbar-thin">
+          <slot name="interpretation" />
+          <div class="detail-tool" data-pagefind-ignore>
             <slot name="tool" />
           </div>
-          <slot name="sidebar" />
+          <div class="detail-extras" data-pagefind-ignore>
+            <slot name="sidebar" />
+          </div>
         </aside>
       </div>
 
@@ -225,6 +207,7 @@ const crumb =
 <script>
   import "../copy/copy";
   import "../ui/infoHints";
+  import { observeScrollFrame } from "../ui/scrollFrame";
 
   // Build from the sections present on this record. The article, heading IDs
   // and ordinary deep links all work without this navigation.
@@ -232,15 +215,58 @@ const crumb =
     const nav = document.querySelector<HTMLElement>(".detail-sections");
     const bar = nav?.parentElement;
     const list = nav?.querySelector("ol");
-    if (!nav || !bar || !list || list.childElementCount) return;
+    const toggle = bar?.querySelector<HTMLButtonElement>(".section-toggle");
+    if (!nav || !bar || !list || !toggle || list.childElementCount) return;
+
+    const leave = new AbortController();
+    const { signal } = leave;
+    for (const pane of document.querySelectorAll<HTMLElement>(
+      ".reference-detail [data-evidence-frame]"
+    )) {
+      const dispose = observeScrollFrame(pane);
+      if (dispose) signal.addEventListener("abort", dispose);
+    }
+    const expand = (open: boolean) => {
+      bar.toggleAttribute("data-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      const label = open ? "Close section list" : "Show all sections";
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+    };
+    toggle.addEventListener("click", () => {
+      const open = !bar.hasAttribute("data-open");
+      expand(open);
+      if (open) list.querySelector("a")?.focus({ preventScroll: true });
+    });
+    bar.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && bar.hasAttribute("data-open")) {
+        event.preventDefault();
+        event.stopPropagation();
+        expand(false);
+        toggle.focus({ preventScroll: true });
+      }
+    });
+    const outside = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        !bar.contains(event.target) &&
+        // WebKit can focus <main> between pointerdown and click on a link.
+        !(event.type === "focusin" && event.target.contains(bar)) &&
+        bar.hasAttribute("data-open")
+      )
+        expand(false);
+    };
+    document.addEventListener("pointerdown", outside, { signal });
+    document.addEventListener("focusin", outside, { signal });
 
     const sections: { heading: HTMLElement; link: HTMLAnchorElement }[] = [];
-    // Follow the reading order on a phone: evidence, tools, then the rest.
+    // Follow the reading order on a phone, starting with the evidence.
     for (const heading of [
       ".detail-evidence",
-      ".detail-tool",
+      ".detail-interpretation",
+      ".detail-sidebar > .detail-tool",
       ".detail-article > :not(.detail-evidence)",
-      ".detail-sidebar > :not(.detail-tool)",
+      ".detail-extras",
       ".detail-related",
     ].flatMap((area) => [
       ...document.querySelectorAll<HTMLElement>(`${area} h2[id]`),
@@ -258,6 +284,7 @@ const crumb =
         "";
       link.href = `#${heading.id}`;
       link.addEventListener("click", () => {
+        expand(false);
         if (disclosure) disclosure.open = true;
         choose(link);
         heading.tabIndex = -1;
@@ -268,6 +295,16 @@ const crumb =
       list.append(item);
     }
 
+    const measure = () => {
+      if (bar.hasAttribute("data-open")) return;
+      const width =
+        list.scrollWidth - parseFloat(getComputedStyle(list).paddingRight);
+      bar.toggleAttribute("data-overflow", width > bar.clientWidth);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(list);
+    signal.addEventListener("abort", () => observer.disconnect());
     const sidebar = document.querySelector<HTMLElement>(".detail-sidebar");
     let current: HTMLAnchorElement | undefined;
     let frame = 0;
@@ -301,12 +338,13 @@ const crumb =
         if (pinned && sidebar.contains(heading)) continue;
         const { top } = heading.getBoundingClientRect();
         next ??= link;
-        if (top <= line && top > nearest) {
+        // Headings in adjacent columns can differ by a few pixels.
+        if (top <= line && top > nearest + 12) {
           next = link;
           nearest = top;
         }
       }
-      next = chosen ?? next;
+      next = chosen ?? (window.scrollY === 0 ? sections[0]?.link : next);
       if (next === current) return;
       current?.removeAttribute("aria-current");
       next?.setAttribute("aria-current", "location");
@@ -320,7 +358,6 @@ const crumb =
           nav.scrollLeft = right - nav.clientWidth;
       }
     };
-    const leave = new AbortController();
     const schedule = () => {
       frame ||= requestAnimationFrame(update);
     };
@@ -333,10 +370,31 @@ const crumb =
       },
       { passive: true, signal: leave.signal }
     );
-    addEventListener("resize", schedule, { signal: leave.signal });
-    document.addEventListener("astro:before-swap", () => leave.abort(), {
-      once: true,
-    });
+    addEventListener(
+      "resize",
+      () => {
+        // A section that fit a short page can disappear below a smaller viewport.
+        const bounds = sections
+          .find(({ link }) => link === chosen)
+          ?.heading.getBoundingClientRect();
+        if (
+          bounds &&
+          (bounds.top >= window.innerHeight ||
+            bounds.bottom < bar.getBoundingClientRect().bottom)
+        )
+          choose();
+        else schedule();
+      },
+      { signal }
+    );
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        cancelAnimationFrame(frame);
+        leave.abort();
+      },
+      { once: true }
+    );
     choose(
       sections.find(({ link }) => location.hash && link.hash === location.hash)
         ?.link

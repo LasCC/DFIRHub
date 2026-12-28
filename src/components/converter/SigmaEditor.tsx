@@ -32,13 +32,16 @@ const EDITOR_OPTIONS = {
   ariaLabel: "Sigma rule YAML",
   fontFamily: "'OpenMono', monospace",
   fontSize: 13,
+  hideCursorInOverviewRuler: true,
   lineHeight: 21,
   lineNumbers: "on" as const,
   lineNumbersMinChars: 3,
   minimap: { enabled: false },
+  overviewRulerBorder: false,
   padding: { bottom: 16, top: 16 },
   renderLineHighlight: "line" as const,
   renderLineHighlightOnlyWhenFocus: true,
+  scrollbar: { horizontalScrollbarSize: 9, verticalScrollbarSize: 9 },
   scrollBeyondLastLine: false,
   tabSize: 2,
   wordWrap: "on" as const,
@@ -46,7 +49,8 @@ const EDITOR_OPTIONS = {
 
 interface SigmaEditorProps {
   rule: ParsedRule;
-  onChange: (value: string) => void;
+  fromMonaco: boolean;
+  onChange: (value: string, origin?: "monaco") => void;
   onConvert?: () => void;
   engineDiagnostics?: SigmaDiagnostic[] | null;
   lineToReveal?: LineRevealRequest | null;
@@ -149,6 +153,7 @@ function toMonacoMarkers(monaco: Monaco, diagnostics: SigmaDiagnostic[]) {
 
 export const SigmaEditor = ({
   rule,
+  fromMonaco,
   onChange,
   onConvert,
   engineDiagnostics,
@@ -306,16 +311,19 @@ export const SigmaEditor = ({
       <Menu.Root modal={false}>
         <Menu.Trigger asChild disabled={!instance || editingPlainText}>
           <div className="h-full">
+            {/* Sending an older render back to Monaco during fast typing can
+                overwrite newer edits. Only replace text from outside the editor. */}
             <Editor
+              defaultValue={rule.text}
               beforeMount={registerEditorThemes}
               defaultLanguage="yaml"
               height="100%"
               loading={null}
-              onChange={(val) => onChange(val ?? "")}
+              onChange={(val) => onChange(val ?? "", "monaco")}
               onMount={handleEditorMount}
               options={EDITOR_OPTIONS}
               theme={`dfirhub-${theme}`}
-              value={rule.text}
+              value={fromMonaco ? undefined : rule.text}
             />
           </div>
         </Menu.Trigger>

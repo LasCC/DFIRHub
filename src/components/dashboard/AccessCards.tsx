@@ -13,6 +13,7 @@ export interface Shortcut {
   name: string;
   caption: string;
   description?: string;
+  activity?: string;
 }
 
 export function sourceCards({
@@ -81,15 +82,9 @@ export function sourceCards({
   });
 }
 
-export function AccessCards({
-  cards,
-  landing = false,
-}: {
-  cards: Shortcut[];
-  landing?: boolean;
-}) {
+export function AccessCards({ cards }: { cards: Shortcut[] }) {
   return (
-    <div className={landing ? "access-cards landing-cards" : "access-cards"}>
+    <div className="access-cards landing-cards">
       {cards.map(({ source, name, href, caption, description }) => (
         <a
           className="access-card"
@@ -97,7 +92,8 @@ export function AccessCards({
           href={href}
           key={href}
           style={{ "--tint": `var(--${source})` } as CSSProperties}
-          title={name}
+          aria-label={name}
+          aria-describedby={`card-${source}`}
         >
           <div className="access-art grain-light" aria-hidden="true">
             <div className="stack">
@@ -122,7 +118,9 @@ export function AccessCards({
             <p>
               <span>{caption}</span>
             </p>
-            {landing && <p className="access-description">{description}</p>}
+            <p id={`card-${source}`} className="access-description">
+              {description}
+            </p>
           </div>
         </a>
       ))}
@@ -135,13 +133,12 @@ export function AccessCards({
 export function resolveCards(
   order: string[],
   defaults: Shortcut[],
-  saved: Shortcut[]
+  saved: Shortcut[],
+  slots = defaults.length
 ) {
   const available = new Map(
     [...defaults, ...saved].map((item) => [item.href, item])
   );
   const urls = new Set([...order, ...defaults.map((item) => item.href)]);
-  return [...urls]
-    .flatMap((url) => available.get(url) ?? [])
-    .slice(0, defaults.length);
+  return [...urls].flatMap((url) => available.get(url) ?? []).slice(0, slots);
 }

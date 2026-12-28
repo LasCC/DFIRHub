@@ -1,12 +1,11 @@
 import {
   Bookmark,
   BookmarkCheck,
-  Clock3,
   FolderOpen,
+  Link2,
   Search,
 } from "lucide-react";
 
-import { NAV_ICONS } from "@/components/layout/navigationIcons";
 import { toggleBookmark } from "@/components/reference/library";
 import { useIsMac } from "@/hooks/useIsMac";
 import { categoryLabel, RESULT_KINDS } from "@/lib/references";
@@ -16,9 +15,7 @@ import { HighlightedText } from "./HighlightedText";
 import type { SearchHit } from "./pagefindClient";
 import type { matchingDestinations } from "./searchActions";
 import { getReferenceCopy } from "./searchActions";
-import { ResultIcon } from "./SearchSources";
-
-export const pageIcons = { ...NAV_ICONS, saved: Bookmark, recent: Clock3 };
+import { PageIcon, ResultIcon } from "./SearchSources";
 
 const queryExamples = {
   Artifact: ["Amcache", "Chrome", "Jump Lists"],
@@ -45,16 +42,26 @@ export function ReferenceInspector({
   const mac = useIsMac();
   const SaveIcon = saved ? BookmarkCheck : Bookmark;
   const source = RESULT_KINDS[hit.kind];
+  const category = categoryLabel(hit.category);
   const copy = getReferenceCopy(hit);
+  const LocationIcon = copy.kind === "link" ? Link2 : FolderOpen;
   const count = hit.pathCount;
   const examples = queryExamples[hit.kind].filter(
     (term) => !hit.title.toLowerCase().includes(term.toLowerCase())
   );
   return (
     <>
-      <div className="inspect-heading">
-        <ResultIcon kind={hit.kind} url={hit.url} />
-        <span>{source.label}</span>
+      <div className="inspect-title">
+        <ResultIcon hit={hit} />
+        <div className="min-w-0">
+          <h3>{hit.title}</h3>
+          <div className="inspect-meta">
+            <span>{source.singular}</span>
+            {category && category !== source.singular && (
+              <span>{category}</span>
+            )}
+          </div>
+        </div>
         <button
           className="inspect-save focus-ring"
           aria-label={saved ? "Remove saved reference" : "Save reference"}
@@ -69,15 +76,22 @@ export function ReferenceInspector({
           {saved ? "Saved" : "Save"}
         </button>
       </div>
-      <h3>{hit.title}</h3>
-      <div className="inspect-meta">
-        <span>{categoryLabel(hit.category)}</span>
-        {Boolean(count) && (
-          <span>
-            {count} {source.unit}
-            {count === 1 ? "" : "s"}
-          </span>
-        )}
+      <div className="inspect-code">
+        <div>
+          <LocationIcon size={14} aria-hidden="true" />
+          {copy.kind === "link"
+            ? "Reference link"
+            : copy.label[0].toUpperCase() + copy.label.slice(1)}
+          {Boolean(count) && (
+            <span className="ml-auto tabular-nums">
+              {count} {source.unit}
+              {count === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+        <code>
+          <HighlightedText text={copy.value} query={query} wrapPath />
+        </code>
       </div>
       {hit.description &&
         hit.description.toLowerCase() !== hit.title.toLowerCase() && (
@@ -85,15 +99,6 @@ export function ReferenceInspector({
             <HighlightedText text={hit.description} query={query} />
           </p>
         )}
-      <div className="inspect-code">
-        <div>
-          <FolderOpen size={14} aria-hidden="true" />
-          {copy.kind === "link" ? "Reference link" : copy.label}
-        </div>
-        <code>
-          <HighlightedText text={copy.value} query={query} />
-        </code>
-      </div>
       {examples.length > 0 && (
         <div className="inspect-suggestions">
           <span>Search {source.label.toLowerCase()}</span>
@@ -146,16 +151,15 @@ export function PageInspector({
 }: {
   link: ReturnType<typeof matchingDestinations>[number];
 }) {
-  const Icon = pageIcons[link.key];
   return (
     <>
-      <div className="inspect-heading">
-        <span className="palette-icon" data-source={link.key}>
-          <Icon className="size-4" />
-        </span>
-        Workspace
+      <div className="inspect-title">
+        <PageIcon page={link.key} />
+        <div>
+          <h3>{link.label}</h3>
+          <div className="inspect-meta">Workspace</div>
+        </div>
       </div>
-      <h3>{link.label}</h3>
       <p>{pageGuides[link.key]}</p>
     </>
   );

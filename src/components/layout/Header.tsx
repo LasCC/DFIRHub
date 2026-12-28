@@ -3,14 +3,13 @@ import {
   Bookmark,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
+  ArrowUpRight,
   Clock3,
   Menu,
   PanelLeft,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
@@ -18,7 +17,6 @@ import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
 import { DASHBOARD_PATH, HOME_PATH } from "@/lib/routes";
 import { GITHUB_URL } from "@/lib/site";
-import type { getSiteCounts } from "@/lib/siteCounts";
 
 import { useLibraryState } from "../reference/library";
 import { Search } from "../search/Search";
@@ -31,7 +29,7 @@ import "./shell.css";
 
 interface HeaderProps {
   currentPath: string;
-  counts: ReturnType<typeof getSiteCounts>;
+  breadcrumbs?: { name: string; path: string; label?: string }[];
   collection: boolean;
 }
 
@@ -63,135 +61,93 @@ const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
 const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
 interface NavigationProps {
+  currentPath: string;
   active: ReturnType<typeof section>;
-  counts: HeaderProps["counts"];
   library: ReturnType<typeof useLibraryState>;
   onNavigate?: () => void;
 }
 
-function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
+const libraryViews = [
+  { href: DASHBOARD_PATH, label: "Dashboard", Icon: NAV_ICONS.dashboard },
+  { href: `${DASHBOARD_PATH}?view=saved`, label: "Saved", Icon: Bookmark },
+  { href: `${DASHBOARD_PATH}?view=recent`, label: "Recent", Icon: Clock3 },
+];
+
+function LibraryLinks({
+  active,
+  library,
+  onNavigate,
+  mobile = false,
+}: NavigationProps & { mobile?: boolean }) {
+  const view =
+    library.view === "saved" || library.view === "recent"
+      ? `?view=${library.view}`
+      : "";
+  return libraryViews.map(({ href, label, Icon }) => {
+    const name = mobile && label === "Dashboard" ? "Library" : label;
+    return (
+      <a
+        key={href}
+        aria-current={
+          active === "dashboard" && href === DASHBOARD_PATH + view
+            ? "page"
+            : undefined
+        }
+        aria-label={name}
+        href={href}
+        onClick={onNavigate}
+        title={name}
+      >
+        <Icon aria-hidden="true" className="nav-glyph" />
+        <span className="nav-text">{name}</span>
+        {!mobile && label === "Saved" && library.bookmarks.length > 0 && (
+          <span className="rail-count">{library.bookmarks.length}</span>
+        )}
+      </a>
+    );
+  });
+}
+
+function Navigation(props: NavigationProps) {
+  const { active, currentPath, library, onNavigate } = props;
   const { recent, view } = library;
   const personal =
     active === "dashboard" && (view === "recent" || view === "saved");
-  const total =
-    counts.totalTargets +
-    counts.registryCount +
-    counts.eventLogCount +
-    counts.linuxCount +
-    counts.containerCount +
-    counts.kubernetesCount +
-    counts.cloudCount;
-  const breakdown = [
-    {
-      key: "artifacts",
-      type: "Artifact",
-      label: "Individual targets",
-      count: counts.totalTargets - counts.collectionCount,
-    },
-    {
-      key: "registry",
-      type: "Registry",
-      label: "Registry",
-      count: counts.registryCount,
-    },
-    {
-      key: "eventlogs",
-      type: "EventLog",
-      label: "Event logs",
-      count: counts.eventLogCount,
-    },
-    {
-      key: "linux",
-      type: "Linux",
-      label: "Linux artifacts",
-      count: counts.linuxCount,
-    },
-    {
-      key: "containers",
-      type: "Container",
-      label: "Containers",
-      count: counts.containerCount,
-    },
-    {
-      key: "kubernetes",
-      type: "Kubernetes",
-      label: "Kubernetes",
-      count: counts.kubernetesCount,
-    },
-    {
-      key: "cloud",
-      type: "Cloud",
-      label: "Cloud",
-      count: counts.cloudCount,
-    },
-    {
-      key: "collections",
-      type: "Collection",
-      label: "Collections",
-      count: counts.collectionCount,
-    },
-  ];
-  const navLink = ({ key, href, label }: typeof DASHBOARD_ITEM) => {
-    const Icon = NAV_ICONS[key];
-    return (
-      <a
-        aria-current={!personal && active === key ? "page" : undefined}
-        aria-label={label}
-        href={href}
-        key={key}
-        onClick={onNavigate}
-        style={
-          key === "dashboard"
-            ? undefined
-            : ({ "--tint": `var(--${key})` } as CSSProperties)
-        }
-      >
-        {key === "dashboard" || key === "home" ? (
-          <Icon aria-hidden="true" className="nav-glyph" />
-        ) : (
-          <img
-            alt=""
-            width="21"
-            height="21"
-            className="nav-glyph"
-            src={`/sources/${key}.svg`}
-          />
-        )}
-        <span className="nav-text">{label}</span>
-      </a>
-    );
-  };
+  const previous = personal
+    ? []
+    : recent.filter(({ url }) => url !== currentPath).slice(0, 3);
+  const navLink = ({ key, href, label }: typeof DASHBOARD_ITEM) => (
+    <a
+      aria-current={active === key ? "page" : undefined}
+      aria-label={label}
+      href={href}
+      key={key}
+      onClick={onNavigate}
+      title={label}
+    >
+      <img
+        alt=""
+        className="nav-glyph"
+        width="21"
+        height="21"
+        src={`/sources/${key}.svg`}
+      />
+      <span className="nav-text">{label}</span>
+    </a>
+  );
   return (
     <>
       <nav aria-label="Main navigation" className="rail-links fade-y">
-        <h2>Workspace</h2>
-        {navLink(DASHBOARD_ITEM)}
-        <a
-          aria-current={personal && view === "saved" ? "page" : undefined}
-          aria-label="Saved"
-          href={`${DASHBOARD_PATH}?view=saved`}
-          onClick={onNavigate}
-        >
-          <Bookmark aria-hidden="true" className="nav-glyph" />
-          <span className="nav-text">Saved</span>
-        </a>
-        <a
-          aria-current={personal && view === "recent" ? "page" : undefined}
-          aria-label="Recent"
-          href={`${DASHBOARD_PATH}?view=recent`}
-          onClick={onNavigate}
-        >
-          <Clock3 aria-hidden="true" className="nav-glyph" />
-          <span className="nav-text">Recent</span>
-        </a>
-        <h2>Reference</h2>
+        <h2 className="sr-only">Workspace</h2>
+        <LibraryLinks {...props} />
+        <h2>Library</h2>
         {sources.map(navLink)}
         <h2>Tools</h2>
         {converter && navLink({ ...converter, label: "Sigma converter" })}
-        {recent.length > 0 && (
+        {previous.length > 0 && (
           <div className="rail-recent">
             <h2>Recently viewed</h2>
-            {recent.slice(0, 3).map(({ kind, url, title }) => (
+            {previous.map(({ kind, url, title }) => (
               <a key={url} href={url} title={title} onClick={onNavigate}>
                 <img
                   alt=""
@@ -206,36 +162,6 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
         )}
       </nav>
       <div className="rail-base">
-        <details className="index-size">
-          <summary>
-            <span>
-              <strong>{total.toLocaleString("en-US")}</strong>
-              references
-              <ChevronUp aria-hidden="true" size={14} />
-            </span>
-            <span className="index-bar" aria-hidden="true">
-              {breakdown.map(({ key, count }) => (
-                <i
-                  key={key}
-                  style={{ flexGrow: count, backgroundColor: `var(--${key})` }}
-                />
-              ))}
-            </span>
-          </summary>
-          <div className="index-types">
-            {breakdown.map(({ key, count, type, label }) => (
-              <a
-                key={key}
-                href={`${DASHBOARD_PATH}?type=${type}`}
-                onClick={onNavigate}
-              >
-                <i style={{ backgroundColor: `var(--${key})` }} />
-                {label}
-                <span>{count.toLocaleString("en-US")}</span>
-              </a>
-            ))}
-          </div>
-        </details>
         <a
           className="rail-github"
           href={GITHUB_URL}
@@ -245,6 +171,7 @@ function Navigation({ active, counts, library, onNavigate }: NavigationProps) {
         >
           <GitHubMark className="nav-glyph" />
           <span className="nav-text">GitHub</span>
+          <ArrowUpRight className="external" size={14} aria-hidden="true" />
         </a>
       </div>
     </>
@@ -290,7 +217,7 @@ function Drawer(props: NavigationProps & { onNavigate: () => void }) {
 }
 
 export function Header(props: HeaderProps) {
-  const { currentPath, counts } = props;
+  const { currentPath, breadcrumbs } = props;
   const [drawer, setDrawer] = useState(false);
   const [compact, setCompact] = useState(false);
   const library = useLibraryState();
@@ -306,7 +233,11 @@ export function Header(props: HeaderProps) {
     active === "dashboard"
       ? workspaceTitle
       : NAV_ITEMS.find((item) => item.key === active)?.label;
-  const nav = { active, counts, library };
+  const nav = { active, currentPath, library };
+  const trail = breadcrumbs ?? [
+    { name: "Workspace", path: DASHBOARD_PATH },
+    { name: title ?? "Page not found", path: currentPath },
+  ];
   useEffect(() => {
     const update = () =>
       setCompact(document.documentElement.hasAttribute("data-rail"));
@@ -386,11 +317,31 @@ export function Header(props: HeaderProps) {
                 <PanelLeft size={17} />
               </button>
               <span className="bar-rule" />
-              <div className="workspace-crumb">
-                <a href={DASHBOARD_PATH}>Workspace</a>
-                <ChevronRight aria-hidden="true" size={14} />
-                <span>{title ?? "Page not found"}</span>
-              </div>
+              {active === "dashboard" && (
+                <nav aria-label="Library views" className="mobile-library">
+                  <LibraryLinks {...nav} mobile />
+                </nav>
+              )}
+              <nav className="workspace-crumb" aria-label="Breadcrumb">
+                {trail.map(({ name, path, label }, index) =>
+                  index === trail.length - 1 ? (
+                    <span
+                      key={`current-${path}`}
+                      aria-current="page"
+                      title={name}
+                    >
+                      {label ?? name}
+                    </span>
+                  ) : (
+                    <span key={path}>
+                      <a href={path} title={name}>
+                        {label ?? name}
+                      </a>
+                      <ChevronRight aria-hidden="true" size={13} />
+                    </span>
+                  )
+                )}
+              </nav>
             </>
           )}
           <div className="bar-tools">

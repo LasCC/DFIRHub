@@ -33,7 +33,7 @@ export const SearchResultItem = ({
       onSelect={onSelect}
       value={hit.url}
     >
-      <ResultIcon kind={hit.kind} url={hit.url} />
+      <ResultIcon hit={hit} />
       <span className="min-w-0 flex-1">
         <span
           className="line-clamp-2 wrap-anywhere font-medium"
@@ -43,18 +43,24 @@ export const SearchResultItem = ({
         </span>
         {showLocation && hit.location ? (
           <span
-            className="mt-0.5 block truncate font-mono font-normal text-muted-foreground text-xs max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2"
+            className="mt-0.5 block truncate font-mono font-normal text-muted-foreground text-xs"
             title={hit.location}
           >
             <HighlightedText query={query} text={hit.location} />
           </span>
+        ) : hit.excerpt ? (
+          <span
+            className="mt-0.5 block truncate text-[13px] text-muted-foreground [&_mark]:bg-transparent [&_mark]:text-console-accent"
+            dangerouslySetInnerHTML={{ __html: hit.excerpt }}
+          />
         ) : (
-          hit.excerpt && (
-            <span
-              className="mt-0.5 block truncate text-[13px] text-muted-foreground max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 [&_mark]:bg-transparent [&_mark]:text-console-accent"
-              dangerouslySetInnerHTML={{ __html: hit.excerpt }}
-            />
-          )
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {hit.description || (
+              <span className="min-[52rem]:hidden">
+                {categoryLabel(hit.category)}
+              </span>
+            )}
+          </span>
         )}
       </span>
       <span className="hit-category">

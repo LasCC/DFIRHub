@@ -1,41 +1,38 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import {
-  CircleSlash,
-  FileText,
-  Layers,
-  LockKeyhole,
-  SquareTerminal,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { CircleSlash, LockKeyhole } from "lucide-react";
 
 import { presetLabel, sharedPipelines } from "@/lib/sigma/pipelines";
 
 import { ConverterPicker, PickerChoice } from "./ConverterPicker";
 
-const PIPELINES: Record<string, { label: string; icon: ReactNode }> = {
+const PIPELINES: Record<string, { label: string; icon: string }> = {
   sysmon: {
     label: "Sysmon",
-    icon: <SquareTerminal aria-hidden="true" size={16} />,
+    icon: "/categories/sysmon.svg",
   },
   "windows-audit": {
     label: "Windows audit",
-    icon: (
-      <svg
-        aria-hidden="true"
-        fill="currentColor"
-        height="16"
-        viewBox="-1 -1 26 26"
-        width="16"
-      >
-        <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801" />
-      </svg>
-    ),
+    icon: "/categories/windows.svg",
   },
   "windows-logsources": {
     label: "Windows log sources",
-    icon: <FileText aria-hidden="true" size={16} />,
+    icon: "/sources/eventlogs.svg",
   },
 };
+
+function PipelineIcon({ name }: { name: string }) {
+  if (!name) {
+    return <CircleSlash aria-hidden="true" size={16} />;
+  }
+  return (
+    <img
+      alt=""
+      height={18}
+      src={PIPELINES[name]?.icon ?? "/sources/collections.svg"}
+      width={18}
+    />
+  );
+}
 
 interface PipelineSelectorProps {
   targets: string[];
@@ -61,10 +58,12 @@ export const PipelineSelector = ({
         className="converter-select converter-preset"
         title={fixed.join(" · ")}
       >
-        <span className="converter-label">Pipeline:</span>
+        <span className="converter-choice-icon">
+          <img alt="" height={18} src="/sources/collections.svg" width={18} />
+        </span>
+        <span className="converter-label">Pipeline</span>
         <span className="converter-value">
-          <Layers aria-hidden="true" size={16} />
-          <span>{fixed.length === 1 ? label : "Per target"}</span>
+          {fixed.length === 1 ? label : "Per target"}
         </span>
         <LockKeyhole aria-label="Set by target" size={14} />
       </div>
@@ -77,7 +76,7 @@ export const PipelineSelector = ({
 
   return (
     <ConverterPicker
-      icon={<Layers aria-hidden="true" size={16} />}
+      icon={<PipelineIcon name={selectedPipeline} />}
       label="Pipeline"
       value={
         PIPELINES[selectedPipeline]?.label ??
@@ -106,22 +105,16 @@ export const PipelineSelector = ({
         value={selectedPipeline}
       >
         <Menu.RadioItem value="">
-          <PickerChoice
-            icon={<CircleSlash aria-hidden="true" size={16} />}
-            name="None"
-          />
+          <PickerChoice icon={<PipelineIcon name="" />} name="None" />
         </Menu.RadioItem>
-        {names.map((name) => {
-          const { icon, label } = PIPELINES[name] ?? {
-            icon: <Layers aria-hidden="true" size={16} />,
-            label: name,
-          };
-          return (
-            <Menu.RadioItem key={name} value={name}>
-              <PickerChoice icon={icon} name={label} />
-            </Menu.RadioItem>
-          );
-        })}
+        {names.map((name) => (
+          <Menu.RadioItem key={name} value={name}>
+            <PickerChoice
+              icon={<PipelineIcon name={name} />}
+              name={PIPELINES[name]?.label ?? name}
+            />
+          </Menu.RadioItem>
+        ))}
         {Object.keys(providerPipelines).length > 0 && (
           <>
             <Menu.Separator className="picker-divider" />
@@ -130,10 +123,7 @@ export const PipelineSelector = ({
             </Menu.Label>
             {Object.entries(providerPipelines).map(([id, name]) => (
               <Menu.RadioItem value={id} key={id}>
-                <PickerChoice
-                  name={name}
-                  icon={<Layers aria-hidden="true" size={16} />}
-                />
+                <PickerChoice name={name} icon={<PipelineIcon name={id} />} />
               </Menu.RadioItem>
             ))}
           </>

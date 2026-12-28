@@ -10,6 +10,7 @@ import {
   SEARCH_QUERY_PARAM,
   searchListPath,
 } from "../../lib/routes";
+import { observeScrollFrame } from "../ui/scrollFrame";
 import { catalogMatches } from "./catalogMatches";
 import { scenarios } from "./scenarios";
 
@@ -40,9 +41,10 @@ function readRows(container: HTMLElement) {
 
 type Rows = ReturnType<typeof readRows>;
 
-// A sticky sort or filter control can be many screens below the first match.
 function revealStart(root: HTMLElement) {
-  if (find(root, "[data-catalog-toolbar]").offsetTop > 0) {
+  find(root, ".scroll-viewport").scrollTop = 0;
+  // A sticky toolbar can also be used from the bottom of the category grid.
+  if (root.getBoundingClientRect().top < 0) {
     root.scrollIntoView({ behavior: "instant" });
   }
 }
@@ -247,6 +249,7 @@ function listFilter(root: HTMLElement) {
 function bindSearch(root: HTMLElement) {
   const controller = new AbortController();
   const { signal } = controller;
+  const disconnect = observeScrollFrame(find(root, ".scroll-frame"));
   const input = find<HTMLInputElement>(root, 'input[type="search"]');
   const clear = find(root, "[data-clear]");
   const basePath = root.dataset.catalog;
@@ -485,6 +488,7 @@ function bindSearch(root: HTMLElement) {
     () => {
       window.clearTimeout(timer);
       tracking.cancel();
+      disconnect?.();
       controller.abort();
     },
     { once: true }

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
 import { CommandList } from "@/components/ui/command";
+import { observeScrollFrame } from "@/components/ui/scrollFrame";
 
 interface CommandResultsProps {
   input: RefObject<HTMLInputElement | null>;
@@ -88,35 +89,37 @@ export function CommandResults({
           </button>
         )}
       </div>
-      <CommandList
-        aria-busy={busy}
-        label={label}
-        onClickCapture={(event) => {
-          // A phone tap should give readers a chance to check the rule before replacing their editor.
-          if (
-            !previewOnTap ||
-            !event.detail ||
-            !toggle.current?.offsetWidth ||
-            !(event.target instanceof Element)
-          ) {
-            return;
-          }
-          const value =
-            event.target.closest<HTMLElement>("[cmdk-item]")?.dataset.value;
-          if (value && values.includes(value)) {
-            event.stopPropagation();
-            onSelect(value);
-            setReading(true);
-            toggle.current.focus({ preventScroll: true });
-          }
-        }}
-      >
-        {children}
-      </CommandList>
+      <div className="scroll-frame" ref={observeScrollFrame}>
+        <CommandList
+          aria-busy={busy}
+          label={label}
+          onClickCapture={(event) => {
+            // A phone tap should give readers a chance to check the rule before replacing their editor.
+            if (
+              !previewOnTap ||
+              !event.detail ||
+              !toggle.current?.offsetWidth ||
+              !(event.target instanceof Element)
+            ) {
+              return;
+            }
+            const value =
+              event.target.closest<HTMLElement>("[cmdk-item]")?.dataset.value;
+            if (value && values.includes(value)) {
+              event.stopPropagation();
+              onSelect(value);
+              setReading(true);
+              toggle.current.focus({ preventScroll: true });
+            }
+          }}
+        >
+          {children}
+        </CommandList>
+      </div>
       {preview && (
         <section
           ref={panel}
-          className="command-inspector grain-light scrollbar-none focus-ring"
+          className="command-inspector scrollbar-thin focus-ring"
           aria-label={previewLabel}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll long previews.
           tabIndex={0}
