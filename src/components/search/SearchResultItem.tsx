@@ -1,3 +1,5 @@
+import { BookmarkCheck } from "lucide-react";
+
 import { CommandItem } from "@/components/ui/command";
 import { categoryLabel, RESULT_KINDS } from "@/lib/references";
 import type { SearchSummary } from "@/lib/references";
@@ -11,6 +13,7 @@ interface SearchResultItemProps {
   hit: SearchSummary & Partial<Pick<SearchHit, "excerpt" | "pathCount">>;
   onSelect: () => void;
   query?: string;
+  saved?: boolean;
 }
 
 export const SearchResultItem = ({
@@ -18,6 +21,7 @@ export const SearchResultItem = ({
   hit,
   onSelect,
   query = "",
+  saved,
 }: SearchResultItemProps) => {
   const unit = RESULT_KINDS[hit.kind].unit;
   const needle = query.toLowerCase();
@@ -40,6 +44,12 @@ export const SearchResultItem = ({
           title={hit.title}
         >
           <HighlightedText query={query} text={hit.title} />
+          {saved && (
+            <BookmarkCheck
+              aria-label="Saved"
+              className="ml-1.5 inline size-3.5 align-[-0.1em] text-console-accent"
+            />
+          )}
         </span>
         {showLocation && hit.location ? (
           <span

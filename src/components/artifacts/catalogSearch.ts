@@ -3,6 +3,7 @@ import {
   trackCategoryFilterUsed,
 } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
+import { CATALOG_CATEGORY_CHANGE } from "../../lib/navigation";
 import {
   ARTIFACTS_PATH,
   CATEGORY_QUERY_PARAM,
@@ -214,6 +215,7 @@ function catalogFilter(
     entries: readRows(section),
   }));
   const rows = sections.flatMap(({ entries }) => entries);
+  let previousCategory = "";
   rows.sort(
     (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
   );
@@ -229,6 +231,11 @@ function catalogFilter(
       provider && selectFilter(provider, params.get(PROVIDER_QUERY_PARAM));
     const scope = [providerLabel, categoryLabel].filter(Boolean).join(" ");
     const category = select.value;
+    // Catalog controls update history in place, without a page navigation.
+    if (previousCategory !== category) {
+      previousCategory = category;
+      window.dispatchEvent(new Event(CATALOG_CATEGORY_CHANGE));
+    }
     const pickerFocused = document.activeElement === select;
     const scenarioId = isArtifacts ? params.get("scenario") : null;
     const scenario =

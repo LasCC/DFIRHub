@@ -9,19 +9,31 @@ import {
   PanelLeft,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage } from "@/lib/applicationIcons";
-import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
+import {
+  CATALOG_CATEGORY_CHANGE,
+  DASHBOARD_ITEM,
+  NAV_ITEMS,
+} from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
-import { DASHBOARD_PATH, HOME_PATH } from "@/lib/routes";
+import {
+  ARTIFACTS_PATH,
+  categoryPath,
+  DASHBOARD_PATH,
+  filteredListPath,
+  HOME_PATH,
+} from "@/lib/routes";
 import { GITHUB_URL } from "@/lib/site";
 
 import { useLibraryState } from "../reference/library";
 import { Search } from "../search/Search";
 import { GitHubMark } from "../ui/GitHubMark";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
+import { librarySections } from "./librarySections";
 import { NAV_ICONS } from "./navigationIcons";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -29,15 +41,16 @@ import "./shell.css";
 
 interface HeaderProps {
   currentPath: string;
+  sectionCounts: Record<string, number>;
   breadcrumbs?: { name: string; path: string; label?: string }[];
   collection: boolean;
 }
 
-function Brand() {
+function Brand({ workspace = false }: { workspace?: boolean }) {
   return (
     <a aria-label="DFIRHub home" className="brand-link" href={HOME_PATH}>
       <img alt="" height="32" src="/favicon.svg" width="32" />
-      <span>DFIRHub</span>
+      <span>DFIRHub{workspace && <small>Forensics workspace</small>}</span>
     </a>
   );
 }
@@ -62,7 +75,9 @@ const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
 interface NavigationProps {
   currentPath: string;
+  sectionCounts: HeaderProps["sectionCounts"];
   active: ReturnType<typeof section>;
+  currentSection?: { name: string; path: string };
   library: ReturnType<typeof useLibraryState>;
   onNavigate?: () => void;
 }
@@ -108,6 +123,149 @@ function LibraryLinks({
   });
 }
 
+function useCurrentSection({
+  breadcrumbs,
+  currentPath,
+  collection,
+}: HeaderProps) {
+  const [filter, setFilter] = useState<{ name: string; path: string }>();
+  useEffect(() => {
+    const select = document.querySelector<HTMLSelectElement>(
+      "[data-category-select]"
+    );
+    if (!select) {
+      return;
+    }
+    const update = () => {
+      const name = select.selectedOptions[0]?.dataset.label;
+      setFilter(
+        name
+          ? {
+              name,
+              path:
+                currentPath === ARTIFACTS_PATH
+                  ? categoryPath(select.value)
+                  : filteredListPath(currentPath, select.value),
+            }
+          : undefined
+      );
+    };
+    update();
+    window.addEventListener(CATALOG_CATEGORY_CHANGE, update);
+    return () => window.removeEventListener(CATALOG_CATEGORY_CHANGE, update);
+  }, [currentPath]);
+  if (collection) {
+    return breadcrumbs?.at(-1);
+  }
+  return (
+    filter ??
+    breadcrumbs?.find(
+      ({ path }) => path.startsWith("/category/") || path.includes("?category=")
+    )
+  );
+}
+
+function revealSection(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
+function LibrarySection({
+  item,
+  active,
+  onNavigate,
+  currentSection,
+  currentPath,
+  sectionCounts,
+}: NavigationProps & { item: typeof DASHBOARD_ITEM }) {
+  const { key, label, href } = item;
+  const selected = active === key;
+  const current = selected ? currentSection : undefined;
+  const [expanded, setExpanded] = useState(selected);
+  const id = useId();
+  const links = librarySections(item, current);
+  const isIndex = currentPath === href;
+  const sectionState = isIndex && !current ? "page" : "location";
+  const unit =
+    key === "collections"
+      ? "target"
+      : key === "eventlogs"
+        ? "event"
+        : "artifact";
+  return (
+    <div
+      className="nav-section"
+      ref={expanded ? revealSection : undefined}
+      style={{ "--nav-accent": `var(--${key})` } as CSSProperties}
+    >
+      <div className="nav-entry" data-active={selected || undefined}>
+        <a
+          aria-current={selected ? sectionState : undefined}
+          aria-label={label}
+          href={href}
+          onClick={onNavigate}
+          title={label}
+        >
+          <img
+            alt=""
+            className="nav-glyph"
+            width="21"
+            height="21"
+            src={`/sources/${key}.svg`}
+          />
+          <span className="nav-text">{label}</span>
+        </a>
+        {links.length > 0 && (
+          <button
+            type="button"
+            className="nav-disclosure"
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${label}`}
+            aria-controls={id}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronRight aria-hidden="true" size={14} />
+          </button>
+        )}
+      </div>
+      {links.length > 0 && (
+        <div className="nav-children" id={id} hidden={!expanded}>
+          {expanded &&
+            links.map(({ name, path }) => {
+              const count = sectionCounts[path];
+              const description = `${count} ${unit}${count === 1 ? "" : "s"}`;
+              return (
+                <a
+                  key={path}
+                  href={path}
+                  title={`${name} · ${description}`}
+                  onClick={onNavigate}
+                  aria-current={
+                    current?.path === path
+                      ? currentPath === path || isIndex
+                        ? "page"
+                        : "location"
+                      : undefined
+                  }
+                >
+                  <img
+                    alt=""
+                    src={referenceImage(path, key, name)}
+                    width="18"
+                    height="18"
+                  />
+                  <span className="nav-child-name">{name}</span>
+                  <span aria-hidden="true" className="nav-total">
+                    {count}
+                  </span>
+                </a>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Navigation(props: NavigationProps) {
   const { active, currentPath, library, onNavigate } = props;
   const { recent, view } = library;
@@ -116,34 +274,15 @@ function Navigation(props: NavigationProps) {
   const previous = personal
     ? []
     : recent.filter(({ url }) => url !== currentPath).slice(0, 3);
-  const navLink = ({ key, href, label }: typeof DASHBOARD_ITEM) => (
-    <a
-      aria-current={active === key ? "page" : undefined}
-      aria-label={label}
-      href={href}
-      key={key}
-      onClick={onNavigate}
-      title={label}
-    >
-      <img
-        alt=""
-        className="nav-glyph"
-        width="21"
-        height="21"
-        src={`/sources/${key}.svg`}
-      />
-      <span className="nav-text">{label}</span>
-    </a>
-  );
   return (
-    <>
-      <nav aria-label="Main navigation" className="rail-links fade-y">
+    <nav aria-label="Main navigation" className="rail-links">
+      <div className="rail-list fade-y">
         <h2 className="sr-only">Workspace</h2>
         <LibraryLinks {...props} />
         <h2>Library</h2>
-        {sources.map(navLink)}
-        <h2>Tools</h2>
-        {converter && navLink({ ...converter, label: "Sigma converter" })}
+        {sources.map((item) => (
+          <LibrarySection key={item.key} item={item} {...props} />
+        ))}
         {previous.length > 0 && (
           <div className="rail-recent">
             <h2>Recently viewed</h2>
@@ -160,8 +299,14 @@ function Navigation(props: NavigationProps) {
             ))}
           </div>
         )}
-      </nav>
+      </div>
       <div className="rail-base">
+        {converter && (
+          <LibrarySection
+            item={{ ...converter, label: "Sigma converter" }}
+            {...props}
+          />
+        )}
         <a
           className="rail-github"
           href={GITHUB_URL}
@@ -174,7 +319,7 @@ function Navigation(props: NavigationProps) {
           <ArrowUpRight className="external" size={14} aria-hidden="true" />
         </a>
       </div>
-    </>
+    </nav>
   );
 }
 
@@ -198,7 +343,7 @@ function Drawer(props: NavigationProps & { onNavigate: () => void }) {
       ref={dialog}
     >
       <div className="rail-brand">
-        <Brand />
+        <Brand workspace />
         <button
           aria-label="Close navigation menu"
           className="chrome-action"
@@ -224,7 +369,14 @@ export function Header(props: HeaderProps) {
   const landing = currentPath === HOME_PATH;
   const active = section(props);
   const title = NAV_ITEMS.find((item) => item.key === active)?.label;
-  const nav = { active, currentPath, library };
+  const currentSection = useCurrentSection(props);
+  const nav = {
+    active,
+    currentPath,
+    library,
+    currentSection,
+    sectionCounts: props.sectionCounts,
+  };
   const trail = breadcrumbs ?? [
     { name: "Workspace", path: DASHBOARD_PATH },
     { name: title ?? "Page not found", path: currentPath },
@@ -233,10 +385,6 @@ export function Header(props: HeaderProps) {
     const update = () =>
       setCompact(document.documentElement.hasAttribute("data-rail"));
     update();
-    // The list scrolls on short windows. Start with the current tab in view.
-    document
-      .querySelector(".workspace-rail [aria-current]")
-      ?.scrollIntoView({ block: "nearest" });
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, {
       attributeFilter: ["data-rail"],
@@ -257,7 +405,7 @@ export function Header(props: HeaderProps) {
       {!landing && (
         <aside className="workspace-rail">
           <div className="rail-brand">
-            <Brand />
+            <Brand workspace />
           </div>
           <Navigation {...nav} />
         </aside>

@@ -10,8 +10,8 @@ import {
 import { useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
 
+import { ShortcutModifier } from "@/components/ui/ShortcutModifier";
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
-import { useIsMac } from "@/hooks/useIsMac";
 import { trackReferenceCopy } from "@/lib/analytics";
 import { announce } from "@/lib/announce";
 import type { SearchSummary } from "@/lib/references";
@@ -28,7 +28,7 @@ interface SearchFooterProps {
 }
 
 const Key = ({ children }: { children: ReactNode }) => (
-  <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-overlay/[0.07] px-1 font-medium text-[11px]">
+  <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-overlay/[0.07] px-1 font-sans font-semibold text-xs leading-none">
     {children}
   </kbd>
 );
@@ -44,7 +44,6 @@ function CopySelection({
     | { kind: "rule"; label: string; value: string };
   onCopied?: () => void;
 }) {
-  const isMac = useIsMac();
   const { kind, label, value } = selection;
   const [lastCopy, feedback] = useCopyFeedbackKeyed<{
     value: string;
@@ -117,7 +116,9 @@ function CopySelection({
         {result ? (result.success ? "Copied" : "Copy failed") : `Copy ${label}`}
       </span>
       <span aria-hidden="true" className="ml-1 hidden gap-1 sm:flex">
-        <Key>{isMac ? "⌘" : "Ctrl"}</Key>
+        <Key>
+          <ShortcutModifier />
+        </Key>
         <Key>C</Key>
       </span>
     </button>

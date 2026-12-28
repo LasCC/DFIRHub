@@ -288,6 +288,102 @@ test("bookmark and pin a reference, open it from Saved and clear history indepen
   ).toHaveCount(0);
 });
 
+test("library shortcuts follow catalog filters, including back and reset", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 720 });
+  await dashboard(page);
+  const nav = navigation(page);
+  const toggle = nav.getByRole("button", { name: /Kubernetes/u });
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page).toHaveURL("/dashboard");
+  const workloads = nav.getByRole("link", { name: "Workloads" });
+  await workloads.click();
+  await expect(page).toHaveURL("/kubernetes?category=workloads");
+  await expect(workloads).toHaveAttribute("aria-current", "page");
+  await expect(
+    nav.getByRole("link", { name: "Sigma converter" })
+  ).toBeInViewport({ ratio: 1 });
+  const category = page.getByLabel("Filter by category");
+  await expect(category).toHaveValue("workloads");
+  await expect(workloads.locator("img")).toHaveAttribute(
+    "src",
+    "/categories/task-list.svg"
+  );
+  await expect(workloads.locator(".nav-total")).toHaveText(
+    String(
+      await page.locator("[data-catalog-rows] [data-artifact-link]").count()
+    )
+  );
+  const branches = () =>
+    nav.locator(".nav-children a").evaluateAll((links) =>
+      links.map((link) => ({
+        curve: getComputedStyle(link, "::before").borderBottomColor,
+        stem: getComputedStyle(link, "::after").borderLeftColor,
+      }))
+    );
+  const [first, middle, last] = await branches();
+  expect(first.stem).toBe(middle.curve);
+  expect(middle.stem).toBe(last.curve);
+  expect(first.stem).not.toBe(middle.stem);
+  await category.selectOption("node-logs");
+  await expect(nav.getByRole("link", { name: "Node logs" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  const path = await branches();
+  expect(path[0].stem).toBe(path[2].curve);
+  expect(path[1].stem).toBe(path[2].curve);
+  expect(path[1].curve).toBe(first.curve);
+  await page.goBack();
+  await expect(workloads).toHaveAttribute("aria-current", "page");
+  await page.locator("[data-reset]").click();
+  await expect(nav.getByRole("link", { name: "Kubernetes" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  await toggle.click();
+  await expect(workloads).toBeHidden();
+  await nav.getByRole("link", { name: "Registry", exact: true }).click();
+  await expect(page).toHaveURL("/registry");
+  await category.selectOption("volume-shadow-copies");
+  await expect(
+    nav.getByRole("link", { name: "Volume Shadow Copies" })
+  ).toHaveAttribute("aria-current", "page");
+});
+
+test("an active library keeps its color and shortcuts across the rail and drawer", async ({
+  page,
+}) => {
+  await page.goto("/kubernetes/pod-status");
+  const nav = navigation(page);
+  const child = nav.getByRole("link", { name: "Workloads" });
+  await expect(child).toHaveAttribute("aria-current", "location");
+  const active = nav.locator(".nav-entry[data-active]");
+  const tint = await active.evaluate(
+    (node) => getComputedStyle(node).backgroundColor
+  );
+  await page.locator("astro-island:not([ssr]) .resize-rail").click();
+  await expect(child).toBeHidden();
+  await expect(active).toHaveCSS("background-color", tint);
+  await expect(active.getByRole("button")).toBeHidden();
+  await nav.getByRole("link", { name: "Cloud", exact: true }).click();
+  await expect(page).toHaveURL("/cloud");
+  await expect(active).not.toHaveCSS("background-color", tint);
+  await page.setViewportSize({ width: 390, height: 770 });
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await nav.getByRole("button", { name: "Expand Windows artifacts" }).click();
+  await nav.getByRole("link", { name: "Apps", exact: true }).click();
+  await expect(page).toHaveURL("/category/apps");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(
+    nav.getByRole("link", { name: "Apps", exact: true })
+  ).toHaveAttribute("aria-current", "page");
+});
+
 test("the rail and quick access remember their width and visibility", async ({
   page,
 }) => {

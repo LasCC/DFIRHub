@@ -17,6 +17,8 @@ DFIRHub shows where Windows, Linux, containers, Kubernetes and cloud services re
 
 On the dashboard, choose **Execution** to narrow the library to program launches. Expand a row to see where to find the evidence. Open the reference for collection commands. Bookmark the references you use most, then choose **Customize** to pin them to **Quick access**. Saved and recent references stay in your browser.
 
+To browse by category, open the chevron beside a library in the sidebar. For example, expand **Registry** and choose **Program execution**. Select the library name to open the full catalog.
+
 <details>
 <summary>See the Prefetch paths and PowerShell query</summary>
 
@@ -31,9 +33,9 @@ Press <kbd>G</kbd> then <kbd>D</kbd> for the dashboard, <kbd>G</kbd> then <kbd>S
 <details>
 <summary><kbd>Ctrl</kbd> + <kbd>K</kbd> · Search all references</summary>
 
-Search for `Chrome`. Use ↑ and ↓ to preview the matches. With the Chrome artifact selected, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to copy its path, <kbd>Ctrl</kbd> + <kbd>S</kbd> to save it or <kbd>Enter</kbd> to open it.
+Choose a library to see recent, saved and suggested references before you type. Use ↑ and ↓ to preview an item. With Prefetch selected, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to copy its path, <kbd>Ctrl</kbd> + <kbd>S</kbd> to save it or <kbd>Enter</kbd> to open it.
 
-![Global search results for Chrome with filters for each catalog and a preview of the browser’s Bookmarks file path.](docs/screenshots/global-search.png)
+![Quick find with the Artifacts library selected, a recent Prefetch path in the preview, a saved Amcache reference and suggestions including JumpLists and SRUM.](docs/screenshots/global-search.png)
 
 </details>
 

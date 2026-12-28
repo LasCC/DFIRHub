@@ -2,6 +2,7 @@ import {
   ArrowDown,
   Check,
   Columns,
+  CornerDownLeft,
   Maximize2,
   Minimize2,
   Search,
@@ -17,6 +18,7 @@ import {
 } from "react";
 
 import { useSearchShortcut } from "@/components/layout/useSearchShortcut";
+import { ShortcutModifier } from "@/components/ui/ShortcutModifier";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useIsMac } from "@/hooks/useIsMac";
 import {
@@ -312,6 +314,7 @@ export const ConverterLayout = () => {
           </button>
           {!autoConvert && (
             <button
+              aria-keyshortcuts="Control+Enter Meta+Enter"
               className="converter-submit"
               data-current={hasQueries}
               disabled={!canConvert}
@@ -328,7 +331,13 @@ export const ConverterLayout = () => {
                 <Check aria-hidden="true" size={15} />
               ) : (
                 !isConverting && (
-                  <kbd className="text-xs">{isMac ? "⌘↵" : "Ctrl+↵"}</kbd>
+                  <kbd
+                    aria-hidden="true"
+                    className="inline-flex items-center gap-1 font-sans font-semibold text-xs"
+                  >
+                    <ShortcutModifier />
+                    <CornerDownLeft size={13} strokeWidth={2.25} />
+                  </kbd>
                 )
               )}
             </button>

@@ -25,18 +25,18 @@
 }
 @media screen and (min-width: 1000px) {
   .dashboard {
-    padding-top: 24px;
+    padding-top: 16px;
   }
   .directory {
-    max-height: calc(100dvh - 48px);
-    scroll-margin-top: 24px;
+    max-height: calc(100dvh - 2 * (16px + var(--rail-inset)));
+    scroll-margin-top: calc(16px + var(--rail-inset));
   }
   .directory h1 {
     min-height: 38px;
     padding-right: 285px;
   }
-  [data-rail] .directory h1 {
-    padding-left: 42px;
+  :root:not(.no-js) .directory h1 {
+    padding-left: 55px;
   }
 }
 /* The search and headings are server-rendered. A personal list needs local
@@ -465,8 +465,7 @@
   transition: background-color 0.15s;
 }
 .directory-row:is(:hover, :focus-within, [data-expanded="true"]) {
-  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
-  box-shadow: inset 3px 0 var(--primary);
+  background-color: color-mix(in srgb, var(--tint) 9%, transparent);
 }
 .directory-list .col-name {
   width: 31%;
@@ -496,7 +495,7 @@
   inset: 0;
 }
 .directory-list .col-name a:hover {
-  color: var(--console-accent);
+  color: var(--tint);
 }
 .directory-list .col-name span {
   overflow: hidden;
@@ -538,6 +537,7 @@
 }
 .directory-list .expand-row[aria-expanded="true"] svg {
   transform: rotate(90deg);
+  color: var(--tint);
 }
 .directory-list .col-kind {
   width: 158px;
@@ -552,6 +552,7 @@
 }
 .directory-list td.col-kind i {
   flex: none;
+  background: var(--tint);
   width: 7px;
   height: 7px;
   border-radius: 50%;

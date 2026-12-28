@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
 import { announce } from "@/lib/announce";
@@ -489,7 +490,13 @@ export function ReferenceTable({
                         const saveLabel = saved ? "Remove bookmark" : "Save";
                         return (
                           <Fragment key={url}>
-                            <tr className="directory-row" data-expanded={open}>
+                            <tr
+                              className="directory-row"
+                              data-expanded={open}
+                              style={
+                                { "--tint": `var(--${icon})` } as CSSProperties
+                              }
+                            >
                               <td className="col-name">
                                 <div>
                                   <button
@@ -570,7 +577,7 @@ export function ReferenceTable({
                               </td>
                               <td className="col-kind">
                                 <span>
-                                  <i style={{ background: `var(--${icon})` }} />
+                                  <i />
                                   {label}
                                 </span>
                               </td>

@@ -1,36 +1,34 @@
 .workspace {
   --workspace-width: 168rem;
-  --rail-left: calc(
-    var(--rail-inset) + max(0px, (100% - var(--workspace-width)) / 2)
-  );
-  --rail-width: clamp(236px, 16.8vw, 270px);
-  --rail-inset: 12px;
-  --bar-height: 3.75rem;
-  --gutter: clamp(16px, 2.45vw, 44px);
+  --rail-left: max(0px, (100% - var(--workspace-width)) / 2);
+  --rail-width: clamp(240px, 18.5vw, 270px);
+  --rail-pad: 12px;
+  --rail-inset: 10px;
+  --bar-height: calc(3.5rem + var(--rail-inset));
+  --gutter: clamp(16px, 2.45vw - 5px, 40px);
   max-width: var(--workspace-width);
   margin-inline: auto;
-  padding-left: var(--rail-width);
+  padding: var(--rail-inset) var(--rail-inset) var(--rail-inset)
+    var(--rail-width);
 }
 .workspace-rail,
 .nav-drawer {
-  --row: clamp(34px, 4.3vh, 40px);
+  --row: clamp(31px, 4.2vh, 38px);
+  --nav-accent: var(--console-accent);
   flex-direction: column;
-  background: var(--deck);
   color: var(--foreground);
   font-size: 14px;
 }
+.nav-drawer {
+  background: var(--deck);
+}
 .workspace-rail {
   position: fixed;
-  inset: var(--rail-inset) auto var(--rail-inset) var(--rail-left);
+  inset: 0 auto 0 var(--rail-left);
   display: flex;
-  width: calc(var(--rail-width) - var(--rail-inset));
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow:
-    inset 0 1px var(--hairline),
-    0 4px 16px #00000008;
+  width: var(--rail-width);
   z-index: 51;
-  padding-inline: 10px;
+  padding-inline: var(--rail-pad);
 }
 .rail-brand,
 .brand-link,
@@ -46,7 +44,7 @@
 .rail-brand {
   flex: none;
   justify-content: space-between;
-  min-height: 61px;
+  min-height: 70px;
   padding-inline: 8px;
 }
 .brand-link {
@@ -61,73 +59,194 @@
   flex: none;
   filter: drop-shadow(0 2px 2px #0002);
 }
+.rail-brand .brand-link {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.rail-brand .brand-link small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 460;
+  letter-spacing: normal;
+}
 .rail-links h2:not(.sr-only) {
   font-size: 12px;
-  font-weight: 540;
-  margin: clamp(16px, 2.6vh, 28px) 12px 7px;
+  font-weight: 590;
+  margin: clamp(14px, 2vh, 24px) 11px 6px;
   color: var(--muted-foreground);
 }
-.rail-links a,
-.rail-github {
+.rail-links a {
   position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
   min-height: var(--row);
-  margin-block: 2px;
-  padding-inline: 12px;
-  border-radius: 11px;
-  font-weight: 475;
+  padding-inline: 11px;
+  border-radius: var(--radius-control);
+  font-weight: 545;
   line-height: 1.35;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--foreground) 56%, var(--muted-foreground));
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
   transition:
     color 140ms,
-    background 140ms;
+    background-color 140ms;
 }
-.rail-links a:focus-visible,
-.rail-github:focus-visible {
+.rail-list > a,
+.nav-section {
+  margin-block: 2px;
+}
+.rail-links :is(a, button):focus-visible {
   outline-offset: -2px !important;
 }
 .rail-links a:hover,
-.rail-github:hover,
 .chrome-action:hover,
 .landing-nav :is(a, button):hover,
 .landing-nav button:has(+ :popover-open) {
   color: var(--foreground);
-  background: var(--hairline);
+  background-color: var(--hairline);
+}
+.nav-entry {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+  transition: background-color 140ms;
+}
+.nav-entry a {
+  flex: 1;
+  min-width: 0;
+}
+.nav-entry a:hover {
+  background-color: transparent;
+}
+.nav-entry:not([data-active]):has(a:hover) {
+  background-color: var(--hairline);
+}
+.nav-disclosure {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: var(--row);
+  border-radius: var(--radius-control);
+  color: var(--muted-foreground);
+}
+.nav-disclosure:hover {
+  background-color: var(--hairline);
+  color: var(--foreground);
+}
+.nav-disclosure svg {
+  stroke-width: 2.25;
+  transition: transform 160ms var(--ease-out);
+}
+.nav-disclosure[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.nav-children {
+  --branch: color-mix(in srgb, var(--foreground) 14%, var(--border));
+  --active-branch: color-mix(in srgb, var(--nav-accent) 84%, var(--branch));
+  margin: 3px 0 6px 31px;
+}
+.nav-children:not([hidden]) {
+  animation: links-in 150ms var(--ease-out);
+}
+@keyframes links-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.nav-children a {
+  color: color-mix(in srgb, var(--foreground) 32%, var(--muted-foreground));
+  font-size: 13px;
+  font-weight: 520;
+  min-height: calc(var(--row) - 4px);
+  border-radius: var(--radius-inner);
+  gap: 7px;
+  padding: 3px 10px 3px 5px;
+}
+/* Each branch turns into the middle of its row. Continue the trunk only
+   where another link follows, so the final curve ends at the icon. */
+.nav-children a::before,
+.nav-children a:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -12px;
+  border-left: 2px solid var(--branch);
+  pointer-events: none;
+}
+.nav-children a::before {
+  bottom: calc(50% - 1px);
+  width: 12px;
+  border-bottom: 2px solid var(--branch);
+  border-bottom-left-radius: 10px;
+}
+.nav-children a:first-child::before,
+.nav-children a:first-child::after {
+  top: -3px;
+}
+/* Follow the trunk from the parent, then turn at the current link.
+   The remaining trunk continues behind the selected curve. */
+.nav-children a:has(~ a[aria-current])::after,
+.nav-children a[aria-current]::before {
+  border-color: var(--active-branch);
+}
+.nav-children a[aria-current]::before {
+  z-index: 1;
+}
+.nav-children img {
+  flex: none;
+}
+.nav-child-name {
+  white-space: normal;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.nav-total {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 510;
+  color: var(--muted-foreground);
+}
+.nav-children a[aria-current] {
+  color: var(--nav-accent);
+  font-weight: 635;
+}
+.nav-children a[aria-current] .nav-total {
+  color: inherit;
 }
 .nav-glyph {
   width: 17px;
   height: 17px;
   flex: none;
-  stroke-width: 1.75;
+  stroke-width: 1.95;
   color: var(--muted-foreground);
 }
 img.nav-glyph {
-  width: 21px;
-  height: 21px;
-  margin-inline: -2px;
+  width: 23px;
+  height: 23px;
+  margin-inline: -3px;
 }
-.rail-links a[aria-current] {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--console-accent) 12%, var(--deck));
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--console-accent) 9%, transparent);
-  font-weight: 600;
+.rail-list > a[aria-current],
+.nav-entry[data-active] {
+  background-color: color-mix(in srgb, var(--nav-accent) 15%, transparent);
 }
-.rail-links a[aria-current]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 3px;
-  height: 15px;
-  background: var(--console-accent);
-  border-radius: 0 3px 3px 0;
+.rail-list > a[aria-current],
+.nav-entry[data-active] :is(a, button) {
+  color: color-mix(in srgb, var(--nav-accent) 88%, var(--foreground));
+  font-weight: 635;
 }
 .rail-links [aria-current] .nav-glyph {
-  color: var(--console-accent);
+  color: inherit;
   stroke-width: 2;
+}
+@media (forced-colors: active) {
+  .rail-links a[aria-current] {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .rail-count {
   margin-left: auto;
@@ -146,9 +265,8 @@ img.nav-glyph {
   text-overflow: ellipsis;
 }
 .rail-base {
-  margin-top: 10px;
-  border-top: 1px solid var(--border);
-  padding-block: 9px;
+  padding-block: 6px 12px;
+  flex: none;
 }
 .rail-github .external {
   margin-left: auto;
@@ -252,49 +370,65 @@ img.nav-glyph {
   box-shadow: var(--control-shadow);
 }
 .bar-tools [data-search-trigger] kbd {
-  min-width: 3rem;
-  justify-content: center;
+  /* Reserve the same space for Ctrl and Command during hydration. */
+  width: 46px;
+  padding-inline: 5px;
+  color: color-mix(in srgb, var(--foreground) 25%, var(--muted-foreground));
 }
 .bar-tools [data-search-trigger]:hover {
   color: var(--foreground);
   border-color: var(--scrollbar-thumb);
 }
 @media screen and (min-width: 1000px) {
-  /* The library title already identifies the page. Put its utility
-     buttons on the same line and keep the switcher beside the brand. */
+  /* Frame the document without moving native scrolling or sticky controls
+     into another scroll container. The outside shadow also masks the corners. */
+  .workspace {
+    --frame-radius: 17px;
+  }
+  .workspace::before {
+    content: "";
+    position: fixed;
+    inset: var(--rail-inset) calc(var(--rail-left) + var(--rail-inset))
+      var(--rail-inset) calc(var(--rail-left) + var(--rail-width));
+    z-index: 50;
+    border-radius: var(--frame-radius);
+    box-shadow:
+      0 0 0 1px light-dark(var(--hairline), #ffffff16),
+      0 2px 4px #0000000a,
+      0 0 0 100vmax light-dark(var(--deck), #0c0c0e);
+    pointer-events: none;
+  }
+  .workspace-bar {
+    top: var(--rail-inset);
+    border-radius: var(--frame-radius) var(--frame-radius) 0 0;
+  }
+  .workspace-bar .bar-content {
+    height: calc(var(--bar-height) - var(--rail-inset));
+  }
+  /* Line up the sidebar control and utilities with the library title. */
   .library-bar {
     position: absolute;
-    top: 24px;
-    right: var(--gutter);
+    top: calc(var(--rail-inset) + 16px);
+    left: var(--rail-width);
+    right: var(--rail-inset);
     background: transparent;
+    pointer-events: none;
   }
-  .library-bar::after,
-  :root:not([data-rail]) .workspace-bar .bar-rule,
-  .library-bar .bar-rule {
+  .library-bar::after {
     display: none;
   }
   .library-bar .bar-content {
     height: 38px;
-    padding: 0;
   }
-  :root:not([data-rail]) .workspace-bar .resize-rail {
-    position: fixed;
-    left: calc(var(--rail-left) + var(--rail-width) - var(--rail-inset) - 39px);
-    top: calc(var(--rail-inset) + 14px);
-  }
-  [data-rail] .library-bar .resize-rail {
-    position: fixed;
-    left: calc(
-      var(--rail-left) + var(--rail-width) - var(--rail-inset) + var(--gutter)
-    );
-    top: calc(var(--rail-inset) + 14px);
+  .library-bar :is(.resize-rail, .bar-tools) {
+    pointer-events: auto;
   }
   .workspace-bar [data-search-trigger] {
     position: fixed;
-    left: calc(var(--rail-left) + 11px);
-    top: calc(var(--rail-inset) + 62px);
-    width: calc(var(--rail-width) - var(--rail-inset) - 22px);
-    height: 37px;
+    left: calc(var(--rail-left) + var(--rail-pad));
+    top: 70px;
+    width: calc(var(--rail-width) - 2 * var(--rail-pad));
+    height: 35px;
     padding-inline: 11px 8px;
     justify-content: flex-start;
     gap: 10px;
@@ -306,24 +440,30 @@ img.nav-glyph {
   }
   .workspace-bar [data-search-trigger] kbd {
     margin-left: auto;
-    font-size: 10px;
     background: var(--rail);
   }
   .workspace-rail .rail-brand {
-    margin-bottom: 54px;
+    margin-bottom: 47px;
   }
   .workspace-rail .rail-links {
-    --fade-depth: 15px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .workspace-rail .rail-list {
+    --fade-depth: 12px;
     flex: 1;
     min-height: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
     scroll-padding-block: 20px;
     scrollbar-width: none;
-    padding-bottom: 16px;
+    padding-bottom: 4px;
   }
   [data-rail] .workspace {
-    --rail-width: 76px;
+    --rail-width: 68px;
+    --rail-pad: 14px;
   }
   [data-rail] .workspace-rail {
     --row: clamp(30px, 4.7vh, 42px);
@@ -331,13 +471,20 @@ img.nav-glyph {
   }
   [data-rail]
     .workspace-rail
-    :is(.brand-link span, .rail-recent, .rail-count, .external) {
+    :is(
+      .brand-link span,
+      .rail-recent,
+      .rail-count,
+      .external,
+      .nav-disclosure,
+      .nav-children
+    ) {
     display: none;
   }
   [data-rail] .workspace-rail .rail-brand {
     padding: 0;
   }
-  [data-rail] .workspace-rail .rail-links {
+  [data-rail] .workspace-rail .rail-list {
     padding-bottom: 0;
   }
   [data-rail] .workspace-rail h2:not(.sr-only) {
@@ -347,13 +494,12 @@ img.nav-glyph {
     background: var(--border);
     font-size: 0;
   }
-  [data-rail] .workspace-rail :is(.rail-links a, .rail-github) {
+  [data-rail] .workspace-rail .rail-links a {
     justify-content: center;
     width: 40px;
     padding: 0;
   }
   [data-rail] .workspace-bar [data-search-trigger] {
-    left: calc(var(--rail-left) + 12px);
     width: 40px;
     justify-content: center;
     padding: 0;
@@ -381,6 +527,11 @@ img.nav-glyph {
     opacity: 1;
   }
 }
+@media screen and (min-width: 1000px) and (max-height: 745px) {
+  .workspace-rail .rail-links h2:not(.sr-only) {
+    margin-block: 10px 4px;
+  }
+}
 /* Saved and Recent remain directly accessible above the library. */
 @media screen and (max-height: 850px) {
   .workspace-rail .rail-recent {
@@ -388,7 +539,7 @@ img.nav-glyph {
   }
 }
 @media screen and (min-width: 1000px) and (min-height: 655px) {
-  [data-rail] .workspace-rail .rail-links {
+  [data-rail] .workspace-rail .rail-list {
     overflow: visible;
     mask: none;
   }
@@ -593,10 +744,16 @@ html:has(.nav-drawer[open]) {
     border-radius: 50%;
   }
   .nav-drawer .rail-links {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .nav-drawer .rail-list {
     mask: none;
   }
-  .nav-drawer .rail-links a {
-    padding-right: 14px;
+  .nav-drawer .nav-children a {
+    min-height: var(--row);
+    font-size: 14px;
   }
   .nav-drawer .rail-base {
     margin-top: auto;
@@ -722,6 +879,8 @@ html:has(.nav-drawer[open]) {
   .open-drawer,
   .resize-rail,
   .bar-rule,
+  .nav-disclosure,
+  .nav-children,
   .rail-links a[href*="?view="],
   [data-save-reference] {
     display: none;
@@ -737,10 +896,10 @@ html:has(.nav-drawer[open]) {
   }
   .no-js .workspace-bar,
   .no-js .rail-links h2,
-  .no-js .rail-base {
+  .no-js .rail-github {
     display: none;
   }
-  .no-js .rail-links {
+  .no-js .rail-list {
     display: flex;
     flex-wrap: wrap;
   }

@@ -572,6 +572,16 @@
   .palette-sources {
     mask-image: none;
   }
+  /* Keep the group headings with their rows, and the preview toggle on phones. */
+  .quick-find .command-line {
+    display: none;
+  }
+  .quick-find .command-results {
+    grid-template-rows: 0 minmax(0, 1fr);
+  }
+  .quick-find [cmdk-list] {
+    padding-top: 0.4rem;
+  }
   .command-results[data-split="true"] {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }

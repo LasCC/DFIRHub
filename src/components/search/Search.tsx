@@ -14,7 +14,7 @@ import {
   CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
-import { useIsMac } from "@/hooks/useIsMac";
+import { ShortcutModifier } from "@/components/ui/ShortcutModifier";
 import {
   createSearchTracker,
   trackCategoryFilterUsed,
@@ -27,11 +27,12 @@ import { locationLink } from "@/lib/windowsPath";
 
 import { CategoryFilter } from "./CategoryFilter";
 import { CommandResults } from "./CommandResults";
+import { loadQuickFind, quickFindGroups } from "./quickFind";
+import type { QuickFindIndex } from "./quickFind";
 import { PageInspector, ReferenceInspector } from "./ReferenceInspector";
 import {
   BROWSE_ALL_VALUE,
   SUGGESTED_QUERIES,
-  SUGGESTED_REFERENCES,
   getBrowseAction,
   matchingDestinations,
 } from "./searchActions";
@@ -40,27 +41,23 @@ import { SearchResultItem } from "./SearchResultItem";
 import { PageIcon, SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
 
-const SearchTrigger = (props: ComponentProps<"button">) => {
-  const isMac = useIsMac();
-  return (
-    <button
-      {...props}
-      aria-keyshortcuts="Control+K Meta+K"
-      aria-label="Open search dialog"
-      className="focus-ring inline-flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors sm:h-[34px] sm:w-auto sm:border sm:bg-card sm:px-2.5"
-      data-search-trigger
-      type="button"
-    >
-      <SearchIcon aria-hidden="true" className="size-4" />
-      <span className="hidden sm:inline">Quick find</span>
-      <kbd
-        aria-hidden="true"
-        className="kbd ml-1 gap-1 max-sm:hidden!"
-        data-shortcut={isMac ? "⌘ K" : "Ctrl K"}
-      />
-    </button>
-  );
-};
+const SearchTrigger = (props: ComponentProps<"button">) => (
+  <button
+    {...props}
+    aria-keyshortcuts="Control+K Meta+K"
+    aria-label="Open search dialog"
+    className="focus-ring inline-flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors sm:h-[34px] sm:w-auto sm:border sm:bg-card sm:px-2.5"
+    data-search-trigger
+    type="button"
+  >
+    <SearchIcon aria-hidden="true" className="size-4" />
+    <span className="hidden sm:inline">Quick find</span>
+    <kbd aria-hidden="true" className="kbd ml-1 shrink-0 gap-1 max-sm:hidden!">
+      <ShortcutModifier />
+      <span>K</span>
+    </kbd>
+  </button>
+);
 
 interface SearchProps {
   currentPath: string;
@@ -73,6 +70,10 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   const handleCopied = tracking.flush;
   const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
+  // Keep the list in place when saving a suggestion. The preview and bookmark
+  // icon update immediately. Regroup on open, scope change or clearing a query.
+  const [initialBookmarks, setInitialBookmarks] = useState<string[]>([]);
+  const [quickFind, setQuickFind] = useState<QuickFindIndex>();
   const [pendingPreview, setPendingPreview] = useState<SearchSummary>();
   const {
     category,
@@ -88,22 +89,44 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   } = usePagefindSearch();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let cancelled = false;
+    loadQuickFind(initialBookmarks, (index) => {
+      if (!cancelled) {
+        setQuickFind(index);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, initialBookmarks]);
+
   const trimmedQuery = query.trim();
   const hasQuery = trimmedQuery.length > 0;
   const isLoading = status === "loading";
   const hasHits = hits.length > 0;
-  const destinations = category
-    ? []
-    : matchingDestinations(trimmedQuery).filter(
-        (link) =>
-          (hasQuery || link.href !== currentPath) &&
-          (!kind || link.key === RESULT_KINDS[kind].nav)
-      );
-  const inScope = (item: SearchSummary) => !kind || item.kind === kind;
-  const history = recent.filter(inScope);
-  const references = history.length
-    ? history
-    : SUGGESTED_REFERENCES.filter(inScope);
+  const groups =
+    open && !hasQuery
+      ? quickFindGroups(
+          quickFind,
+          kind,
+          recent,
+          initialBookmarks.filter((url) => bookmarks.includes(url))
+        )
+      : [];
+  const references = groups.flatMap((group) => group.items);
+  const waiting = !hasQuery && !quickFind && !references.length;
+  const destinations =
+    category || waiting
+      ? []
+      : matchingDestinations(trimmedQuery).filter(
+          (link) =>
+            (hasQuery || link.href !== currentPath) &&
+            (!kind || link.key === RESULT_KINDS[kind].nav)
+        );
   const filterLabel = kind
     ? RESULT_KINDS[kind].label
     : categoryLabel(category ?? "");
@@ -144,11 +167,12 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
         tracking.flush();
         return;
       }
+      setInitialBookmarks(bookmarks);
       announce(
         "Search dialog opened. Type an artifact, path, registry key or event ID."
       );
     },
-    [reset, tracking]
+    [bookmarks, reset, tracking]
   );
 
   useSearchShortcut({ open, onOpenChange: changeOpen });
@@ -167,6 +191,9 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     // selection can be opened, copied or saved.
     if (!isLoading) {
       setPendingPreview(selectedArtifact);
+    }
+    if (!nextQuery.trim()) {
+      setInitialBookmarks(bookmarks);
     }
     setSelectedValue("");
     const outcome = await search(nextQuery, nextCategory, nextKind);
@@ -236,6 +263,8 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
 
   return (
     <CommandDialog
+      accent={kind ? `var(--${RESULT_KINDS[kind].nav})` : undefined}
+      className={hasQuery ? undefined : "quick-find"}
       label="Search DFIRHub"
       onOpenChange={changeOpen}
       onSelectionChange={setSelectedValue}
@@ -274,12 +303,19 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
       <SearchSources
         active={kind}
         counts={kindCounts}
-        onChange={(source) => runSearch(query, null, source, true)}
+        onChange={(source) => {
+          if (source === kind && !category) {
+            searchInputRef.current?.focus();
+          } else {
+            runSearch(query, null, source, true);
+          }
+        }}
       />
 
       <CommandResults
+        key={kind ?? "All"}
         input={searchInputRef}
-        busy={isLoading}
+        busy={isLoading || waiting}
         label="Search results"
         heading={
           hasQuery
@@ -288,9 +324,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
               : showUnavailable
                 ? "Search unavailable"
                 : resultsHeading
-            : history.length
-              ? "Recent"
-              : "Suggested"
+            : "Quick access"
         }
         compactHeading={
           hasQuery && !isLoading && !showUnavailable && total > hits.length
@@ -340,17 +374,19 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
           )
         }
       >
-        {!hasQuery && (
-          <CommandGroup>
-            {references.map((artifact) => (
+        {waiting && <CommandLoading label="Loading references…" />}
+        {groups.map(({ label, items }) => (
+          <CommandGroup key={label} heading={label}>
+            {items.map((artifact) => (
               <SearchResultItem
                 hit={artifact}
+                saved={label !== "Saved" && bookmarks.includes(artifact.url)}
                 key={artifact.url}
                 onSelect={() => handleSelect(artifact)}
               />
             ))}
           </CommandGroup>
-        )}
+        ))}
 
         {destinations.length > 0 && (
           <CommandGroup heading={hasQuery ? undefined : "Go to"}>

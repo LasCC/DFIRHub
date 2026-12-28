@@ -18,6 +18,7 @@ import {
   THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
 } from "../lib/site";
+import { sectionCounts } from "../lib/siteCounts";
 
 interface Props {
   title: string;
@@ -288,6 +289,7 @@ const fullTitle =
       <Header
         client:load
         currentPath={canonicalPath}
+        sectionCounts={sectionCounts}
         breadcrumbs={Astro.props.breadcrumbs}
         collection={collection}
       />

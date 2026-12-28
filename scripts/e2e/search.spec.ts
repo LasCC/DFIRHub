@@ -16,6 +16,162 @@ async function openSearch(page: Page, sigma = false) {
   return { dialog, input, list, selected, trigger };
 }
 
+for (const [platform, modifier] of [
+  ["Macintosh; Intel Mac OS X 10_15_7", "Meta"],
+  ["Windows NT 10.0; Win64; x64", "Control"],
+  ["X11; Linux x86_64", "Control"],
+] as const) {
+  test(`Quick find shows the keyboard shortcut on ${platform}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((os) => {
+      Object.defineProperty(navigator, "userAgent", {
+        value: navigator.userAgent.replace(/\([^)]*\)/u, `(${os})`),
+      });
+    }, platform);
+    const checkShortcut = async (path: string) => {
+      await page.goto(path);
+      const trigger = page.locator(
+        "astro-island:not([ssr]) [data-search-trigger]"
+      );
+      const cap = trigger.locator("kbd");
+      const key =
+        modifier === "Meta" ? cap.locator("svg") : cap.getByText("Ctrl");
+      await expect(key).toBeVisible();
+      await expect(cap.getByText("K", { exact: true })).toBeVisible();
+      await expect(cap).toHaveCSS("font-size", "12px");
+      expect((await key.boundingBox())?.height).toBeGreaterThanOrEqual(12);
+      expect(await cap.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+        true
+      );
+
+      await trigger.press(`${modifier}+k`);
+      const dialog = page.getByRole("dialog", { name: "Search DFIRHub" });
+      await expect(dialog.getByRole("combobox").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    };
+    await checkShortcut("/");
+    await checkShortcut("/dashboard");
+  });
+}
+
+test("quick find shows distinct recent, saved and suggested references in the selected library", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "dfirhub-recent-artifacts",
+      JSON.stringify([
+        {
+          title: "Prefetch",
+          kind: "Artifact",
+          category: "Windows",
+          url: "/artifact/prefetch",
+        },
+        {
+          title: "Chrome",
+          kind: "Artifact",
+          category: "Browsers",
+          url: "/artifact/chrome",
+        },
+      ])
+    );
+    for (const url of [
+      "/artifact/chrome",
+      "/artifact/anydesk",
+      "/registry/userassist",
+    ]) {
+      localStorage.setItem(`dfirhub-bookmark:${url}`, "1");
+    }
+  });
+  const { dialog, input, list, selected } = await openSearch(page);
+  await dialog.getByRole("button", { name: "Artifacts", exact: true }).click();
+  await expect(list.getByRole("group", { name: "Recent" })).toContainText(
+    "Prefetch"
+  );
+  const saved = list.getByRole("group", { name: "Saved" }).getByRole("option");
+  await expect(saved).toHaveCount(2);
+  await expect(saved.nth(1)).toContainText("AnyDesk");
+  await expect(list.getByRole("option", { name: /Chrome/u })).toHaveCount(1);
+  await expect(list).not.toContainText("UserAssist");
+  const picks = list
+    .getByRole("group", { name: "Suggested" })
+    .getByRole("option");
+  await expect(picks).toHaveCount(6);
+  await expect(picks.first()).toContainText("Amcache");
+  await expect(selected).toContainText("Prefetch");
+  await input.press("ArrowDown");
+  await expect(selected).toContainText("Chrome");
+  await input.press("ArrowDown");
+  await expect(selected).toContainText("AnyDesk");
+  await input.press("ArrowDown");
+  await expect(selected).toContainText("Amcache");
+  await input.press("Control+s");
+  await expect(
+    dialog.getByRole("button", { name: "Remove saved reference" })
+  ).toBeVisible();
+  await expect(selected).toContainText("Amcache");
+  await expect(input).toHaveAttribute(
+    "aria-activedescendant",
+    await selected.evaluate((item) => item.id)
+  );
+  await input.press("Enter");
+  await expect(page).toHaveURL("/artifact/amcache");
+});
+
+test("a slow saved reference never blocks suggestions or steals the keyboard selection", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("dfirhub-bookmark:/artifact/anydesk", "1")
+  );
+  const gate = Promise.withResolvers<null>();
+  await page.route("**/quick-find/artifact.json", async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  const { input, list, selected } = await openSearch(page);
+  try {
+    await expect(selected).toContainText("Prefetch");
+    await input.press("ArrowDown");
+    await expect(selected).toContainText("UserAssist");
+  } finally {
+    gate.resolve(null);
+  }
+  await expect(list.getByRole("group", { name: "Saved" })).toContainText(
+    "AnyDesk"
+  );
+  await expect(selected).toContainText("UserAssist");
+});
+
+test("on a phone a fresh library selects its first suggestion and shows the matching preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 640 });
+  const { dialog, input, list, selected } = await openSearch(page);
+  const picks = list
+    .getByRole("group", { name: "Suggested" })
+    .getByRole("option");
+  await expect(picks).toHaveCount(8);
+  await expect(selected).toContainText("Prefetch");
+  await input.press("End");
+  await dialog.getByRole("button", { name: "Kubernetes", exact: true }).click();
+  await expect(picks).toHaveCount(6);
+  await expect(selected).toContainText("Pod status");
+  await expect(list.getByText("Suggested", { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await dialog.getByRole("button", { name: "Show preview" }).click();
+  const preview = dialog.getByRole("region", { name: "Reference details" });
+  await expect(preview.getByRole("heading")).toHaveText("Pod status");
+  await dialog.getByRole("button", { name: "Next result" }).click();
+  await expect(preview.getByRole("heading")).toHaveText("API audit logs");
+  await dialog.getByRole("button", { name: "Back to results" }).click();
+  await expect(selected).toContainText("API audit logs");
+  await expect(selected).toBeInViewport();
+});
+
 test("keyboard help on the landing page stays closed while typing in search", async ({
   page,
 }) => {

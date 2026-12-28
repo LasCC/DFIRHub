@@ -593,8 +593,7 @@ button.catalog-picker {
   font-size: 0.89rem;
 }
 .catalog-table .catalog-link:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--catalog-color) 7%, transparent);
-  box-shadow: inset 3px 0 var(--catalog-color);
+  background: color-mix(in srgb, var(--catalog-color) 9%, transparent);
 }
 .catalog-table .entry-count {
   justify-self: end;

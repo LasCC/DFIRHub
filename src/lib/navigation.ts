@@ -32,6 +32,7 @@ interface NavItem {
 }
 
 export const NAV_PREFIX = "g";
+export const CATALOG_CATEGORY_CHANGE = "dfir:catalog-category";
 
 export interface NavShortcut extends Pick<NavItem, "key" | "label" | "href"> {
   keys: [string, string];

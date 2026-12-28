@@ -2,7 +2,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { ArrowUpLeft, Loader2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type {
+  ComponentProps,
+  CSSProperties,
+  ReactElement,
+  ReactNode,
+} from "react";
 
 import "@/components/search/palette.css";
 
@@ -47,6 +52,7 @@ interface CommandDialogProps extends Pick<
   Dialog.DialogProps,
   "open" | "onOpenChange" | "children"
 > {
+  accent?: string;
   label: string;
   className?: string;
   onSelectionChange: (value: string) => void;
@@ -55,6 +61,7 @@ interface CommandDialogProps extends Pick<
 }
 
 const CommandDialog = ({
+  accent,
   children,
   className,
   label,
@@ -79,6 +86,7 @@ const CommandDialog = ({
         <Dialog.Content
           aria-describedby={undefined}
           ref={fitKeyboard}
+          style={{ "--console-accent": accent } as CSSProperties}
           className={`palette-dialog fixed left-1/2 z-50 flex -translate-x-1/2 flex-col overflow-hidden text-foreground ${className ?? ""}`}
           onOpenAutoFocus={() => {
             previousFocus.current = getReturnFocus();

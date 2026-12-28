@@ -485,10 +485,6 @@
     opacity: 0.5;
   }
 
-  kbd[data-shortcut]::before {
-    content: attr(data-shortcut);
-  }
-
   .focus-ring {
     transition:
       box-shadow 0.15s ease,
@@ -510,9 +506,7 @@
     min-width: 22px;
     height: 22px;
     padding: 0 6px;
-    font-size: 11px;
-    font-weight: 500;
-    font-family: var(--font-mono);
+    font: 600 12px/1 var(--font-sans);
     background: var(--muted);
     border: 1px solid var(--border);
     border-radius: 5px;

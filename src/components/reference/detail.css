@@ -462,6 +462,8 @@
       .detail-sidebar {
       position: sticky;
       top: var(--detail-offset);
+      /* WebKit clips fractional grid widths at the scrollport's right edge. */
+      width: round(down, 100%, 1px);
       padding-bottom: 4px;
       max-height: calc(
         100dvh - var(--detail-offset) - 1rem - var(--rail-inset)
