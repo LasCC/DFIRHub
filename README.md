@@ -1,14 +1,14 @@
-[![DFIRHub — Windows forensics reference](docs/dfirhub.svg)](https://dfirhub.com)
+[![DFIRHub — Digital forensics, explained](docs/dfirhub.svg)](https://dfirhub.com)
 
-[**Open dashboard**](https://dfirhub.com/dashboard) · [Artifacts](https://dfirhub.com/artifacts) · [Registry](https://dfirhub.com/registry) · [Event&nbsp;logs](https://dfirhub.com/eventlogs) · [Collections](https://dfirhub.com/collections) · [Sigma&nbsp;converter](https://dfirhub.com/converter)
+[**Open dashboard**](https://dfirhub.com/dashboard) · [Windows](https://dfirhub.com/artifacts) · [Linux](https://dfirhub.com/linux) · [Containers](https://dfirhub.com/containers) · [Kubernetes](https://dfirhub.com/kubernetes) · [Cloud](https://dfirhub.com/cloud) · [Registry](https://dfirhub.com/registry) · [Event&nbsp;logs](https://dfirhub.com/eventlogs) · [Collections](https://dfirhub.com/collections) · [Sigma&nbsp;converter](https://dfirhub.com/converter)
 
-DFIRHub shows where Windows records activity, how to collect the evidence and what you can infer from it. Search by app name, file path, registry key or event ID.
+DFIRHub shows where Windows, Linux, containers, Kubernetes and cloud services record activity, how to collect the evidence and what you can infer from it. Search by app name, file path, registry key or event ID.
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-mobile-dark.png">
   <source media="(max-width: 600px)" srcset="docs/screenshots/dashboard-mobile-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
-  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub dashboard with Quick access above the reference library. Prefetch and UserAssist are saved, and the Prefetch preview shows the path to .pf files.">
+  <img src="docs/screenshots/dashboard-light.png" alt="DFIRHub dashboard with nine Quick access cards above the reference library. Prefetch and UserAssist are saved, and the Prefetch preview shows the path to .pf files.">
 </picture>
 
 ## Investigate a program launch
