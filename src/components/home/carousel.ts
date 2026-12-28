@@ -20,7 +20,8 @@ export function startCarousel(root: HTMLElement) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
-  let current = Math.floor(markers.length / 2);
+  const middle = Math.floor(markers.length / 2);
+  let current = markers[middle];
   let timer: number | undefined;
   let visible = false;
   let paused = false;
@@ -36,7 +37,7 @@ export function startCarousel(root: HTMLElement) {
     if (!searchReady || signal.aborted) {
       return;
     }
-    const example = markers[current].dataset.example;
+    const example = current.dataset.example;
     input.placeholder = example ? `Search for ${example}` : defaultHint;
   };
   const searchHydrated = () => {
@@ -49,21 +50,34 @@ export function startCarousel(root: HTMLElement) {
     { once: true, signal }
   );
 
-  // Only the spotlight advances. Each link keeps its position and tab order.
-  const select = (index: number, animate = true) => {
-    const marker = markers[index];
-    markers[current].removeAttribute("data-active");
+  const select = (marker: HTMLAnchorElement, animate = true) => {
+    current.removeAttribute("data-active");
     marker.dataset.active = "";
-    current = index;
+    current = marker;
     for (const group of groups) {
       group.hidden = group.dataset.examples !== marker.dataset.topic;
     }
     updateHint();
     shader?.highlight(
       marker.style.getPropertyValue("--tint"),
-      (index + 0.5) / markers.length - 0.5,
+      (markers.indexOf(marker) - middle) / markers.length,
       animate && !motion.matches && !paused
     );
+  };
+
+  const rotate = () => {
+    // Move the last link to the left edge so Tab and arrow keys follow the art.
+    const last = markers.pop();
+    if (!last) {
+      return;
+    }
+    markers.unshift(last);
+    arc.prepend(last);
+    last.dataset.wrapping = "";
+    for (const [index, marker] of markers.entries()) {
+      marker.style.setProperty("--position", String(index - middle));
+    }
+    select(markers[middle]);
   };
 
   const schedule = () => {
@@ -81,14 +95,11 @@ export function startCarousel(root: HTMLElement) {
       !lookup.matches(":focus-within");
     shader?.setRunning(running);
     if (running && !pointing && !root.querySelector("a:focus")) {
-      timer = window.setInterval(
-        () => select((current + 1) % markers.length),
-        ROTATE_MS
-      );
+      timer = window.setInterval(rotate, ROTATE_MS);
     }
   };
 
-  for (const [index, marker] of markers.entries()) {
+  for (const marker of markers) {
     marker.addEventListener(
       "pointerenter",
       (event) => {
@@ -96,12 +107,15 @@ export function startCarousel(root: HTMLElement) {
           event.pointerType !== "touch" &&
           !root.querySelector("[data-examples] a:focus")
         ) {
-          select(index);
+          select(marker);
         }
       },
       { signal }
     );
-    marker.addEventListener("focus", () => select(index, false), { signal });
+    marker.addEventListener("focus", () => select(marker, false), { signal });
+    const finishWrap = () => marker.removeAttribute("data-wrapping");
+    marker.addEventListener("animationend", finishWrap, { signal });
+    marker.addEventListener("animationcancel", finishWrap, { signal });
   }
   arc.addEventListener(
     "keydown",

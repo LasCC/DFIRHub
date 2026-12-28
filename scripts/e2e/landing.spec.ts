@@ -44,7 +44,7 @@ test("the featured icons update examples without replacing the search query", as
   await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
-test("the spotlight cycles in place and pauses for reading, input and reduced motion", async ({
+test("the icons rotate right and pause for reading, input and reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -54,38 +54,53 @@ test("the spotlight cycles in place and pauses for reading, input and reduced mo
   const heading = page.locator(".hero h1");
   const pause = page.getByRole("button", { name: "Pause animation" });
   await expect(pause).toBeVisible();
+  const icons = page.locator("[data-topic]");
+  const topics = () =>
+    icons.evaluateAll((items) => items.map((item) => item.dataset.topic));
+  // The links change slots. The arc, suggestions and pause button stay put.
   const targets = () =>
     page
       .locator("[data-topic], [data-examples]:visible a, .motion")
       .evaluateAll((links) =>
         links.map((link) => {
           const { x, y, width, height } = link.getBoundingClientRect();
-          return [link.getAttribute("data-topic"), x, y, width, height];
+          return [x, y, width, height];
         })
       );
   const initial = await targets();
+  const order = await topics();
   await pause.click();
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "featured");
+  expect(await topics()).toEqual(order);
   await page.getByRole("button", { name: "Play animation" }).click();
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "linux");
-  expect(await targets()).toEqual(initial);
-  await active.getByRole("link", { name: "SSH logins" }).hover();
+  await expect(active).toHaveAttribute("data-examples", "windows");
+  await expect(page.locator("#home-search")).toHaveAttribute(
+    "placeholder",
+    /Amcache\.hve/u
+  );
+  expect(await topics()).toEqual([...order.slice(-1), ...order.slice(0, -1)]);
+  await expect.poll(targets).toEqual(initial);
+  await active.getByRole("link", { name: "Amcache" }).hover();
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "linux");
+  await expect(active).toHaveAttribute("data-examples", "windows");
   await heading.hover();
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "containers");
-  expect(await targets()).toEqual(initial);
+  await expect(active).toHaveAttribute("data-examples", "cloud");
+  await expect.poll(targets).toEqual(initial);
   await page.locator("#home-search").click();
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "containers");
+  await expect(active).toHaveAttribute("data-examples", "cloud");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(pause).toBeHidden();
   await heading.click();
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "containers");
+  await expect(active).toHaveAttribute("data-examples", "cloud");
+  expect(await topics()).toEqual([...order.slice(-2), ...order.slice(0, -2)]);
+  await icons.first().press("ArrowLeft");
+  await expect(icons.last()).toBeFocused();
+  await expect(active).toHaveAttribute("data-examples", "linux");
 });
 
 test("global search suspends the spotlight until the dialog closes", async ({
@@ -106,7 +121,7 @@ test("global search suspends the spotlight until the dialog closes", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "linux");
+  await expect(active).toHaveAttribute("data-examples", "windows");
 });
 
 test("the library links published sources and the cloud storage guide", async ({
