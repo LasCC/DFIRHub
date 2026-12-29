@@ -152,8 +152,7 @@ const middle = Math.floor(topics.length / 2);
   }
   .art {
     position: relative;
-    width: 100%;
-    scale: calc(0.92 - 0.14 * var(--distance));
+    width: 68%;
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
@@ -164,18 +163,28 @@ const middle = Math.floor(topics.length / 2);
   .art img:first-child {
     width: 100%;
     height: auto;
-    rotate: calc(var(--position) * 5deg);
+  }
+  /* Match the visible widths of the library SVGs despite different viewBox padding. */
+  [data-topic="windows"] .art img {
+    scale: 1.12;
+    translate: 1.8% 0;
+  }
+  [data-topic="linux"] .art img {
+    scale: 1.08;
+  }
+  [data-topic="containers"] .art img {
+    scale: 1.03;
   }
   .art:has(.lens) img:first-child {
-    rotate: calc(var(--position) * 5deg - 9deg);
-    translate: -6% -2%;
+    scale: 0.92;
+    translate: -2.5% -5%;
   }
   .lens {
     position: absolute;
-    bottom: -7%;
-    right: -7%;
-    width: 61%;
-    rotate: -6deg;
+    bottom: -1%;
+    right: 2%;
+    width: 46%;
+    height: auto;
   }
   .marker:focus-visible {
     z-index: 1;
@@ -229,16 +238,11 @@ const middle = Math.floor(topics.length / 2);
     .marker[data-wrapping] {
       animation: wrap-right var(--shift);
     }
-    .arc:has([data-wrapping]) .art img:first-child {
-      transition: rotate var(--shift);
-    }
     .arc:not(:focus-within) .art {
-      transition:
-        transform 240ms var(--ease-out),
-        scale var(--shift, 0s);
+      transition: transform 240ms var(--ease-out);
     }
     .marker[data-active] .art {
-      transform: translateY(-4%) scale(1.06);
+      transform: translateY(-4%);
     }
     .arc .marker:active .art {
       transform: scale(0.97);
@@ -248,16 +252,14 @@ const middle = Math.floor(topics.length / 2);
   /* The outgoing icon fades past the right edge, then enters from the left. */
   @keyframes wrap-right {
     from {
-      transform: translateX(calc((var(--count) - 1) * 100%))
-        rotate(calc((var(--count) - 1) * 5deg));
+      transform: translateX(calc((var(--count) - 1) * 100%));
     }
     42% {
-      transform: translate(calc((var(--count) - 0.44) * 100%), 16%)
-        rotate(calc(var(--count) * 5deg)) scale(0.75);
+      transform: translate(calc((var(--count) - 0.44) * 100%), 16%);
       opacity: 0;
     }
     42.01% {
-      transform: translate(-56%, 16%) rotate(-5deg) scale(0.75);
+      transform: translate(-56%, 16%);
       opacity: 0;
     }
     to {
@@ -283,7 +285,7 @@ const middle = Math.floor(topics.length / 2);
       aspect-ratio: 4.3;
     }
     .art {
-      scale: calc(0.92 - 0.09 * var(--distance));
+      width: 74%;
     }
     .topic-label {
       bottom: calc(110% + 4px + 0.93cqw * var(--distance) * var(--distance));

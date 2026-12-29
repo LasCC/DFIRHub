@@ -227,8 +227,8 @@ test("the library links published sources and the cloud storage guide", async ({
   );
 });
 
-for (const width of [1440, 768, 320]) {
-  test(`the floating icons leave room for labels and the headline at ${width}px`, async ({
+for (const width of [1440, 768, 393, 320]) {
+  test(`the icons have even gaps and clear the labels and headline at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -251,6 +251,10 @@ for (const width of [1440, 768, 320]) {
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON())
       );
+    expect(icons).toHaveLength(7);
+    const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
+    expect(Math.min(...gaps)).toBeGreaterThan(0);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
     for (const icon of icons) {
       expect(icon.bottom).toBeLessThan(top);
       expect(
