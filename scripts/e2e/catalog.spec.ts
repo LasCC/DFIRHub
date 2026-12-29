@@ -210,6 +210,7 @@ test("category artwork and navigation follow the selected artifact category", as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/artifacts");
+  const catalogTitle = await page.title();
   const cards = page.locator("a.category-title");
   await expect(cards.first()).toBeVisible();
   await expect
@@ -229,6 +230,7 @@ test("category artwork and navigation follow the selected artifact category", as
   await menu.getByRole("link", { name: /Windows/u }).click();
   await expect(page).toHaveURL("/category/windows");
   await expect(emblem).toHaveAttribute("src", "/categories/windows.svg");
+  await expect(page).not.toHaveTitle(catalogTitle);
 });
 
 test("the artifact list sorts and restores its category cards after filtering", async ({
