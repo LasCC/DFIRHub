@@ -21,6 +21,7 @@ export function startCarousel(root: HTMLElement) {
   const controller = new AbortController();
   const { signal } = controller;
   const middle = Math.floor(markers.length / 2);
+  arc.style.setProperty("--cycle", `${ROTATE_MS}ms`);
   let current = markers[middle];
   let timer: number | undefined;
   let visible = false;
@@ -104,7 +105,9 @@ export function startCarousel(root: HTMLElement) {
       !dialogOpen &&
       !lookup.matches(":focus-within");
     shader?.setRunning(running);
-    if (running && !pointing && !root.querySelector("a:focus")) {
+    const playing = running && !pointing && !root.querySelector("a:focus");
+    arc.toggleAttribute("data-playing", playing);
+    if (playing) {
       timer = window.setInterval(rotate, ROTATE_MS);
     }
   };
@@ -123,7 +126,11 @@ export function startCarousel(root: HTMLElement) {
       { signal }
     );
     marker.addEventListener("focus", () => select(marker, false), { signal });
-    const finishWrap = () => marker.removeAttribute("data-wrapping");
+    const finishWrap = (event: AnimationEvent) => {
+      if (event.target === marker) {
+        marker.removeAttribute("data-wrapping");
+      }
+    };
     marker.addEventListener("animationend", finishWrap, { signal });
     marker.addEventListener("animationcancel", finishWrap, { signal });
   }
@@ -170,7 +177,6 @@ export function startCarousel(root: HTMLElement) {
   root.addEventListener("focusin", schedule, { signal });
   root.addEventListener("focusout", () => queueMicrotask(schedule), { signal });
   document.addEventListener("visibilitychange", schedule, { signal });
-  // Native dialogs toggle in place. The command palette mounts in a body portal.
   const syncDialogs = () => {
     const open = hasOpenDialog();
     if (open !== dialogOpen) {
@@ -179,8 +185,16 @@ export function startCarousel(root: HTMLElement) {
     }
   };
   document.addEventListener("toggle", syncDialogs, { capture: true, signal });
+  // Search mounts in a body portal. The header can remove the navigation or
+  // shortcuts dialog before its closing toggle event reaches the document.
   const dialogs = new MutationObserver(syncDialogs);
   dialogs.observe(document.body, { childList: true });
+  const header = document
+    .querySelector(".landing-bar")
+    ?.closest("astro-island");
+  if (header) {
+    dialogs.observe(header, { childList: true, subtree: true });
+  }
   motion.addEventListener("change", schedule, { signal });
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -193,6 +207,7 @@ export function startCarousel(root: HTMLElement) {
   return () => {
     controller.abort();
     window.clearInterval(timer);
+    arc.removeAttribute("data-playing");
     dialogs.disconnect();
     visibility.disconnect();
     shader?.stop();

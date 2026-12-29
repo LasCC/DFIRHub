@@ -111,6 +111,8 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   const pause = page.getByRole("button", { name: "Pause animation" });
   await expect(pause).toBeVisible();
   const icons = page.locator("[data-topic]");
+  const art = icons.first().locator(".art");
+  await expect(art).toHaveCSS("animation-play-state", "running");
   const topics = () =>
     icons.evaluateAll((items) => items.map((item) => item.dataset.topic));
   // The links change slots. The arc, suggestions and pause button stay put.
@@ -126,10 +128,12 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   const initial = await targets();
   const order = await topics();
   await pause.click();
+  await expect(art).toHaveCSS("animation-play-state", "paused");
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "featured");
   expect(await topics()).toEqual(order);
   await page.getByRole("button", { name: "Play animation" }).click();
+  await expect(art).toHaveCSS("animation-play-state", "running");
   await page.clock.fastForward(5100);
   await expect(active).toHaveAttribute("data-examples", "windows");
   await expect(page.locator("#home-search")).toHaveAttribute(
@@ -139,6 +143,7 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   expect(await topics()).toEqual([...order.slice(-1), ...order.slice(0, -1)]);
   await expect.poll(targets).toEqual(initial);
   await active.getByRole("link", { name: "Amcache" }).hover();
+  await expect(art).toHaveCSS("animation-play-state", "paused");
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "windows");
   await heading.hover();
@@ -146,9 +151,11 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   await expect(active).toHaveAttribute("data-examples", "cloud");
   await expect.poll(targets).toEqual(initial);
   await page.locator("#home-search").click();
+  await expect(art).toHaveCSS("animation-play-state", "paused");
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "cloud");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(art).toHaveCSS("animation-name", "none");
   await expect(pause).toBeHidden();
   await heading.click();
   await page.clock.fastForward(6000);
@@ -157,6 +164,38 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   await icons.first().press("ArrowLeft");
   await expect(icons.last()).toBeFocused();
   await expect(active).toHaveAttribute("data-examples", "linux");
+});
+
+test.describe("mobile carousel", () => {
+  test.use({
+    hasTouch: true,
+    reducedMotion: "no-preference",
+    viewport: { width: 393, height: 738 },
+  });
+
+  test("floating icons and rotation resume after closing the navigation menu", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto("/");
+    const art = page.locator("[data-topic] .art");
+    const heights = () =>
+      art.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().top)
+      );
+    const active = page.locator("[data-examples]:visible");
+    await expect(art).toHaveCount(7);
+    const initial = await heights();
+    await expect.poll(heights).not.toEqual(initial);
+    await page.getByRole("button", { name: "Open navigation menu" }).tap();
+    await expect(art.first()).toHaveCSS("animation-play-state", "paused");
+    await page.clock.fastForward(6000);
+    await expect(active).toHaveAttribute("data-examples", "featured");
+    await page.getByRole("button", { name: "Close navigation menu" }).tap();
+    await expect(art.first()).toHaveCSS("animation-play-state", "running");
+    await page.clock.fastForward(5100);
+    await expect(active).toHaveAttribute("data-examples", "windows");
+  });
 });
 
 test("global search suspends the spotlight until the dialog closes", async ({

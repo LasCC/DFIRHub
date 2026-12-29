@@ -36,6 +36,7 @@ const middle = Math.floor(topics.length / 2);
             data-active={i === middle ? "" : undefined}
             href={href}
             style={{
+              "--order": i,
               "--position": i - middle,
               "--tint": tint,
               "--secondary-tint": secondaryTint,
@@ -228,6 +229,19 @@ const middle = Math.floor(topics.length / 2);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
+    /* Keep each icon's timing as it changes slots. Only the artwork floats. */
+    .art {
+      animation: float var(--cycle) ease-in-out infinite paused;
+      animation-delay: calc(var(--cycle) * (var(--order) / var(--count) - 1));
+    }
+    .arc[data-playing] .art {
+      animation-play-state: running;
+    }
+    @keyframes float {
+      50% {
+        translate: 0 clamp(-5px, -7%, -3px);
+      }
+    }
     /* Shift only during a carousel step, never while the viewport is resizing. */
     .arc:has([data-wrapping]) {
       --shift: 680ms cubic-bezier(0.32, 0, 0.18, 1);
