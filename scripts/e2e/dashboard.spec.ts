@@ -384,8 +384,37 @@ test("an active library keeps its color and shortcuts across the rail and drawer
   ).toHaveAttribute("aria-current", "page");
 });
 
-test.describe("mobile menu focus", () => {
+test.describe("mobile menu", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("the footer stays in view while scrolling an expanded library and recent items", async ({
+    page,
+  }) => {
+    await page.goto("/linux/ssh-logins");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open navigation menu" }).tap();
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    const converter = drawer.getByRole("link", { name: "Sigma converter" });
+    const github = drawer.getByRole("link", { name: /DFIRHub on GitHub/u });
+    const recent = drawer.getByRole("link", { name: "SSH authentication" });
+    const close = drawer.getByRole("button", { name: "Close navigation menu" });
+    await expect(github).toBeInViewport({ ratio: 1 });
+    await drawer.getByRole("button", { name: "Expand Linux artifacts" }).tap();
+    const checkFooter = async (width: number, height: number) => {
+      await page.setViewportSize({ width, height });
+      await expect(converter).toBeInViewport({ ratio: 1 });
+      await expect(github).toBeInViewport({ ratio: 1 });
+      await recent.scrollIntoViewIfNeeded();
+      await expect(recent).toBeInViewport({ ratio: 1 });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      await expect(github).toBeInViewport({ ratio: 1 });
+    };
+    await checkFooter(393, 738);
+    await checkFooter(320, 560);
+    await checkFooter(667, 320);
+    await converter.tap();
+    await expect(page).toHaveURL("/converter");
+  });
 
   test("the logo has a focus ring for keyboard navigation and stays clear on tap", async ({
     page,

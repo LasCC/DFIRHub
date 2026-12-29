@@ -635,7 +635,7 @@ img.nav-glyph {
 }
 .nav-drawer:modal {
   margin: 8px;
-  padding: 0 14px 14px;
+  padding: 0 14px max(8px, env(safe-area-inset-bottom));
   border-radius: 14px;
   overflow-y: auto;
   /* A classic scrollbar would square off the rounded edge. */
@@ -751,8 +751,15 @@ html:has(.nav-drawer[open]) {
     display: flex;
     flex-direction: column;
     flex: 1;
+    min-height: 0;
   }
   .nav-drawer .rail-list {
+    flex: 1;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding-block: 6px;
+    scroll-padding-block: 8px;
+    scrollbar-width: thin;
     mask: none;
   }
   .nav-drawer .nav-children a {
@@ -760,8 +767,22 @@ html:has(.nav-drawer[open]) {
     font-size: 14px;
   }
   .nav-drawer .rail-base {
-    margin-top: auto;
-    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-block: 6px 0;
+  }
+}
+@media (max-height: 440px) {
+  .nav-drawer .rail-brand {
+    min-height: 54px;
+  }
+  .nav-drawer .rail-base {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-drawer .rail-base a {
+    padding-inline: 5px;
+    gap: 7px;
   }
 }
 @media (max-width: 760px) {
