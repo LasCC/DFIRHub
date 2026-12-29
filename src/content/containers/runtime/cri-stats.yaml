@@ -1,0 +1,52 @@
+name: CRI container resource samples
+slug: cri-stats
+category: Runtime and images
+icon: timeline
+order: 240
+
+summary: Compare CPU use, working memory and writable layer growth for a single container across saved samples.
+format: crictl stats JSON
+keywords: crictl stats CPU memory workingSetBytes writableLayer disk usage high resource use containerd CRI-O
+
+locations:
+  - kind: api
+    locator: CRI v1 ListContainerStats
+    note: Record the full container ID, runtime endpoint and time of each sample. Different metrics can have different collection times.
+  - kind: export
+    locator: crictl stats -o json
+    note: Keep separate snapshots from the same node. A later run of a container with the same name can reset its counters.
+
+fields:
+  - name: cpu.usageCoreNanoSeconds
+    meaning: This counter accumulates CPU time across cores. Compare the increase between two samples for the same ID with the elapsed time between their CPU timestamps.
+  - name: memory.workingSetBytes
+    meaning: Compare the sampled working set with the memory limit and any later termination reason.
+  - name: writableLayer.usedBytes
+    meaning: A rise can help time a change in the writable layer. Check mounted storage separately.
+
+limit: One sample cannot identify the responsible process or establish sustained usage. Missing metrics depend on runtime support and must stay distinct from zero values.
+
+offline:
+  label: Compare snapshots for a container ID
+  command: |-
+    jq -c --arg id "${CID:?set CID}" '.stats[] | select(.attributes.id == $id) |
+      {id:.attributes.id, cpuTime:.cpu.timestamp, cpuNs:.cpu.usageCoreNanoSeconds,
+       memoryTime:.memory.timestamp, workingSet:.memory.workingSetBytes,
+       layerTime:.writableLayer.timestamp, layerBytes:.writableLayer.usedBytes}' ./before.json ./after.json
+  note: Set CID to the full container ID. Keep nanosecond counters in their original representation to avoid rounding large values.
+
+live:
+  label: Read one container’s current counters
+  command: |-
+    crictl --runtime-endpoint "${CRI_ENDPOINT:?set CRI_ENDPOINT}" stats -o json "${CID:?set CID}" |
+      jq -c '.stats[] | {id:.attributes.id, cpuTime:.cpu.timestamp, cpuNs:.cpu.usageCoreNanoSeconds,
+        workingSet:.memory.workingSetBytes, layerBytes:.writableLayer.usedBytes}'
+  note: Set CRI_ENDPOINT to the node’s runtime socket URI and CID to a running container ID. Save the full sample for timestamp comparisons.
+
+related: [cri-status, cri-inventory, kubernetes/pod-status]
+
+sources:
+  - label: CRI resource counters and timestamps
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/api.proto
+  - label: crictl statistics filters and JSON output
+    url: https://github.com/kubernetes-sigs/cri-tools/blob/master/cmd/crictl/container_stats.go

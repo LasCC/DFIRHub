@@ -40,7 +40,7 @@ live:
        mounts:[.Mounts[]? | {Type,Source,Destination,RW}]}'
   note: Set DCTX to the Docker context and CID to the full container ID.
 
-related: [docker-diff, docker-output, image-identity, linux/docker]
+related: [docker-diff, docker-output, image-identity, linux/docker, docker-volumes, docker-privileges]
 
 sources:
   - label: Bind mount fields

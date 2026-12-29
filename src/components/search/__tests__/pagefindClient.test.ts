@@ -79,6 +79,25 @@ describe("runPagefindSearch", () => {
     expect(outcome?.kindCounts).toEqual(kind);
   });
 
+  it("sends an exact event selector alongside the active filter", async () => {
+    const debouncedSearch = vi.fn().mockResolvedValue({ results: [] });
+    await runPagefindSearch(
+      { debouncedSearch, filters: vi.fn() },
+      {
+        category: null,
+        kind: "EventLog",
+        query: "What is Sysmon Event ID 1?",
+        debounceTimeoutMs: 120,
+        limit: 10,
+      }
+    );
+    expect(debouncedSearch).toHaveBeenCalledWith(
+      "sysmon 1",
+      { filters: { kind: "EventLog", eventId: "1" } },
+      120
+    );
+  });
+
   it("passes the delay separately from category filters", async () => {
     const debouncedSearch = vi.fn().mockResolvedValue({ results: [] });
     const pagefind = { debouncedSearch, filters: vi.fn() };

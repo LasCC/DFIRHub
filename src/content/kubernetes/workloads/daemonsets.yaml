@@ -1,0 +1,51 @@
+name: DaemonSet coverage
+slug: daemonsets
+category: Workloads
+icon: server
+order: 280
+
+summary: Compare how many nodes should run a DaemonSet with the nodes reporting ready or updated pods.
+format: DaemonSetList JSON
+keywords: DaemonSet daemonsets node workload desiredNumberScheduled updatedNumberScheduled numberMisscheduled numberReady
+
+locations:
+  - kind: api
+    locator: GET /apis/apps/v1/namespaces/{namespace}/daemonsets
+    note: Check the namespace that owns the workload. Match its UID to the controller references on pods, then resolve node names.
+
+fields:
+  - name: generation and observedGeneration
+    meaning: If the controller has yet to observe the latest generation, its counts can reflect an older template.
+  - name: desiredNumberScheduled and numberMisscheduled
+    meaning: The desired count covers eligible nodes. A misscheduled count indicates nodes running a daemon pod where one is no longer expected.
+  - name: updatedNumberScheduled and numberReady
+    meaning: Updated and ready describe different conditions. Compare pod image IDs and readiness on each affected node.
+
+limit: These are current counts of nodes. They cannot identify every node that previously ran a pod or establish whether a process performed an action.
+
+offline:
+  label: Check DaemonSet rollout counts
+  command: |-
+    jq -c '.items[] | {ns:.metadata.namespace, name:.metadata.name, uid:.metadata.uid,
+       generation:.metadata.generation, observed:.status.observedGeneration,
+       desired:.status.desiredNumberScheduled, ready:.status.numberReady,
+       updated:.status.updatedNumberScheduled, misplaced:.status.numberMisscheduled}' ./daemonsets.json
+  note: Use a DaemonSetList from the same time window as your pod list. Missing status can reflect an unprocessed object.
+
+live:
+  label: Read current node counts
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get daemonsets.apps -o json |
+      jq -c '.items[] | {ns:.metadata.namespace, name:.metadata.name, uid:.metadata.uid,
+       generation:.metadata.generation, observed:.status.observedGeneration,
+       desired:.status.desiredNumberScheduled, ready:.status.numberReady,
+       updated:.status.updatedNumberScheduled, misplaced:.status.numberMisscheduled}'
+  note: Set CTX to the kubectl context and NS to the namespace. Check node affinity and tolerations in the template when interpreting the desired count.
+
+related: [controller-revisions, owner-chain, node-status, pod-security]
+
+sources:
+  - label: DaemonSet scheduling
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/
+  - label: DaemonSet API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/apps/daemon-set-v1/

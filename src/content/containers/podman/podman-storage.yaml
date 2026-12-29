@@ -1,0 +1,53 @@
+name: Podman storage roots
+slug: podman-storage
+category: Files and mounts
+icon: storage
+order: 280
+
+summary: Locate a user’s Podman images, container metadata and runtime state before collecting a host.
+format: Podman info JSON and storage.conf
+keywords: podman info graphRoot runRoot rootless containers storage.conf overlay graphDriverName volumePath
+
+locations:
+  - kind: config
+    locator: /etc/containers/storage.conf
+    note: Check the service’s effective store and startup overrides. A rootful store commonly uses /var/lib/containers/storage.
+  - kind: config
+    locator: ~/.config/containers/storage.conf
+    note: Check the owning user’s config and XDG settings. Rootless data often lives under ~/.local/share/containers/storage.
+  - kind: api
+    locator: podman info --format json → store
+    note: Record the account and service host together. A remote client can report paths that do not exist on the analyst’s machine.
+
+fields:
+  - name: host.security.rootless
+    meaning: Check whether the service is running without root privileges. Keep each user’s store separate during collection.
+  - name: store.graphRoot and store.runRoot
+    meaning: GraphRoot locates stored data. RunRoot holds runtime state that can disappear across a reboot or session change.
+  - name: store.volumePath and store.graphDriverName
+    meaning: Record the volume directory and storage driver before interpreting layer paths. A plugin can manage volume data elsewhere.
+
+limit: Store settings describe the service at collection time. An earlier configuration or another user’s store can account for apparently missing containers.
+
+offline:
+  label: Read storage paths from a saved report
+  command: |-
+    jq -c '{rootless:.host.security.rootless, store:(.store |
+      {configFile,graphDriverName,graphRoot,runRoot,volumePath,transientStore})}' ./info.json
+  note: Use podman info --format json output from the relevant service. Compare the paths with the acquired filesystem and account metadata.
+
+live:
+  label: Identify the active store
+  command: |-
+    podman --connection "${PCTX:?set PCTX}" info --format json |
+      jq -c '{rootless:.host.security.rootless, store:(.store |
+        {configFile,graphDriverName,graphRoot,runRoot,volumePath})}'
+  note: Set PCTX to an existing Podman connection for the account under review. Repeat for other relevant accounts with their own connections.
+
+related: [podman-containers, podman-volumes, podman-quadlet]
+
+sources:
+  - label: Podman info storage fields
+    url: https://docs.podman.io/en/latest/markdown/podman-info.1.html
+  - label: Podman root and runroot options
+    url: https://docs.podman.io/en/latest/markdown/podman.1.html

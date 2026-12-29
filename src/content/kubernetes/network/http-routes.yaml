@@ -1,0 +1,55 @@
+name: Gateway API HTTP routes
+slug: http-routes
+category: Network
+icon: network
+order: 360
+
+summary: Check which Gateway accepted an HTTPRoute and which backend references the route declared.
+format: HTTPRouteList JSON
+keywords: HTTPRoute gateway.networking.k8s.io Gateway API parentRefs backendRefs Accepted ResolvedRefs traffic routing
+
+locations:
+  - kind: api
+    locator: GET /apis/gateway.networking.k8s.io/v1/namespaces/{namespace}/httproutes
+    note: Use this endpoint where the Gateway API v1 resource is installed. Preserve the Gateway, listeners and applicable ReferenceGrants.
+
+fields:
+  - name: spec.parentRefs and status.parents
+    meaning: Compare the requested attachment with each controller’s conditions for that parent. Check observedGeneration against the route generation.
+  - name: spec.rules[].backendRefs
+    meaning: Check the target kind, namespace, port and weight under the matched rule. Review filters in the protected original for redirects, rewrites and header changes.
+  - name: Accepted and ResolvedRefs
+    meaning: A controller can accept an attachment while reporting a backend reference it could not resolve. Check both outcomes.
+
+limit: A route status does not show which backend served a specific request. More than one route can match, and filters may generate responses without a backend.
+
+offline:
+  label: Check route attachment and backends
+  command: |-
+    jq -c '.items[] | {ns:.metadata.namespace, route:.metadata.name, uid:.metadata.uid,
+       generation:.metadata.generation, hosts:.spec.hostnames, requested:.spec.parentRefs,
+       parents:[.status.parents[]? | {parentRef, controllerName,
+         conditions:[.conditions[]? | {type, status, reason, observedGeneration}]}],
+       rules:[.spec.rules[]? | {backends:[.backendRefs[]? |
+         {group, kind, namespace, name, port, weight}]}]}' ./routes.json
+  note: Use a v1 HTTPRouteList. The query preserves rule order and omits header values. Inspect matches in the original.
+
+live:
+  label: Read route status per parent
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get httproutes.gateway.networking.k8s.io -o json |
+      jq -c '.items[] | {ns:.metadata.namespace, route:.metadata.name, uid:.metadata.uid,
+       generation:.metadata.generation, hosts:.spec.hostnames, requested:.spec.parentRefs,
+       parents:[.status.parents[]? | {parentRef, controllerName,
+         conditions:[.conditions[]? | {type, status, reason, observedGeneration}]}],
+       rules:[.spec.rules[]? | {backends:[.backendRefs[]? |
+         {group, kind, namespace, name, port, weight}]}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. Confirm the resource exists in this cluster. Follow cross-namespace references to the target namespace.
+
+related: [ingress, services, endpoint-slices]
+
+sources:
+  - label: HTTP routes and backend references
+    url: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/
+  - label: Gateway API troubleshooting
+    url: https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/

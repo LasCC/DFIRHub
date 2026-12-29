@@ -1,0 +1,50 @@
+name: Podman event journal
+slug: podman-events
+category: Podman activity
+icon: timeline
+order: 250
+
+summary: Reconstruct container starts, exits and removals from Podman’s structured journal fields.
+format: Podman journald event records
+keywords: podman events journald events_logger PODMAN_ID PODMAN_EVENT PODMAN_TYPE rootless container activity
+
+locations:
+  - kind: journal
+    locator: SYSLOG_IDENTIFIER=podman
+    note: Check for PODMAN_TYPE and PODMAN_EVENT to separate lifecycle events from other Podman messages. Include the relevant user journal for rootless workloads.
+  - kind: config
+    locator: containers.conf → events_logger
+    note: A file backend can place events outside journald. The none setting disables event recording.
+
+fields:
+  - name: PODMAN_TYPE, PODMAN_EVENT and PODMAN_ID
+    meaning: Pair the action with its object type. A container ID, an image ID and a pod ID describe different objects.
+  - name: PODMAN_TIME and __REALTIME_TIMESTAMP
+    meaning: Compare the event time with the journal’s receipt time. Preserve the boot ID and the sender’s UID for context.
+  - name: PODMAN_POD_ID and PODMAN_EXIT_CODE
+    meaning: Where present, use the pod ID to group related workloads and compare the exit code with retained container state.
+
+limit: The journal sender’s UID can belong to a service. It cannot identify the person who requested the action. Rotation or another backend can leave gaps.
+
+offline:
+  label: Read the container timeline
+  command: |-
+    jq -c 'select(.SYSLOG_IDENTIFIER == "podman" and .PODMAN_TYPE == "container") |
+      {time:.PODMAN_TIME, boot:._BOOT_ID, uid:._UID, event:.PODMAN_EVENT,
+       id:.PODMAN_ID, pod:.PODMAN_POD_ID, exit:.PODMAN_EXIT_CODE}' ./journal.jsonl
+  note: Use journalctl -o json output. Keep verbose create events private because PODMAN_CONTAINER_INSPECT_DATA can include the process environment.
+
+live:
+  label: Check Podman events on the host
+  command: |-
+    journalctl SYSLOG_IDENTIFIER=podman PODMAN_TYPE=container --since "${FROM:?set FROM}" --until "${TO:?set TO}" \
+      --no-pager -o json --output-fields=PODMAN_ID,PODMAN_EVENT,PODMAN_TIME,PODMAN_POD_ID,PODMAN_EXIT_CODE,_UID,_BOOT_ID
+  note: Set FROM and TO to UTC times and confirm the account can read the relevant journal. The displayed fields omit labels and inspect payloads.
+
+related: [podman-containers, podman-pods, podman-quadlet, linux/systemd-journal]
+
+sources:
+  - label: Podman events and journal identifiers
+    url: https://docs.podman.io/en/latest/markdown/podman-events.1.html
+  - label: Trusted journal fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html

@@ -247,6 +247,29 @@ const ACTIVITIES: Activity[] = [
     ],
   },
   {
+    topic: "Web requests",
+    icon: "logs",
+    question: "What happened after a burst of web requests?",
+    note: "Check the proxy’s timestamps and follow request IDs into the application. Compare Tomcat records with database activity and Linux Audit. A fast sequence alone can’t identify an AI tool or prove that a command ran.",
+    sources: [
+      {
+        evidence: "linux/web-request-bursts",
+        clue: "Volume by client and second",
+      },
+      {
+        evidence: "linux/request-ids",
+        label: "Request IDs",
+        clue: "Proxy, API and SQL records",
+      },
+      { evidence: "linux/tomcat-access", clue: "Requests that reached Tomcat" },
+      {
+        evidence: "linux/mysql-general-log",
+        clue: "Statements the server received",
+      },
+      { evidence: "linux/linux-audit", clue: "Process and syscall outcomes" },
+    ],
+  },
+  {
     topic: "Pod restarts",
     icon: "server",
     question: "Why did a container restart?",
@@ -269,6 +292,34 @@ const ACTIVITIES: Activity[] = [
         evidence: "kubernetes/kubelet-journal",
         clue: "Node activity at the same time",
       },
+    ],
+  },
+  {
+    topic: "Pod access",
+    icon: "security",
+    question: "Who opened a session in a pod?",
+    note: "Find the API request and check its outcome. Match the pod UID and the container attempt before checking the node. A service account may be shared, and a connected stream doesn’t tell you what someone typed.",
+    sources: [
+      {
+        evidence: "kubernetes/api-audit",
+        clue: "Caller, request ID and stage",
+      },
+      {
+        evidence: "kubernetes/pod-streams",
+        label: "Pod streams",
+        clue: "Exec and attach requests",
+      },
+      {
+        evidence: "kubernetes/pod-identity",
+        label: "Pod identity",
+        clue: "Service account and token sources",
+      },
+      {
+        evidence: "containers/cri-inventory",
+        label: "Runtime inventory",
+        clue: "Container IDs and attempts",
+      },
+      { evidence: "kubernetes/kubelet-journal", clue: "Activity on the node" },
     ],
   },
   {

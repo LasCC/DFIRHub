@@ -1,0 +1,54 @@
+name: Control plane component logs
+slug: component-logs
+category: Control plane
+icon: logs
+order: 55
+
+summary: Locate errors reported by the API server, scheduler or controller manager near a workload change.
+format: Kubernetes component JSON logs
+keywords: API server logs kube-apiserver kube-scheduler kube-controller-manager klog system component logs --logging-format=json scheduling errors
+
+locations:
+  - kind: file
+    locator: /var/log/
+    note: Check node log directories and redirections in the control plane manifests. A component running as a pod can also write to container streams.
+  - kind: config
+    locator: "--logging-format=json"
+    note: Verify the effective format on each component. A process can emit plain text during startup even when configured for JSON.
+
+fields:
+  - name: ts, msg and err
+    meaning: Keep the original numeric timestamp. Check its unit against nearby known events before converting it. Review the error string in a protected copy.
+  - name: v and component fields
+    meaning: The verbosity field applies to informational messages. Preserve the component and node separately. Some records include a pod name and namespace.
+
+limit: Field names vary across releases and a component can omit object details. A component message cannot by itself identify an API caller. Use audit events to check attribution.
+
+offline:
+  label: Locate structured messages by line number
+  command: |-
+    jq -Rc 'fromjson? | select(type=="object" and .ts != null and .msg != null) |
+      {line:input_line_number, ts, v, hasError:has("err"),
+       pod:(try .pod.name catch null), ns:(try .pod.namespace catch null)}' ./component.log
+  note: Use one component’s unprefixed log. This filter skips unparseable and plain text lines and leaves the message body in the original file. Review startup lines separately.
+
+live:
+  label: Sample a control plane pod
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --tail=500 |
+      jq -Rc 'fromjson? | select(type=="object" and .ts != null and .msg != null) |
+      {line:input_line_number, ts, v, hasError:has("err"),
+       pod:(try .pod.name catch null), ns:(try .pod.namespace catch null)}'
+  note: Set CTX, NS, POD and CONTAINER for one component writing JSON to its container stream. Check the provider’s logging service if control plane pods are inaccessible.
+
+related: [api-audit, kube-events, static-pods, cri-logs]
+
+sources:
+  - label: Kubernetes component log formats
+    url: https://kubernetes.io/docs/concepts/cluster-administration/system-logs/
+  - label: System logs and node storage
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - label: Scheduler logging options
+    url: https://kubernetes.io/docs/reference/command-line-tools-reference/kube-scheduler/
+  - label: kubectl logs options
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

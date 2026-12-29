@@ -1,0 +1,52 @@
+name: Caddy access logs
+slug: caddy-access
+category: Web and application logs
+icon: server
+order: 480
+
+summary: Connect a Caddy request to its site, response and client address after checking how the server handled proxy headers.
+format: JSON or console access log
+keywords: Caddyfile reverse proxy http.log.access request.remote_ip client_ip trusted_proxies status duration journalctl
+
+paths:
+  - path: /etc/caddy/Caddyfile
+    note: The official service uses this path. Check whether the site enabled access logging and where the log directive sends it.
+  - path: /var/log/caddy/access.log
+    note: Example file output. Check rolled files and any filters. Enabled access logs go to stderr by default.
+  - path: /var/log/journal/
+    note: The official systemd service sends output to the journal. Check /run/log/journal for volatile storage.
+
+fields:
+  - name: logger, ts and status
+    meaning: Separate access entries from service messages. In the standard JSON format, ts is a Unix timestamp in seconds. Use request.host to identify the site.
+  - name: request.remote_ip and request.client_ip
+    meaning: Compare the remote address and any client address Caddy derived from proxy headers. Verify trusted_proxies, header selection and parsing order.
+
+limit: A service startup message cannot establish that access logging was enabled. Filters and custom encoders can remove fields or change how addresses appear.
+
+samples: [caddy-access.jsonl]
+
+offline:
+  label: Extract JSON response metadata
+  command: |-
+    jq -c 'select(.request and .status) | [.ts,.logger,.request.method,.status,.duration]' ./caddy-access.jsonl
+  note: Use JSON Lines without a journal prefix. Check original entries privately for hosts and addresses. The sample shows two client addresses behind one proxy.
+
+live:
+  label: Check recent Caddy journal responses
+  command: |-
+    journalctl -u caddy.service --since "${FROM:?set FROM}" -o cat --no-pager |
+      jq -Rc 'fromjson? | select(.request and .status) | [.ts,.request.method,.status]'
+  note: Set FROM to the incident start time with its zone. This skips non-JSON messages. Verify the unit, output and encoding if no records appear.
+
+related: [proxy-client-ip, systemd-journal, traefik-access]
+
+sources:
+  - label: Caddy access logging and outputs
+    url: https://caddyserver.com/docs/caddyfile/directives/log
+  - label: Caddy JSON request fields
+    url: https://caddyserver.com/docs/logging
+  - label: Caddy proxy trust settings
+    url: https://caddyserver.com/docs/caddyfile/options#trusted-proxies
+  - label: Caddy systemd journal
+    url: https://caddyserver.com/docs/running

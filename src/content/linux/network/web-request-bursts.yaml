@@ -1,0 +1,60 @@
+name: Web request bursts
+slug: web-request-bursts
+category: Web and application logs
+icon: timeline
+order: 390
+
+summary: Find busy seconds in an access log, then check whether the requests reached the application and changed anything.
+format: HTTP common or combined access logs
+keywords: ARTEX AI red team agentic attack automated requests HTTP traffic spikes Apache nginx web server log analysis scanning
+
+paths:
+  - path: /var/log/nginx/access.log*
+    note: Choose the virtual host and check log_format. Preserve rotated files, including quiet periods on either side of the burst.
+  - path: /var/log/apache2/access.log*
+    note: Read CustomLog and LogFormat for the site. On RPM-based hosts also check /var/log/httpd/access_log*.
+  - path: /var/log/tomcat10/localhost_access_log.*.txt
+    note: If a proxy fronts Tomcat, compare both sides. A cache hit or a rejected request can stop at the proxy.
+
+fields:
+  - name: Timestamp and offset
+    meaning: Count by the recorded second, then check the time source. Apache can record the start of the request while an upstream proxy logs its completion. Allow for latency and clock differences.
+  - name: Peer, host and status
+    meaning: Separate virtual hosts and check trusted proxy settings. Compare repeated failures with later successes on the same route. A shared client address can combine unrelated users.
+  - name: Request ID
+    meaning: Where a trusted proxy supplied an ID, follow it into application events. Compare with database activity, file changes and Linux Audit before claiming execution.
+
+limit: A busy second cannot identify ARTEX or prove compromise. Health checks, scheduled jobs and legitimate scanners also produce bursts. Check approved testing windows and compare with the usual traffic for that service.
+observation: The second ARTEX × Splunk export from papa-anniekey had 27,788 Nginx records. One client address accounted for 437 in a single logged second. ThreatDefence’s separate web lab kept 2,579 example requests from 17,019 reported across five runs. Counts from those excerpts would understate the traffic.
+
+samples: [access.txt]
+
+offline:
+  label: Find the busiest client seconds
+  command: |-
+    awk '$4 ~ /^\[/ && $9 ~ /^[0-9][0-9][0-9]$/ {print $1,$4,$5}' ./access.txt |
+      LC_ALL=C sort | uniq -c | sort -rn | sed -n '1,20p'
+  note: Use one uncompressed common or combined log with a three-part request line. Each output row counts requests for one address, second and offset. Check rejected lines separately. The sample uses reserved addresses.
+
+live:
+  label: Summarize recent response classes
+  command: |-
+    tail -n 5000 -- "${ACCESS_LOG:?set ACCESS_LOG}" |
+      awk '$9 ~ /^[1-5][0-9][0-9]$/ {n[substr($9,1,1)]++} END {for (k in n) print k "xx",n[k]}'
+  note: Set ACCESS_LOG to the verified regular file. This sample covers at most 5,000 lines in the current file, with the same format assumption. It does not include rotations.
+
+related: [request-ids, nginx-access, apache-access, tomcat-access, proxy-client-ip, mysql-general-log, linux-audit]
+
+sources:
+  - label: Apache log format and request timing
+    url: https://httpd.apache.org/docs/2.4/mod/mod_log_config.html
+  - label: Nginx access log format
+    url: https://nginx.org/en/docs/http/ngx_http_log_module.html
+  - label: CERT-EU incident observations and attribution limits
+    url: https://www.cert.europa.eu/blog/close-the-doors-before-the-break
+  - label: Google Threat Intelligence Group incident timelines
+    url: https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
+  - label: papa-anniekey, ARTEX × Splunk lab exports, CC BY-NC 4.0
+    url: https://github.com/papa-anniekey/artex__x_splunk/tree/df1d4bdd303491cf7649bd6b617716520fdc9449
+  - label: ThreatDefence probing lab samples and run totals
+    url: https://github.com/ThreatDefence/agentic-attack-detections/tree/9091cd135e60ef33347be39d560d500644358934/lab/probing

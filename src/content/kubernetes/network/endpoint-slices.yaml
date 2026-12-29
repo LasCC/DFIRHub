@@ -1,0 +1,55 @@
+name: EndpointSlice backends
+slug: endpoint-slices
+category: Network
+icon: network
+order: 340
+
+summary: Match a Service to backend addresses, ports and pod UIDs visible at capture time.
+format: EndpointSliceList JSON
+keywords: EndpointSlice discovery.k8s.io kubernetes.io/service-name ready serving terminating targetRef pod IP endpoints
+
+locations:
+  - kind: api
+    locator: GET /apis/discovery.k8s.io/v1/namespaces/{namespace}/endpointslices
+    note: Collect all slices for the Service and address families. Keep the managing controller label and owner references.
+
+fields:
+  - name: kubernetes.io/service-name and ports
+    meaning: Match the Service in this namespace. Each slice can carry a different port mapping.
+  - name: endpoints[].addresses and targetRef
+    meaning: Check the referenced UID before resolving a backend to a pod. A manually supplied address might have no pod reference.
+  - name: ready, serving and terminating
+    meaning: Read these conditions together. A Service that publishes unready addresses can make ready misleading as a health signal.
+
+limit: A backend can appear in more than one slice during updates. These snapshots cannot show which backend received a particular connection. An IP can later belong to another pod.
+
+offline:
+  label: Map endpoint addresses to targets
+  command: |-
+    jq -c '.items[] | . as $s | .endpoints[]? |
+      {ns:$s.metadata.namespace, slice:$s.metadata.name,
+       service:$s.metadata.labels["kubernetes.io/service-name"],
+       family:$s.addressType, ports:$s.ports, addresses, nodeName, conditions,
+       target:.targetRef.name, kind:.targetRef.kind, uid:.targetRef.uid}' ./slices.json
+  note: Use an EndpointSliceList. Keep every address family and distinguish duplicate endpoints from separate backends.
+
+live:
+  label: List current Service backends
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get endpointslices.discovery.k8s.io -o json |
+      jq -c '.items[] | . as $s | .endpoints[]? |
+      {ns:$s.metadata.namespace, slice:$s.metadata.name,
+       service:$s.metadata.labels["kubernetes.io/service-name"],
+       family:$s.addressType, ports:$s.ports, addresses, nodeName, conditions,
+       target:.targetRef.name, kind:.targetRef.kind, uid:.targetRef.uid}'
+  note: Set CTX to the kubectl context and NS to the namespace. Compare with pod and Service snapshots from the same interval.
+
+related: [services, pod-status, ingress, coredns-queries]
+
+sources:
+  - label: Service labels and endpoint conditions
+    url: https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
+  - label: EndpointSlice API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/discovery/endpoint-slice-v1/
+  - label: Service types and ports
+    url: https://kubernetes.io/docs/concepts/services-networking/service/

@@ -1,0 +1,54 @@
+name: Managed fields
+slug: managed-fields
+category: Control plane
+icon: timeline
+order: 190
+
+summary: Find which workflow currently manages a field on a Kubernetes object.
+format: List JSON with managedFields
+keywords: who changed my Deployment metadata.managedFields field manager fieldsV1 kubectl apply Server-Side Apply updates field ownership
+
+locations:
+  - kind: api
+    locator: metadata.managedFields[]
+    note: Use a JSON or YAML export that includes the managed fields. kubectl get hides this field by default.
+
+fields:
+  - name: manager and operation
+    meaning: A client or controller can identify its workflow by name. Apply and Update indicate how the field set was managed.
+  - name: fieldsV1 and subresource
+    meaning: Follow the field tree in a private copy. A status update can belong to a different manager from the pod template.
+  - name: time
+    meaning: Compare this entry’s recorded time to audit events on the same object. It represents the entry and does not timestamp every field individually.
+
+limit: Managed fields describe current ownership. They omit prior values and can change or be reset. A manager string cannot authenticate a person.
+observation: On Kubernetes 1.38.0, creating a Deployment with kubectl create left a kubectl-create entry with operation Update. Its field set included metadata and spec.
+
+offline:
+  label: List managers and top-level field groups
+  command: |-
+    jq -c '.items[] | .metadata as $m | $m.managedFields[]? |
+      {ns:$m.namespace, object:$m.name, uid:$m.uid,
+       manager, operation, apiVersion, subresource, time,
+       roots:((.fieldsV1 // {}) | keys)}' ./managed.json
+  note: Use a List that retained metadata.managedFields. An export that dropped the field produces no rows.
+
+live:
+  label: Read Deployment field managers
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get deployments.apps --show-managed-fields=true -o json |
+      jq -c '.items[] | .metadata as $m | $m.managedFields[]? |
+      {ns:$m.namespace, object:$m.name, uid:$m.uid,
+       manager, operation, apiVersion, subresource, time,
+       roots:((.fieldsV1 // {}) | keys)}'
+  note: Set CTX to the kubectl context and NS to the namespace. The flag preserves managed fields in the API output. Substitute a different resource to inspect another object type.
+
+related: [api-audit, deployment-revisions, webhook-mutations]
+
+sources:
+  - label: Field management and ownership
+    url: https://kubernetes.io/docs/reference/using-api/server-side-apply/
+  - label: ObjectMeta API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/definitions/object-meta-v1-meta/
+  - label: kubectl get flags
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/

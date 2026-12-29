@@ -1,0 +1,51 @@
+name: Kubelet heartbeat leases
+slug: node-leases
+category: Control plane
+icon: timeline
+order: 310
+
+summary: Find the last heartbeat time recorded on a node’s Lease when the cluster reported it unavailable.
+format: LeaseList JSON
+keywords: kube-node-lease spec.renewTime leaseDurationSeconds node heartbeat kubelet NotReady
+
+locations:
+  - kind: api
+    locator: GET /apis/coordination.k8s.io/v1/namespaces/kube-node-lease/leases
+    note: Match the Lease name to the Node name. Other namespaces can contain unrelated leader election leases.
+
+fields:
+  - name: metadata.name and ownerReferences
+    meaning: Check the Node UID in the owner reference when present. A newly registered node can reuse a previous name.
+  - name: spec.renewTime and holderIdentity
+    meaning: Compare the reported renewal time and owner with the Node’s Ready condition. Check node clock skew before calculating a gap.
+
+limit: One Lease holds the latest renewal. Recover earlier updates from retained audit records or monitoring. A stale renewal cannot distinguish a node outage from a network or API problem.
+
+offline:
+  label: Check renewal times by node
+  command: |-
+    jq -c '.items[] | select(.metadata.namespace=="kube-node-lease") |
+      {node:.metadata.name, leaseUID:.metadata.uid,
+       nodeUIDs:[.metadata.ownerReferences[]? | select(.kind=="Node") | .uid],
+       holder:.spec.holderIdentity, renewed:.spec.renewTime}' ./leases.json
+  note: Use a LeaseList that preserved namespaces. Compare with the time of collection in UTC.
+
+live:
+  label: Read kubelet heartbeat leases
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n kube-node-lease get leases.coordination.k8s.io -o json |
+      jq -c '.items[] | select(.metadata.namespace=="kube-node-lease") |
+      {node:.metadata.name, leaseUID:.metadata.uid,
+       nodeUIDs:[.metadata.ownerReferences[]? | select(.kind=="Node") | .uid],
+       holder:.spec.holderIdentity, renewed:.spec.renewTime}'
+  note: Set CTX to the kubectl context. The command targets kube-node-lease. Preserve the matching Node export at the same time.
+
+related: [node-status, kubelet-journal, api-audit]
+
+sources:
+  - label: Node leases and heartbeats
+    url: https://kubernetes.io/docs/concepts/architecture/leases/
+  - label: Lease API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/coordination/lease-v1/
+  - label: Node identity and health
+    url: https://kubernetes.io/docs/concepts/architecture/nodes/

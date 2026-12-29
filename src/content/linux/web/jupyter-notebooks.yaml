@@ -1,0 +1,43 @@
+name: Jupyter notebooks and checkpoints
+slug: jupyter-notebooks
+category: Web and application logs
+icon: history
+order: 515
+
+summary: Compare saved notebook cells and outputs with a checkpoint to identify edits worth checking against kernel history.
+format: nbformat 4 JSON
+keywords: JupyterLab notebook Python code execution ipynb checkpoints execution_count cells outputs kernel
+
+paths:
+  - path: ~/notebooks/*.ipynb
+    note: Example project directory. Identify the server root, user workspace or persistent volume before looking for notebooks.
+  - path: ~/notebooks/.ipynb_checkpoints/*-checkpoint.ipynb
+    note: The filesystem checkpoint manager normally keeps a checkpoint beside the notebook in a hidden subdirectory. Other storage backends can differ.
+
+fields:
+  - name: Cell ID, type and source
+    meaning: Compare saved code cells with the checkpoint and version control. Match by ID where available because cell order can change.
+  - name: execution_count and outputs
+    meaning: Look for retained execution counters, errors and output types. Check a matching IPython session for the corresponding input.
+
+limit: Users can edit code after execution, clear output, copy cells or restart a kernel. The saved document cannot establish who executed a cell or when.
+
+offline:
+  label: Inventory code cells without rendering output
+  command: |-
+    jq -c '.cells | to_entries[] | select(.value.cell_type == "code") | [.key,.value.id,.value.execution_count,[.value.outputs[]?.output_type]]' ./notebook.ipynb
+  note: Use a v4 notebook and repeat on the checkpoint. The first number is the zero-based file index. Handle source and rich output as untrusted data.
+
+live:
+  label: List notebooks and local checkpoints
+  command: |-
+    find "${WORKSPACE:?set WORKSPACE}" -xdev -type f -name '*.ipynb' -printf '%T+ %s %p\n'
+  note: Set WORKSPACE to the absolute project directory. GNU find includes hidden checkpoint directories but stays on one filesystem. Check mounted workspaces separately.
+
+related: [jupyter-server, ipython-history, ext4-timeline]
+
+sources:
+  - label: Jupyter notebook cell and output format
+    url: https://nbformat.readthedocs.io/en/latest/format_description.html
+  - label: Jupyter Server filesystem checkpoint names and storage
+    url: https://raw.githubusercontent.com/jupyter-server/jupyter_server/main/jupyter_server/services/contents/filecheckpoints.py

@@ -1,0 +1,49 @@
+name: Jetty HTTP request logs
+slug: jetty-requests
+category: Web and application logs
+icon: server
+order: 495
+
+summary: Reconstruct HTTP responses from a Jetty request log and check which application or proxy recorded the same request.
+format: Jetty CustomRequestLog
+keywords: Eclipse Jetty Java servlet requestlog NCSA requests access logs SLF4J org.eclipse.jetty.server.RequestLog
+
+paths:
+  - path: /opt/jetty-base/logs/*.request.log
+    note: Example for a standalone JETTY_BASE. The requestlog module can use dated filenames such as yyyy_mm_dd.request.log.
+  - path: /opt/jetty-base/start.d/requestlog.ini
+    note: Check the configured directory, filePath, formatString and retention period. Embedded Jetty can use its own writer.
+  - path: /var/log/journal/
+    note: If an embedded server routes org.eclipse.jetty.server.RequestLog through SLF4J to the service console, check the owning unit's journal.
+
+fields:
+  - name: Request time and zone
+    meaning: Use the offset in the record. Check the rotation time zone before selecting files across midnight.
+  - name: "%r, %s and %O"
+    meaning: In the extended NCSA format, compare the request line, status and response bytes with the upstream log.
+  - name: "%{client}a and %{remote}a"
+    meaning: If both are present, compare the logical client address with the connected peer before attributing an address behind a proxy.
+
+limit: A running Jetty server does not imply a file log exists. The application can omit the request logger or send the same record to multiple writers.
+
+offline:
+  label: Locate responses in an extended NCSA log
+  command: |-
+    awk '$9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./jetty.request.log | tail -n 40
+  note: Use one uncompressed file with a three-part request line. Confirm the configured format and remove any logging prefix on a working copy.
+
+live:
+  label: Find dated request logs
+  command: |-
+    find -H "${JETTY_BASE:?set JETTY_BASE}/logs" -maxdepth 1 -type f -name '*.request.log*' -print
+  note: Set JETTY_BASE to the instance directory. Check jetty.requestlog.filePath for custom paths or an application logger for embedded servers.
+
+related: [tomcat-access, proxy-client-ip, wildfly-audit, systemd-journal]
+
+sources:
+  - label: Jetty requestlog module settings
+    url: https://jetty.org/docs/jetty/12/operations-guide/modules/standard.html
+  - label: Jetty HTTP server request log writers
+    url: https://jetty.org/docs/jetty/12/programming-guide/server/http.html
+  - label: Jetty CustomRequestLog format codes
+    url: https://javadoc.jetty.org/jetty-12/org/eclipse/jetty/server/CustomRequestLog.html

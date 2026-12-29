@@ -4,9 +4,9 @@ category: Workloads
 icon: task-list
 order: 20
 
-summary: Match the pod UID to its node, runtime IDs and last known termination.
+summary: Check why a container restarted and match the pod UID to its node and runtime IDs.
 format: PodList JSON
-keywords: kubectl get pods containerStatuses lastState pod UID
+keywords: why did my pod restart pod restart reason container restarted pod crashed CrashLoopBackOff OOMKilled kubectl get pods containerStatuses lastState pod UID
 
 locations:
   - kind: api
@@ -19,7 +19,9 @@ fields:
   - name: containerID and imageID
     meaning: Keep the runtime prefix. Compare the ID suffix with the node runtime inventory. Preserve the observed image ID exactly.
   - name: lastState and restartCount
-    meaning: Check the last known termination. A node restart can reset the count.
+    meaning: Compare the previous termination reason, exit code and finish time with the previous container log. A node restart can reset the count.
+  - name: state.waiting.reason
+    meaning: CrashLoopBackOff indicates a delay before another start attempt. Check the preceding termination and kubelet events for the cause.
 
 limit: Another pod can reuse the same name. The current status cannot reconstruct every earlier container or prove which human initiated a change.
 observation: After the test container restarted, it was running with restartCount 1. Its last termination still showed exit code 7.
@@ -30,7 +32,9 @@ offline:
     jq -c '.items[] | .metadata as $m | .spec.nodeName as $node | .status as $s |
       ($s.initContainerStatuses[]?, $s.containerStatuses[]?, $s.ephemeralContainerStatuses[]?) |
       {namespace:$m.namespace, pod:$m.name, uid:$m.uid, node:$node,
-       name, containerID, imageID, restartCount, lastExit:.lastState.terminated.exitCode}' pods.json
+       name, containerID, imageID, restartCount, waiting:.state.waiting.reason,
+       lastExit:.lastState.terminated.exitCode, lastReason:.lastState.terminated.reason,
+       lastFinished:.lastState.terminated.finishedAt}' pods.json
   note: Use a PodList export. A pending pod without container statuses contributes no rows.
 
 live:
@@ -40,10 +44,12 @@ live:
       jq -c '.items[] | .metadata as $m | .spec.nodeName as $node | .status as $s |
       ($s.initContainerStatuses[]?, $s.containerStatuses[]?, $s.ephemeralContainerStatuses[]?) |
       {namespace:$m.namespace, pod:$m.name, uid:$m.uid, node:$node,
-       name, containerID, imageID, restartCount, lastExit:.lastState.terminated.exitCode}'
+       name, containerID, imageID, restartCount, waiting:.state.waiting.reason,
+       lastExit:.lastState.terminated.exitCode, lastReason:.lastState.terminated.reason,
+       lastFinished:.lastState.terminated.finishedAt}'
   note: Set CTX to the kubectl context and NS to the namespace. Save the full PodList for offline review.
 
-related: [containers/cri-inventory, owner-chain, cri-logs, containers/image-identity]
+related: [containers/cri-inventory, owner-chain, cri-logs, containers/image-identity, init-containers, ephemeral-containers, pod-identity]
 
 sources:
   - label: Pod and ContainerStatus fields

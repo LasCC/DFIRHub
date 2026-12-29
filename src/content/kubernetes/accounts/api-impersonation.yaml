@@ -1,0 +1,55 @@
+name: API impersonation records
+slug: api-impersonation
+category: Accounts and access
+icon: user-accounts
+order: 100
+
+summary: Separate the caller who authenticated from the identity the API server used for an action.
+format: Kubernetes audit JSON lines
+keywords: impersonatedUser impersonate kubectl --as --as-group audit original user identity
+
+locations:
+  - kind: export
+    locator: impersonatedUser.username
+    note: Check native audit events on the API server or in the audit sink. Keep the matching user object with each event.
+
+fields:
+  - name: user.username and user.uid
+    meaning: These identify the authenticated principal when present. Compare them with identity provider records and any proxy logs.
+  - name: impersonatedUser.username and groups
+    meaning: Review the effective user and group memberships for this request. Resolve service accounts by namespace.
+  - name: auditID, stage and responseStatus.code
+    meaning: Join stages before deciding how the API server handled the action on the target resource.
+
+limit: Authorized tools also use impersonation. A request can fail before the API server sets impersonatedUser, so this filter can miss denied attempts.
+
+offline:
+  label: Pair authenticated and effective users
+  command: |-
+    jq -c 'select(.impersonatedUser != null) |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       effective:.impersonatedUser.username, groups:.impersonatedUser.groups,
+       verb, resource:.objectRef.resource, ns:.objectRef.namespace,
+       name:.objectRef.name, code:.responseStatus.code}' ./audit.jsonl
+  note: Use native audit JSON lines. Review authorization records for both identities at the time of the request.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      select(.impersonatedUser != null) |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       effective:.impersonatedUser.username, groups:.impersonatedUser.groups,
+       verb, resource:.objectRef.resource, ns:.objectRef.namespace,
+       name:.objectRef.name, code:.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [api-audit, service-account-activity, rbac-bindings, rbac-rules, token-requests]
+
+sources:
+  - label: API impersonation
+    url: https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+  - label: Roles, bindings and aggregation
+    url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/

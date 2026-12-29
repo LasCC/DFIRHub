@@ -1,0 +1,47 @@
+name: Linux Audit coverage and losses
+slug: audit-coverage
+category: Security logs
+icon: security
+order: 775
+
+summary: Check whether the audit service had rules for the activity in question and whether the kernel reported lost records.
+format: Audit status and configuration records
+keywords: auditd CONFIG_CHANGE DAEMON_START DAEMON_END lost backlog auditctl audit rules collection gap
+
+paths:
+  - path: /var/log/audit/audit.log*
+    note: Find rule changes and daemon lifecycle records. Check adjacent segments and forwarded copies for the same host.
+  - path: /etc/audit/auditd.conf
+    note: Read the destination, rotation policy and actions for low disk space or write failures.
+  - path: /etc/audit/rules.d/
+    note: Preserve rules and their load order. Check the generated audit.rules file where applicable.
+
+fields:
+  - name: CONFIG_CHANGE and res
+    meaning: Check the operation, rule key, login UID and result. An attempted rule change may fail.
+  - name: lost and backlog
+    meaning: The lost counter reports discarded records. Backlog is the number queued at the instant of the status request. Compare dated snapshots for changes.
+
+limit: A current zero loss count cannot guarantee historical coverage. Counters can reset and records can be dropped after they leave the kernel.
+
+offline:
+  label: Locate configuration transitions
+  command: |-
+    grep -nEo 'type=(CONFIG_CHANGE|DAEMON_START|DAEMON_END|DAEMON_ABORT|DAEMON_CONFIG) ' ./audit.log
+  note: Use the line numbers to inspect the event identifier, result and neighboring records. Check kernel messages for rate limits.
+
+live:
+  label: Check the current audit status
+  command: |-
+    auditctl -s
+  note: Run with permission to query the kernel audit subsystem on the examined host. Record the collection time and boot ID. This status does not list the rules.
+
+related: [audit-paths, linux-audit, selinux-avc, apparmor-denials, syslog]
+
+sources:
+  - label: Kernel audit status counters
+    url: https://manpages.debian.org/trixie/auditd/auditctl.8.en.html
+  - label: auditd file and failure settings
+    url: https://manpages.debian.org/trixie/auditd/auditd.conf.5.en.html
+  - label: Red Hat audit rules and records
+    url: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/security_hardening/auditing-the-system_security-hardening

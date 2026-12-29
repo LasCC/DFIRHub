@@ -39,7 +39,7 @@ live:
     journalctl --no-pager --utc -t sudo -t su
   note: Checks these two identifiers. An alternative syslog tag or remote sudo log server can hold additional records.
 
-related: [sudo-policy, linux-audit, shell-history, ssh-logins]
+related: [sudo-policy, sudo-io, linux-audit, shell-history, ssh-logins]
 
 sources:
   - label: sudoers event and I/O logging

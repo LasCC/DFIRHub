@@ -1,0 +1,50 @@
+name: Apache HTTP Server error logs
+slug: apache-error
+category: Web and application logs
+icon: logs
+order: 435
+
+summary: Find the Apache module that reported a failure and check whether it affected a particular request.
+format: Apache ErrorLog
+keywords: apache2 httpd error.log error_log ErrorLogFormat LogLevel AH proxy_fcgi SSL authz_core permission denied
+
+paths:
+  - path: /var/log/apache2/error.log*
+    note: Start here on Debian or Ubuntu. Check the virtual host for a separate ErrorLog and collect rotations.
+  - path: /var/log/httpd/error_log*
+    note: On RPM installations look for a separate SSL error log too. Check syslog or a piped logger if no local file matches.
+  - path: /etc/apache2/sites-enabled/
+    note: Preserve the enabled configuration and its symlink targets. On RPM systems also check /etc/httpd/conf.d/.
+
+fields:
+  - name: Module, severity and AH code
+    meaning: Use the module and message code to distinguish an authorization decision from a backend connection failure. Keep the message context with the code.
+  - name: Request ID, process and thread
+    meaning: Join %L to the access log when available. A process or thread can handle multiple requests, so also check the client, host and time.
+
+limit: LogLevel can suppress events, including ordinary missing files at the default warning level. Startup messages may have no corresponding HTTP request.
+observation: On Debian 12, Apache 2.4.72 logged a 404 for a missing file in access.log. The error log contained startup notices and no entry for that request.
+
+samples: [apache-error.txt]
+
+offline:
+  label: Count Apache diagnostic codes
+  command: |-
+    grep -Eo 'AH[0-9]{5}:' ./apache-error.txt | sort | uniq -c | sort -rn | sed -n '1,25p'
+  note: Use an uncompressed text log. Some modules omit diagnostic codes. The sample matches the denied request in the Apache access example.
+
+live:
+  label: Locate the error log and severity settings
+  command: |-
+    grep -rEin --include='*.conf' '^[[:space:]]*(ErrorLog|ErrorLogFormat|LogLevel)[[:space:]]' "${APACHE_CONF:?set APACHE_CONF}"
+  note: Set APACHE_CONF to the server's configuration directory. Check which virtual hosts and module overrides applied during the incident.
+
+related: [apache-access, apache-htaccess, modsecurity-audit, syslog]
+
+sources:
+  - label: Apache error logs and per-module logging
+    url: https://httpd.apache.org/docs/2.4/logs.html#errorlog
+  - label: Apache error log fields and request IDs
+    url: https://httpd.apache.org/docs/2.4/mod/core.html#errorlogformat
+  - label: Ubuntu Apache log destinations
+    url: https://ubuntu.com/server/docs/how-to/web-services/configure-apache2-settings/

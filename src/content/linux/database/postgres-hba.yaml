@@ -1,0 +1,44 @@
+name: PostgreSQL client authentication rules
+slug: postgres-hba
+category: Database logs
+icon: user-accounts
+order: 630
+
+summary: Check which authentication rule could have applied to a database role, address and connection type.
+format: pg_hba.conf and includes
+keywords: postgres host based authentication pg_hba_file_rules trust peer scram auth_method pg_hba.conf
+
+paths:
+  - path: /etc/postgresql/<version>/<cluster>/pg_hba.conf
+    note: Common Debian cluster location. Check the configured hba_file path and follow includes in evaluation order.
+  - path: /var/lib/postgresql/data/pg_hba.conf
+    note: Example for a data directory in a container. Verify the mount and path for that cluster.
+
+fields:
+  - name: Rule order and connection type
+    meaning: PostgreSQL uses the first rule that matches the connection. A failed authentication does not continue to a later rule. Separate Unix sockets from TCP and TLS.
+  - name: Database, user and address
+    meaning: Check role membership and the address PostgreSQL observed. Preserve file versions and compare the last reload with the login time.
+
+limit: The current file can differ from the last successful reload. A permissive rule does not establish that a connection occurred.
+observation: In PostgreSQL 17.6 the view listed the absolute file path and original line number for each of seven rules in the test cluster.
+
+offline:
+  label: Find rule boundaries
+  command: |-
+    awk '/^[[:space:]]*(local|host[a-z]*|include[a-z_]*)[[:space:]]/ {print NR,$1}' ./pg_hba.conf
+  note: Inspect these lines and included files in order. This inventory omits options that may contain credentials. It does not expand continued lines.
+
+live:
+  label: Check parsed files and methods
+  command: |-
+    psql -X -w -h "${PGSOCKET:?set PGSOCKET}" -p "${PGPORT:?set PGPORT}" -d "${PGDATABASE:?set PGDATABASE}" -c 'SELECT rule_number,file_name,line_number,type,auth_method,error IS NOT NULL AS invalid FROM pg_hba_file_rules ORDER BY rule_number'
+  note: Set the socket directory, port and database for a verified PostgreSQL 17 cluster. Access to this view is restricted by default. It describes the files on disk.
+
+related: [postgres-sessions, users-groups, containers/docker-mounts]
+
+sources:
+  - label: PostgreSQL authentication rules
+    url: https://www.postgresql.org/docs/17/auth-pg-hba-conf.html
+  - label: PostgreSQL parsed rule view
+    url: https://www.postgresql.org/docs/17/view-pg-hba-file-rules.html

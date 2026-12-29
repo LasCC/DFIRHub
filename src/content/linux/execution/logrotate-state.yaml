@@ -1,0 +1,48 @@
+name: Log rotation state
+slug: logrotate-state
+category: Logs and execution
+icon: history
+order: 815
+
+summary: Check which log paths logrotate tracks and where earlier segments may have moved.
+format: logrotate state file
+keywords: logrotate status rotated log files missing access logs copytruncate dateext olddir compress delaycompress
+
+paths:
+  - path: /var/lib/logrotate/status
+    note: Common Debian state file. Check the service’s command line for a custom state path and verify which run used it.
+  - path: /var/lib/logrotate/logrotate.status
+    note: Another packaged location. Match the listed paths to the actual virtual host, service or application.
+  - path: /etc/logrotate.d/
+    note: Collect the main logrotate.conf as well. Look for olddir, dateext, copytruncate, postrotate and delayed compression.
+
+fields:
+  - name: Path and date
+    meaning: Match an entry to the configured log. On first encounter a state entry can be initialized before any rotation occurs.
+  - name: Rotation method
+    meaning: With copytruncate the active file can retain its inode and some data may be lost between copying and truncation. With rename, a service can continue writing to the old file.
+
+limit: A state entry cannot prove that a segment exists, when every event was written or why a log went missing. Check file metadata, service messages and remote copies.
+observation: In a Debian lab, logrotate 3.21.0 rotated a size-limited access.log to access.log.1. The version 2 state file kept a quoted entry for the original path.
+
+offline:
+  label: Read tracked paths and dates
+  command: |-
+    sed -n '1,80p' ./status
+  note: Use a plain working copy of the state file. Keep quoted paths intact and verify the host’s time zone. Inspect subsequent entries if needed.
+
+live:
+  label: Read the scheduled service invocation
+  command: |-
+    systemctl cat logrotate.service --no-pager
+  note: On systemd hosts follow the effective ExecStart settings and any drop-ins. Other systems may run logrotate through cron. Preserve current files before investigating gaps.
+
+related: [syslog, systemd-journal, web-requests, audit-coverage]
+
+sources:
+  - label: logrotate configuration and rotation methods
+    url: https://manpages.debian.org/bookworm/logrotate/logrotate.8.en.html
+  - label: State initialization and serialization in logrotate
+    url: https://github.com/logrotate/logrotate/blob/main/logrotate.c
+  - label: systemctl unit inspection
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemctl.html

@@ -1,0 +1,58 @@
+name: Init containers and sidecars
+slug: init-containers
+category: Workloads
+icon: task-list
+order: 220
+
+summary: Recover startup activity and identify sidecars that continue running with the application.
+format: PodList JSON
+keywords: initContainers initContainerStatuses restartPolicy Always sidecars bootstrap startup init container logs
+
+locations:
+  - kind: api
+    locator: spec.initContainers[]
+    note: Keep the declared order and each container name. Compare the admitted pod with its controller template to spot additions.
+  - kind: api
+    locator: status.initContainerStatuses[]
+    note: Match names to the spec. Record the runtime ID and any previous termination before the pod gets replaced.
+
+fields:
+  - name: restartPolicy
+    meaning: An init container with restartPolicy set to Always is a native sidecar. A regular init container normally completes before the next one starts.
+  - name: state, lastState and restartCount
+    meaning: Check the current and previous exit codes separately. A sidecar can still be running when the app starts.
+
+limit: A successful init exit cannot establish what changed on disk. A sidecar defined as an ordinary app container appears under spec.containers and falls outside this view.
+
+offline:
+  label: Review startup status in spec order
+  command: |-
+    jq -c '.items[] | . as $p | .spec.initContainers[]? as $c |
+      ([$p.status.initContainerStatuses[]? | select(.name==$c.name)][0]) as $s |
+      {ns:$p.metadata.namespace, pod:$p.metadata.name, uid:$p.metadata.uid,
+       name:$c.name, image:$c.image, policy:$c.restartPolicy,
+       id:$s.containerID, restarts:$s.restartCount, runningSince:$s.state.running.startedAt,
+       exit:$s.state.terminated.exitCode, previousExit:$s.lastState.terminated.exitCode}' ./pods.json
+  note: Use a PodList. Retain null exit codes for running or waiting containers instead of interpreting them as zero.
+
+live:
+  label: Find init containers in a namespace
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | . as $p | .spec.initContainers[]? as $c |
+      ([$p.status.initContainerStatuses[]? | select(.name==$c.name)][0]) as $s |
+      {ns:$p.metadata.namespace, pod:$p.metadata.name, uid:$p.metadata.uid,
+       name:$c.name, image:$c.image, policy:$c.restartPolicy,
+       id:$s.containerID, restarts:$s.restartCount, runningSince:$s.state.running.startedAt,
+       exit:$s.state.terminated.exitCode, previousExit:$s.lastState.terminated.exitCode}'
+  note: Set CTX to the kubectl context and NS to the namespace. Compare the runtime ID with the node log and retain previous output if available.
+
+related: [pod-status, cri-logs, webhook-mutations, pod-claims]
+
+sources:
+  - label: Init container lifecycle
+    url: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+  - label: Restartable init containers
+    url: https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/

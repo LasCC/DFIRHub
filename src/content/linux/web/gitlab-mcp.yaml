@@ -1,0 +1,52 @@
+name: GitLab MCP tool calls
+slug: gitlab-mcp
+category: Development tools
+icon: apps
+order: 575
+
+summary: Find which GitLab tool an MCP client called, the account it used and how the server handled the call.
+format: GitLab MCP JSON Lines
+keywords: AI agent Model Context Protocol MCP server GitLab Duo mcp.log tools_call agentic tool activity tool_name tool_status
+
+paths:
+  - path: /var/log/gitlab/gitlab-rails/mcp.log
+    note: Linux package location. Check the installed version before interpreting missing fields. Expanded logging can include argument values and error messages.
+  - path: /home/git/gitlab/log/mcp.log
+    note: Self-compiled installation example. For a Helm deployment, look for the mcp subcomponent on webservice pods.
+  - path: /var/log/gitlab/gitlab-rails/api_json.log
+    note: Check the outer MCP request. A REST route invoked inside a tool call does not produce a separate API request log line.
+
+fields:
+  - name: event_name and tool_name
+    meaning: Select tools_call records. Check canonical_tool_name for aliases and dispatched_tool_name when one tool delegates to another.
+  - name: gl_user_id and mcp_client_name
+    meaning: Compare the account with audit records. The client supplies its own name and version, so these labels alone cannot identify the application.
+  - name: tool_status and status
+    meaning: Check the tool outcome separately from the optional HTTP code of an internal REST route. A successful outer POST can carry a rejected tool call.
+
+limit: A recorded tool call cannot establish what prompted it or whether a human directed it. Confirm any lasting change in an independent audit or repository record.
+
+samples: [gitlab-mcp.jsonl]
+
+offline:
+  label: Extract tool outcomes without arguments
+  command: |-
+    jq -c 'select(.event_name == "tools_call") | [.time,.gl_user_id,.tool_name,.tool_status,.status]' ./gitlab-mcp.jsonl
+  note: Use uncompressed JSON. Keep expanded arguments and error details out of shared extracts. The rejected sample call has no internal REST status.
+
+live:
+  label: Count recent MCP tool outcomes
+  command: |-
+    tail -n 1000 -- /var/log/gitlab/gitlab-rails/mcp.log |
+      jq -r 'select(.event_name == "tools_call") | .tool_status // "unspecified"' | sort | uniq -c
+  note: This reads the latest 1,000 lines on one Linux package node. Check log rotation and other nodes for the full incident window.
+
+related: [gitlab-requests, gitlab-audit, gitlab-shell, agent-tool-events, ollama-logs]
+
+sources:
+  - label: GitLab MCP log locations and tool call fields
+    url: https://docs.gitlab.com/administration/logs/#mcplog
+  - label: GitLab MCP server and tool governance
+    url: https://docs.gitlab.com/user/model_context_protocol/mcp_server/
+  - label: GitLab MCP tools
+    url: https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools/

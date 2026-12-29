@@ -1,0 +1,45 @@
+name: MySQL binary logs
+slug: mysql-binlog
+category: Database logs
+icon: storage
+order: 615
+
+summary: Find the log file and position of a database change and compare it with the statements a client sent.
+format: Binary events and index
+keywords: binlog mysqlbinlog GTID DDL DML transactions replication changes
+
+paths:
+  - path: /var/lib/mysql/binlog.index
+    note: Example index under the data directory. Preserve the exact file list and ordering, including older segments available in backups.
+  - path: /var/lib/mysql/binlog.[0-9]*
+    note: Typical numbered files. Resolve the configured basename before collecting. A replica can also hold separate relay logs.
+
+fields:
+  - name: File and end_log_pos
+    meaning: Record the file together with the event boundary. Several events inside one compressed transaction can share the same end position.
+  - name: Server ID and GTID
+    meaning: When present, follow the transaction identifier across replicas. Check the commit boundary and distinguish the originating server from the collection host.
+
+limit: Read-only queries usually leave no binary log event. Purging and filtering can remove coverage. A row change alone does not identify a web user.
+
+offline:
+  label: Locate event boundaries
+  command: |-
+    mysqlbinlog --verify-binlog-checksum ./binlog.000001 | grep -E '^# at [0-9]+$' | sed -n '1,40p'
+  note: Use a compatible tool and an unencrypted working copy. Keep the decoded stream private and never pipe it to a database. The sample lists offsets only.
+
+live:
+  label: List retained segments
+  command: |-
+    mysql --protocol=SOCKET --socket="${SOCKET:?set SOCKET}" --batch -e 'SHOW BINARY LOGS'
+  note: Use a verified local socket and an account permitted to list binary logs. The active file can grow during collection.
+
+related: [mysql-general-log, mysql-error-log, mariadb-audit]
+
+sources:
+  - label: MySQL binary logging and retention
+    url: https://dev.mysql.com/doc/refman/8.4/en/binary-log.html
+  - label: mysqlbinlog event positions
+    url: https://dev.mysql.com/doc/refman/8.4/en/mysqlbinlog.html
+  - label: SHOW BINARY LOGS
+    url: https://dev.mysql.com/doc/refman/8.4/en/show-binary-logs.html

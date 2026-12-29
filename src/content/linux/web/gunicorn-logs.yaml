@@ -1,0 +1,47 @@
+name: Gunicorn access and error logs
+slug: gunicorn-logs
+category: Web and application logs
+icon: server
+order: 505
+
+summary: Compare a Python application's HTTP responses with worker failures and reverse proxy errors.
+format: Gunicorn access and process logs
+keywords: Python WSGI Django Flask gunicorn.conf.py worker timeout accesslog errorlog access_log_format
+
+paths:
+  - path: /var/log/gunicorn/access.log
+    note: Example file when accesslog is configured. It is off by default. A dash directs access output to stdout.
+  - path: /var/log/gunicorn/error.log
+    note: Example errorlog file. Gunicorn defaults to stderr, which a service manager or container runtime can capture.
+  - path: /etc/systemd/system/gunicorn.service
+    note: Check the actual service and working directory for the selected configuration and log destinations. Inspect gunicorn.conf.py as text without importing it.
+
+fields:
+  - name: Request line, status and bytes
+    meaning: Compare the worker's response with the proxy's client response. The remote address can belong to the proxy.
+  - name: Worker PID and request duration
+    meaning: If the access format includes them, match the PID and time window to timeout, exit and restart messages in the error log.
+
+limit: A worker can exit before it writes an access record. A timeout does not identify a particular request on a worker handling concurrent traffic.
+
+offline:
+  label: Find worker failures
+  command: |-
+    grep -inEo 'WORKER TIMEOUT|Worker failed to boot|Worker exiting|Booting worker with pid: [0-9]+' ./gunicorn-error.log
+  note: Check each matching line and its neighboring timestamps. Keep stack traces restricted because they can expose application data.
+
+live:
+  label: Identify the service and output streams
+  command: |-
+    systemctl show "${UNIT:?set UNIT}" -p WorkingDirectory -p FragmentPath -p StandardOutput -p StandardError
+  note: Set UNIT to the verified Gunicorn service name. File logging in the application's configuration can bypass the service streams.
+
+related: [nginx-error, nginx-access, systemd-journal, jupyter-server]
+
+sources:
+  - label: Gunicorn access format and error output
+    url: https://gunicorn.org/reference/settings/
+  - label: Gunicorn configuration precedence
+    url: https://gunicorn.org/configure/
+  - label: Gunicorn systemd deployment
+    url: https://gunicorn.org/deploy/

@@ -1,0 +1,58 @@
+name: Tetragon process events
+slug: tetragon-processes
+category: Node logs
+icon: terminal
+order: 62
+
+summary: Connect a recorded process start and exit to a parent process, node and pod.
+format: Tetragon event JSON lines
+keywords: Tetragon eBPF process_exec process_exit process tree command ran inside pod container child process execution logs
+
+locations:
+  - kind: file
+    locator: /var/log/tetragon/tetragon.log
+    note: Check the configured export file in the Tetragon deployment. Retain rotated files and identify the node that produced them.
+  - kind: config
+    locator: export-stdout
+    note: If the agent pod has this container, its logs can expose the exported JSON events. Check any external collector too.
+
+fields:
+  - name: process.exec_id and parent_exec_id
+    meaning: Match the execution ID across process_exec and process_exit. Use the parent ID to trace earlier activity without relying on a recycled PID.
+  - name: process.pod and node_name
+    meaning: Compare namespace, pod name and container ID with the runtime inventory on that node. Some events have no pod metadata.
+  - name: process.binary and time
+    meaning: Compare the recorded executable and event time to the pod lifecycle. Check arguments privately if needed because they can include credentials.
+
+limit: Filters, retention and missing metadata can leave gaps in a process tree. A process event alone cannot establish that kubectl exec started it or identify a human operator.
+
+offline:
+  label: Pair execution and exit IDs
+  command: |-
+    jq -Rc 'fromjson? | select(type=="object" and (.process_exec or .process_exit)) |
+      (.process_exec // .process_exit).process as $p |
+      {time, node_name, event:(if .process_exec then "exec" else "exit" end),
+       id:$p.exec_id, parent:$p.parent_exec_id, binary:$p.binary,
+       ns:$p.pod.namespace, pod:$p.pod.name, container:$p.pod.container.id}' ./tetragon.jsonl
+  note: Use raw Tetragon JSON lines. The filter skips malformed lines and other event types. It leaves out arguments and environment data.
+
+live:
+  label: Sample one event exporter
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --tail=500 |
+      jq -Rc 'fromjson? | select(type=="object" and (.process_exec or .process_exit)) |
+      (.process_exec // .process_exit).process as $p |
+      {time, node_name, event:(if .process_exec then "exec" else "exit" end),
+       id:$p.exec_id, parent:$p.parent_exec_id, binary:$p.binary,
+       ns:$p.pod.namespace, pod:$p.pod.name, container:$p.pod.container.id}'
+  note: Set CTX, NS, POD and CONTAINER for one Tetragon exporter, often the export-stdout container. Review other nodes if the workload moved.
+
+related: [pod-streams, pod-status, falco-alerts, containers/cri-inventory]
+
+sources:
+  - label: Tetragon process events
+    url: https://tetragon.io/docs/use-cases/process-lifecycle/process-execution/
+  - label: Event logging and filtering
+    url: https://tetragon.io/docs/concepts/events/
+  - label: kubectl logs options
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

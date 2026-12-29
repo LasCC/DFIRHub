@@ -1,4 +1,5 @@
 import { escapeRegExp } from "@/lib/escapeRegExp";
+import { referenceQuery } from "@/lib/referenceQuery";
 import { isSearchHitKind } from "@/lib/references";
 import type { SearchHitKind, SearchSummary } from "@/lib/references";
 import { stripHtmlExtension } from "@/lib/routes";
@@ -36,7 +37,7 @@ interface PagefindResponse {
 }
 
 interface PagefindSearchOptions {
-  filters?: { category: string } | { kind: SearchHitKind };
+  filters?: { category?: string; kind?: SearchHitKind; eventId?: string };
 }
 
 interface PagefindApi {
@@ -97,10 +98,34 @@ const stripLeadingTitle = (excerpt: string, title: string): string => {
   return stripped;
 };
 
+// Promote references named by the query over incidental mentions. Keep
+// Pagefind's relative ordering for everything else in the loaded page.
+function priority(
+  hit: SearchHit,
+  aliases: string,
+  { needle, eventId, terms }: ReturnType<typeof referenceQuery>
+) {
+  const name = hit.title.trim().toLowerCase();
+  const event = `event id ${eventId ?? needle}:`;
+  if (name === needle || (hit.kind === "EventLog" && name.startsWith(event))) {
+    return 3;
+  }
+  if (
+    aliases.includes(needle) ||
+    (terms.length > 1 && `${hit.kind.toLowerCase()} ${name}`.startsWith(needle))
+  ) {
+    return 2;
+  }
+  return terms.length > 1 && terms.every((term) => aliases.includes(term))
+    ? 1
+    : 0;
+}
+
 const toHit = async (
   result: PagefindResult,
-  query: string
-): Promise<SearchHit> => {
+  query: string,
+  parsed: ReturnType<typeof referenceQuery>
+) => {
   const { excerpt, meta, url } = await result.data();
   const cleanUrl = stripHtmlExtension(url);
   const title = meta.title ?? getArtifactSlug(cleanUrl);
@@ -113,10 +138,15 @@ const toHit = async (
           meta.alternates && decodeURIComponent(meta.alternates)
         )
       : undefined;
-  return {
+  const aliases = meta.aliases?.toLowerCase() ?? "";
+  const hit: SearchHit = {
     category: meta.category ?? "",
     description: meta.preview,
-    excerpt: stripLeadingTitle(excerpt, title),
+    // Pagefind may include the hidden keyword list in its excerpt. Show the
+    // path instead when the match comes from those search-only attributes.
+    excerpt: parsed.terms.some((term) => aliases.includes(term))
+      ? ""
+      : stripLeadingTitle(excerpt, title),
     id: result.id,
     kind: isSearchHitKind(meta.kind) ? meta.kind : "Artifact",
     location: match?.location ?? meta.location,
@@ -125,6 +155,7 @@ const toHit = async (
     title,
     url: cleanUrl,
   };
+  return { hit, rank: priority(hit, aliases, parsed) };
 };
 
 export interface SearchRequest {
@@ -139,35 +170,29 @@ export const runPagefindSearch = async (
   pagefind: PagefindApi,
   { category, debounceTimeoutMs, kind, limit, query }: SearchRequest
 ): Promise<SearchOutcome | null> => {
-  const filters = kind ? { kind } : category ? { category } : null;
+  const parsed = referenceQuery(query);
+  const { needle, eventId } = parsed;
+  const scope = kind ? { kind } : category ? { category } : null;
+  const filters = eventId ? { ...scope, eventId } : scope;
   const response = await pagefind.debouncedSearch(
-    query,
+    needle,
     filters ? { filters } : {},
     debounceTimeoutMs
   );
   if (!response) {
     return null;
   }
-  const hits = await Promise.all(
-    response.results.slice(0, limit).map((result) => toHit(result, query))
+  const ranked = await Promise.all(
+    response.results
+      .slice(0, limit)
+      .map((result) => toHit(result, query, parsed))
   );
-
-  // Pagefind can rank a mention ahead of the reference itself. Promote
-  // exact matches within the loaded page and retain all other rankings.
-  const term = query.trim().toLowerCase();
-  const event = term.startsWith("event id ") ? term : `event id ${term}`;
-  const exact = (hit: SearchHit) => {
-    const name = hit.title.trim().toLowerCase();
-    return (
-      name === term || (hit.kind === "EventLog" && name.startsWith(`${event}:`))
-    );
-  };
-  hits.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+  ranked.sort((a, b) => b.rank - a.rank);
 
   return {
     categoryCounts: response.totalFilters?.category ?? {},
     kindCounts: response.totalFilters?.kind ?? {},
-    hits,
+    hits: ranked.map(({ hit }) => hit),
     total: response.results.length,
   };
 };

@@ -1,0 +1,46 @@
+name: GitLab Runner service logs
+slug: gitlab-runner
+category: Development tools
+icon: terminal
+order: 580
+
+summary: Match a CI job to the runner that processed it and check whether the runner could send the job trace to GitLab.
+format: Runner service logs or JSON
+keywords: GitLab CI CD gitlab-runner.service executor job ID coordinator trace upload correlation_id systemd
+
+paths:
+  - path: /var/log/journal/
+    note: Check gitlab-runner.service on a systemd host. Also check the syslog destination and /run/log/journal for volatile records.
+  - path: /etc/gitlab-runner/config.toml
+    note: Check runner definitions, executor and log_format in a restricted copy. Do not include registration or authentication values in an incident report.
+  - path: /var/log/pods/
+    note: For a Kubernetes runner, collect the runner manager's log separately from the short-lived job pod's container output.
+
+fields:
+  - name: Job ID and runner
+    meaning: Compare the job number with the project, pipeline and executor. Multiple runner definitions can share a service.
+  - name: correlation_id and status
+    meaning: Check the operation that produced the response. A successful trace upload reports communication with the coordinator, independent of the job's final result.
+
+limit: Runner service messages can show that a job was assigned even when the script never started. A missing trace can result from upload or storage failure.
+
+offline:
+  label: Locate job IDs in runner messages
+  command: |-
+    grep -nEo '(^|[[:space:]])job=[0-9]+' ./gitlab-runner.log
+  note: Use a text export with key=value fields. Inspect surrounding messages for the operation and status. JSON and custom formats need a different parser.
+
+live:
+  label: Count messages for each job
+  command: |-
+    journalctl -u gitlab-runner.service --since "${FROM:?set FROM}" -o cat --no-pager |
+      grep -Eo '(^|[[:space:]])job=[0-9]+' | tr -d '[:blank:]' | sort | uniq -c
+  note: Set FROM to the incident start time with its zone. These are counts of text messages per job. A single run can produce many updates.
+
+related: [gitlab-job-logs, github-runner, systemd-journal, kubernetes/cri-logs]
+
+sources:
+  - label: GitLab Runner service logs and trace responses
+    url: https://docs.gitlab.com/runner/faq/
+  - label: GitLab Runner configuration and log formats
+    url: https://docs.gitlab.com/runner/configuration/advanced-configuration/

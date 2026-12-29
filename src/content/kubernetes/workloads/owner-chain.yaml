@@ -6,7 +6,7 @@ order: 30
 
 summary: Follow a pod to the ReplicaSet, Deployment or Job that manages it.
 format: Kubernetes List JSON
-keywords: metadata.ownerReferences kubectl get deployments cronjobs
+keywords: what owns my pod which deployment created this pod metadata.ownerReferences kubectl get deployments cronjobs
 
 locations:
   - kind: api
@@ -39,7 +39,7 @@ live:
       {namespace:$m.namespace, childKind:$kind, child:$m.name, uid:$m.uid, kind, owner:.name, ownerUID:.uid}'
   note: Set CTX to the kubectl context and NS to the namespace. Partial permissions can leave gaps.
 
-related: [pod-status, api-audit]
+related: [pod-status, deployment-revisions, cronjob-runs, daemonsets, controller-revisions, api-audit]
 
 sources:
   - label: Owners and dependents

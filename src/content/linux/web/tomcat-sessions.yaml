@@ -1,0 +1,45 @@
+name: Tomcat saved session state
+slug: tomcat-sessions
+category: Web and application logs
+icon: storage
+order: 425
+
+summary: Check whether Tomcat preserved web application sessions across a shutdown or reload.
+format: Serialized Java session state
+keywords: Apache Tomcat StandardManager persistent sessions SESSIONS.ser HttpSession session persistence
+
+paths:
+  - path: /var/cache/tomcat10/Catalina/localhost/<context>/SESSIONS.ser
+    note: Example only when the StandardManager pathname is SESSIONS.ser. Tomcat 10.1 leaves this persistence option off by default.
+  - path: /etc/tomcat10/context.xml
+    note: Check the default Manager definition and context-specific overrides. Resolve a relative pathname against the context work directory.
+  - path: /etc/tomcat10/Catalina/localhost/<context>.xml
+    note: A particular application can select a different manager or an external store.
+
+fields:
+  - name: Manager class and pathname
+    meaning: Identify the storage mechanism before interpreting a missing file. A custom store may keep sessions outside the host.
+  - name: File size and modification time
+    meaning: Compare the preserved file with a normal shutdown or application reload in Catalina logs. Record which context owned it.
+
+limit: Tomcat can remove the file while restoring sessions. An absent file cannot rule out active sessions, and a saved session alone cannot prove subsequent use.
+
+offline:
+  label: Fingerprint saved state without loading it
+  command: |-
+    find ./work -type f -name SESSIONS.ser -exec sha256sum -- {} +
+  note: Adjust the basename to match the configuration. Treat session data as sensitive and never deserialize an untrusted file in a running JVM.
+
+live:
+  label: Check for saved state before a restart
+  command: |-
+    find -H "${CATALINA_BASE:?set CATALINA_BASE}/work" -type f -name SESSIONS.ser -printf '%T+ %s %p\n'
+  note: Set CATALINA_BASE to the target instance directory. Check for absolute pathnames outside the work tree. Avoid reloading the application to test persistence.
+
+related: [tomcat-catalina, tomcat-access, tomcat-deployments]
+
+sources:
+  - label: Standard Manager session persistence in Tomcat 10.1
+    url: https://tomcat.apache.org/tomcat-10.1-doc/config/manager.html
+  - label: StandardManager restore and file removal
+    url: https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/catalina/session/StandardManager.java

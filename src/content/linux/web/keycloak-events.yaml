@@ -1,0 +1,52 @@
+name: Keycloak sign-in events
+slug: keycloak-events
+category: Web and application logs
+icon: user-accounts
+order: 535
+
+summary: Identify failed sign-ins for a realm and client, then check whether the server retained successful sign-ins too.
+format: Keycloak event listener messages
+keywords: SSO Keycloak authentication login failures OIDC OpenID Connect LOGIN_ERROR org.keycloak.events realm jboss-logging
+
+paths:
+  - path: /opt/keycloak/data/log/keycloak.log*
+    note: Example for a Keycloak installation under /opt/keycloak when the file handler is enabled. Check KC_LOG_FILE and rotation settings.
+  - path: /var/log/journal/
+    note: Check the service's journal if systemd captures console output. A container deployment may send the same messages to its runtime instead.
+  - path: /opt/keycloak/conf/keycloak.conf
+    note: Check the server's logging handlers and levels alongside the realm's event listeners and saved event settings. Service overrides can change the active configuration.
+
+fields:
+  - name: type and error
+    meaning: Compare LOGIN_ERROR events with any matching LOGIN event for the same realm, client and user. Check the error reason before counting password failures.
+  - name: realmId, clientId and userId
+    meaning: Identify the identity domain and requesting application. Failed attempts can lack a resolved user ID.
+  - name: ipAddress and sessionId
+    meaning: Check the proxy chain and compare the session identifier with application records where available. Treat identifiers as sensitive.
+
+limit: Successful events can fall below the configured log level. The logging listener and the realm's saved event history have separate settings. A failure followed by a success cannot identify the person at the keyboard.
+
+samples: [keycloak-events.txt]
+
+offline:
+  label: Locate login results without account details
+  command: |-
+    grep -nEo 'type="?LOGIN(_ERROR)?"?([,[:space:]]|$)' ./keycloak-events.txt
+  note: Use text output from the event listener. JSON encoders may escape the message. Notice the different log levels in the sample.
+
+live:
+  label: Count login types in the service journal
+  command: |-
+    journalctl -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" -o cat --no-pager |
+      grep -F 'org.keycloak.events' | grep -Eo 'type="?LOGIN(_ERROR)?"?([,[:space:]]|$)' | sort | uniq -c
+  note: Set UNIT and FROM for the verified service and time window. This expects a text formatter that includes the full category. Review excluded formats before comparing counts.
+
+related: [keycloak-admin, proxy-client-ip, systemd-journal, kubernetes/cri-logs]
+
+sources:
+  - label: Keycloak event listeners and event retention
+    url: https://www.keycloak.org/docs/latest/server_admin/index.html
+  - label: Keycloak log destinations and levels
+    url: https://www.keycloak.org/server/logging
+  - label: Keycloak event listener fields
+    url: https://raw.githubusercontent.com/keycloak/keycloak/main/services/src/main/java/org/keycloak/events/log/JBossLoggingEventListenerProvider.java

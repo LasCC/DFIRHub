@@ -40,7 +40,26 @@ const groups = groupCatalog(
     count: `${artifact.locations.length} ${unit}${artifact.locations.length === 1 ? "" : "s"}`,
     keywords: evidenceKeywords(artifact),
   })),
-  {}
+  id === "linux"
+    ? {
+        "Web and application logs": [
+          "tomcat-access",
+          "apache-access",
+          "nginx-access",
+          "web-request-bursts",
+          "request-ids",
+          "tomcat-catalina",
+        ],
+        "Database logs": [
+          "mysql-general-log",
+          "postgres-sessions",
+          "mariadb-audit",
+          "mongodb-log",
+          "redis-acl",
+          "mysql-binlog",
+        ],
+      }
+    : {}
 );
 ---
 

@@ -1,0 +1,45 @@
+name: BIND DNS query logs
+slug: bind-queries
+category: Network services
+icon: network
+order: 850
+
+summary: Identify the DNS questions that reached a BIND server and which resolver or client sent them.
+format: named query channel
+keywords: BIND9 named queries log DNS lookup domain source IP querylog dig client query errors
+
+paths:
+  - path: /etc/bind/named.conf
+    note: Follow includes and the logging section. Check which channels receive the queries category and resolve file names relative to the daemon’s working directory.
+  - path: /etc/named.conf
+    note: On RPM-based hosts check this path, chroot settings and syslog destinations. The running query logging state can differ from startup settings.
+  - path: /var/log/syslog*
+    note: Look for named messages if the configured channel uses syslog. A separate file channel may have its own versions and size cap.
+
+fields:
+  - name: Client and port
+    meaning: Match the source address and port to resolver or network records. A forwarder can represent many endpoints.
+  - name: Question, class and type
+    meaning: Compare the requested name and type with DNS telemetry from the same interval. Keep the view and destination address where present.
+
+limit: A logged question does not establish a successful answer or a subsequent connection. Query logging may have been off. Cached answers upstream of this server leave no local query.
+
+offline:
+  label: Count common Internet-class questions by type
+  command: |-
+    awk '{for(i=1;i<=NF-3;i++) if($i=="query:" && $(i+2)=="IN") n[$(i+3)]++} END {for(t in n) print t,n[t]}' ./queries.log | sort
+  note: Use named text records with a query marker, name, class and type. Review non-IN classes and error messages separately.
+
+live:
+  label: Check current query logging state
+  command: |-
+    rndc status | grep -i 'query logging'
+  note: Use the local instance’s authorized control configuration. This checks current status without toggling query logging. A missing line leaves the state unknown.
+
+related: [dnsmasq-queries, zeek-dns, kubernetes/coredns-queries]
+
+sources:
+  - label: BIND query category and fields
+    url: https://bind9.readthedocs.io/en/stable/reference.html
+  - label: BIND server controls and query logging
+    url: https://bind9.readthedocs.io/en/stable/manpages.html

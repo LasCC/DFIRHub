@@ -42,7 +42,7 @@ live:
       jq -c '.items[]? | {id, uid:.metadata.uid}'
   note: Set CRI_ENDPOINT to the node’s runtime socket URI. Keep both full JSON exports for offline analysis.
 
-related: [kubernetes/pod-status, kubernetes/cri-logs, image-identity]
+related: [kubernetes/pod-status, kubernetes/cri-logs, image-identity, cri-status, cri-sandbox, cri-images]
 
 sources:
   - label: Node inspection with crictl

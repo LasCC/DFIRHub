@@ -1,0 +1,53 @@
+name: Docker Compose project labels
+slug: compose-labels
+category: Docker activity
+icon: apps
+order: 100
+
+summary: Group retained containers by Compose project and service, including replacements and one-off runs.
+format: Container inspect JSON array
+keywords: docker compose com.docker.compose.project com.docker.compose.service config-hash container-number oneoff
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/json → Config.Labels
+    note: Check stopped containers as well as running ones. Record the Docker context with each group.
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/config.v2.json
+    note: On a typical rootful host, Config.Labels can retain project metadata after the Compose files have moved.
+
+fields:
+  - name: com.docker.compose.project and com.docker.compose.service
+    meaning: Group the containers by the two labels, then compare creation times and full IDs within each group.
+  - name: com.docker.compose.container-number and com.docker.compose.oneoff
+    meaning: Check for a replica number and whether Compose marked the container as a one-off. A later replica can reuse the same number.
+  - name: com.docker.compose.config-hash
+    meaning: Compare the service configuration hashes across deployments. A difference gives you a reason to compare the original Compose definitions.
+
+limit: Labels can be supplied manually. Matching project names on two hosts cannot establish a shared deployment, operator or source repository.
+
+offline:
+  label: Group captured service records
+  command: |-
+    jq -c '.[] | .Config.Labels as $l | select($l["com.docker.compose.project"]) |
+      {Id, Created, project:$l["com.docker.compose.project"],
+       service:$l["com.docker.compose.service"], oneoff:$l["com.docker.compose.oneoff"],
+       hash:$l["com.docker.compose.config-hash"]}' ./inspect.json
+  note: Use an inspect array for the retained containers. Limit the output to Compose labels because custom labels can contain private values.
+
+live:
+  label: List the project and service for each container
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container ls -a --no-trunc --filter label=com.docker.compose.project \
+      --format '{{.ID}} {{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.service"}}'
+  note: Set DCTX to the Docker context. This reads the daemon’s labels without loading a Compose project from disk.
+
+related: [docker-state, docker-networks, docker-volumes, image-identity]
+
+sources:
+  - label: Compose label definitions
+    url: https://github.com/docker/compose/blob/main/pkg/api/labels.go
+  - label: Container label filters and formatted output
+    url: https://docs.docker.com/reference/cli/docker/container/ls/
+  - label: Compose project and service status
+    url: https://docs.docker.com/reference/cli/docker/compose/ps/

@@ -1,0 +1,49 @@
+name: Pod security admission labels
+slug: namespace-security
+category: Control plane
+icon: security
+order: 200
+
+summary: Check which pod security standards a namespace asks Kubernetes to enforce, audit or warn about.
+format: NamespaceList JSON
+keywords: Pod Security Admission PSA pod-security.kubernetes.io/enforce privileged baseline restricted policy version warnings
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces
+    note: Collect namespace UIDs and labels. Compare with earlier snapshots and namespace patch events.
+
+fields:
+  - name: pod-security.kubernetes.io/enforce
+    meaning: This level can block admission of noncompliant pods. Check the paired enforce-version and the admission controller settings.
+  - name: audit and warn
+    meaning: Audit adds an annotation to the audit event. Warn sends a warning to the client. Neither mode by itself denies a request.
+
+limit: Missing labels leave room for cluster defaults. Exemptions and later policy changes can explain an apparent mismatch between a running pod and its namespace.
+
+offline:
+  label: Extract namespace policy labels
+  command: |-
+    jq -c '.items[] | {namespace:.metadata.name, uid:.metadata.uid,
+       modes:((.metadata.labels // {}) | with_entries(
+         select(.key | startswith("pod-security.kubernetes.io/"))))}' ./namespaces.json
+  note: Use a NamespaceList. Keep unlabeled namespaces in the results to check against cluster defaults.
+
+live:
+  label: List current security modes
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get namespaces -o json |
+      jq -c '.items[] | {namespace:.metadata.name, uid:.metadata.uid,
+       modes:((.metadata.labels // {}) | with_entries(
+         select(.key | startswith("pod-security.kubernetes.io/"))))}'
+  note: Set CTX to the kubectl context. Review the namespace version labels alongside the edition of the standards they select.
+
+related: [pod-security, pod-security-audit, api-audit, admission-webhooks]
+
+sources:
+  - label: Pod Security Admission modes
+    url: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - label: Namespace security labels
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/
+  - label: Pod security standards
+    url: https://kubernetes.io/docs/concepts/security/pod-security-standards/

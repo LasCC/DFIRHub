@@ -1,0 +1,49 @@
+name: Codex session files
+slug: codex-sessions
+category: AI tools
+icon: terminal
+order: 895
+
+summary: Find the local session record for a Codex thread and compare its timeline with changes in the working tree.
+format: Local rollout JSON Lines
+keywords: OpenAI Codex CLI session history agent logs rollout jsonl session_meta session_index CODEX_HOME codex-tui.log
+
+paths:
+  - path: ~/.codex/sessions/<year>/<month>/<day>/
+    note: Look for rollout files under the account’s actual CODEX_HOME. Keep every file associated with the thread, including variants created by a revert.
+  - path: ~/.codex/session_index.jsonl
+    note: A local name index can contain several updates for one thread. Use the thread ID to find the corresponding session records.
+  - path: ~/.codex/config.toml
+    note: Check settings for logs and telemetry. A configured log_dir can move logs and enable a separate plaintext codex-tui.log.
+
+fields:
+  - name: Session metadata
+    meaning: In a session_meta record compare the payload ID, recorded start and working directory. Treat the directory as a starting point for file and Git evidence.
+  - name: Index updates and rollout lines
+    meaning: A thread name can change without a new action in the repository. Preserve line order and check related files before counting separate sessions.
+
+limit: A recorded tool request can lack a result or be interrupted. A thread can span multiple files. Use Linux Audit, CI or repository history to verify side effects. Keep prompts and tool output private.
+
+offline:
+  label: Read session headers only
+  command: |-
+    jq -c 'select(.type=="session_meta") | {timestamp,id:.payload.id,start:.payload.timestamp}' ./rollout.jsonl
+  note: Use a restricted copy of a single JSON Lines file. Match the ID against other retained records. This projection leaves out the working directory and instructions.
+
+live:
+  label: Inventory local rollout files
+  command: |-
+    find "${CODEX_DIR:?set CODEX_DIR}/sessions" -type f -name 'rollout-*.jsonl' -printf '%T+ %s %f\n'
+  note: Set CODEX_DIR to the verified Codex home of the examined account. Use GNU find. The inventory excludes external telemetry and any files stored elsewhere.
+
+related: [agent-tool-events, claude-sessions, git-reflogs, linux-audit]
+
+sources:
+  - label: OpenAI Codex rollout layout and file naming
+    url: https://github.com/openai/codex/blob/main/codex-rs/rollout/src/recorder.rs
+  - label: Session metadata examples in Codex tests
+    url: https://github.com/openai/codex/blob/main/codex-rs/rollout/src/recorder_tests.rs
+  - label: Codex thread name index
+    url: https://github.com/openai/codex/blob/main/codex-rs/rollout/src/session_index.rs
+  - label: Codex configuration and log destinations
+    url: https://developers.openai.com/codex/config-reference/

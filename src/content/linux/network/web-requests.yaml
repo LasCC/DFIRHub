@@ -36,7 +36,7 @@ live:
     find /var/log -maxdepth 3 -type f \( -name '*access.log*' -o -name '*access_log*' \) -print
   note: Also check virtual host settings and remote log destinations.
 
-related: [haproxy, ufw, syslog]
+related: [apache-access, nginx-access, tomcat-access, proxy-client-ip, haproxy, ufw, syslog]
 
 sources:
   - label: Apache logging

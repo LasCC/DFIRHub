@@ -1,0 +1,52 @@
+name: Nginx error logs
+slug: nginx-error
+category: Web and application logs
+icon: logs
+order: 455
+
+summary: Check whether Nginx reported a connection, file or upstream failure around a request.
+format: Nginx error_log
+keywords: error.log upstream timed out connect failed FastCGI SSL TLS handshake 502 504 stderr
+
+paths:
+  - path: /var/log/nginx/error.log*
+    note: Common Linux path. Check if this is a regular file or a link to stderr before collecting it.
+  - path: /etc/nginx/nginx.conf
+    note: Follow error_log directives down to the affected server or location. Check the minimum severity and the destination, including syslog.
+  - path: /etc/nginx/conf.d/
+    note: Collect site definitions along with the main file. A lower-level setting can change where an error appears.
+
+fields:
+  - name: Severity and worker PID
+    meaning: Keep the worker and timestamp with the diagnostic. Separate worker startup failures from errors while processing a request.
+  - name: Connection number
+    meaning: In text logs, the number after an asterisk can match $connection in a custom access log. Narrow the match by time and request because a connection can carry several requests.
+  - name: Upstream and request
+    meaning: If present, compare the affected backend and operation with the access status and the application's own logs. Handle URLs as sensitive data.
+
+limit: A threshold can suppress lower-severity diagnostics. A backend connection failure alone cannot establish that the application received the request.
+observation: The Debian 12 default site on Nginx 1.22.1 used try_files with a 404 fallback. A missing page produced a 404 in access.log while error.log stayed empty.
+
+samples: [nginx-error.txt]
+
+offline:
+  label: Locate failures by time and severity
+  command: |-
+    awk '$3 ~ /^\[(warn|error|crit|alert|emerg)\]$/ {print NR, $1, $2, $3, $4}' ./nginx-error.txt | tail -n 40
+  note: Use standard Nginx text output. A syslog prefix changes these fields. The sample's timeout coincides with a 504 in the Nginx access example.
+
+live:
+  label: Check the local error log destination
+  command: |-
+    ls -ld -- /var/log/nginx/error.log*
+  note: Check the configured path before reading a link. For stderr in a container, preserve the corresponding runtime logs and rotation history.
+
+related: [nginx-access, php-errors, syslog, containers/docker-output, kubernetes/cri-logs]
+
+sources:
+  - label: Nginx error log levels and destinations
+    url: https://nginx.org/en/docs/ngx_core_module.html#error_log
+  - label: Nginx error log connection field
+    url: https://raw.githubusercontent.com/nginx/nginx/master/src/core/ngx_log.c
+  - label: Nginx logging examples and inheritance
+    url: https://docs.f5.com/nginx/admin-guide/monitoring/logging/

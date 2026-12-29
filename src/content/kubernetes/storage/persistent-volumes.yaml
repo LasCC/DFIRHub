@@ -1,0 +1,51 @@
+name: Persistent volume identity
+slug: persistent-volumes
+category: Storage
+icon: storage
+order: 410
+
+summary: Identify the storage provider’s volume behind a claim and check the configured reclaim policy.
+format: PersistentVolumeList JSON
+keywords: PV PersistentVolume claimRef CSI driver volumeHandle persistentVolumeReclaimPolicy Retain Delete Released
+
+locations:
+  - kind: api
+    locator: GET /api/v1/persistentvolumes
+    note: Match spec.claimRef.uid with the claim export. Preserve the PersistentVolume UID separately from its storage handle.
+
+fields:
+  - name: spec.csi.driver and volumeHandle
+    meaning: Use the pair to find the volume in the correct storage system. Other volume sources can have different identifiers.
+  - name: spec.persistentVolumeReclaimPolicy
+    meaning: Retain and Delete describe intended handling after release. Check the storage provider for actual deletion records.
+  - name: status.phase
+    meaning: A Released volume can still name its previous claim. Compare with the claim’s UID and lifetime.
+
+limit: A volume object cannot show which files a pod accessed. A configured reclaim policy or missing API object cannot establish whether a backend copy survived.
+
+offline:
+  label: Follow claim UIDs to storage handles
+  command: |-
+    jq -c '.items[] | {volume:.metadata.name, uid:.metadata.uid,
+       phase:.status.phase, reclaim:.spec.persistentVolumeReclaimPolicy,
+       ns:.spec.claimRef.namespace, claim:.spec.claimRef.name, claimUID:.spec.claimRef.uid,
+       driver:.spec.csi.driver, handle:.spec.csi.volumeHandle}' ./volumes.json
+  note: Use a PersistentVolumeList. The query leaves CSI identifiers null for other volume types and omits driver-specific attributes.
+
+live:
+  label: Review cluster volume mappings
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get persistentvolumes -o json |
+      jq -c '.items[] | {volume:.metadata.name, uid:.metadata.uid,
+       phase:.status.phase, reclaim:.spec.persistentVolumeReclaimPolicy,
+       ns:.spec.claimRef.namespace, claim:.spec.claimRef.name, claimUID:.spec.claimRef.uid,
+       driver:.spec.csi.driver, handle:.spec.csi.volumeHandle}'
+  note: Set CTX to the kubectl context. Treat storage handles as internal identifiers when sharing results.
+
+related: [volume-claims, volume-attachments, volume-snapshots]
+
+sources:
+  - label: Binding, access modes and reclamation
+    url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - label: PersistentVolume API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/

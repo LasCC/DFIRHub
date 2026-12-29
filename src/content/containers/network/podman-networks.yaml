@@ -1,0 +1,52 @@
+name: Podman network interfaces
+slug: podman-networks
+category: Container networking
+icon: network
+order: 340
+
+summary: Match a running Podman container to the addresses assigned to its network interfaces.
+format: Podman network inspect JSON array
+keywords: Podman network inspect Netavark bridge rootless IP address subnet containers interfaces ipnet
+
+locations:
+  - kind: api
+    locator: podman network inspect <network>
+    note: Query the service for the relevant user. Record its network ID and collection time with the container inventory.
+  - kind: export
+    locator: podman-networks.json
+    note: Use JSON from a version that reports the containers map. Preserve the original if an older backend returns a different layout.
+
+fields:
+  - name: id, driver and subnets
+    meaning: The top-level subnets describe the network’s address ranges. Check the driver before comparing networks on separate hosts.
+  - name: containers and interfaces
+    meaning: Follow the container ID key to each interface name. The ipnet values in that interface’s subnets give addresses with prefix lengths.
+
+limit: The map covers current attachments and can omit stopped containers. Check pod membership because multiple workloads can share one network namespace.
+
+offline:
+  label: List addresses for each interface
+  command: |-
+    jq -c '.[] | .id as $net | (.containers // {} | to_entries[]) |
+      .key as $id | (.value.interfaces // {} | to_entries[]) |
+      {network:$net, container:$id, interface:.key, addresses:[.value.subnets[]?.ipnet]}' ./podman-networks.json
+  note: Use podman network inspect output. An empty map or missing interface data leaves the address unresolved.
+
+live:
+  label: Check a Podman network’s members
+  command: |-
+    podman --connection "${PCTX:?set PCTX}" network inspect "${NET_ID:?set NET_ID}" |
+      jq -c '.[] | {id, driver, ranges:[.subnets[]?.subnet],
+        members:[(.containers // {} | to_entries[]) |
+          {container:.key, addresses:[.value.interfaces[]?.subnets[]?.ipnet]}]}'
+  note: Set PCTX to an existing Podman connection and NET_ID to the network ID. Compare addresses with the relevant pod and proxy records.
+
+related: [podman-pods, podman-containers, podman-events]
+
+sources:
+  - label: Podman network inspection
+    url: https://docs.podman.io/en/latest/markdown/podman-network-inspect.1.html
+  - label: Network membership by container ID
+    url: https://github.com/containers/podman/blob/main/pkg/domain/infra/abi/network.go
+  - label: Interface address fields
+    url: https://github.com/containers/podman/blob/main/vendor/go.podman.io/common/libnetwork/types/network.go

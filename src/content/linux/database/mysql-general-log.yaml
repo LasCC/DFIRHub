@@ -1,0 +1,47 @@
+name: MySQL general query log
+slug: mysql-general-log
+category: Database logs
+icon: logs
+order: 600
+
+summary: Match a SQL statement to the connection that sent it and the requests that preceded it.
+format: Text or mysql.general_log
+keywords: mysqld general_log_file log_output general_log SQL queries connection_id ARTEX web shell database activity
+
+paths:
+  - path: /var/lib/mysql/<hostname>.log
+    note: Default file under the data directory when file logging is enabled. Resolve a relative general_log_file against the data directory.
+  - path: /etc/mysql/mysql.conf.d/mysqld.cnf
+    note: Example package settings. Check included files and startup arguments. A running server can use different values.
+
+fields:
+  - name: Time and Id
+    meaning: Follow a connection ID from Connect through Query to Quit within a single server run. Check log_timestamps for the file time zone.
+  - name: Command and Argument
+    meaning: Keep multiline arguments with the original entry. Compare changes to the log destination with files created in the application tree. Restrict access to SQL text.
+  - name: general_log and log_output
+    meaning: Check both. TABLE sends entries to mysql.general_log, FILE uses the configured path and NONE suppresses output.
+
+limit: MySQL normally leaves the general log off. It records arrival order. A logged statement may have failed or rolled back, and a pooled connection may serve many users.
+
+offline:
+  label: Count connection and statement markers
+  command: |-
+    awk '$2 ~ /^[0-9]+$/ && $3 ~ /^(Connect|Query|Execute|Quit)$/ {n[$3]++} END {for (k in n) print k,n[k]}' ./general.log
+  note: Use a MySQL 8 file with single-field ISO timestamps. This first pass skips continuation lines and older timestamp layouts. Review the originals in a restricted workspace.
+
+live:
+  label: Check the current destinations
+  command: |-
+    mysql --protocol=SOCKET --socket="${SOCKET:?set SOCKET}" --batch -e 'SELECT @@global.general_log, @@global.log_output, @@global.general_log_file, @@global.log_timestamps, @@global.datadir'
+  note: Set SOCKET to the verified local MySQL socket. The connection and query may themselves be logged. Preserve the existing settings.
+
+related: [mysql-error-log, mysql-binlog, mariadb-audit, web-request-bursts, linux-audit]
+
+sources:
+  - label: MySQL general query log
+    url: https://dev.mysql.com/doc/refman/8.4/en/query-log.html
+  - label: MySQL file and table destinations
+    url: https://dev.mysql.com/doc/refman/8.4/en/log-destinations.html
+  - label: Google Threat Intelligence Group case involving an application and MySQL
+    url: https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks

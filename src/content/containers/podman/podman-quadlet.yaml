@@ -1,0 +1,53 @@
+name: Podman Quadlet services
+slug: podman-quadlet
+category: Podman activity
+icon: autoruns
+order: 300
+
+summary: Trace a systemd-managed container back to its Quadlet definition and check when the generated service ran.
+format: Quadlet unit files and systemd journal
+keywords: Podman Quadlet persistence autostart startup .container systemd generated unit ContainerName ServiceName
+
+locations:
+  - kind: config
+    locator: /etc/containers/systemd/*.container
+    note: For system services, also check /run/containers/systemd and /usr/share/containers/systemd. Preserve matching drop-ins and symlink targets.
+  - kind: config
+    locator: ~/.config/containers/systemd/*.container
+    note: For user services, check XDG config and runtime paths as well as administrator definitions under /etc/containers/systemd/users/.
+  - kind: journal
+    locator: <name>.service
+    note: By default, app.container produces app.service and a container named systemd-app. Check for name overrides before searching the journal.
+
+fields:
+  - name: Image, ContainerName and ServiceName
+    meaning: Compare the requested image and any name overrides with retained Podman records. Check the image digest if the tag has moved.
+  - name: WantedBy and Restart
+    meaning: Review the install target and service restart policy together with drop-ins. Look for actual starts in the journal and Podman events.
+
+limit: A definition on disk cannot prove that the generator read it or that a container started. A more recent edit may differ from the definition used during the incident.
+
+offline:
+  label: Locate relevant directives without printing values
+  command: |-
+    awk -F= '/^[[:space:]]*(Image|ContainerName|ServiceName|WantedBy|Restart)[[:space:]]*=/ {
+      print FILENAME, FNR, $1
+    }' ./app.container
+  note: Replace app.container with a preserved file. Review matching lines and drop-ins privately. This locator does not resolve precedence or line continuations.
+
+live:
+  label: Check a generated user service
+  command: |-
+    journalctl --user --user-unit="${UNIT:?set UNIT}" --since "${FROM:?set FROM}" --until "${TO:?set TO}" \
+      --no-pager -o json --output-fields=_BOOT_ID,_SYSTEMD_USER_UNIT,_SYSTEMD_INVOCATION_ID,_UID,PRIORITY
+  note: As the owning user, set UNIT to the generated service name and FROM and TO to UTC times. For a system service, use -u in place of both user options.
+
+related: [podman-events, podman-containers, linux/systemd-services]
+
+sources:
+  - label: Quadlet search paths and drop-ins
+    url: https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html
+  - label: Container unit naming and directives
+    url: https://docs.podman.io/en/latest/markdown/podman-container.unit.5.html
+  - label: User service journal filters
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

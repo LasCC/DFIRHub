@@ -30,6 +30,7 @@ import {
   EVENTLOG_LICENSE_URL,
   EVENTLOG_MAPS_URL,
   MAPS_RELATIVE_DIR,
+  eventKeywords,
   getEventLogEventsById,
   loadEventLogEvents,
 } from "../../../lib/eventlogs";
@@ -157,6 +158,7 @@ const jsonLd = buildArticleJsonLd(page, {
     category: "Event log",
     paths: fieldCount,
     location: event.logFile,
+    aliases: eventKeywords(event),
   }}
   current={`${event.channelLabel} ${event.eventId}`}
   breadcrumbs={[
@@ -169,7 +171,13 @@ const jsonLd = buildArticleJsonLd(page, {
 >
   <Fragment slot="heading">
     <span class="sr-only">{event.channel} event ID </span>
-    <span class="event-number">{event.eventId}</span> {event.title}
+    <span
+      class="event-number"
+      data-pagefind-filter={`eventId:${event.eventId}`}
+    >
+      {event.eventId}
+    </span>{" "}
+    {event.title}
   </Fragment>
   <Fragment slot="metadata">
     <div data-pagefind-ignore>

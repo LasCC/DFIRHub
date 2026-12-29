@@ -1,0 +1,47 @@
+name: WildFly management audit logs
+slug: wildfly-audit
+category: Web and application logs
+icon: security
+order: 500
+
+summary: Check which management account requested a WildFly change and whether the operation succeeded or rolled back.
+format: JSON records with optional date prefix
+keywords: JBoss WildFly management console CLI deployment audit-log.log domainUUID standalone.xml administration
+
+paths:
+  - path: /opt/wildfly/standalone/data/audit-log.log
+    note: Example for JBOSS_HOME set to /opt/wildfly. The standard file handler resolves the filename against jboss.server.data.dir.
+  - path: /opt/wildfly/standalone/configuration/standalone.xml
+    note: Check the active server configuration for the audit logger, handlers and JSON formatter. A syslog handler can send the records elsewhere.
+  - path: /opt/wildfly/domain/configuration/host.xml
+    note: In managed domains, check the host controller and server loggers separately. Preserve their configuration and audit files.
+
+fields:
+  - name: user, access and remote-address
+    meaning: Identify the management identity and interface. Check the client address against management network and sign-in records.
+  - name: booting, ops and success
+    meaning: Separate operations loaded from configuration during boot from later changes. A false success value records a rollback.
+  - name: domainUUID
+    meaning: Where present, follow one change from the domain controller to the hosts and servers that received it.
+
+limit: WildFly management auditing is disabled by default. The logger can omit read-only operations. A successful management change does not show that a client used the deployed application.
+
+offline:
+  label: Locate outcomes and boot flags
+  command: |-
+    grep -nEo '"(success|booting|r/o)"[[:space:]]*:[[:space:]]*(true|false)' ./audit-log.log
+  note: Use these line numbers to inspect the enclosing management records privately. Records can span lines and begin with a timestamp outside the JSON. Operations may include sensitive values.
+
+live:
+  label: Locate standalone audit files
+  command: |-
+    find "${JBOSS_HOME:?set JBOSS_HOME}/standalone/data" -maxdepth 1 -type f -name 'audit-log.log*' -print
+  note: Set JBOSS_HOME to the installation directory. Check path and relative-to in the handler for a different filename or data directory.
+
+related: [jetty-requests, tomcat-manager, syslog]
+
+sources:
+  - label: WildFly management audit logging and handlers
+    url: https://docs.wildfly.org/38/Admin_Guide.html
+  - label: WildFly JSON audit record formatter
+    url: https://raw.githubusercontent.com/wildfly/wildfly-core/main/controller/src/main/java/org/jboss/as/controller/audit/JsonAuditLogItemFormatter.java

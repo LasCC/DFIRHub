@@ -1,0 +1,53 @@
+name: Docker network attachment events
+slug: docker-network-events
+category: Container networking
+icon: timeline
+order: 330
+
+summary: Check when Docker connected a container to a network or disconnected it before collection.
+format: Docker Engine event JSON lines
+keywords: docker network connect disconnect events network membership container ID attachment timeline
+
+locations:
+  - kind: api
+    locator: GET /events → network
+    note: Request network events on the relevant daemon. A capture restricted to container events can miss attachment changes.
+  - kind: export
+    locator: network-events.jsonl
+    note: Keep events from each daemon separate. Preserve the original ordering and timestamps.
+
+fields:
+  - name: Actor.ID and Actor.Attributes.container
+    meaning: Actor.ID identifies the network in this stream. Read the attached container ID from the container attribute.
+  - name: Action and time
+    meaning: Pair connect and disconnect events by both IDs. Compare the resulting interval with network inspection snapshots and connection logs.
+  - name: Actor.Attributes.name and type
+    meaning: Check the recorded network name and driver. A recreated network can have the same name and a new ID.
+
+limit: A connect action records a network attachment. It cannot show a TCP connection or the exact IP a container held. Missing events can leave either end of the interval unknown.
+
+offline:
+  label: Read attachment changes by network ID
+  command: |-
+    jq -c 'select(.Type == "network" and (.Action == "connect" or .Action == "disconnect")) |
+      {at:.time, action:.Action, network:.Actor.ID, container:.Actor.Attributes.container}' ./network-events.jsonl
+  note: Use docker system events --format json output. Preserve unmatched entries when a capture starts or ends midway through an attachment.
+
+live:
+  label: Find recent network changes for a container
+  command: |-
+    docker --context "${DCTX:?set DCTX}" system events --filter type=network \
+      --since "${FROM:?set FROM}" --until "${TO:?set TO}" --format json |
+      jq -c --arg id "${CID:?set CID}" 'select(.Type == "network" and .Actor.Attributes.container == $id) |
+        {at:.time, action:.Action, network:.Actor.ID, name:.Actor.Attributes.name}'
+  note: Set DCTX to the Docker context, CID to the full ID and FROM and TO to past UTC times. Docker only retains the last 256 past events.
+
+related: [docker-networks, docker-ports, docker-events]
+
+sources:
+  - label: Network event types and filters
+    url: https://docs.docker.com/reference/cli/docker/system/events/
+  - label: Connection and disconnection records
+    url: https://github.com/moby/moby/blob/master/daemon/container_operations.go
+  - label: Network actor and attributes
+    url: https://github.com/moby/moby/blob/master/daemon/events.go

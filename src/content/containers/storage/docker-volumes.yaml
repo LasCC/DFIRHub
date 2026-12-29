@@ -1,0 +1,51 @@
+name: Docker volume records
+slug: docker-volumes
+category: Files and mounts
+icon: storage
+order: 140
+
+summary: Find the storage that can outlive a removed container and match a named volume to its last known mounts.
+format: Volume and container inspect JSON arrays
+keywords: docker volume inspect persistent data named volumes anonymous Mountpoint /var/lib/docker/volumes
+
+locations:
+  - kind: api
+    locator: GET /volumes/{name}
+    note: Record the daemon, driver and volume name together. Review driver options privately because they can include credentials.
+  - kind: file
+    locator: /var/lib/docker/volumes/<name>/_data/
+    note: Common local volume path on a rootful Linux host. Check the actual Mountpoint and backing storage before collecting a copy.
+
+fields:
+  - name: Name, Driver and Scope
+    meaning: Match Name to Mounts[].Name in container records with Type set to volume. A driver can keep the data outside the Docker host.
+  - name: CreatedAt and Mountpoint
+    meaning: Compare the volume creation time with container creation times. Check which path the daemon used on this host.
+
+limit: Volume creation does not date the files inside it. A new volume can inherit files from an image directory. A missing current mount leaves earlier use unresolved.
+
+offline:
+  label: Join volumes to retained containers
+  command: |-
+    jq -c --slurpfile ctr ./inspect.json '.[] | .Name as $name |
+      {Name, Driver, CreatedAt, mounts:[$ctr[0][] | .Id as $id | .Mounts[]? |
+        select(.Type == "volume" and .Name == $name) |
+        {container:$id, Destination, RW}]}' ./volumes.json
+  note: Use Docker volume and container inspect arrays from the same daemon. Volumes without matches remain in the output.
+
+live:
+  label: Locate a volume without mounting it
+  command: |-
+    docker --context "${DCTX:?set DCTX}" volume inspect "${VOLUME:?set VOLUME}" |
+      jq -c '.[] | {Name, Driver, Scope, CreatedAt, Mountpoint}'
+  note: Set DCTX to the Docker context and VOLUME to the exact volume name. Preserve the backing data separately from a container export.
+
+related: [docker-mounts, docker-diff, compose-labels, podman-volumes]
+
+sources:
+  - label: Docker volume inspection fields
+    url: https://docs.docker.com/reference/cli/docker/volume/inspect/
+  - label: Volume lifecycle and initial contents
+    url: https://docs.docker.com/engine/storage/volumes/
+  - label: Container export exclusions
+    url: https://docs.docker.com/reference/cli/docker/container/export/

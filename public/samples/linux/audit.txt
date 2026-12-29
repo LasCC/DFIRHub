@@ -1,0 +1,6 @@
+type=SYSCALL msg=audit(1781773802.103:41): arch=c000003e syscall=257 success=yes exit=3 items=2 pid=1524 auid=1000 uid=1000 comm="reports"
+type=CWD msg=audit(1781773802.103:41): cwd="/srv/reports"
+type=PATH msg=audit(1781773802.103:41): item=0 name="/srv/reports/" inode=401 dev=08:01 nametype=PARENT
+type=SYSCALL msg=audit(1781773802.103:42): arch=c000003e syscall=257 success=yes exit=4 items=1 pid=1525 auid=1000 uid=1000 comm="summary"
+type=PATH msg=audit(1781773802.103:42): item=0 name="/srv/summary.txt" inode=503 dev=08:01 nametype=NORMAL
+type=PATH msg=audit(1781773802.103:41): item=1 name="reports.txt" inode=402 dev=08:01 nametype=CREATE

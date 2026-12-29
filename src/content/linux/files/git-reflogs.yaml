@@ -1,0 +1,44 @@
+name: Git reference history
+slug: git-reflogs
+category: Development tools
+icon: history
+order: 840
+
+summary: Find earlier local branch tips and changes to HEAD in a checkout used by a developer, deployment worker or coding agent.
+format: File-backed Git reflogs
+keywords: git reflog .git/logs/HEAD checkout reset commits branch recent worktree agent code changes
+
+paths:
+  - path: /<checkout>/.git/logs/HEAD
+    note: For a file-backed repository check the HEAD reflog for this worktree. A .git file can point to a separate Git directory.
+  - path: /<git-dir>/logs/refs/heads/
+    note: Preserve local branch reflogs from the common directory. Keep the corresponding object store and worktree metadata.
+
+fields:
+  - name: Old and new object IDs
+    meaning: Compare the IDs on each record with the next entry, the branch log and collected objects. An all-zero old ID can mark creation.
+  - name: Identity and timestamp
+    meaning: The committer fields record the local identity, seconds since the epoch and an offset. Compare with session records. A reflog entry time can differ from the commit time.
+
+limit: Reflogs can expire, be disabled or use another storage backend. They describe local ref movements. They do not authenticate the operator or record every edit, push or command.
+observation: In a Git 2.39.5 test checkout, two local commits produced two HEAD log entries. The first entry’s new ID matched the second entry’s old ID.
+
+offline:
+  label: List ref transitions without messages
+  command: |-
+    awk '$1 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9a-f]+$/ {print NR,$1,$2}' ./HEAD
+  note: Use the HEAD file copied from logs, separate from the current HEAD pointer. This avoids executing repository code or printing commit messages.
+
+live:
+  label: Check recent HEAD transitions
+  command: |-
+    tail -n 40 -- "${GIT_DIR:?set GIT_DIR}/logs/HEAD" | cut -d ' ' -f1,2
+  note: Set GIT_DIR to the verified metadata directory for the worktree. The last line normally represents the most recent retained change.
+
+related: [git-hooks, gitlab-shell, github-runner, shell-history]
+
+sources:
+  - label: Git repository layout and shared directories
+    url: https://git-scm.com/docs/gitrepository-layout
+  - label: Git reference logs and expiration
+    url: https://git-scm.com/docs/git-reflog

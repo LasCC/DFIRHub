@@ -1,0 +1,50 @@
+name: GitLab audit events
+slug: gitlab-audit
+category: Development tools
+icon: security
+order: 565
+
+summary: Identify the account and target behind a recorded GitLab membership, visibility or configuration change.
+format: GitLab audit JSON Lines
+keywords: GitLab audit_json.log group project membership permissions visibility role changes audit events
+
+paths:
+  - path: /var/log/gitlab/gitlab-rails/audit_json.log
+    note: Linux package location. Preserve rotated files from each relevant node before comparing the audit trail with requests.
+  - path: /home/git/gitlab/log/audit_json.log
+    note: Common self-compiled installation path. In a Helm deployment, check the audit_json subcomponent on webservice and Sidekiq pods.
+
+fields:
+  - name: time and author_id
+    meaning: Match the numeric author to the account record at the event time. Display names can change.
+  - name: entity_type, entity_id and target_id
+    meaning: Distinguish the group or project in which the change occurred from the affected account or resource.
+  - name: change, from and to
+    meaning: When the event includes them, compare the before and after values. Check later events for reversals.
+
+limit: Coverage varies by event type, GitLab version and subscription. An account ID alone cannot distinguish a person from automation using that account.
+
+samples: [gitlab-audit.jsonl]
+
+offline:
+  label: List audit actors and targets
+  command: |-
+    jq -c '[.time,.author_id,.entity_type,.entity_id,.target_type,.target_id,.change]' ./gitlab-audit.jsonl
+  note: Use uncompressed JSON records. Check the original event privately for the old and new values. In the sample the same account reverses a visibility change.
+
+live:
+  label: Count recent events by entity type
+  command: |-
+    tail -n 500 -- /var/log/gitlab/gitlab-rails/audit_json.log |
+      jq -r '.entity_type // "unspecified"' | sort | uniq -c
+  note: This covers at most 500 lines in one Linux package log. Confirm that each line is a complete JSON record. Include rotations and other nodes for incident totals.
+
+related: [gitlab-requests, gitlab-mcp, gitlab-shell, keycloak-events]
+
+sources:
+  - label: GitLab audit log fields and locations
+    url: https://docs.gitlab.com/administration/logs/
+  - label: GitLab audit event types and versions
+    url: https://docs.gitlab.com/user/compliance/audit_event_types/
+  - label: GitLab audit event scopes
+    url: https://docs.gitlab.com/user/compliance/audit_events/

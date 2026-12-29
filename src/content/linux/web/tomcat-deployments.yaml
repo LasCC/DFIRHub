@@ -1,0 +1,49 @@
+name: Tomcat WAR deployments
+slug: tomcat-deployments
+category: Web and application logs
+icon: apps
+order: 415
+
+summary: Link a Tomcat deployment message to a WAR, an expanded application directory or a context descriptor.
+format: WAR files, directories and XML
+keywords: Apache Tomcat Catalina Manager deployments HostConfig webapps autoDeploy deployOnStartup unpackWARs redeploy context.xml web.xml
+
+paths:
+  - path: /var/lib/tomcat10/webapps/
+    note: Debian instance example. Look for an archive and a directory with the same base name. A host may use a different appBase.
+  - path: /etc/tomcat10/Catalina/localhost/
+    note: Example descriptor directory for the Catalina engine and localhost host. Check the Host's xmlBase and any external docBase.
+  - path: /opt/tomcat/conf/server.xml
+    note: For a standalone instance, read the Host settings under CATALINA_BASE. Collect the corresponding Catalina logs.
+
+fields:
+  - name: Context name and docBase
+    meaning: Tie the context descriptor to the deployed archive or directory. Keep version suffixes when more than one version serves a context.
+  - name: deployOnStartup and autoDeploy
+    meaning: Check whether startup scanning or a later file change could account for the deployment. Compare the timestamps with service restarts and release records.
+  - name: unpackWARs
+    meaning: Tomcat can expand a WAR into a directory. Compare both copies with the approved release before treating a changed file as a separate upload.
+
+limit: File timestamps alone cannot identify the uploader or show that the application started. A deployment can occur without a Manager request.
+
+offline:
+  label: Compare collected archive hashes
+  command: |-
+    find ./webapps -maxdepth 1 -type f -name '*.war' -exec sha256sum -- {} +
+  note: Run against the copied appBase. Compare hashes with the release inventory and preserve the expanded tree separately. Do not start the application.
+
+live:
+  label: List the configured application base
+  command: |-
+    find -H "${APP_BASE:?set APP_BASE}" -mindepth 1 -maxdepth 1 -printf '%T+ %y %p\n'
+  note: Set APP_BASE to the absolute path for the virtual host. GNU find shows modification time, file type and path. Check external context targets separately.
+
+related: [tomcat-catalina, tomcat-manager, tomcat-jasper, ext4-timeline]
+
+sources:
+  - label: Tomcat Host deployment settings
+    url: https://tomcat.apache.org/tomcat-10.1-doc/config/host.html
+  - label: Tomcat Context naming and versions
+    url: https://tomcat.apache.org/tomcat-10.1-doc/config/context.html
+  - label: Tomcat deployment procedures
+    url: https://tomcat.apache.org/tomcat-10.1-doc/deployer-howto.html

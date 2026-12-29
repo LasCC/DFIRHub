@@ -1,0 +1,54 @@
+name: Jupyter Server request logs
+slug: jupyter-server
+category: Web and application logs
+icon: server
+order: 510
+
+summary: Trace requests to start a kernel, change a session or access notebook files through Jupyter Server.
+format: ServerApp request and service logs
+keywords: JupyterLab Jupyter Notebook Python kernels sessions contents HTTP API requests ServerApp access logs
+
+paths:
+  - path: ~/.jupyter/jupyter_server_config.py
+    note: Check logging_config and log_level for the server account. Read this Python file as text. Also check JSON configuration and system-wide Jupyter paths.
+  - path: /var/log/journal/
+    note: Jupyter Server normally logs to stderr. Check the journal when a system service captures it, including /run/log/journal on volatile systems.
+  - path: /var/log/pods/
+    note: For a notebook running in a pod, preserve the individual server container's stderr. Check the proxy and hub logs separately.
+
+fields:
+  - name: HTTP method, path and status
+    meaning: Distinguish listing kernels from starting one. Match kernel and session IDs across the requests where they appear.
+  - name: User, remote address and duration
+    meaning: Compare the identity with the hub or proxy sign-in record. A proxy may supply the address. The duration measures the HTTP request.
+
+limit: The standard request logger records successes below 300 and 304 responses at debug level. A normal log may omit them. A kernel start alone cannot establish which code ran.
+
+samples: [jupyter-server.txt]
+
+offline:
+  label: Locate kernel, session and file requests
+  command: |-
+    grep -nEo '[0-9]{3} (GET|POST|PUT|PATCH|DELETE) /[^[:space:]?]*api/(kernels|sessions|contents)\b' ./jupyter-server.txt |
+      cut -d' ' -f1,2
+  note: Use a text ServerApp log and GNU grep. Inspect matched lines privately because they can include tokens. Only the warning in the sample would meet a warning-level filter.
+
+live:
+  label: Count API request statuses in the journal
+  command: |-
+    journalctl -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" -o cat --no-pager |
+      grep -Eo '[0-9]{3} (GET|POST|PUT|PATCH|DELETE) /[^[:space:]?]*api/(kernels|sessions|contents)\b' |
+      cut -d' ' -f1,2 | sort | uniq -c
+  note: Set UNIT to the individual server's system service and FROM to a start time with its zone. Check the log level and output handler before interpreting the count.
+
+related: [jupyter-notebooks, ipython-history, gunicorn-logs, kubernetes/cri-logs]
+
+sources:
+  - label: Jupyter Server logging and sensitive parameters
+    url: https://jupyter-server.readthedocs.io/en/latest/operators/configuring-logging.html
+  - label: Jupyter Server request fields and severity
+    url: https://raw.githubusercontent.com/jupyter-server/jupyter_server/main/jupyter_server/log.py
+  - label: Jupyter kernels, sessions and contents API
+    url: https://jupyter-server.readthedocs.io/en/latest/developers/rest-api.html
+  - label: Jupyter Server configuration paths
+    url: https://jupyter-server.readthedocs.io/en/latest/users/configuration.html

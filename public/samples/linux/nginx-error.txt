@@ -1,0 +1,1 @@
+2026/06/18 09:10:01 [error] 421#421: *39 upstream timed out (110: Connection timed out) while reading response header from upstream, client: 198.51.100.27, server: app.example.org, request: "GET /report HTTP/1.1", upstream: "http://192.0.2.44:9000/report", host: "app.example.org"

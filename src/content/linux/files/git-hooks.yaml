@@ -1,0 +1,47 @@
+name: Git hook files
+slug: git-hooks
+category: Development tools
+icon: terminal
+order: 845
+
+summary: Check which local scripts a repository operation could have invoked.
+format: Git hooks and configuration
+keywords: Git hooks pre-commit post-checkout post-merge pre-push core.hooksPath deployment worker CI agent execution
+
+paths:
+  - path: /<git-dir>/hooks/
+    note: Default hook directory. Check the actual Git directory for a worktree, file permissions, symlink targets and timestamps.
+  - path: /<git-dir>/config
+    note: Read the configuration as text. Check includes, worktree settings and core.hooksPath. Preserve the account’s and system’s configuration as separate evidence.
+  - path: ~/.gitconfig
+    note: A global hooks path can apply across repositories. Also check the account’s XDG Git configuration and conditional includes.
+
+fields:
+  - name: Hook name and execute bits
+    meaning: Match the file to the relevant operation. Git ignores ordinary hook files without execute permission. An example file ending in .sample does not match the hook name.
+  - name: hooksPath and working directory
+    meaning: Resolve a relative hooks directory from the directory in which Git runs that hook. Check whether a shared path points outside the repository.
+
+limit: A file at the expected location cannot establish execution. The effective configuration may differ by user, invocation or time. Inspect copies as data and corroborate with process logs.
+
+offline:
+  label: Inventory hook files and symlinks
+  command: |-
+    find ./hooks -maxdepth 1 \( -type f -o -type l \) -printf '%T+ %m %U %s %f -> %l\n'
+  note: Use GNU find on a copied directory. Preserve targets separately and inspect scripts as text without running them.
+
+live:
+  label: Find local path overrides
+  command: |-
+    grep -inE '^[[:space:]]*(hooksPath|path)[[:space:]]*=' "${GIT_DIR:?set GIT_DIR}/config"
+  note: Set GIT_DIR to the verified repository metadata directory. Check each matching line’s section, then inspect other config scopes and included files privately.
+
+related: [git-reflogs, gitlab-runner, audit-paths]
+
+sources:
+  - label: Git hook invocation and working directory
+    url: https://git-scm.com/docs/githooks
+  - label: Git configuration and core.hooksPath
+    url: https://git-scm.com/docs/git-config
+  - label: Repository layout
+    url: https://git-scm.com/docs/gitrepository-layout

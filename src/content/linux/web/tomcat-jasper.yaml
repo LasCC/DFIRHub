@@ -1,0 +1,48 @@
+name: Tomcat compiled JSP files
+slug: tomcat-jasper
+category: Web and application logs
+icon: storage
+order: 420
+
+summary: Look for Java source and bytecode that Jasper generated for a JSP, even if the original page has changed.
+format: Generated Java and class files
+keywords: Apache Tomcat Jasper JSP web shell webshell scratchdir workDir org.apache.jsp _jsp.java _jsp.class
+
+paths:
+  - path: /var/cache/tomcat10/Catalina/localhost/
+    note: Debian work directory example. Check the subdirectory for the affected context and the package tree under org/apache/jsp.
+  - path: /opt/tomcat/work/Catalina/localhost/
+    note: Standalone installation example. Resolve the Context workDir and Jasper scratchdir for the instance.
+  - path: /var/lib/tomcat10/webapps/<application>/WEB-INF/classes/org/apache/jsp/
+    note: Precompiled JSPs may ship with the application. Check the release archive before attributing these files to runtime compilation.
+
+fields:
+  - name: Context and package path
+    meaning: Relate the generated servlet to the application, then compare the directory hierarchy with JSP paths in the deployment and access logs.
+  - name: Generated source and bytecode
+    meaning: Preserve the .java and .class files together. Jasper can discard generated source when keepgenerated is disabled.
+
+limit: Compilation can happen before deployment or during a build. A class file alone cannot prove that a particular request executed the page or that the page was malicious.
+observation: After a request for lab.jsp on Tomcat 10.1.60, the Debian 12 work tree contained lab_jsp.java and lab_jsp.class under Catalina/localhost/ROOT/org/apache/jsp.
+
+offline:
+  label: Hash generated JSP artifacts
+  command: |-
+    find ./work -type f -path '*/org/apache/jsp/*' \( -name '*.java' -o -name '*.class' \) -exec sha256sum -- {} +
+  note: Use the copied work tree and adjust the path for a custom package. Inspect the files as data without loading the classes.
+
+live:
+  label: Check the instance work tree
+  command: |-
+    find -H "${CATALINA_BASE:?set CATALINA_BASE}/work" -type f -path '*/org/apache/jsp/*' -printf '%T+ %s %p\n'
+  note: Set CATALINA_BASE for the affected instance. GNU find reports modification time and size. Check for a separate scratch directory if the tree is empty.
+
+related: [tomcat-deployments, tomcat-access, tomcat-catalina, ext4-timeline]
+
+sources:
+  - label: Jasper compilation options and precompilation
+    url: https://tomcat.apache.org/tomcat-10.1-doc/jasper-howto.html
+  - label: Context working directory
+    url: https://tomcat.apache.org/tomcat-10.1-doc/config/context.html
+  - label: Jasper generated filenames
+    url: https://github.com/apache/tomcat/blob/10.1.x/java/org/apache/jasper/JspCompilationContext.java

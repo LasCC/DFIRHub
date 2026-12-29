@@ -1,0 +1,47 @@
+name: Squid proxy transactions
+slug: squid-access
+category: Network services
+icon: network
+order: 860
+
+summary: See whether the proxy denied a request, served a cached result or contacted another system.
+format: Native Squid access log
+keywords: squid proxy outbound access logs CONNECT TCP_TUNNEL TCP_DENIED TCP_MISS web traffic cache
+
+paths:
+  - path: /var/log/squid/access.log*
+    note: Common package path. Match each access_log directive with its log format and ACLs before assigning field positions.
+  - path: /etc/squid/squid.conf
+    note: Check included files, the logging module and any custom logformat. A remote logging service may hold the only copy.
+
+fields:
+  - name: Time and elapsed
+    meaning: In the native format the first value is the completion timestamp in epoch seconds. Use the elapsed milliseconds to estimate when a transaction began.
+  - name: Result and HTTP status
+    meaning: Split the fourth field at the slash. The proxy’s decision and the HTTP status describe different parts of the transaction.
+  - name: Method and hierarchy
+    meaning: Compare CONNECT or a request method with the hierarchy and peer. A cached reply may require no outbound request at that time.
+
+limit: A tunnel entry can cover many encrypted requests. It usually cannot reveal their individual paths or response bodies. Logs can include credentials or private query strings.
+
+offline:
+  label: Count methods and proxy results
+  command: |-
+    awk '$4 ~ /^[A-Z_]+\/[0-9]+$/ {n[$6 " " $4]++} END {for(k in n) print n[k],k}' ./access.log | sort -rn
+  note: Use the native Squid format. Skip this field layout for Common, Combined or customized logs. Review unparsed records separately.
+
+live:
+  label: Check recent tunnel outcomes
+  command: |-
+    tail -n 5000 -- "${SQUID_LOG:?set SQUID_LOG}" | awk '$6=="CONNECT" {print $1,$2,$4,$5}'
+  note: Set SQUID_LOG to the current native access log. Output shows completion time, elapsed milliseconds, result and bytes without the destination.
+
+related: [web-requests, zeek-http, zeek-tls, proxy-client-ip]
+
+sources:
+  - label: Squid access log destinations and ACLs
+    url: https://www.squid-cache.org/Doc/config/access_log/
+  - label: Squid native log fields
+    url: https://wiki.squid-cache.org/Features/LogFormat
+  - label: Squid log format tokens
+    url: https://www.squid-cache.org/Doc/config/logformat/

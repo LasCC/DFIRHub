@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("the homepage opens a natural event query and Linux log questions on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const input = page.locator("astro-island:not([ssr]) #home-search");
+  const first = page.locator("#home-search-option-0");
+  await input.fill("Event 4688");
+  await expect(first).toHaveAttribute("href", "/eventlogs/security/4688");
+  await input.press("Enter");
+  await expect(page).toHaveURL("/eventlogs/security/4688");
+  await page.goto("/");
+  await input.fill("Where are the Tomcat access logs on Linux?");
+  await expect(first).toHaveAttribute("href", "/linux/tomcat-access");
+  await first.click();
+  await expect(page.locator("main")).toContainText("localhost_access_log");
+  await page.goto("/linux?category=web-and-application-logs");
+  await page.locator("#linux-search").fill("Nginx request ID");
+  await page.locator('[data-results] a[href="/linux/request-ids"]').click();
+  await expect(page.locator("main a[download]")).toHaveCount(3);
+  await expect(page.locator("main")).toContainText("12,157");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(390);
+});
+
 test("the featured icons update examples without replacing the search query", async ({
   page,
 }) => {

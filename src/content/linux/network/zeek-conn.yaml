@@ -1,0 +1,43 @@
+name: Zeek connection logs
+slug: zeek-conn
+category: Network services
+icon: network
+order: 730
+
+summary: Identify which endpoints exchanged traffic and use the connection UID to find protocol records on the same sensor.
+format: Zeek conn.log
+keywords: Zeek Bro connection history conn_state uid network flows ingress egress refused connections SYN
+
+paths:
+  - path: /opt/zeek/logs/current/conn.log
+    note: Example ZeekControl log tree. Preserve the log format and sensor identity. Collected files may use TSV or JSON.
+  - path: /opt/zeek/logs/<date>/conn.*.log.gz
+    note: Look for rotated segments on the logger. Use the site’s actual rotation interval and time zone.
+
+fields:
+  - name: uid and endpoints
+    meaning: Join a connection to protocol logs by UID at the same sensor. Keep the originator and responder ports with their addresses. A proxy can be the observed originator.
+  - name: conn_state, history and missed_bytes
+    meaning: Distinguish a refused or partial connection from a completed exchange. Check for capture gaps before interpreting an apparent lack of response.
+
+limit: A connection can carry many requests. Traffic volume cannot establish content, intent or the identity of the local process.
+
+offline:
+  label: Review endpoints and state
+  command: |-
+    jq -c '[.ts,.uid,."id.orig_h",."id.resp_h",."id.resp_p",.proto,.conn_state,.missed_bytes]' ./conn.log
+  note: Use Zeek JSON lines. For TSV, retain the header and read columns by name with zeek-cut.
+
+live:
+  label: Summarize recent connection states
+  command: |-
+    tail -n 2000 -- "${CONN_LOG:?set CONN_LOG}" | jq -r '.conn_state // "unknown"' | sort | uniq -c
+  note: Set CONN_LOG to this sensor’s active JSON conn.log. This sample groups records in write order and can cover connections that began earlier.
+
+related: [zeek-dns, zeek-http, zeek-tls, socket-tables, suricata-eve]
+
+sources:
+  - label: Zeek connection log interpretation
+    url: https://docs.zeek.org/en/current/logs/conn.html
+  - label: Zeek common log files
+    url: https://docs.zeek.org/en/current/logs/index.html

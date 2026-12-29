@@ -1,0 +1,57 @@
+name: containerd service journal
+slug: containerd-journal
+category: Runtime logs
+icon: logs
+order: 170
+
+summary: Check for stop requests and shim connection failures around a container’s last recorded run.
+format: systemd journal JSON lines
+keywords: containerd.service journalctl CRI containerd-shim StopContainer signal task runtime logs
+
+locations:
+  - kind: journal
+    locator: containerd.service
+    note: Common on systemd nodes with a standalone containerd daemon. Check the parent service for an embedded runtime.
+  - kind: config
+    locator: /etc/containerd/config.toml
+    note: Check the service arguments for an alternate config file. Record the log level and the CRI plugin settings.
+
+fields:
+  - name: MESSAGE
+    meaning: Look for the full container ID alongside stop signals, retries or a closed shim connection. The shim manages the running task for the daemon.
+  - name: _BOOT_ID and __REALTIME_TIMESTAMP
+    meaning: Compare the node’s boot and journal receipt time with the kubelet journal, the CRI status and any runtime restart.
+
+limit: A stop request can succeed for an already stopped container. A shim warning alone cannot determine who requested the stop or which signal ended the process.
+
+offline:
+  label: Flag stop and shim messages for one ID
+  command: |-
+    jq -c --arg id "${CID:?set CID}" 'select(._SYSTEMD_UNIT == "containerd.service") |
+      select(.MESSAGE | strings | contains($id)) |
+      {us:.__REALTIME_TIMESTAMP, boot:._BOOT_ID,
+       stop:(.MESSAGE | test("stop container|StopContainer";"i")),
+       shim:(.MESSAGE | test("shim";"i"))}' ./journal.jsonl
+  note: Set CID to the full runtime ID. Use journalctl -o json output with MESSAGE included. Short IDs and different wording require manual review.
+
+live:
+  label: Find matching service entries on the node
+  command: |-
+    journalctl -u containerd.service --since "${FROM:?set FROM}" --until "${TO:?set TO}" --no-pager -o json |
+      jq -c --arg id "${CID:?set CID}" 'select(.MESSAGE | strings | contains($id)) |
+        {us:.__REALTIME_TIMESTAMP, boot:._BOOT_ID, priority:.PRIORITY}'
+  note: Set CID to the full container ID and FROM and TO to UTC times on the node. Review the matching entries privately.
+
+related: [cri-status, cri-inventory, kubernetes/kubelet-journal, kubernetes/cri-logs]
+
+sources:
+  - label: Linux runtime log destinations
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/
+  - label: containerd service definition
+    url: https://github.com/containerd/containerd/blob/main/containerd.service
+  - label: CRI stop handling and shim errors
+    url: https://github.com/containerd/containerd/blob/main/internal/cri/server/container_stop.go
+  - label: containerd configuration
+    url: https://github.com/containerd/containerd/blob/main/docs/man/containerd-config.toml.5.md
+  - label: containerd shim responsibilities
+    url: https://github.com/containerd/containerd/blob/main/docs/runtime-v2.md

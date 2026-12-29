@@ -1,0 +1,2 @@
+2026-06-18 09:12:03,005 WARN  [org.keycloak.events] (executor-thread-1) type="LOGIN_ERROR", realmId="lab", realmName="lab", clientId="reports", userId="user-21", ipAddress="192.0.2.31", error="invalid_user_credentials"
+2026-06-18 09:12:08,019 DEBUG [org.keycloak.events] (executor-thread-9) type="LOGIN", realmId="lab", realmName="lab", clientId="reports", userId="user-21", ipAddress="192.0.2.31"

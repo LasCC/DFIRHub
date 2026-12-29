@@ -1,0 +1,45 @@
+name: OpenSSH SFTP transactions
+slug: sftp-transfers
+category: Logins and sessions
+icon: remote-access
+order: 800
+
+summary: Check which files an SFTP session opened, closed or renamed and how many bytes the server recorded.
+format: OpenSSH subsystem logs
+keywords: sshd internal-sftp sftp-server file transfer upload download sftp client transaction logs SSH
+
+paths:
+  - path: /var/log/auth.log*
+    note: Check for sftp-server or internal-sftp alongside the sshd session. On some systems the authentication log is /var/log/secure.
+  - path: /etc/ssh/sshd_config
+    note: Follow Include, Subsystem and any applicable Match and ForceCommand settings. Check the subsystem’s own log level and facility.
+
+fields:
+  - name: Session and PID
+    meaning: Compare session start, account and client address to sshd records. The subsystem process can have a different PID from the parent.
+  - name: Operation and byte counts
+    meaning: Use the path at open and counters at close where present. Read and write directions are from the server’s file perspective. Follow rename and remove records separately.
+
+limit: The default ERROR level omits routine transactions. An SSH login alone cannot prove a file transfer, and a byte count cannot identify the contents.
+
+offline:
+  label: Find SFTP session and file operations
+  command: |-
+    grep -nEo '(internal-sftp|sftp-server)\[[0-9]+\]: (session (opened|closed)|open|close|rename|remove)' ./auth.log
+  note: Use plain syslog text with process tags. Check full records privately for file names, byte counts and errors. Adjust the tag for the actual subsystem.
+
+live:
+  label: Find SFTP records in the journal
+  command: |-
+    journalctl -t internal-sftp -t sftp-server --since today --utc --no-pager
+  note: Check journal retention and routing. INFO and VERBOSE can log transactions. An external subsystem inside a chroot may lack access to a logging socket.
+
+related: [ssh-logins, ssh-policy, audit-paths]
+
+sources:
+  - label: OpenSSH subsystem logging
+    url: https://man.openbsd.org/sftp-server.8
+  - label: OpenSSH Subsystem and ForceCommand
+    url: https://man.openbsd.org/sshd_config.5
+  - label: Journal filtering by identifier
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

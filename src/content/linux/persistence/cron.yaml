@@ -44,7 +44,7 @@ live:
     ls -la /etc/cron.d/
   note: Also check per-user schedules and anacron where installed. Some hosts rely entirely on systemd timers.
 
-related: [systemd-timers, systemd-services, linux-audit, syslog]
+related: [at-jobs, systemd-timers, systemd-services, linux-audit, syslog]
 
 sources:
   - label: Crontab format and special schedules

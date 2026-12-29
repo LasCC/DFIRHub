@@ -1,0 +1,53 @@
+name: Persistent volume claims
+slug: volume-claims
+category: Storage
+icon: storage
+order: 400
+
+summary: Resolve a namespaced claim to its backing volume and check whether Kubernetes reported a binding.
+format: PersistentVolumeClaimList JSON
+keywords: PVC PersistentVolumeClaim storageClassName volumeName Bound Pending Lost accessModes volumeMode claimRef
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/persistentvolumeclaims
+    note: Record the claim UID before following spec.volumeName to a cluster-scoped PersistentVolume.
+
+fields:
+  - name: spec.volumeName and status.phase
+    meaning: A claim can name a desired volume before binding completes. Look for Bound and verify the volume’s claimRef UID.
+  - name: volumeMode and accessModes
+    meaning: Check filesystem versus block presentation and the requested access modes. These fields cannot identify a writer.
+  - name: metadata.deletionTimestamp
+    meaning: A terminating claim may still be in use. Check pod references and finalizers before assuming the backing data is gone.
+
+limit: Claims can be deleted and recreated with the same name. A binding cannot prove a successful mount, a file write or that the underlying storage still exists.
+
+offline:
+  label: Compare claims and volume names
+  command: |-
+    jq -c '.items[] | {ns:.metadata.namespace, claim:.metadata.name, uid:.metadata.uid,
+       created:.metadata.creationTimestamp, deleting:.metadata.deletionTimestamp,
+       phase:.status.phase, volume:.spec.volumeName, class:.spec.storageClassName,
+       mode:.spec.volumeMode, requested:.spec.accessModes}' ./claims.json
+  note: Use a PersistentVolumeClaimList. Keep pending claims in the output even if the volume field is null.
+
+live:
+  label: Read namespace claim bindings
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get persistentvolumeclaims -o json |
+      jq -c '.items[] | {ns:.metadata.namespace, claim:.metadata.name, uid:.metadata.uid,
+       created:.metadata.creationTimestamp, deleting:.metadata.deletionTimestamp,
+       phase:.status.phase, volume:.spec.volumeName, class:.spec.storageClassName,
+       mode:.spec.volumeMode, requested:.spec.accessModes}'
+  note: Set CTX to the kubectl context and NS to the namespace. Match the claim UID on the PersistentVolume before looking for a storage snapshot.
+
+related: [pod-claims, persistent-volumes, volume-snapshots, api-deletions]
+
+sources:
+  - label: Binding, access modes and reclamation
+    url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+  - label: PersistentVolumeClaim API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-claim-v1/
+  - label: Finalizers and deletion
+    url: https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/

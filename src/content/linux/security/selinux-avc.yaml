@@ -1,0 +1,43 @@
+name: SELinux access decisions
+slug: selinux-avc
+category: Security logs
+icon: security
+order: 780
+
+summary: Identify which SELinux domain requested access, what it targeted and whether policy enforcement blocked it.
+format: AVC and USER_AVC audit records
+keywords: avc denied SELinux permissive enforcing scontext tcontext tclass web server httpd auditd
+
+paths:
+  - path: /var/log/audit/audit.log*
+    note: Check AVC and USER_AVC messages. Join surrounding syscall and path records by audit identifier.
+  - path: /var/log/messages*
+    note: On systems without an audit daemon, check routed kernel messages and the journal. Avoid counting forwarded duplicates.
+
+fields:
+  - name: scontext, tcontext and tclass
+    meaning: Compare the source domain and target label with the object class. A file path alone does not identify which rule applied.
+  - name: Requested permission and permissive
+    meaning: Check the permissions in braces and whether the decision was permissive. Compare with the corresponding syscall outcome.
+
+limit: A denial logged in permissive mode can accompany a successful operation. Suppression rules and missing logs limit what you can infer from silence.
+
+offline:
+  label: Locate access decisions
+  command: |-
+    grep -nEo 'type=(AVC|USER_AVC) |permissive=[01]' ./audit.log
+  note: Use an uncompressed audit log. Inspect complete events privately for domain, target class and outcome.
+
+live:
+  label: Read recent SELinux decisions
+  command: |-
+    ausearch --input-logs -ts today -m AVC,USER_AVC --raw | grep -E 'type=(AVC|USER_AVC) '
+  note: Use the host’s local day. Cross-check the historical enforcement mode and any service changes. Preserve the numeric source IDs.
+
+related: [audit-coverage, audit-paths, apparmor-denials, apache-error]
+
+sources:
+  - label: Red Hat SELinux denial records
+    url: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/using_selinux/troubleshooting-problems-related-to-selinux_using-selinux
+  - label: ausearch event types and time filters
+    url: https://manpages.debian.org/trixie/auditd/ausearch.8.en.html

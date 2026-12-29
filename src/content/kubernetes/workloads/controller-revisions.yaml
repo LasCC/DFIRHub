@@ -1,0 +1,51 @@
+name: StatefulSet and DaemonSet revisions
+slug: controller-revisions
+category: Workloads
+icon: history
+order: 270
+
+summary: Locate retained ControllerRevisions for a StatefulSet or DaemonSet before examining changes to its template.
+format: ControllerRevisionList JSON
+keywords: ControllerRevision StatefulSet DaemonSet history rollout rollback revisionHistoryLimit controller-revision-hash
+
+locations:
+  - kind: api
+    locator: GET /apis/apps/v1/namespaces/{namespace}/controllerrevisions
+    note: Preserve the UID of each revision and the controller that owns it. Protect the original data field because it can contain inline configuration.
+
+fields:
+  - name: metadata.ownerReferences and revision
+    meaning: Compare revision numbers within the same owner UID. A new controller with the same name starts a separate history.
+  - name: data
+    meaning: The controller stores its serialized state here. The data is immutable on an existing revision. Check the controller and version before decoding it.
+
+limit: Controllers can prune or delete older revisions. A retained revision cannot prove that all pods adopted it or that a user initiated the change.
+
+offline:
+  label: Group revision metadata by controller
+  command: |-
+    jq -c '.items[] | . as $r | .metadata.ownerReferences[]? |
+      select(.controller==true and (.kind | IN("StatefulSet","DaemonSet"))) |
+      {ns:$r.metadata.namespace, owner:.name, kind, ownerUID:.uid,
+       name:$r.metadata.name, uid:$r.metadata.uid, revision:$r.revision,
+       created:$r.metadata.creationTimestamp}' ./revisions.json
+  note: Use a ControllerRevisionList. This view omits data and entries with no matching controller reference.
+
+live:
+  label: List retained controller revisions
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get controllerrevisions.apps -o json |
+      jq -c '.items[] | . as $r | .metadata.ownerReferences[]? |
+      select(.controller==true and (.kind | IN("StatefulSet","DaemonSet"))) |
+      {ns:$r.metadata.namespace, owner:.name, kind, ownerUID:.uid,
+       name:$r.metadata.name, uid:$r.metadata.uid, revision:$r.revision,
+       created:$r.metadata.creationTimestamp}'
+  note: Set CTX to the kubectl context and NS to the namespace. Review only the relevant templates in a protected working copy.
+
+related: [daemonsets, deployment-revisions, owner-chain, pod-status]
+
+sources:
+  - label: ControllerRevision fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/apps/controller-revision-v1/
+  - label: StatefulSet rollout history
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/

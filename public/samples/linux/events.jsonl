@@ -1,0 +1,5 @@
+{"event_name":"claude_code.tool_decision","session_id":"lab-a","tool_use_id":"example-1","decision":"reject"}
+{"event_name":"claude_code.tool_decision","session_id":"lab-a","tool_use_id":"example-2","decision":"accept"}
+{"event_name":"claude_code.tool_result","session_id":"lab-a","tool_use_id":"example-2","success":true}
+{"event_name":"codex.tool_decision","session_id":"lab-b","call_id":"example-3","decision":"approved"}
+{"event_name":"codex.tool_result","session_id":"lab-b","call_id":"example-3","success":false}

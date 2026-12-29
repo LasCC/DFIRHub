@@ -1,0 +1,54 @@
+name: CRI-O service journal
+slug: crio-journal
+category: Runtime logs
+icon: logs
+order: 180
+
+summary: Match CRI-O’s request to stop a container with any later record that it finished stopping.
+format: systemd journal JSON lines
+keywords: CRI-O crio.service crio logs journalctl stopping stopped container timeout kubelet
+
+locations:
+  - kind: journal
+    locator: crio.service
+    note: Look on the node that hosted the pod. Use the full runtime ID from its CRI records.
+  - kind: config
+    locator: /etc/crio/crio.conf and /etc/crio/crio.conf.d/
+    note: Check log_level and log_filter along with any overrides in the systemd unit or its environment files.
+
+fields:
+  - name: MESSAGE
+    meaning: CRI-O can record the requested timeout when it starts a stop operation. Check for a separate completion message with the same container ID.
+  - name: __REALTIME_TIMESTAMP and _BOOT_ID
+    meaning: Keep both times within the same boot. Compare them with the container’s finishedAt value and the kubelet termination messages.
+
+limit: A missing completion line does not establish a failed stop. The container could already be gone, or the journal could have filtered or rotated the message.
+
+offline:
+  label: Separate requests and completions
+  command: |-
+    jq -c --arg id "${CID:?set CID}" 'select(._SYSTEMD_UNIT == "crio.service") |
+      select(.MESSAGE | strings | contains($id)) |
+      (.MESSAGE | match("Stopping container|Stopped container";"i")) as $m |
+      {us:.__REALTIME_TIMESTAMP, boot:._BOOT_ID, phase:$m.string}' ./journal.jsonl
+  note: Set CID to the full runtime ID. Use journalctl -o json output with MESSAGE. Verify the wording for the installed version.
+
+live:
+  label: Check for a recorded stop on the node
+  command: |-
+    journalctl -u crio.service --since "${FROM:?set FROM}" --until "${TO:?set TO}" --no-pager -o json |
+      jq -c --arg id "${CID:?set CID}" 'select(.MESSAGE | strings | contains($id)) |
+        {us:.__REALTIME_TIMESTAMP, boot:._BOOT_ID, stopped:(.MESSAGE | test("Stopped container";"i"))}'
+  note: Set CID to the full container ID and FROM and TO to UTC times. A false value means the message did not match this phrase.
+
+related: [cri-status, cri-sandbox, kubernetes/kubelet-journal, kubernetes/cri-logs]
+
+sources:
+  - label: CRI-O stop request and completion messages
+    url: https://github.com/cri-o/cri-o/blob/main/server/container_stop.go
+  - label: CRI-O logging configuration
+    url: https://github.com/cri-o/cri-o/blob/main/docs/crio.conf.5.md
+  - label: CRI-O service unit
+    url: https://github.com/cri-o/cri-o/blob/main/contrib/systemd/crio.service
+  - label: Node service log destinations
+    url: https://kubernetes.io/docs/concepts/cluster-administration/logging/

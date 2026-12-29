@@ -94,6 +94,8 @@ const help = provider
     category,
     paths: locations.length,
     location: locations[0].locator,
+    aliases:
+      `${kind} ${kind === "Kubernetes" ? "k8s" : ""} ${artifact.keywords}`.trim(),
   }}
   current={name}
   breadcrumbs={[
@@ -181,7 +183,7 @@ const help = provider
         <span class="text-muted-foreground">Synthetic data</span>
         {samples.map((file) => (
           <a
-            href={`/samples/cloud/${file}`}
+            href={`/samples/${artifact.catalog.id}/${file}`}
             download={file}
             class="focus-ring inline-flex items-center gap-1 font-medium hover:underline"
           >

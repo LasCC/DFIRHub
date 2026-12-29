@@ -1,0 +1,47 @@
+name: AI tool decisions and results
+slug: agent-tool-events
+category: AI tools
+icon: logs
+order: 910
+
+summary: Compare a recorded tool decision with its result, then verify the effect on the system that received the action.
+format: OpenTelemetry log export
+keywords: AI coding agent tool execution logs Claude Code Codex MCP OTEL OpenTelemetry tool_decision tool_result tool_use_id session.id agentic actions
+
+paths:
+  - path: ~/.claude/settings.json
+    note: Look for telemetry settings and the destination used by the examined account. Check managed settings and the environment in effect for the session.
+  - path: ~/.codex/config.toml
+    note: Check the configured OpenTelemetry exporter and profile. Request the corresponding log interval from the collector. These configuration files are not the event store.
+
+fields:
+  - name: Provider and event name
+    meaning: Separate Claude Code and Codex before interpreting tool decisions and completion records. Check the exporter’s mapping of event names and timestamps.
+  - name: Session and call identifiers
+    meaning: Match the session, tool and call ID when available. Separate a rejected request from an executed tool that returned an error. Confirm retries and child sessions.
+
+limit: Export settings can omit events or fields. A successful tool result can still leave no lasting change. Tool inputs, output snippets and prompts can contain secrets even when some fields are redacted.
+
+samples: [events.jsonl]
+
+offline:
+  label: Count decision and result event types
+  command: |-
+    jq -r 'select(.event_name | strings | test("^(claude_code|codex)[.](tool_decision|tool_result)$")) | .event_name' ./events.jsonl | sort | uniq -c
+  note: Use a normalized export with one full event name in event_name per line. Map the collector’s fields first. These totals count events, and a decision can have no corresponding result.
+
+live:
+  label: Check for matching event names in a local export
+  command: |-
+    tail -n 2000 -- "${EVENTS_FILE:?set EVENTS_FILE}" | jq -r '.event_name | strings | select(test("^(claude_code|codex)[.]tool_"))' | sort | uniq -c
+  note: Set EVENTS_FILE to the verified normalized JSON Lines file on a collector. This samples the latest lines in file order. A local agent installation may have no export.
+
+related: [claude-sessions, codex-sessions, gitlab-mcp, ollama-logs, linux-audit]
+
+sources:
+  - label: Claude Code telemetry events and privacy controls
+    url: https://code.claude.com/docs/en/monitoring-usage
+  - label: Codex OpenTelemetry events
+    url: https://developers.openai.com/codex/config-advanced/
+  - label: Codex exporter and content settings
+    url: https://developers.openai.com/codex/config-reference/

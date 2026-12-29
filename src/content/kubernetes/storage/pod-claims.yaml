@@ -1,0 +1,60 @@
+name: Pod volume claim mounts
+slug: pod-claims
+category: Storage
+icon: storage
+order: 390
+
+summary: Match a container path or block device to the persistent volume claim named in a pod.
+format: PodList JSON
+keywords: persistentVolumeClaim claimName volumeMounts volumeDevices devicePath mountPath PVC pod storage
+
+locations:
+  - kind: api
+    locator: spec.volumes[].persistentVolumeClaim
+    note: Record the claim name in the pod’s namespace. Resolve the name against a contemporaneous claim export.
+  - kind: api
+    locator: volumeMounts[] and volumeDevices[]
+    note: Join each container entry to the pod volume by name. Check devicePath for raw block volumes.
+
+fields:
+  - name: claimName and readOnly
+    meaning: A claim reference can force a read-only mount. Check the consumer’s readOnly flag separately.
+  - name: mountPath, subPath and devicePath
+    meaning: The same claim can appear at different paths. Check the selected subdirectory before attributing a file to a container.
+
+limit: These are requested mappings. A pending pod may never have mounted the volume. This view covers explicit claim references and excludes generic ephemeral volumes.
+
+offline:
+  label: Connect container paths to claims
+  command: |-
+    jq -c '.items[] | .metadata as $m | .spec as $p |
+      $p.volumes[]? | select(.persistentVolumeClaim) as $v |
+      ($p.containers[]?, $p.initContainers[]?, $p.ephemeralContainers[]?) as $c |
+      ($c.volumeMounts[]?, $c.volumeDevices[]?) | select(.name==$v.name) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName,
+       container:$c.name, claim:$v.persistentVolumeClaim.claimName,
+       sourceReadOnly:$v.persistentVolumeClaim.readOnly, readOnly, mountPath, subPath, devicePath}' ./pods.json
+  note: Use a PodList. The query requires a named consumer and skips unused volume definitions. Inspect subPathExpr separately.
+
+live:
+  label: List claim consumers
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | .metadata as $m | .spec as $p |
+      $p.volumes[]? | select(.persistentVolumeClaim) as $v |
+      ($p.containers[]?, $p.initContainers[]?, $p.ephemeralContainers[]?) as $c |
+      ($c.volumeMounts[]?, $c.volumeDevices[]?) | select(.name==$v.name) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName,
+       container:$c.name, claim:$v.persistentVolumeClaim.claimName,
+       sourceReadOnly:$v.persistentVolumeClaim.readOnly, readOnly, mountPath, subPath, devicePath}'
+  note: Set CTX to the kubectl context and NS to the namespace. Check the matching PersistentVolumeClaim and kubelet messages for the node.
+
+related: [volume-claims, hostpath-mounts, pod-status, kubelet-journal]
+
+sources:
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/
+  - label: Volume sources and mounts
+    url: https://kubernetes.io/docs/concepts/storage/volumes/
+  - label: Binding, access modes and reclamation
+    url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/

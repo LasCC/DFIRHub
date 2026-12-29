@@ -1,4 +1,5 @@
 import type { HomeSearchItem } from "@/lib/homeSearch";
+import { referenceQuery } from "@/lib/referenceQuery";
 import { matchLocation } from "@/lib/windowsPath";
 
 import type {
@@ -34,8 +35,14 @@ export function lookupKind({ k }: HomeSearchItem) {
 }
 
 /** Lower is better. Infinity means no match. */
-function scoreItem(item: HomeSearchItem, needle: string): number {
+function scoreItem(
+  item: HomeSearchItem,
+  { needle, terms, eventId }: ReturnType<typeof referenceQuery>
+): number {
   const name = item.n.toLowerCase();
+  if (eventId && (item.k !== "Event" || !name.startsWith(`${eventId} `))) {
+    return Number.POSITIVE_INFINITY;
+  }
   if (item.k === "Event" && name.startsWith(`${needle} `)) {
     return 0;
   }
@@ -49,22 +56,49 @@ function scoreItem(item: HomeSearchItem, needle: string): number {
     return 3;
   }
   if (item.w.toLowerCase().includes(needle)) {
+    // Several services can use the same file. A path such as
+    // /var/log/nginx/access.log is a closer fit to "Nginx access logs"
+    // than to a general web or request correlation guide.
+    if (item.k === "Linux" && needle.startsWith("/")) {
+      const clues = needle.split(/[/.]/u).filter((part) => part.length >= 4);
+      if (clues.length && clues.every((part) => name.includes(part))) {
+        return 3.5;
+      }
+    }
     return 4;
   }
   // Evidence keywords precede secondary fields in the search text. Prefer
   // them when a native record and a cloud export share a field name.
-  const offset = item.t.toLowerCase().indexOf(needle);
-  return offset === -1 ? Number.POSITIVE_INFINITY : 5 + offset;
+  const text = item.t.toLowerCase();
+  const offset = text.indexOf(needle);
+  if (offset !== -1) {
+    return 5 + offset / (offset + 1);
+  }
+  if (terms.length > 1) {
+    // Channel and alias together can be more specific than the provider's
+    // title (e.g. "failed login Windows" versus a SQL Server login event).
+    if (item.k === "Event" && terms.every((term) => text.includes(term))) {
+      return 6;
+    }
+    const fields = `${name} ${item.w.toLowerCase()} ${text}`;
+    if (terms.every((term) => fields.includes(term))) {
+      // Prefer a title match over a passing mention in a field or path.
+      const missing = terms.filter((term) => !name.includes(term)).length;
+      return missing ? 6 + missing : 3.5;
+    }
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 export function searchLookupIndex(
   index: HomeSearchItem[],
   query: string
 ): (HomeSearchItem & { pathFilter?: string })[] {
-  const needle = query.trim().toLowerCase();
+  const parsed = referenceQuery(query);
   return index
     .map((item) => {
       const match =
+        !parsed.eventId &&
         item.k === "Artifact" &&
         matchLocation(item.n, query, item.w, item.paths);
       return match
@@ -72,7 +106,7 @@ export function searchLookupIndex(
             item: { ...item, w: match.location, pathFilter: match.pathFilter },
             score: 4,
           }
-        : { item, score: scoreItem(item, needle) };
+        : { item, score: scoreItem(item, parsed) };
     })
     .filter(({ score }) => Number.isFinite(score))
     .toSorted(

@@ -1,0 +1,52 @@
+name: Certificate signing requests
+slug: certificate-requests
+category: Accounts and access
+icon: security
+order: 170
+
+summary: Check who submitted a Kubernetes certificate request and whether the signer issued a certificate.
+format: CertificateSigningRequestList JSON
+keywords: CSR certificatesigningrequests approval status certificate signerName kubelet client certificate requests
+
+locations:
+  - kind: api
+    locator: GET /apis/certificates.k8s.io/v1/certificatesigningrequests
+    note: Export early. The controller can remove approved or denied requests after an hour.
+  - kind: export
+    locator: certificatesigningrequests/approval
+    note: Look in the audit trail for approval operations. Separate the requesting identity from an approver or automated controller.
+
+fields:
+  - name: spec.username and signerName
+    meaning: The API server records the requester. The requested certificate subject can differ from that identity. Check the signer and intended usages.
+  - name: status.conditions and status.certificate
+    meaning: Look for Approved, Denied and Failed. A populated certificate field indicates issuance. An approval can precede a signing failure.
+
+limit: Issuance alone cannot prove that a client used the certificate. Cleanup can remove the request before an investigation starts.
+
+offline:
+  label: Compare approval with issuance
+  command: |-
+    jq -c '.items[] | {name:.metadata.name, uid:.metadata.uid,
+       created:.metadata.creationTimestamp, requester:.spec.username, signer:.spec.signerName,
+       usages:.spec.usages, conditions:[.status.conditions[]? | {type, status, lastUpdateTime}],
+       issued:((.status.certificate // "") | length > 0)}' ./csrs.json
+  note: Use a CertificateSigningRequestList. The output excludes the encoded request and certificate.
+
+live:
+  label: Read remaining signing requests
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get certificatesigningrequests.certificates.k8s.io -o json |
+      jq -c '.items[] | {name:.metadata.name, uid:.metadata.uid,
+       created:.metadata.creationTimestamp, requester:.spec.username, signer:.spec.signerName,
+       usages:.spec.usages, conditions:[.status.conditions[]? | {type, status, lastUpdateTime}],
+       issued:((.status.certificate // "") | length > 0)}'
+  note: Set CTX to the kubectl context. These objects are cluster-wide. Check retained audit events for requests no longer listed.
+
+related: [api-audit, node-status, rbac-bindings]
+
+sources:
+  - label: Signing requests and issuance
+    url: https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/
+  - label: CertificateSigningRequest API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/certificates/certificate-signing-request-v1/

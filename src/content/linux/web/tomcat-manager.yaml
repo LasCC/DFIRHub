@@ -1,0 +1,49 @@
+name: Tomcat Manager activity
+slug: tomcat-manager
+category: Web and application logs
+icon: user-activity
+order: 410
+
+summary: Check whether requests to Manager or Host Manager coincide with a change to an application or virtual host.
+format: HTTP access and JULI application logs
+keywords: Apache Tomcat manager-gui manager-script /manager/html /manager/text host-manager deployment upload WAR admin login
+
+paths:
+  - path: /var/log/tomcat10/localhost_access_log.*.txt
+    note: Look for the deployed management context paths in the host access log. Keep the authenticated user and response status if available.
+  - path: /var/log/tomcat10/manager.*.log
+    note: The standard logging configuration gives the Manager application its own handler. Check the instance's logging.properties for overrides.
+  - path: /var/log/tomcat10/host-manager.*.log
+    note: Host Manager administers virtual hosts. Collect its messages separately from the Manager application log.
+
+fields:
+  - name: Management path and user
+    meaning: Separate HTML interface requests from text commands. Record the authenticated account if the valve logged it, then check the upstream identity record.
+  - name: Command outcome
+    meaning: A preserved Manager text response starts with OK or FAIL for many commands. Check the application context and Catalina messages at the same time.
+
+limit: A request for a management URL or a 200 response alone cannot establish that the operation succeeded. JULI logs do not provide a complete administrative history.
+
+samples: [tomcat-manager.txt]
+
+offline:
+  label: Locate management requests without query strings
+  command: |-
+    awk '$7 ~ /^\/(host-)?manager([\/?;]|$)/ && $9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./tomcat-manager.txt
+  note: Use the common Tomcat pattern and standard context names. Session IDs can appear in URLs. The sample shows a visit to Manager. It contains no deployment request.
+
+live:
+  label: Locate management application logs
+  command: |-
+    find -H "${CATALINA_BASE:?set CATALINA_BASE}/logs" -maxdepth 1 -type f \( -name 'manager.*' -o -name 'host-manager.*' \) -print
+  note: Set CATALINA_BASE to the instance directory. Verify whether either application was installed during the incident and where its handlers wrote.
+
+related: [tomcat-access, tomcat-deployments, tomcat-catalina, tomcat-sessions]
+
+sources:
+  - label: Tomcat Manager interfaces and command responses
+    url: https://tomcat.apache.org/tomcat-10.1-doc/manager-howto.html
+  - label: Host Manager interfaces
+    url: https://tomcat.apache.org/tomcat-10.1-doc/host-manager-howto.html
+  - label: Manager and Host Manager log handlers
+    url: https://github.com/apache/tomcat/blob/10.1.x/conf/logging.properties

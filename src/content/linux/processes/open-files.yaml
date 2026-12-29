@@ -1,0 +1,46 @@
+name: Open and deleted files
+slug: open-files
+category: Processes and connections
+icon: storage
+order: 655
+
+summary: Find an open file that has lost its directory entry, or match a process descriptor to a socket inode.
+format: procfs descriptor links and fdinfo
+keywords: lsof deleted file unlinked /proc/pid/fd file descriptors socket inode memfd
+
+paths:
+  - path: /proc/<pid>/fd/
+    note: Record link names and targets while the process exists. Preserve the link text itself. Following a descriptor can open a pipe, device or sensitive file.
+  - path: /proc/<pid>/fdinfo/<fd>
+    note: Read the numeric descriptor’s metadata near the same time as the link. Include the process mount table.
+
+fields:
+  - name: Descriptor and target
+    meaning: A socket target includes an inode in brackets. Match it to a socket table in the same network namespace. A deleted suffix is a clue to check against file and mount records.
+  - name: mnt_id, ino and flags
+    meaning: Join the mount ID to the process mountinfo snapshot. A descriptor can be closed and reused between reads.
+
+limit: An open handle does not establish who removed a file or whether it was read. Software updates and temporary files routinely leave deleted targets.
+observation: In a Debian 12 container, a test file remained visible through descriptor 5 after unlinking. readlink showed the original path followed by (deleted).
+
+offline:
+  label: Find deleted targets in a link inventory
+  command: |-
+    grep -nE ' \(deleted\)$' ./fd-links.txt
+  note: Use a plain-text descriptor listing captured like the live query. Newlines in filenames can split rows. Check the original link metadata.
+
+live:
+  label: List links without opening targets
+  command: |-
+    find "/proc/${PID:?set PID}/fd" -maxdepth 1 -type l -printf '%f %l\n'
+  note: Set PID to one verified process. Use GNU find without following links. Treat filenames as untrusted and retain the output privately.
+
+related: [process-status, process-mounts, socket-tables, process-maps]
+
+sources:
+  - label: Linux descriptor link targets
+    url: https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html
+  - label: File descriptor metadata
+    url: https://man7.org/linux/man-pages/man5/proc_pid_fdinfo.5.html
+  - label: Linux deleted executable links
+    url: https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html

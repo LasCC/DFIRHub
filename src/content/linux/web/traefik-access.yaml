@@ -1,0 +1,52 @@
+name: Traefik access logs
+slug: traefik-access
+category: Web and application logs
+icon: network
+order: 485
+
+summary: Identify the router and backend Traefik selected and compare the upstream result with the response sent to the client.
+format: Traefik JSON or common log
+keywords: reverse proxy ingress Traefik accessLog RouterName ServiceName OriginStatus DownstreamStatus RetryAttempts
+
+paths:
+  - path: /etc/traefik/traefik.yml
+    note: Check the startup configuration, including .yaml or .toml alternatives, command flags and environment overrides. Locate accessLog separately from log.
+  - path: /var/log/traefik/access.log
+    note: Example filePath. With access logging enabled and no file selected, check stdout and the service or container log collector.
+  - path: /var/log/pods/
+    note: For a Kubernetes deployment, identify the Traefik pod by UID and preserve all available attempts if stdout was collected here.
+
+fields:
+  - name: StartUTC, RouterName and ServiceName
+    meaning: Match each request to the routing configuration in effect at that moment. Check the provider suffix when routers have similar names.
+  - name: OriginStatus and DownstreamStatus
+    meaning: In JSON, compare the proxy result with the client response after middleware. Traefik can generate an origin error if it cannot reach the server.
+  - name: RetryAttempts
+    meaning: Account for repeated attempts before comparing a single proxy entry with multiple backend records.
+
+limit: Common log formats omit OriginStatus. Router settings and access log filters can exclude requests, and a backend name alone cannot identify a specific pod.
+
+samples: [traefik-access.jsonl]
+
+offline:
+  label: Compare route and response fields
+  command: |-
+    jq -c 'select(.DownstreamStatus != null) | [.StartUTC,.RouterName,.ServiceName,.OriginStatus,.DownstreamStatus,.RetryAttempts]' ./traefik-access.jsonl
+  note: Remove any container prefix on a working copy. A zero origin status needs context from the router and middleware. The first sample response succeeded after a retry.
+
+live:
+  label: Check recent Traefik responses in the journal
+  command: |-
+    journalctl -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" -o cat --no-pager |
+      jq -Rc 'fromjson? | select(.DownstreamStatus != null) | [.StartUTC,.RouterName,.OriginStatus,.DownstreamStatus]'
+  note: Set UNIT and FROM for a service writing JSON access logs to the journal. This skips other formats. Check filePath and runtime storage for other destinations.
+
+related: [caddy-access, envoy-access, containers/docker-output, kubernetes/cri-logs]
+
+sources:
+  - label: Traefik access log filters and fields
+    url: https://doc.traefik.io/traefik/reference/install-configuration/observability/logs-and-accesslogs/
+  - label: Traefik router observability settings
+    url: https://doc.traefik.io/traefik/reference/routing-configuration/http/routing/router/
+  - label: Traefik configuration locations
+    url: https://doc.traefik.io/traefik/reference/install-configuration/boot-environment/

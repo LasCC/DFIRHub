@@ -1,0 +1,45 @@
+name: Apache .htaccess overrides
+slug: apache-htaccess
+category: Web and application logs
+icon: storage
+order: 440
+
+summary: Check whether per-directory rules could have changed how Apache handled a URL.
+format: Apache configuration text
+keywords: apache2 httpd .htaccess redirects rewrites mod_rewrite handlers webroot AccessFileName AllowOverride
+
+paths:
+  - path: /var/www/html/.htaccess
+    note: Example document root. Check the requested file's directory and each parent for this site's configured AccessFileName.
+  - path: /etc/apache2/apache2.conf
+    note: On Debian or Ubuntu, follow the Directory sections and site includes for the relevant filesystem path.
+  - path: /etc/httpd/conf/httpd.conf
+    note: Check the matching virtual host, aliases and included files before mapping a URL to a directory.
+
+fields:
+  - name: AllowOverride and AllowOverrideList
+    meaning: Identify which directive classes and individual directives Apache could honor. With both set to None, Apache ignores the override files.
+  - name: RewriteRule, Redirect and SetHandler
+    meaning: Compare the rules with a known release. Check request logs for the affected paths and error logs for rejected directives.
+
+limit: A rule on disk does not show that it was active for a request or identify who wrote it. Inspect the configuration as it stood at the time.
+
+offline:
+  label: Locate routing and handler directives
+  command: |-
+    grep -inEo '^[[:space:]]*(RewriteRule|RewriteCond|Redirect|RedirectMatch|SetHandler|AddHandler)[[:space:]]' ./.htaccess
+  note: This lists line numbers and directive names. Review arguments and surrounding conditions in the protected copy.
+
+live:
+  label: Inventory override files under a site
+  command: |-
+    find "${DOCROOT:?set DOCROOT}" -xdev -type f -name '.htaccess' -printf '%T+ %u %s %p\n'
+  note: Set DOCROOT to the site's resolved absolute directory. GNU find stays on that filesystem. Check aliases, other mounts and custom override filenames separately.
+
+related: [apache-access, apache-error, ext4-timeline, linux-audit]
+
+sources:
+  - label: Apache per-directory configuration
+    url: https://httpd.apache.org/docs/2.4/howto/htaccess.html
+  - label: Apache override filenames and permissions
+    url: https://httpd.apache.org/docs/2.4/mod/core.html#accessfilename

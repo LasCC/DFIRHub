@@ -1,0 +1,60 @@
+name: Deployment rollout history
+slug: deployment-revisions
+category: Workloads
+icon: history
+order: 260
+
+summary: Compare pod templates and image references across the ReplicaSets a Deployment still retains.
+format: ReplicaSetList JSON
+keywords: what changed my Deployment rollout history revisions pod-template-hash ReplicaSet image changes deployment.kubernetes.io/revision
+
+locations:
+  - kind: api
+    locator: GET /apis/apps/v1/namespaces/{namespace}/replicasets
+    note: Keep old ReplicaSets with zero replicas. Follow the controlling owner UID back to the Deployment.
+  - kind: api
+    locator: metadata.annotations["deployment.kubernetes.io/revision"]
+    note: Check the revision and any revision-history annotation on each retained ReplicaSet.
+
+fields:
+  - name: spec.template.spec.containers
+    meaning: Compare container names and declared images. A template can change without an image change. Check init containers too.
+  - name: metadata.creationTimestamp and revision
+    meaning: A rollback can reuse an existing ReplicaSet and update its revision. Its creation time can predate the latest rollout.
+
+limit: History limits and cleanup remove old ReplicaSets. A template does not prove which image digest ran, who requested the change or when the rollout finished.
+
+offline:
+  label: Compare retained ReplicaSets
+  command: |-
+    jq -c '.items[] | . as $rs | .metadata.ownerReferences[]? |
+      select(.controller==true and .kind=="Deployment") |
+      {ns:$rs.metadata.namespace, deployment:.name, ownerUID:.uid,
+       replicaSet:$rs.metadata.name, uid:$rs.metadata.uid,
+       revision:$rs.metadata.annotations["deployment.kubernetes.io/revision"],
+       created:$rs.metadata.creationTimestamp, desired:$rs.spec.replicas,
+       images:[$rs.spec.template.spec | (.initContainers[]?, .containers[]?) | {name,image}]}' ./replicasets.json
+  note: Use a ReplicaSetList. Group by Deployment UID before comparing revision numbers.
+
+live:
+  label: Read retained templates
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get replicasets.apps -o json |
+      jq -c '.items[] | . as $rs | .metadata.ownerReferences[]? |
+      select(.controller==true and .kind=="Deployment") |
+      {ns:$rs.metadata.namespace, deployment:.name, ownerUID:.uid,
+       replicaSet:$rs.metadata.name, uid:$rs.metadata.uid,
+       revision:$rs.metadata.annotations["deployment.kubernetes.io/revision"],
+       created:$rs.metadata.creationTimestamp, desired:$rs.spec.replicas,
+       images:[$rs.spec.template.spec | (.initContainers[]?, .containers[]?) | {name,image}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. Compare the results with pod image IDs and audit events for the Deployment.
+
+related: [owner-chain, managed-fields, controller-revisions, containers/image-identity]
+
+sources:
+  - label: Deployment revisions and cleanup
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - label: Kubernetes annotations
+    url: https://kubernetes.io/docs/reference/labels-annotations-taints/
+  - label: ReplicaSet ownership and adoption
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/

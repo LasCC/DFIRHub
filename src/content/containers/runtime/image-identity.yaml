@@ -43,7 +43,7 @@ live:
        layerCount:(.RootFS.Layers // [] | length)}'
   note: Set DCTX to the Docker context and IMAGE_ID to a local image ID. Avoid pulling images onto the evidence host.
 
-related: [docker-diff, kubernetes/pod-status, cri-inventory]
+related: [docker-diff, kubernetes/pod-status, cri-inventory, cri-images, image-history, buildkit-history, docker-image-events]
 
 sources:
   - label: Moby image inspect fields

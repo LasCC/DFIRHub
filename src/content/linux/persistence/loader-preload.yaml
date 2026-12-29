@@ -1,0 +1,47 @@
+name: Dynamic loader preloads
+slug: loader-preload
+category: Persistence
+icon: autoruns
+order: 715
+
+summary: Check which shared libraries the dynamic loader was asked to load before ordinary dependencies.
+format: glibc loader configuration
+keywords: ld.so.preload LD_PRELOAD glibc shared library dynamic linker persistence
+
+paths:
+  - path: /etc/ld.so.preload
+    note: Check for a system-wide preload list in the process’s filesystem view. Preserve ownership, modification time and referenced files without loading them.
+  - path: /proc/<pid>/maps
+    note: Look for matching mapped objects in the affected process. Check the device and inode in case a file changed.
+  - path: /proc/<pid>/environ
+    note: The initial environment can contain LD_PRELOAD and unrelated secrets. Limit access and avoid dumping all variables.
+
+fields:
+  - name: Library name and path
+    meaning: A loader can resolve a library through search paths or expand tokens. Match the resulting object to a trusted package or approved monitoring agent.
+  - name: Scope
+    meaning: Compare the global file with the launch environment and service overrides. Secure execution can restrict environment-based preloads.
+
+limit: A configured library might never have loaded. A mapped object can also be an ordinary dependency. A compromised loader can affect live tools, so check an offline copy independently.
+
+offline:
+  label: Inspect the copied preload list
+  command: |-
+    grep -nEv '^[[:space:]]*(#|$)' ./ld.so.preload
+  note: Read the file as text on a trusted analysis system. Never source the file or run executables from the examined filesystem.
+
+live:
+  label: Check for an initial preload variable
+  command: |-
+    grep -azq '^LD_PRELOAD=' "/proc/${PID:?set PID}/environ" && printf '%s\n' 'LD_PRELOAD present'
+  note: Use GNU grep and a verified PID. A status of 1 means no match and 2 means an error. This check omits the variable value.
+
+related: [process-maps, systemd-services, shell-startup]
+
+sources:
+  - label: glibc dynamic loader configuration
+    url: https://man7.org/linux/man-pages/man8/ld.so.8.html
+  - label: Linux initial process environment
+    url: https://man7.org/linux/man-pages/man5/proc_pid_environ.5.html
+  - label: Linux process memory maps
+    url: https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html

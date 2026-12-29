@@ -6,6 +6,7 @@ order: 10
 
 summary: Check the account, method and peer address for an SSH login attempt.
 format: Syslog or journal
+keywords: SSH logins SSH logs logged in signed in successful failed login attempts authentication failure sshd
 
 paths:
   - path: /var/log/auth.log*
@@ -38,7 +39,7 @@ live:
     journalctl --no-pager --utc -t sshd -t sshd-session
   note: Visibility depends on the journal permissions and retention policy.
 
-related: [authorized-keys, ssh-policy, login-records, wtmpdb]
+related: [authorized-keys, ssh-policy, login-records, wtmpdb, sftp-transfers, fail2ban, sssd]
 
 sources:
   - label: OpenSSH 9.8 logging changes

@@ -1,0 +1,51 @@
+name: CRI container exit status
+slug: cri-status
+category: Runtime and images
+icon: timeline
+order: 210
+
+summary: Identify the container attempt that exited, its recorded reason and the node log file for that run.
+format: crictl inspect JSON
+keywords: containerd CRI-O crictl inspect exit code OOMKilled restart reason logPath finishedAt
+
+locations:
+  - kind: api
+    locator: CRI v1 ContainerStatus
+    note: Use the node’s runtime endpoint and the full container ID from the retained inventory. Capture stopped attempts before garbage collection.
+  - kind: export
+    locator: crictl inspect -o json <container-id>
+    note: Inspect one ID at a time. Restrict access to verbose output because it can include the process environment.
+
+fields:
+  - name: status.id and metadata.attempt
+    meaning: Match this run to the sandbox and pod UID. Replacement attempts can share a container name.
+  - name: startedAt, finishedAt and exitCode
+    meaning: crictl can render the runtime’s nanosecond times as date strings. A zero date can mark an unset time. Interpret exitCode only after confirming termination.
+  - name: reason and logPath
+    meaning: Compare an OOMKilled reason with node memory records. Follow logPath to the output for this attempt before examining a later restart.
+
+limit: The last status cannot reconstruct earlier attempts or identify the initiator of a stop. A runtime may already have removed the relevant record.
+
+offline:
+  label: Identify the finished attempt
+  command: |-
+    jq -c '.status | {id, attempt:.metadata.attempt, state, startedAt, finishedAt,
+      exitCode, reason, logPath}' ./container.json
+  note: Use a single crictl inspect JSON object. Preserve the original timestamp offsets for comparison with the node journal.
+
+live:
+  label: Read one runtime status
+  command: |-
+    crictl --runtime-endpoint "${CRI_ENDPOINT:?set CRI_ENDPOINT}" inspect --quiet -o json "${CID:?set CID}" |
+      jq -c '.status | {id, state, startedAt, finishedAt, exitCode, reason, logPath}'
+  note: Set CRI_ENDPOINT to the node’s runtime socket URI and CID to the full runtime ID without a containerd:// or cri-o:// prefix.
+
+related: [cri-inventory, cri-stats, containerd-journal, crio-journal, kubernetes/cri-logs]
+
+sources:
+  - label: CRI status fields and timestamp semantics
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/api.proto
+  - label: crictl status formatting
+    url: https://github.com/kubernetes-sigs/cri-tools/blob/master/cmd/crictl/container.go
+  - label: Node container cleanup
+    url: https://kubernetes.io/docs/concepts/architecture/garbage-collection/

@@ -40,7 +40,7 @@ live:
     systemctl show apt-daily.service --no-pager -p FragmentPath -p DropInPaths -p ExecStart -p User -p UnitFileState -p ActiveState
   note: Replace apt-daily.service with the unit of interest. For the current user’s manager add --user.
 
-related: [systemd-timers, systemd-journal, sysv-init, linux-audit]
+related: [systemd-timers, systemd-user-units, systemd-path-units, systemd-journal, sysv-init, linux-audit]
 
 sources:
   - label: Unit search order, drop-ins and masks

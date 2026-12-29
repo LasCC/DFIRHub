@@ -1,0 +1,45 @@
+name: OpenVPN client sessions
+slug: openvpn-status
+category: Network services
+icon: remote-access
+order: 875
+
+summary: Match a tunnel address to the connected client and the server’s snapshot time.
+format: Status list and server log
+keywords: OpenVPN VPN client connected since virtual address real address common name tunnel username status-version
+
+paths:
+  - path: /etc/openvpn/server/*.conf
+    note: Check status, status-version, log and log-append. Resolve relative paths and settings supplied by the service manager.
+  - path: /run/openvpn-server/
+    note: Look for a runtime status file when a packaged service supplies the path. Copy it promptly and record the collection time.
+  - path: /var/log/syslog*
+    note: Check routed connection and disconnect messages if the service uses syslog. Match the instance and tunnel to the status snapshot.
+
+fields:
+  - name: Real and virtual addresses
+    meaning: Compare the client’s transport endpoint with its assigned tunnel addresses. Preserve the routing table and account for address reuse.
+  - name: Common name, username and connected since
+    meaning: Use the header for the active version. Bind the session to an interval and check the authentication backend. Shared certificates can repeat a common name.
+
+limit: The status file is a periodically refreshed snapshot. Disconnected clients can disappear. A tunnel session alone cannot prove that a particular user made a request through it.
+
+offline:
+  label: Check the recorded format and snapshot time
+  command: |-
+    grep -E '^(TITLE|TIME|HEADER)[,[:space:]]' ./status.txt
+  note: Use version 2 or 3 status data. Version 2 uses commas, version 3 tabs. Check the client list header before choosing fields. Version 1 has a different layout.
+
+live:
+  label: Count reported client rows
+  command: |-
+    awk -F '[,\t]' '$1=="CLIENT_LIST" {n++} END {print n+0}' "${STATUS_FILE:?set STATUS_FILE}"
+  note: Set STATUS_FILE to an active multi-client status file in version 2 or 3. Check that the header is present and the write finished before interpreting zero.
+
+related: [login-records, ufw, zeek-conn]
+
+sources:
+  - label: OpenVPN status logging and versions
+    url: https://openvpn.net/community-docs/community-articles/openvpn-2-6-manual.html
+  - label: OpenVPN multi-client status writer
+    url: https://github.com/OpenVPN/openvpn/blob/master/src/openvpn/multi.c

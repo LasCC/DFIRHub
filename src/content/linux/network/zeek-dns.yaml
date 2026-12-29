@@ -1,0 +1,46 @@
+name: Zeek DNS transactions
+slug: zeek-dns
+category: Network services
+icon: network
+order: 735
+
+summary: Check which DNS questions a sensor observed and which replies it could associate with them.
+format: Zeek dns.log
+keywords: DNS requests queries domain lookups rcode_name answers NXDOMAIN dns.log resolver
+
+paths:
+  - path: /opt/zeek/logs/current/dns.log
+    note: Example logger path. Preserve the matching conn.log and any rotated segments that cover the query and response.
+  - path: /opt/zeek/logs/current/conn.log
+    note: Use the connection UID to check the resolver and transport, particularly for long-lived TCP connections.
+
+fields:
+  - name: uid and trans_id
+    meaning: A connection can include several DNS transactions. Compare the transaction ID, question, type and time before pairing a reply.
+  - name: query, qtype_name and rcode_name
+    meaning: Separate a missing response from NXDOMAIN. Check answers and TTLs before linking an address to a later connection.
+
+limit: A resolver may issue requests for many clients. A lookup does not prove a connection followed. Caching or encrypted DNS can remove visibility from this sensor.
+observation: In ThreatDefence’s DNS lab, the run summary reported 9,102 lookups. The file retained details for only the first 400. That sample cannot describe the timing of the entire run.
+
+offline:
+  label: Count response codes
+  command: |-
+    jq -r '.rcode_name // "no recorded code"' ./dns.log | sort | uniq -c | sort -rn
+  note: Use Zeek JSON lines. Include missing codes in the totals and review retransmissions before counting distinct questions.
+
+live:
+  label: Check recent DNS metadata
+  command: |-
+    tail -n 1000 -- "${DNS_LOG:?set DNS_LOG}" | jq -c '[.ts,.uid,.trans_id,.qtype_name,.rcode_name]'
+  note: Set DNS_LOG to the current Zeek JSON file. This omits names, which can carry private values. Check the original separately for an approved time window.
+
+related: [zeek-conn, zeek-tls, bind-queries, dnsmasq-queries, kubernetes/coredns-queries]
+
+sources:
+  - label: Zeek DNS transactions
+    url: https://docs.zeek.org/en/current/logs/dns.html
+  - label: Zeek connection identifiers
+    url: https://docs.zeek.org/en/current/logs/conn.html
+  - label: ThreatDefence DNS lab and sampling method
+    url: https://github.com/ThreatDefence/agentic-attack-detections/tree/9091cd135e60ef33347be39d560d500644358934/lab/probing

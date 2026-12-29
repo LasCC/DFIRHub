@@ -1,0 +1,52 @@
+name: CoreDNS query logs
+slug: coredns-queries
+category: Network
+icon: logs
+order: 365
+
+summary: Check which DNS queries reached a CoreDNS replica and what response codes it logged.
+format: CoreDNS common log format
+keywords: CoreDNS DNS query logs kube-dns NXDOMAIN SERVFAIL NOERROR Corefile plugin log kubectl logs
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/pods/{name}/log
+    note: Check each DNS replica and any central log archive. The log plugin must have covered the query and response class at the time.
+  - kind: config
+    locator: Corefile
+    note: Check the server block, zones and log format. A healthy DNS deployment can run without query logging.
+
+fields:
+  - name: Remote address and query ID
+    meaning: The address identifies the peer CoreDNS saw. Node-local caches and forwarders can hide the original pod. The DNS ID can repeat.
+  - name: Question type, name and response code
+    meaning: Verify the name in a protected copy. NXDOMAIN and SERVFAIL represent different failures. NOERROR can accompany an empty answer.
+
+limit: A lookup cannot establish that the client connected to the result. Caches, sampling and rotation can leave no query record on the replica you examined.
+
+offline:
+  label: Check query types and response codes
+  command: |-
+    awk '$1=="[INFO]" && $3=="-" && $5 ~ /^"/ && $6=="IN" && $11 ~ /"$/ {
+      print NR, $2, $4, substr($5,2), $12
+    }' ./coredns.log
+  note: Use raw, unprefixed CoreDNS common log lines. The output shows line number, peer, ID, type and response code. Custom formats and CRI wrappers change the column positions.
+
+live:
+  label: Review one DNS replica
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --tail=500 |
+      awk '$1=="[INFO]" && $3=="-" && $5 ~ /^"/ && $6=="IN" && $11 ~ /"$/ {
+        print NR, $2, $4, substr($5,2), $12
+      }'
+  note: Set CTX, NS, POD and CONTAINER for a DNS replica. This sample omits query names. Preserve timestamped logs separately for correlation.
+
+related: [cri-logs, endpoint-slices, services]
+
+sources:
+  - label: CoreDNS log formats
+    url: https://coredns.io/plugins/log/
+  - label: CoreDNS query logging in Kubernetes
+    url: https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+  - label: kubectl logs options
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

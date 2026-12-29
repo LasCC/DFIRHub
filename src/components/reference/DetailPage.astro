@@ -26,6 +26,7 @@ interface Props {
     category: string;
     paths: number;
     location?: string;
+    aliases?: string;
     otherPaths?: string;
   };
   current: string;
@@ -100,6 +101,15 @@ const crumb =
       data-pagefind-meta={`preview:${summary || layout.description}`}
     ></span>
     <span hidden data-pagefind-meta={`paths:${search.paths}`}></span>
+    {search.aliases && (
+      <span
+        hidden
+        data-pagefind-index-attrs="data-aliases"
+        data-aliases={search.aliases}
+        data-pagefind-meta={`aliases:${search.aliases}`}
+        data-pagefind-weight="4"
+      ></span>
+    )}
     {search.location && (
       <span hidden data-pagefind-meta={`location:${search.location}`}></span>
     )}

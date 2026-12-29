@@ -1,0 +1,60 @@
+name: Ephemeral containers
+slug: ephemeral-containers
+category: Workloads
+icon: terminal
+order: 210
+
+summary: Check which debugging containers were added to a pod and whether the runtime started them.
+format: PodList JSON
+keywords: kubectl debug ephemeralContainers pods/ephemeralcontainers ephemeralContainerStatuses targetContainerName debug container
+
+locations:
+  - kind: api
+    locator: spec.ephemeralContainers[]
+    note: Keep the pod UID with each ephemeral container. Compare its name with the separate ephemeralContainerStatuses array.
+  - kind: api
+    locator: /api/v1/namespaces/{namespace}/pods/{name}/ephemeralcontainers
+    note: Look for changes to this subresource in API audit events. Use the request stages to distinguish an attempt from an accepted change.
+
+fields:
+  - name: name, image and targetContainerName
+    meaning: The target names a container whose process namespace the debug container requested. Runtime support affects what became visible.
+  - name: status.ephemeralContainerStatuses
+    meaning: Match by name. Check imageID, containerID and time fields in the current state against runtime records.
+
+limit: A debug container can have a legitimate purpose. Its specification alone cannot show that it started, what the operator typed or which processes it saw.
+
+offline:
+  label: Match debug containers to status
+  command: |-
+    jq -c '.items[] | . as $pod | .spec.ephemeralContainers[]? as $c |
+      ([$pod.status.ephemeralContainerStatuses[]? | select(.name==$c.name)][0]) as $s |
+      {ns:$pod.metadata.namespace, pod:$pod.metadata.name, uid:$pod.metadata.uid,
+       name:$c.name, image:$c.image, target:$c.targetContainerName,
+       id:$s.containerID, imageID:$s.imageID,
+       started:($s.state.running.startedAt // $s.state.terminated.startedAt),
+       finished:$s.state.terminated.finishedAt}' ./pods.json
+  note: Use a PodList. A missing status leaves the runtime fields null. The command omits arguments and environment variables.
+
+live:
+  label: Check admitted debug containers
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | . as $pod | .spec.ephemeralContainers[]? as $c |
+      ([$pod.status.ephemeralContainerStatuses[]? | select(.name==$c.name)][0]) as $s |
+      {ns:$pod.metadata.namespace, pod:$pod.metadata.name, uid:$pod.metadata.uid,
+       name:$c.name, image:$c.image, target:$c.targetContainerName,
+       id:$s.containerID, imageID:$s.imageID,
+       started:($s.state.running.startedAt // $s.state.terminated.startedAt),
+       finished:$s.state.terminated.finishedAt}'
+  note: Set CTX to the kubectl context and NS to the namespace. Preserve the pod export before it disappears and check the node for retained output.
+
+related: [pod-streams, pod-status, cri-logs, api-audit]
+
+sources:
+  - label: Ephemeral container behavior
+    url: https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/
+  - label: Debug containers and targets
+    url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/

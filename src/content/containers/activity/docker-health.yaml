@@ -1,0 +1,49 @@
+name: Docker health check results
+slug: docker-health
+category: Docker activity
+icon: logs
+order: 80
+
+summary: Place failed health checks on the application timeline without displaying the probe response.
+format: Container inspect JSON array
+keywords: HEALTHCHECK docker unhealthy health_status probe failures FailingStreak
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/json → State.Health
+    note: Check Config.Healthcheck for the probe schedule and thresholds. Both the probe command and its output can contain secrets.
+  - kind: api
+    locator: GET /events → health_status
+    note: Look for a change of state near the failed probes. Individual checks can run without changing the state.
+
+fields:
+  - name: Status and FailingStreak
+    meaning: Read the current health state and consecutive failure count alongside the container’s running state.
+  - name: Log[].Start, End and ExitCode
+    meaning: Docker keeps recent probe results in chronological order. A successful check returns zero. Compare long checks with the configured timeout.
+
+limit: The short result list can roll over between collections. A failed check describes the probe’s view of the service and cannot establish why a request failed.
+
+offline:
+  label: Read the retained probe times
+  command: |-
+    jq -c '.[] | {Id, health:.State.Health.Status,
+      failures:.State.Health.FailingStreak,
+      probes:[.State.Health.Log[]? | {Start,End,ExitCode}]}' ./inspect.json
+  note: Use docker container inspect output. A null state and empty list do not show that the container passed a check.
+
+live:
+  label: Check a container’s health
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {Id, running:.State.Running, health:.State.Health.Status,
+        failures:.State.Health.FailingStreak, last:(.State.Health.Log[-1] | {Start,End,ExitCode})}'
+  note: Set DCTX to the Docker context and CID to the container ID. Check whether a probe was configured if the fields are null.
+
+related: [docker-state, docker-events, docker-output]
+
+sources:
+  - label: Docker health check scheduling and events
+    url: https://docs.docker.com/reference/dockerfile/#healthcheck
+  - label: Health status and probe records
+    url: https://github.com/moby/moby/blob/master/api/types/container/health.go

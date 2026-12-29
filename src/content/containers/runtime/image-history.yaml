@@ -1,0 +1,52 @@
+name: OCI image build history
+slug: image-history
+category: Runtime and images
+icon: image
+order: 200
+
+summary: Separate image build steps that changed files from steps that only changed metadata.
+format: OCI image configuration JSON
+keywords: docker image history layers created_by empty_layer diff_ids image build steps Dockerfile
+
+locations:
+  - kind: file
+    locator: blobs/<algorithm>/<encoded-digest>
+    note: In an OCI image layout, follow the selected platform manifest’s config descriptor to this blob. Keep the original file and descriptor together.
+  - kind: api
+    locator: GET /images/{name}/history
+    note: Docker can display a local image’s history. Build commands and comments can disclose sensitive arguments.
+
+fields:
+  - name: history[].created and created_by
+    meaning: Read build metadata in base-to-top order in the OCI config. Docker’s history display usually lists the most recent entry first.
+  - name: history[].empty_layer
+    meaning: A true value marks a step without a filesystem change. Skip it when aligning the remaining history entries to rootfs.diff_ids.
+  - name: rootfs.diff_ids
+    meaning: These identifiers cover uncompressed layer content. Keep compressed layer digests from the manifest separate.
+
+limit: History entries are optional and supplied with the image. A recorded command cannot establish that it ran inside a deployed container.
+
+offline:
+  label: Compare history and filesystem counts
+  command: |-
+    jq -c '{layers:(.rootfs.diff_ids | length), hasHistory:has("history"),
+      changes:([.history[]? | select(.empty_layer != true)] | length),
+      steps:[.history[]? | {created, metadataOnly:(.empty_layer == true)}]}' ./config.json
+  note: Use a working copy of the image configuration blob. If history is absent or counts disagree, leave the alignment unresolved.
+
+live:
+  label: Check local history without printing build commands
+  command: |-
+    docker --context "${DCTX:?set DCTX}" image history --no-trunc \
+      --format '{{.ID}} {{.CreatedAt}} {{.Size}}' "${IMAGE_ID:?set IMAGE_ID}"
+  note: Set DCTX to the Docker context and IMAGE_ID to a retained local image ID. A missing intermediate ID or a zero size alone cannot identify a metadata-only step.
+
+related: [buildkit-history, image-identity, docker-diff]
+
+sources:
+  - label: OCI image history and layer identifiers
+    url: https://github.com/opencontainers/image-spec/blob/main/config.md
+  - label: OCI image layout
+    url: https://github.com/opencontainers/image-spec/blob/main/image-layout.md
+  - label: Docker image history fields
+    url: https://docs.docker.com/reference/cli/docker/image/history/

@@ -1,0 +1,47 @@
+name: GitLab web and API request logs
+slug: gitlab-requests
+category: Development tools
+icon: server
+order: 560
+
+summary: Trace a GitLab request from Workhorse to a Rails controller or API endpoint using the correlation ID.
+format: JSON Lines
+keywords: GitLab Self-Managed Omnibus Rails access logs production_json.log api_json.log auth_json.log correlation_id request status
+
+paths:
+  - path: /var/log/gitlab/gitlab-rails/production_json.log
+    note: Linux package location for Rails controller requests. Self-compiled installations commonly use /home/git/gitlab/log/.
+  - path: /var/log/gitlab/gitlab-rails/api_json.log
+    note: Check API requests separately. In a Helm deployment, look for the matching subcomponent on webservice pods.
+  - path: /var/log/gitlab/gitlab-workhorse/current
+    note: Compare the proxy request and response with downstream services. Preserve rotations for the same period.
+  - path: /var/log/gitlab/gitlab-rails/auth_json.log
+    note: Check for rate-limit or abuse-control events if the request never reached a controller. Some blocks have no individual entry.
+
+fields:
+  - name: correlation_id
+    meaning: Match the same ID across Workhorse, Rails and Gitaly. Several component records can describe one incoming request.
+  - name: user_id, method and status
+    meaning: Compare the authenticated identity with the controller and action or API route. Verify a change separately in audit or repository records.
+
+limit: A request can end before Rails handles it. An HTTP success code alone cannot establish that a repository or membership changed.
+
+offline:
+  label: Follow one ID through the Rails logs
+  command: |-
+    jq -c --arg id "${CORRELATION_ID:?set CORRELATION_ID}" 'select(.correlation_id == $id) | [input_filename,.time,.user_id,.method,.status]' ./production_json.log ./api_json.log
+  note: Set CORRELATION_ID from a preserved component record. Use uncompressed JSON copies from the same interval. Keep raw paths, headers and parameters restricted.
+
+live:
+  label: Locate retained GitLab request logs
+  command: |-
+    find /var/log/gitlab/gitlab-rails -maxdepth 1 -type f \( -name 'production_json.log*' -o -name 'api_json.log*' -o -name 'auth_json.log*' \) -print
+  note: Use the Linux package path or adjust it to the deployed log directory. Check Workhorse and any remote log collector separately.
+
+related: [gitlab-audit, gitlab-shell, gitlab-mcp, request-ids, proxy-client-ip]
+
+sources:
+  - label: GitLab logs and component file locations
+    url: https://docs.gitlab.com/administration/logs/
+  - label: GitLab cross-service correlation IDs
+    url: https://docs.gitlab.com/administration/logs/tracing_correlation_id/

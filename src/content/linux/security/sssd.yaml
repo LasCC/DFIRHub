@@ -1,0 +1,45 @@
+name: SSSD identity and authentication logs
+slug: sssd
+category: Security logs
+icon: user-accounts
+order: 795
+
+summary: Follow a Linux authentication request from the PAM responder to a directory backend or cached decision.
+format: Responder and domain logs
+keywords: SSSD LDAP Active Directory kerberos krb5_child sssd_pam pam_sss domain authentication login
+
+paths:
+  - path: /var/log/sssd/sssd_pam.log*
+    note: Check the PAM responder for the application’s request and result. Correlate with pam_sss entries in the system authentication log.
+  - path: /var/log/sssd/sssd_<domain>.log*
+    note: Find the relevant domain backend and compare its online state with the request. Check krb5_child.log separately for Kerberos activity.
+  - path: /etc/sssd/sssd.conf
+    note: Check providers, cache settings and log destinations. Review conf.d overrides privately. Configuration can contain credentials.
+
+fields:
+  - name: Responder and domain
+    meaning: Distinguish account lookup from authentication and access checks. Use request identifiers where available and retain the component name.
+  - name: Backend state
+    meaning: Compare offline transitions with the cached credential policy and directory server logs before inferring an online check.
+
+limit: A successful account lookup cannot establish authentication. An offline login may succeed without a request to the directory server. Debug level affects detail.
+
+offline:
+  label: Locate offline transitions
+  command: |-
+    grep -inEo 'going offline|backend is offline|going online|marking .* as offline' ./sssd-domain.log
+  note: Use the copied domain log. Check messages around each marker and the PAM responder. Wording depends on the release and debug level.
+
+live:
+  label: Inventory component logs
+  command: |-
+    find /var/log/sssd -maxdepth 1 -type f -name '*.log*' -printf '%T+ %s %f\n'
+  note: Use GNU find with appropriate permissions. File modification times help locate segments. Use record timestamps for the timeline.
+
+related: [ssh-logins, users-groups, sudo, systemd-journal]
+
+sources:
+  - label: SSSD troubleshooting and log files
+    url: https://sssd.io/troubleshooting/basics.html
+  - label: SSSD domain and logging configuration
+    url: https://manpages.debian.org/bookworm/sssd-common/sssd.conf.5.en.html

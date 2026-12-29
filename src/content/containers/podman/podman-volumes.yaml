@@ -1,0 +1,49 @@
+name: Podman volume records
+slug: podman-volumes
+category: Files and mounts
+icon: storage
+order: 290
+
+summary: Locate a Podman volume and check whether it was mounted when the host was examined.
+format: Podman volume inspect JSON
+keywords: podman volume inspect MountCount dangling volume Mountpoint persistent data rootless
+
+locations:
+  - kind: api
+    locator: podman volume inspect <volume>
+    note: Use the connection for the owning store. Match the volume name to the mount records for retained containers in that store.
+  - kind: file
+    locator: <store.volumePath>/<name>/_data/
+    note: Common local volume layout. Confirm Mountpoint and Driver before locating the data in a filesystem image.
+
+fields:
+  - name: Name, Driver and Mountpoint
+    meaning: Use the driver and mountpoint to decide where to look for the backing data. Check for remote storage before assuming the directory holds the contents.
+  - name: MountCount and CreatedAt
+    meaning: A mount count of zero can describe an unmounted volume still referenced by a stopped container. Compare its creation date with the container timeline.
+
+limit: The count cannot tell you how often a volume was mounted in the past or which container last wrote to it. Check file metadata and application logs separately.
+
+offline:
+  label: Find volumes with no active mounts
+  command: |-
+    jq -c '.[] | select(.MountCount == 0) |
+      {Name, Driver, CreatedAt, Mountpoint, MountCount}' ./volumes.json
+  note: Use a podman volume inspect array. Check for a container reference before describing an unmounted volume as dangling.
+
+live:
+  label: Read the volume’s mount count
+  command: |-
+    podman --connection "${PCTX:?set PCTX}" volume inspect "${VOLUME:?set VOLUME}" |
+      jq -c '.[] | {Name, Driver, CreatedAt, Mountpoint, MountCount}'
+  note: Set PCTX to the Podman connection and VOLUME to the exact volume name. The display excludes driver options.
+
+related: [podman-storage, podman-containers, docker-volumes]
+
+sources:
+  - label: Podman volume fields
+    url: https://docs.podman.io/en/latest/markdown/podman-volume-inspect.1.html
+  - label: Podman dangling volume definition
+    url: https://docs.podman.io/en/latest/markdown/podman-volume-ls.1.html
+  - label: Volume base path
+    url: https://docs.podman.io/en/latest/markdown/podman-info.1.html

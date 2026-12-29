@@ -1,0 +1,48 @@
+name: Ollama inference debug files
+slug: ollama-debug-requests
+category: Web and application logs
+icon: storage
+order: 530
+
+summary: Check for saved inference request bodies when an Ollama server had request debugging enabled.
+format: Request body files and generated shell scripts
+keywords: AI LLM Ollama prompt history OLLAMA_DEBUG_LOG_REQUESTS ollama-request-logs body.json request.sh
+
+paths:
+  - path: /tmp/ollama-request-logs-*/
+    note: The upstream debug logger creates a temporary directory per server instance. Check the service's TMPDIR, mount namespace and startup message for its actual location.
+  - path: /tmp/ollama-request-logs-*/*_body.json
+    note: The body can include private prompts, documents or credentials. Preserve it in restricted storage and treat its contents as untrusted.
+  - path: /tmp/ollama-request-logs-*/*_request.sh
+    note: The logger also generates a matching replay script. Preserve it as evidence without executing it or sending the request again.
+
+fields:
+  - name: UTC timestamp and counter
+    meaning: The logger names files after the handler returns. Account for processing time when comparing the filename with a proxy request start.
+  - name: Route and file pair
+    meaning: Match the body and script by their common filename prefix. Check the service journal for a failed write if one part is missing.
+
+limit: This feature depends on the installed build and OLLAMA_DEBUG_LOG_REQUESTS. Files can disappear with temporary storage. A saved request does not establish a successful inference, and the script's presence cannot show that anyone ran it.
+
+offline:
+  label: Fingerprint the pair without reading it into a shell
+  command: |-
+    find ./ollama-request-logs-* -maxdepth 1 -type f \( -name '*_body.json' -o -name '*_request.sh' \) -exec sha256sum -- {} +
+  note: Use copied directories. Keep the hashes and filenames with the source instance. Never source the generated scripts.
+
+live:
+  label: Locate the debug logging startup notice
+  command: |-
+    journalctl -u ollama.service --since "${FROM:?set FROM}" --no-pager -o cat |
+      grep -F 'request debug logging enabled' | grep -Eo 'ollama-request-logs-[[:alnum:]]+'
+  note: Set FROM early enough to include service startup. Check the full path privately in the journal. Keep the service running while preserving any temporary files.
+
+related: [ollama-logs, systemd-journal, ext4-timeline]
+
+sources:
+  - label: Ollama request logging and file creation
+    url: https://raw.githubusercontent.com/ollama/ollama/main/server/inference_request_log.go
+  - label: Ollama route coverage
+    url: https://raw.githubusercontent.com/ollama/ollama/main/server/routes.go
+  - label: Go temporary directory selection
+    url: https://pkg.go.dev/os#TempDir

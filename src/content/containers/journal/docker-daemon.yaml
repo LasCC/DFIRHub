@@ -1,0 +1,54 @@
+name: Docker daemon journal
+slug: docker-daemon
+category: Runtime logs
+icon: server
+order: 150
+
+summary: Check whether several container failures coincided with a new dockerd process or a host reboot.
+format: systemd journal JSON lines
+keywords: Docker Engine daemon logs dockerd docker.service startup shutdown restart journalctl
+
+locations:
+  - kind: journal
+    locator: docker.service
+    note: The system unit is common on Linux. For rootless Docker, check the owning user’s service and journal.
+  - kind: file
+    locator: /var/log/syslog or /var/log/messages
+    note: Depending on the distribution and syslog rules, these files can retain dockerd messages. Preserve rotated copies.
+
+fields:
+  - name: _SYSTEMD_INVOCATION_ID and _BOOT_ID
+    meaning: A new invocation within one boot can explain a break in the daemon timeline. Check the surrounding service manager messages for the cause.
+  - name: _PID and __REALTIME_TIMESTAMP
+    meaning: Compare the daemon process and journal receipt time in microseconds with Docker events. A PID can recur within a boot.
+  - name: MESSAGE
+    meaning: Review startup errors and references to affected object IDs in the protected copy. Service logs can contain private registry details.
+
+limit: A new daemon invocation cannot establish that every container restarted. Live restore can keep containers running while the daemon is unavailable.
+
+offline:
+  label: Locate changes of daemon invocation
+  command: |-
+    jq -r 'select(._SYSTEMD_UNIT == "docker.service" and ._SYSTEMD_INVOCATION_ID) |
+      [._BOOT_ID, ._SYSTEMD_INVOCATION_ID, .__REALTIME_TIMESTAMP] | @tsv' ./journal.jsonl |
+      awk '$1 != boot || $2 != run {print; boot=$1; run=$2}'
+  note: Use chronological journalctl -o json output from one host. Each row gives the first retained entry for a run. Older journals may lack the invocation ID.
+
+live:
+  label: Check the service timeline
+  command: |-
+    journalctl -u docker.service --since "${FROM:?set FROM}" --until "${TO:?set TO}" --utc --no-pager \
+      -o json --output-fields=_BOOT_ID,_SYSTEMD_INVOCATION_ID,_SYSTEMD_UNIT,_PID,PRIORITY
+  note: Set FROM and TO to times with an explicit UTC suffix on the Docker host. This view omits message text.
+
+related: [docker-state, docker-events, docker-journal, linux/systemd-journal]
+
+sources:
+  - label: Docker daemon log destinations
+    url: https://docs.docker.com/engine/daemon/logs/
+  - label: Docker live restore behavior
+    url: https://docs.docker.com/engine/daemon/live-restore/
+  - label: Rootless Docker service
+    url: https://docs.docker.com/engine/security/rootless/tips/
+  - label: Journal invocation and time fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html

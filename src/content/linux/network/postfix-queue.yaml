@@ -1,0 +1,50 @@
+name: Postfix mail delivery
+slug: postfix-queue
+category: Network services
+icon: messaging
+order: 865
+
+summary: Follow a queued message from acceptance to recipient-level delivery attempts, deferrals and removal.
+format: Mail log and queue JSON lines
+keywords: postfix mail.log maillog smtp smtpd qmgr cleanup bounce sent deferred queue_id email delivery
+
+paths:
+  - path: /var/log/mail.log*
+    note: Check for smtpd, pickup, cleanup, qmgr and delivery agent messages on the same host. Some distributions use /var/log/maillog instead.
+  - path: /etc/postfix/main.cf
+    note: Check syslog_name, maillog_file and queue_directory. Include the instance name where multiple mail systems share a host.
+  - path: /var/spool/postfix/
+    note: A common queue root. Preserve a restricted snapshot if needed. Queue files can contain full message content.
+
+fields:
+  - name: Instance, queue ID and time
+    meaning: Follow the queue ID within a single instance and interval. IDs can be reused. A message can get a different ID after reinjection or forwarding.
+  - name: Recipient status and relay
+    meaning: Compare each delivery agent’s sent, bounced or deferred status with the relay and response. Track retries and additional recipients separately.
+
+limit: A successful SMTP handoff cannot show whether someone received or opened the message. An empty current queue says little about earlier deliveries.
+
+offline:
+  label: Follow one queue ID without printing addresses
+  command: |-
+    awk -v id="${QUEUE_ID:?set QUEUE_ID}" 'index($0,"]: " id ": ") {
+      s=match($0,/status=[a-z]+/)
+      print NR,id,(s ? substr($0,s,RLENGTH) : "event")
+    }' ./mail.log
+  note: Set QUEUE_ID to a recorded identifier from a conventional syslog line with a PID. Use the line numbers to inspect the protected original.
+
+live:
+  label: List current queue metadata
+  command: |-
+    postqueue -j | jq -c '{queue_name,queue_id,arrival_time,message_size,recipients:(.recipients | length)}'
+  note: Run on the intended Postfix instance with JSON listing support. Changes during the listing can omit or repeat messages. This projection excludes sender and recipient addresses.
+
+related: [syslog, at-jobs, logrotate-state]
+
+sources:
+  - label: Postfix queue JSON and consistency limits
+    url: https://manpages.debian.org/bookworm/postfix/postqueue.1.en.html
+  - label: Postfix logging and queue settings
+    url: https://manpages.debian.org/bookworm/postfix/postconf.5.en.html
+  - label: Postfix diagnostics and log files
+    url: https://www.postfix.org/DEBUG_README.html

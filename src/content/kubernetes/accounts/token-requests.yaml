@@ -1,0 +1,60 @@
+name: Service account token requests
+slug: token-requests
+category: Accounts and access
+icon: user-accounts
+order: 90
+
+summary: Trace a TokenRequest to the caller, the service account and any recorded object binding.
+format: Kubernetes audit JSON lines
+keywords: TokenRequest serviceaccounts/token projected tokens service account issuance kubectl create token boundObjectRef
+
+locations:
+  - kind: api
+    locator: POST /api/v1/namespaces/{namespace}/serviceaccounts/{name}/token
+    note: Look for this endpoint in the audit trail. The service account in the path can differ from the requesting identity.
+  - kind: export
+    locator: objectRef.subresource = token
+    note: Check the serviceaccounts resource and create verb across the API servers or their audit sink.
+
+fields:
+  - name: user.username and objectRef.name
+    meaning: The authenticated caller requested a token for the named service account. Check for impersonation and routine refreshes by the kubelet.
+  - name: requestObject.spec.boundObjectRef
+    meaning: When the policy includes the request body, compare the bound UID to the pod or other object. An absent field can reflect the audit level.
+  - name: expirationSeconds and expirationTimestamp
+    meaning: The requested lifetime can differ from the expiry the issuer returned. Keep the response body private.
+
+limit: A request alone cannot establish that the issuer returned a token or that anyone used it. Several pods can share one service account.
+
+offline:
+  label: Match token requests to bound objects
+  command: |-
+    jq -c 'select(.objectRef.resource == "serviceaccounts" and
+        .objectRef.subresource == "token" and .verb == "create") |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       account:.objectRef.name, boundUID:.requestObject.spec.boundObjectRef.uid,
+       expires:.responseObject.status.expirationTimestamp, code:.responseStatus.code}' ./audit.jsonl
+  note: Use native audit JSON lines. Metadata-only records omit both bodies. The query leaves out the token and the rest of the response.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      select(.objectRef.resource == "serviceaccounts" and
+        .objectRef.subresource == "token" and .verb == "create") |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       account:.objectRef.name, boundUID:.requestObject.spec.boundObjectRef.uid,
+       expires:.responseObject.status.expirationTimestamp, code:.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [service-account-activity, pod-identity, rbac-bindings, api-impersonation, api-audit]
+
+sources:
+  - label: Service account token requests
+    url: https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/
+  - label: TokenRequest spec and status fields
+    url: https://github.com/kubernetes/api/blob/master/authentication/v1/types.go
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/

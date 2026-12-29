@@ -1,0 +1,43 @@
+name: Redis ACL violations
+slug: redis-acl
+category: Database logs
+icon: security
+order: 640
+
+summary: Review rejected Redis authentication attempts and denied commands or key access before the in-memory list changes.
+format: ACL LOG snapshot
+keywords: Redis ACL LOG auth denied failed login ACL rules permissions client-info username
+
+paths:
+  - path: /etc/redis/redis.conf
+    note: Check the active configuration for acllog-max-len. ACL LOG itself lives in server memory. Preserve any collector export before expecting a file on disk.
+  - path: /var/log/redis/redis-server.log*
+    note: Possible startup and restart evidence. Use the configured logfile or service journal to bound the lifetime of the in-memory records.
+
+fields:
+  - name: reason, context and username
+    meaning: Separate failed authentication from a denied command, key or channel. Keep the affected username with the client metadata in the restricted original.
+  - name: count and age-seconds
+    meaning: Record the acquisition time. Redis can group similar denials and evict older entries. An entry count and a count of individual failures answer different questions.
+
+limit: This bounded log covers violations, not successful operations. A restart or reset can leave an empty list. Client details and object names can be sensitive.
+
+offline:
+  label: Summarize exported denials
+  command: |-
+    jq -c '.[] | {reason,context,count,age:."age-seconds"}' ./acl.json
+  note: Use the original RESP3 JSON array of objects. A RESP2 client can return arrays of alternating keys and values instead.
+
+live:
+  label: Read recent ACL violations
+  command: |-
+    redis-cli -s "${REDIS_SOCKET:?set REDIS_SOCKET}" -3 --json ACL LOG 50 | jq -c '.[] | {reason,context,count,age:."age-seconds"}'
+  note: Set REDIS_SOCKET to the verified Unix socket. Use a permitted client with RESP3 and JSON support. Preserve the full response securely if attribution matters.
+
+related: [redis-slowlog, systemd-journal]
+
+sources:
+  - label: Redis ACL LOG behavior and response
+    url: https://redis.io/docs/latest/commands/acl-log/
+  - label: Redis access control and logging
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/

@@ -42,15 +42,15 @@ export function sourceCards({
     ],
     linux: [
       `${linuxCount} artifacts`,
-      "Trace logins, processes and file activity",
+      "Trace logins, web requests and process activity",
     ],
     containers: [
       `${containerCount} artifacts`,
-      "Check Docker events, mounts and file changes",
+      "Check Docker and Podman events, mounts and networks",
     ],
     kubernetes: [
       `${kubernetesCount} artifacts`,
-      "Follow API requests and pod restarts",
+      "Follow API requests, access changes and pod restarts",
     ],
     cloud: [
       `${cloudCount} artifacts`,

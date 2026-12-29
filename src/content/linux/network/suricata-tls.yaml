@@ -1,0 +1,46 @@
+name: Suricata TLS client fingerprints
+slug: suricata-tls
+category: Network services
+icon: network
+order: 755
+
+summary: Check whether the same TLS client profile appears on other connections, then compare the destinations and source processes.
+format: EVE TLS events
+keywords: Suricata JA3 JA4 tls.ja3.hash tls.ja4 ClientHello user agent ARTEX AI agent identity
+
+paths:
+  - path: /var/log/suricata/eve.json*
+    note: Collect TLS events and matching flow records from the same sensor. Verify the field names against the installed release.
+  - path: /etc/suricata/suricata.yaml
+    note: Check fingerprint support, enabled protocols and TLS output fields. A TLS record can lack either fingerprint.
+
+fields:
+  - name: tls.ja3.hash and tls.ja4
+    meaning: Compare profiles from the same collection point. Client library settings, versions and an intervening proxy can affect the observed profile.
+  - name: flow_id and tls.sni
+    meaning: Match the profile to the flow and requested name where available. Compare the peer with DNS history and endpoint network records.
+
+limit: An equal fingerprint cannot uniquely identify ARTEX, a user or even one client program. A library update can change the profile of the same application.
+observation: In ThreatDefence’s TLS lab, 227 capture rows contained 39 distinct JA4 values. Of those values, 28 appeared under more than one client label.
+
+offline:
+  label: Group recorded profiles
+  command: |-
+    jq -c 'select(.event_type=="tls") | [.tls.ja3.hash,.tls.ja4]' ./eve.json | sort | uniq -c | sort -rn | sed -n '1,30p'
+  note: Use EVE JSON with TLS records. The null pair counts records where neither field was available. Review those before interpreting frequency.
+
+live:
+  label: Check which fields are populated
+  command: |-
+    tail -n 5000 -- "${EVE_LOG:?set EVE_LOG}" | jq -c 'select(.event_type=="tls") | [.timestamp,.flow_id,(.tls.ja3.hash!=null),(.tls.ja4!=null)]'
+  note: Set EVE_LOG to the active JSON file. This reports field presence without listing server names or certificates.
+
+related: [suricata-eve, zeek-tls, socket-tables]
+
+sources:
+  - label: Suricata TLS fingerprint support
+    url: https://docs.suricata.io/en/latest/rules/ja-keywords.html
+  - label: Suricata EVE configuration
+    url: https://docs.suricata.io/en/latest/output/eve/eve-json-output.html
+  - label: ThreatDefence TLS client capture lab
+    url: https://github.com/ThreatDefence/agentic-attack-detections/tree/9091cd135e60ef33347be39d560d500644358934/lab/tls-fingerprints

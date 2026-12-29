@@ -1,0 +1,45 @@
+name: dnsmasq resolver logs
+slug: dnsmasq-queries
+category: Network services
+icon: network
+order: 855
+
+summary: Distinguish a client question, cached answer and forwarded lookup at a dnsmasq resolver.
+format: DNS query and reply messages
+keywords: dnsmasq log-queries DNS cache reply DHCP local resolver forwarded blocked domains
+
+paths:
+  - path: /etc/dnsmasq.conf
+    note: Check log-queries, log-facility and any conf-dir settings. Verify command-line overrides for the specific instance.
+  - path: /var/log/syslog*
+    note: Look for dnsmasq tags where syslog receives these records. A file destination or stderr can bypass this path.
+
+fields:
+  - name: Query serial and client
+    meaning: Extended logging can add a serial and requesting address to related lines. Scope that serial to the same daemon instance and lifetime.
+  - name: Query, cached, forwarded and reply
+    meaning: Separate incoming questions from the resolver’s follow-up messages. Compare any forwarded destinations to the upstream configuration.
+
+limit: One question can generate multiple log lines. Basic logging may lack a correlation ID. Adjacent messages can belong to different clients and a reply cannot establish application use.
+
+offline:
+  label: Count client questions by type
+  command: |-
+    grep -Eo 'query\[[^]]+\]' ./dnsmasq.log | sort | uniq -c | sort -rn
+  note: Use the DNS log for one resolver. This excludes separate cache and forwarding lines. Check local and blocked answers in context.
+
+live:
+  label: Check recent resolver messages
+  command: |-
+    journalctl -t dnsmasq --since today --utc --no-pager -g 'query\[|forwarded |cached |reply '
+  note: Check the actual syslog tag and destination. Treat domain names and internal addresses as sensitive. The host interprets today in local time.
+
+related: [bind-queries, zeek-dns, syslog]
+
+sources:
+  - label: dnsmasq logging modes and destinations
+    url: https://thekelleys.org.uk/dnsmasq/docs/dnsmasq-man.html
+  - label: Debian dnsmasq resolver manual
+    url: https://manpages.debian.org/bookworm/dnsmasq-base/dnsmasq.8.en.html
+  - label: Journal filtering
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

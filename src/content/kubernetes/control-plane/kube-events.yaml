@@ -6,7 +6,7 @@ order: 50
 
 summary: Check scheduling, image pulls and restarts reported by cluster components.
 format: EventList JSON
-keywords: kubectl get events eventTime BackOff
+keywords: kubectl get events eventTime BackOff FailedScheduling ImagePullBackOff why is my pod pending pod scheduling failures
 
 locations:
   - kind: api
@@ -39,7 +39,7 @@ live:
        last:(.series.lastObservedTime // .deprecatedLastTimestamp // .eventTime), count:(.series.count // .deprecatedCount // 1)}'
   note: Set CTX to the kubectl context and NS to the namespace. Keep the API version with the export.
 
-related: [pod-status, kubelet-journal, api-audit]
+related: [pod-status, kubelet-journal, component-logs, pod-evictions, api-audit]
 
 sources:
   - label: Events API and series

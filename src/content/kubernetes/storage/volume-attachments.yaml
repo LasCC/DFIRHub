@@ -1,0 +1,51 @@
+name: CSI volume attachments
+slug: volume-attachments
+category: Storage
+icon: storage
+order: 420
+
+summary: Check which node a storage driver was asked to attach a volume to and whether it reported success.
+format: VolumeAttachmentList JSON
+keywords: VolumeAttachment CSI external attacher attached nodeName persistentVolumeName attachError detachError
+
+locations:
+  - kind: api
+    locator: GET /apis/storage.k8s.io/v1/volumeattachments
+    note: Collect these cluster-scoped objects alongside PersistentVolumes, Nodes and relevant pods.
+
+fields:
+  - name: spec.attacher, source and nodeName
+    meaning: Follow the source volume name to its driver and storage handle. Resolve the target node at the time of collection.
+  - name: status.attached
+    meaning: This is the attacher’s reported state. Check attachError and detachError times separately. An attachment can outlive an individual pod.
+
+limit: Some drivers do not require a separate attachment. Attachment success cannot prove the kubelet mounted the filesystem, a pod opened it or data changed.
+
+offline:
+  label: Compare desired and reported attachment
+  command: |-
+    jq -c '.items[] | {attachment:.metadata.name, uid:.metadata.uid, node:.spec.nodeName,
+       driver:.spec.attacher, volume:.spec.source.persistentVolumeName,
+       inline:(.spec.source.inlineVolumeSpec != null), attached:.status.attached,
+       attachErrorAt:.status.attachError.time, detachErrorAt:.status.detachError.time}' ./attachments.json
+  note: Use a VolumeAttachmentList. An inline source can leave the persistent volume name empty. The query omits driver messages and attachment metadata.
+
+live:
+  label: Read current CSI attachment reports
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get volumeattachments.storage.k8s.io -o json |
+      jq -c '.items[] | {attachment:.metadata.name, uid:.metadata.uid, node:.spec.nodeName,
+       driver:.spec.attacher, volume:.spec.source.persistentVolumeName,
+       inline:(.spec.source.inlineVolumeSpec != null), attached:.status.attached,
+       attachErrorAt:.status.attachError.time, detachErrorAt:.status.detachError.time}'
+  note: Set CTX to the kubectl context. Compare with driver logs, pod volume references and the node journal.
+
+related: [persistent-volumes, pod-claims, node-status, kubelet-journal]
+
+sources:
+  - label: VolumeAttachment API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/storage/volume-attachment-v1/
+  - label: CSI attachment handling
+    url: https://kubernetes-csi.github.io/docs/external-attacher.html
+  - label: PersistentVolume API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/persistent-volume-v1/

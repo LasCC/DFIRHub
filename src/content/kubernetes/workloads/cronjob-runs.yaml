@@ -1,0 +1,60 @@
+name: CronJob run history
+slug: cronjob-runs
+category: Workloads
+icon: timeline
+order: 290
+
+summary: Compare when a CronJob was scheduled with when Kubernetes created and ran each surviving Job.
+format: JobList JSON
+keywords: CronJob scheduled jobs batch.kubernetes.io/cronjob-scheduled-timestamp startTime completionTime history limits
+
+locations:
+  - kind: api
+    locator: GET /apis/batch/v1/namespaces/{namespace}/jobs
+    note: Identify Jobs with a controlling CronJob owner reference. Keep the Job and owner UIDs so you can find their pods.
+  - kind: api
+    locator: GET /apis/batch/v1/namespaces/{namespace}/cronjobs
+    note: Check schedule, timeZone, suspend and concurrencyPolicy. Preserve earlier versions if the schedule changed.
+
+fields:
+  - name: batch.kubernetes.io/cronjob-scheduled-timestamp
+    meaning: From Kubernetes 1.32, the CronJob controller annotates the Job with the originally scheduled time. Compare it with the Job creation time.
+  - name: status.startTime and completionTime
+    meaning: The Job controller can reset startTime after suspension. completionTime applies to a successful Job. Check pod timestamps for actual process starts.
+
+limit: History limits or TTL cleanup can remove Jobs. An absent row cannot distinguish a missed schedule from a deleted Job. A single Job can create several pods.
+
+offline:
+  label: Compare scheduled and recorded times
+  command: |-
+    jq -c '.items[] | . as $j | .metadata.ownerReferences[]? |
+      select(.controller==true and .kind=="CronJob") |
+      {ns:$j.metadata.namespace, cronJob:.name, ownerUID:.uid,
+       job:$j.metadata.name, uid:$j.metadata.uid,
+       scheduled:$j.metadata.annotations["batch.kubernetes.io/cronjob-scheduled-timestamp"],
+       created:$j.metadata.creationTimestamp, started:$j.status.startTime,
+       completed:$j.status.completionTime, failedPods:$j.status.failed}' ./jobs.json
+  note: Use a JobList. A missing schedule annotation can reflect an older controller. The failed count describes pods and does not by itself establish the Job outcome.
+
+live:
+  label: Read retained scheduled Jobs
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get jobs.batch -o json |
+      jq -c '.items[] | . as $j | .metadata.ownerReferences[]? |
+      select(.controller==true and .kind=="CronJob") |
+      {ns:$j.metadata.namespace, cronJob:.name, ownerUID:.uid,
+       job:$j.metadata.name, uid:$j.metadata.uid,
+       scheduled:$j.metadata.annotations["batch.kubernetes.io/cronjob-scheduled-timestamp"],
+       created:$j.metadata.creationTimestamp, started:$j.status.startTime,
+       completed:$j.status.completionTime, failedPods:$j.status.failed}'
+  note: Set CTX to the kubectl context and NS to the namespace. Use the Job UID to match retry pods and their individual container logs.
+
+related: [owner-chain, pod-status, kube-events, api-audit]
+
+sources:
+  - label: Job schedule and history
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+  - label: Job lifecycle and cleanup
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
+  - label: Job API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/batch/job-v1/

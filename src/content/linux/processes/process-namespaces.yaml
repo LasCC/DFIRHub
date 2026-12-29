@@ -1,0 +1,45 @@
+name: Process namespaces
+slug: process-namespaces
+category: Processes and connections
+icon: system-info
+order: 665
+
+summary: Compare namespace identifiers to see whether two processes shared a network, mount or PID view.
+format: procfs namespace links
+keywords: container namespace isolation /proc/pid/ns pidns netns mnt user namespace
+
+paths:
+  - path: /proc/<pid>/ns/
+    note: Record the link targets from the same host and point in time for each process. Keep the namespace type with the inode.
+  - path: /proc/<pid>/status
+    note: Compare NSpid with the host and runtime PIDs. A collector inside a container may see only part of the hierarchy.
+
+fields:
+  - name: Namespace type and inode
+    meaning: Compare like types, such as net with net and mnt with mnt. Processes can share a network namespace while using different mount namespaces.
+  - name: pid and pid_for_children
+    meaning: Where available, distinguish the namespace of the current task from the one selected for new children. A link can have no target yet.
+
+limit: Namespace IDs are local to the kernel and can be reused. Sharing a namespace does not by itself identify a container or prove an isolation failure.
+
+offline:
+  label: Compare two namespace snapshots
+  command: |-
+    diff -u ./first-ns.txt ./second-ns.txt
+  note: Compare sorted listings captured like the live example. A diff exit status of 1 means the listings differ. Check the collection times before interpreting changes.
+
+live:
+  label: List namespace links for a PID
+  command: |-
+    find "/proc/${PID:?set PID}/ns" -maxdepth 1 -type l -printf '%f %l\n' | LC_ALL=C sort
+  note: Set PID to the host-visible ID. Repeat for the peer process using the same collector. A restricted procfs mount may hide links.
+
+related: [process-status, process-cgroups, process-mounts, socket-tables, containers/cri-inventory]
+
+sources:
+  - label: Linux process namespace links
+    url: https://man7.org/linux/man-pages/man5/proc_pid_ns.5.html
+  - label: Linux namespace lifetime and membership
+    url: https://man7.org/linux/man-pages/man7/namespaces.7.html
+  - label: PID namespace hierarchy in status
+    url: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html

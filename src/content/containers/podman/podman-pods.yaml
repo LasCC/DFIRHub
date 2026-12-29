@@ -1,0 +1,50 @@
+name: Podman pod membership
+slug: podman-pods
+category: Podman activity
+icon: task-list
+order: 270
+
+summary: Identify containers that shared a Podman pod’s network or other namespaces when it was inspected.
+format: Podman pod inspect JSON
+keywords: podman pod inspect shared namespaces infra container InfraContainerID SharedNamespaces
+
+locations:
+  - kind: api
+    locator: podman pod inspect <pod-id>
+    note: Query the same service and account that own the containers. A Podman pod ID belongs to that runtime’s inventory.
+  - kind: export
+    locator: pod.json
+    note: Keep the pod record and the member container inspect results from the same collection window.
+
+fields:
+  - name: Id and Containers[].Id
+    meaning: Match each member to its own state and logs. A pod-level status can hide differences between individual containers.
+  - name: InfraContainerID
+    meaning: Identify the infrastructure container if one exists. Its job can include keeping shared namespaces available to the other members.
+  - name: SharedNamespaces
+    meaning: Check for network namespace sharing before associating an address with one member. Review the actual list because sharing is configurable.
+
+limit: Membership at collection time cannot reconstruct every earlier member. A shared IP address alone cannot identify the process that opened a connection.
+
+offline:
+  label: List pod members and their states
+  command: |-
+    jq -c 'if type == "array" then .[] else . end |
+      {Id, SharedNamespaces, InfraContainerID, members:[.Containers[]? | {Id,State}]}' ./pod.json
+  note: Use podman pod inspect output. The filter accepts a single pod object or an array.
+
+live:
+  label: Check shared namespaces
+  command: |-
+    podman --connection "${PCTX:?set PCTX}" pod inspect "${POD_ID:?set POD_ID}" |
+      jq -c 'if type == "array" then .[] else . end |
+        {Id, State, SharedNamespaces, InfraContainerID, members:[.Containers[]?.Id]}'
+  note: Set PCTX to the owning Podman connection and POD_ID to the full pod ID. Compare the returned member IDs with creation and removal events.
+
+related: [podman-containers, podman-events, podman-quadlet, podman-networks]
+
+sources:
+  - label: Pod inspection and member records
+    url: https://docs.podman.io/en/latest/markdown/podman-pod-inspect.1.html
+  - label: Infrastructure containers and shared namespaces
+    url: https://docs.podman.io/en/latest/markdown/podman-pod-create.1.html

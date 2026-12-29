@@ -1,0 +1,51 @@
+name: PHP-FPM access logs
+slug: php-fpm-access
+category: Web and application logs
+icon: server
+order: 465
+
+summary: Match a request that reached a PHP worker to the script it handled when the pool recorded the filename.
+format: FPM pool access log
+keywords: PHP FastCGI process manager access.format script filename request URI pool www.conf PHP-FPM requests
+
+paths:
+  - path: /var/log/php-fpm/www.access.log
+    note: Example for a pool named www. Each pool selects its own access.log destination. There may be no access log at all.
+  - path: /etc/php/*/fpm/pool.d/*.conf
+    note: Check each deployed PHP version on Debian or Ubuntu. Match the pool's listen address to the web server's FastCGI backend.
+  - path: /etc/php-fpm.d/*.conf
+    note: Alternative pool configuration directory. Preserve the access.format and any access.suppress_path entries.
+
+fields:
+  - name: "%m, %r and %s"
+    meaning: Compare the method, request URI and FPM response code with the web server log. The frontend may return a different status.
+  - name: "%f and %p"
+    meaning: When included, these identify the script filename and worker PID. Match the worker to a slow log entry from the same pool and time window.
+  - name: "%R"
+    meaning: Check which address the FastCGI client supplied before treating it as the original client.
+
+limit: A front controller can route many URLs through one PHP file. The standard FPM access format omits the script filename and worker PID.
+
+samples: [php-fpm-access.txt]
+
+offline:
+  label: Locate FPM responses
+  command: |-
+    awk '$8 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $8}' ./php-fpm-access.txt | tail -n 40
+  note: The default FPM format quotes the method and URI without a protocol field. Check custom formats first. The sample lacks the worker PID, so compare times with the slow log cautiously.
+
+live:
+  label: Locate pool access settings
+  command: |-
+    grep -rEn --include='*.conf' '^[[:space:]]*(listen|access[.](log|format|suppress_path\[\]))[[:space:]]*=' "${POOL_DIR:?set POOL_DIR}"
+  note: Set POOL_DIR to a specific pool directory such as /etc/php/8.4/fpm/pool.d. Check pool names and includes if paths contain a pool variable.
+
+related: [php-fpm-slowlog, php-errors, nginx-access, apache-access]
+
+sources:
+  - label: PHP-FPM pool and access log settings
+    url: https://www.php.net/manual/en/install.fpm.configuration.php
+  - label: PHP 8.4 pool template and access format fields
+    url: https://raw.githubusercontent.com/php/php-src/PHP-8.4/sapi/fpm/www.conf.in
+  - label: Debian PHP-FPM package paths
+    url: https://packages.debian.org/trixie/amd64/php8.4-fpm/filelist

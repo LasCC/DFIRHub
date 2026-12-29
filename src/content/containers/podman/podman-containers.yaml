@@ -1,0 +1,49 @@
+name: Podman container metadata
+slug: podman-containers
+category: Podman activity
+icon: server
+order: 260
+
+summary: Connect a retained Podman container to its pod, last run and runtime configuration file.
+format: Podman container inspect JSON
+keywords: podman container inspect libpod OCIConfigPath StaticDir rootless container state restart count
+
+locations:
+  - kind: api
+    locator: podman container inspect <id>
+    note: Choose the Podman service for the owning account. A rootless container can be missing from the root account’s inventory.
+  - kind: file
+    locator: <StaticDir>/config.json
+    note: A common path in the container’s userdata directory. Prefer the actual OCIConfigPath from inspect and preserve the referenced file if present.
+
+fields:
+  - name: Id, Pod and Image
+    meaning: Match the full ID to Podman events and the parent pod. Use the image identifier when comparing containers created from the same tag.
+  - name: State.Status, StartedAt and FinishedAt
+    meaning: Check whether the last run ended before using its finish time or exit code. Compare RestartCount with retained start events.
+  - name: StaticDir and OCIConfigPath
+    meaning: Locate the persistent metadata and runtime specification on the service host. Review mounts separately from process arguments and environment variables.
+
+limit: Inspect shows the state retained for this container ID. A service can recreate the container under a new ID, leaving the same name on a different run.
+
+offline:
+  label: Read the retained run state
+  command: |-
+    jq -c '.[] | {Id, Pod, Image, RestartCount, OCIConfigPath,
+      state:(.State | {Status,StartedAt,FinishedAt,ExitCode})}' ./podman-inspect.json
+  note: Use the JSON array from podman container inspect. Treat any paths it contains as evidence, never as commands to run.
+
+live:
+  label: Locate the runtime specification
+  command: |-
+    podman --connection "${PCTX:?set PCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {Id, Pod, Image, StaticDir, OCIConfigPath, status:.State.Status}'
+  note: Set PCTX to an existing Podman connection for the relevant account and CID to the container ID. Paths refer to that service host.
+
+related: [podman-events, podman-pods, podman-storage, podman-volumes]
+
+sources:
+  - label: Podman inspect fields and metadata paths
+    url: https://docs.podman.io/en/latest/markdown/podman-container-inspect.1.html
+  - label: Podman connections and rootless storage
+    url: https://docs.podman.io/en/latest/markdown/podman.1.html

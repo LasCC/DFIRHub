@@ -37,7 +37,7 @@ live:
     journalctl -k -b --utc --no-pager -n 50
   note: Requires a readable journal. This view excludes user services.
 
-related: [systemd-journal, linux-audit, ufw]
+related: [systemd-journal, logrotate-state, linux-audit, ufw, kernel-modules, systemd-coredumps, postfix-queue]
 
 sources:
   - label: rsyslog routing

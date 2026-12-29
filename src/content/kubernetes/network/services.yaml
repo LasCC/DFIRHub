@@ -1,0 +1,55 @@
+name: Service addresses and ports
+slug: services
+category: Network
+icon: network
+order: 330
+
+summary: Trace a Kubernetes Service address or node port to the configured backend port and candidate pods.
+format: ServiceList JSON
+keywords: Kubernetes Service clusterIP clusterIPs NodePort LoadBalancer ExternalName externalIPs targetPort endpoints exposed service ports
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/services
+    note: Keep the Service UID, namespace and capture time. Look up all matching EndpointSlices from the same namespace.
+
+fields:
+  - name: type, clusterIPs and externalName
+    meaning: Check whether clients use a virtual IP, a headless Service or a DNS alias. A Service can have multiple address families.
+  - name: ports[].port, targetPort and nodePort
+    meaning: The Service port can differ from the backend port. Resolve a named targetPort against EndpointSlice ports and pod definitions.
+  - name: status.loadBalancer.ingress
+    meaning: Compare reported addresses or hostnames with the provider’s load balancer records. Check explicit externalIPs separately.
+
+limit: A configured port or assigned address cannot establish external reachability or prove that a request arrived. Check load balancer, firewall and application logs.
+
+offline:
+  label: Resolve Service addresses and ports
+  command: |-
+    jq -c '.items[] | {ns:.metadata.namespace, service:.metadata.name, uid:.metadata.uid,
+       type:.spec.type, clusterIPs:.spec.clusterIPs, externalIPs:.spec.externalIPs,
+       alias:.spec.externalName, selector:.spec.selector,
+       ports:[.spec.ports[]? | {name, protocol, port, targetPort, nodePort}],
+       ingress:[.status.loadBalancer.ingress[]? | {ip, hostname}]}' ./services.json
+  note: Use a ServiceList. Services without a selector can have manually supplied endpoints or use a DNS alias.
+
+live:
+  label: Read current Service mappings
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get services -o json |
+      jq -c '.items[] | {ns:.metadata.namespace, service:.metadata.name, uid:.metadata.uid,
+       type:.spec.type, clusterIPs:.spec.clusterIPs, externalIPs:.spec.externalIPs,
+       alias:.spec.externalName, selector:.spec.selector,
+       ports:[.spec.ports[]? | {name, protocol, port, targetPort, nodePort}],
+       ingress:[.status.loadBalancer.ingress[]? | {ip, hostname}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. Capture the corresponding EndpointSlices before backends change.
+
+related: [endpoint-slices, ingress, http-routes, network-policies]
+
+sources:
+  - label: Service types and ports
+    url: https://kubernetes.io/docs/concepts/services-networking/service/
+  - label: Service API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/service-v1/
+  - label: Service labels and endpoint conditions
+    url: https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/

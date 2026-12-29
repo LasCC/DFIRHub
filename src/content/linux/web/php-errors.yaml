@@ -1,0 +1,49 @@
+name: PHP and FPM error logs
+slug: php-errors
+category: Web and application logs
+icon: logs
+order: 475
+
+summary: Distinguish a PHP script error from a worker exit or a PHP-FPM service failure.
+format: PHP runtime and FPM daemon messages
+keywords: PHP-FPM errors php.ini error_log log_errors catch_workers_output fatal error parse error php_admin_value FastCGI stderr
+
+paths:
+  - path: /var/log/php*-fpm.log*
+    note: Possible versioned FPM service logs. Confirm the global error_log in php-fpm.conf and check for syslog.
+  - path: /var/log/php-fpm/error.log*
+    note: Another possible daemon log. A pool can route script errors to a separate file even when worker output reaches this log.
+  - path: /etc/php/*/fpm/php.ini
+    note: Check the FPM configuration for log_errors, error_reporting and error_log. The command-line PHP configuration can differ.
+  - path: /etc/php/*/fpm/pool.d/*.conf
+    note: Look for pool overrides and catch_workers_output. Also check /etc/php-fpm.d on systems with unversioned paths.
+
+fields:
+  - name: Script path, error type and line
+    meaning: Compare PHP diagnostics with the deployed source version. Keep nested causes and adjacent stack frames in a restricted copy.
+  - name: Pool, child PID and exit status
+    meaning: Compare worker exits with restarts and gateway errors. Check whether FPM captured worker stdout and stderr.
+
+limit: PHP may log through the server interface, a configured file or syslog. A silent daemon log cannot rule out a script error or show which request triggered it.
+
+offline:
+  label: Locate PHP diagnostics and worker exits
+  command: |-
+    grep -inEo 'PHP (Fatal error|Parse error|Warning|Notice)|child [0-9]+ exited|failed to open error_log' ./php-error.log
+  note: Use the corresponding daemon or application log. Check nearby timestamps and pool names before linking an error to an access record.
+
+live:
+  label: Check FPM error routing
+  command: |-
+    grep -rEn --include='*.ini' --include='*.conf' '^[[:space:]]*(log_errors|error_log|catch_workers_output|php_(admin_)?(value|flag)\[(error_log|log_errors)\])[[:space:]]*=' "${FPM_CONF:?set FPM_CONF}"
+  note: Set FPM_CONF to the service configuration directory, such as /etc/php/8.4/fpm. Review additional included files and per-pool settings.
+
+related: [php-fpm-access, php-fpm-slowlog, apache-error, nginx-error]
+
+sources:
+  - label: PHP error logging settings
+    url: https://www.php.net/manual/en/errorfunc.configuration.php
+  - label: PHP-FPM worker output and pool overrides
+    url: https://www.php.net/manual/en/install.fpm.configuration.php
+  - label: PHP-FPM global configuration template
+    url: https://raw.githubusercontent.com/php/php-src/PHP-8.4/sapi/fpm/php-fpm.conf.in

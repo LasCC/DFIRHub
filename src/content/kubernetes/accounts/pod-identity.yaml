@@ -1,0 +1,68 @@
+name: Pod service accounts
+slug: pod-identity
+category: Accounts and access
+icon: user-accounts
+order: 85
+
+summary: Map a service account in the audit trail to pods that could have used it.
+format: Pod and ServiceAccount List JSON
+keywords: which pods use this service account serviceAccountName automountServiceAccountToken projected token volumes system:serviceaccount pod identity workload identity
+
+locations:
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/pods
+    note: Look for the serviceAccountName on admitted pods. Preserve pod UIDs and node names.
+  - kind: api
+    locator: GET /api/v1/namespaces/{namespace}/serviceaccounts
+    note: Capture the account UID. A replacement can have the same namespace and name.
+
+fields:
+  - name: spec.serviceAccountName
+    meaning: Compare the name and namespace with the API identity system:serviceaccount:<namespace>:<name>. The same account can serve several workloads.
+  - name: automountServiceAccountToken
+    meaning: The pod setting takes precedence over the account setting. A missing setting differs from an explicit false.
+  - name: volumes[].projected.sources[].serviceAccountToken
+    meaning: Check explicit projections and the containers that mount those volumes. Keep the audience if present.
+
+limit: An account assignment or projected volume cannot show which pod made a request. A present-day name match can link a pod to a replacement account. Verify UIDs and capture times.
+
+offline:
+  label: Match pods to current account UIDs
+  command: |-
+    jq -c '.items as $all | ($all | map(select(.kind=="ServiceAccount")) |
+        INDEX(.metadata.namespace + "/" + .metadata.name)) as $accounts |
+      $all[] | select(.kind=="Pod") |
+      $accounts[.metadata.namespace + "/" + .spec.serviceAccountName] as $sa |
+      {ns:.metadata.namespace, pod:.metadata.name, uid:.metadata.uid,
+       account:.spec.serviceAccountName, accountUID:$sa.metadata.uid,
+       podAuto:.spec.automountServiceAccountToken, accountAuto:$sa.automountServiceAccountToken,
+       projections:[.spec.volumes[]? | .name as $v | .projected.sources[]? |
+         select(.serviceAccountToken) | {volume:$v, audience:.serviceAccountToken.audience}]}' ./identities.json
+  note: Use a combined List with kind on every item. The join uses name and namespace. Missing accounts leave a null UID.
+
+live:
+  label: Compare the pod and account settings
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods,serviceaccounts -o json |
+      jq -c '.items as $all | ($all | map(select(.kind=="ServiceAccount")) |
+        INDEX(.metadata.namespace + "/" + .metadata.name)) as $accounts |
+      $all[] | select(.kind=="Pod") |
+      $accounts[.metadata.namespace + "/" + .spec.serviceAccountName] as $sa |
+      {ns:.metadata.namespace, pod:.metadata.name, uid:.metadata.uid,
+       account:.spec.serviceAccountName, accountUID:$sa.metadata.uid,
+       podAuto:.spec.automountServiceAccountToken, accountAuto:$sa.automountServiceAccountToken,
+       projections:[.spec.volumes[]? | .name as $v | .projected.sources[]? |
+         select(.serviceAccountToken) | {volume:$v, audience:.serviceAccountToken.audience}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. The API reads can occur at different times. This query does not request Secret objects.
+
+related: [token-requests, rbac-bindings, config-references, pod-status]
+
+sources:
+  - label: Service account identities
+    url: https://kubernetes.io/docs/concepts/security/service-accounts/
+  - label: Pod configuration and credentials
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
+  - label: Service account token requests
+    url: https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/

@@ -1,0 +1,46 @@
+name: Jenkins controller logs
+slug: jenkins-controller
+category: Development tools
+icon: server
+order: 545
+
+summary: Establish when a Jenkins controller restarted, failed to load a plugin or lost contact with an agent.
+format: Systemd journal or Jenkins service log
+keywords: Jenkins CI CD Java jenkins.service jenkins.log controller startup agent disconnect plugin errors
+
+paths:
+  - path: /var/log/journal/
+    note: For a systemd package, start with jenkins.service. Check /run/log/journal for volatile records and preserve the boot ID.
+  - path: /etc/systemd/system/jenkins.service.d/override.conf
+    note: Check whether an override redirects output or changes JENKINS_HOME. Handle environment settings as sensitive.
+  - path: /var/log/jenkins/jenkins.log*
+    note: Check for a configured JENKINS_LOG file and its rotations. A container controller can send output to its runtime instead.
+
+fields:
+  - name: Service start, PID and timestamp
+    meaning: Separate controller restarts from individual job starts. Compare startup intervals with the times queued jobs resumed or agents reconnected.
+  - name: Logger and exception
+    meaning: Identify the plugin or component that emitted the message. Preserve the full exception chain and check the corresponding agent's own log.
+
+limit: The controller log may omit job console output and administrative actions. A disconnect alone cannot establish whether a process continued on the agent.
+
+offline:
+  label: Find controller startup and error markers
+  command: |-
+    grep -nEo 'Jenkins is fully up and running|Failed Loading plugin|SEVERE|Caused by:|[Dd]isconnect(ed|ing)?' ./jenkins.log
+  note: Use a copied text log or journal export in text form. These English markers are starting points. Check the logger, timestamp and surrounding lines before counting incidents.
+
+live:
+  label: Check controller service and boot identifiers
+  command: |-
+    journalctl -u jenkins.service --since "${FROM:?set FROM}" -o json --no-pager |
+      jq -r '[._BOOT_ID,._PID] | @tsv' | sort | uniq -c
+  note: Set FROM to the incident start time with its zone. The journal includes messages from systemd and child processes. Verify the controller PID against the service records.
+
+related: [jenkins-builds, systemd-journal, systemd-services, containers/docker-output]
+
+sources:
+  - label: Jenkins service log destinations
+    url: https://www.jenkins.io/doc/book/system-administration/viewing-logs/
+  - label: Jenkins systemd service and overrides
+    url: https://www.jenkins.io/doc/book/system-administration/systemd-services/

@@ -1,0 +1,4 @@
+[18-Jun-2026 09:11:20]  [pool www] pid 612
+script_filename = /srv/app/public/report.php
+[0x0000000000001000] execute() /srv/app/src/Report.php:47
+[0x0000000000001080] getReport() /srv/app/public/report.php:18

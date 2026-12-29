@@ -29,18 +29,18 @@ offline:
   label: Show captured container events
   command: |-
     jq -c 'select(.Type == "container") |
-      {at:.time, id:.Actor.ID, action:.Action}' docker-events.jsonl
-  note: Read one JSON message per line. The query shows Unix seconds. Keep the original timeNano values for finer ordering.
+      {at:.time, id:.Actor.ID, action:(.Action | split(":")[0])}' docker-events.jsonl
+  note: Read one JSON message per line. The query omits command arguments and health check output. Keep timeNano in the original for finer ordering.
 
 live:
   label: Read a bounded event window
   command: |-
     docker --context "${DCTX:?set DCTX}" system events --filter type=container --since "${FROM:?set FROM}" --until "${TO:?set TO}" --format json |
       jq -c 'select(.Type == "container") |
-      {at:.time, id:.Actor.ID, action:.Action}'
+        {at:.time, id:.Actor.ID, action:(.Action | split(":")[0])}'
   note: Set DCTX to the Docker context and FROM and TO to past UTC timestamps. A future TO keeps the stream open.
 
-related: [docker-output, docker-diff]
+related: [docker-output, docker-diff, docker-state, docker-daemon, docker-exec, swarm-tasks]
 
 sources:
   - label: Docker event history and filtering

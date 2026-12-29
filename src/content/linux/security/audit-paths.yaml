@@ -1,0 +1,50 @@
+name: Linux Audit file events
+slug: audit-paths
+category: Security logs
+icon: storage
+order: 770
+
+summary: Identify the process behind a file operation and account for every path recorded in the same audit event.
+format: SYSCALL, CWD and PATH records
+keywords: auditd linux_audit file creation deletion rename web shell JSP webroot changes auid execve inode nametype ARTEX
+
+paths:
+  - path: /var/log/audit/audit.log*
+    note: Check the configured log_file and all relevant rotations. Collect the records for one host before grouping by event.
+  - path: /etc/audit/rules.d/*.rules
+    note: Look for coverage of the directory, operation and architecture. Compare the saved fragments with any record of active rules.
+
+fields:
+  - name: msg=audit(time:serial)
+    meaning: Join the full timestamp and serial within one host, including interleaved records. Use the SYSCALL result to check whether the operation succeeded.
+  - name: item, nametype and inode
+    meaning: Read all PATH records together. A parent directory and a target can share one event. Check device and inode before inferring a rename or replacement.
+  - name: CWD and name
+    meaning: Resolve a relative path with the working directory and syscall context. A directory file descriptor can change its base. Preserve encoded names for decoding on the analysis system.
+
+limit: A PATH record may describe a lookup or a parent directory. It does not by itself prove a write. Missing rules and lost records can hide operations.
+observation: The second ARTEX × Splunk export contained 2,074 audit records in 921 timestamp and serial groups. Its 456 PATH records belonged to 223 groups, and 193 groups had more than one PATH record.
+
+samples: [audit.txt]
+
+offline:
+  label: Count path records per event
+  command: |-
+    awk '$1=="type=PATH" && $2 ~ /^msg=audit/ {n[$2]++} END {for (id in n) print n[id],id}' ./audit.txt | sort -rn | sed -n '1,30p'
+  note: Use a plain auditd log from one host with type first. Adjust for a leading node field. Inspect the complete event before counting distinct file changes.
+
+live:
+  label: Find audit events for one path
+  command: |-
+    ausearch --input-logs -ts today -f "${FILE_PATH:?set FILE_PATH}" --raw | grep -E '^type=(PATH|CWD|SYSCALL) '
+  note: Set FILE_PATH to the absolute path and confirm the local date. Restrict the output because file names can contain private information. A node prefix needs a different filter.
+
+related: [linux-audit, audit-coverage, tomcat-jasper, open-files, samba-audit]
+
+sources:
+  - label: Red Hat audit record interpretation
+    url: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/security_hardening/auditing-the-system_security-hardening
+  - label: ausearch event grouping and file searches
+    url: https://manpages.debian.org/trixie/auditd/ausearch.8.en.html
+  - label: papa-anniekey, ARTEX × Splunk lab exports, CC BY-NC 4.0
+    url: https://github.com/papa-anniekey/artex__x_splunk/tree/df1d4bdd303491cf7649bd6b617716520fdc9449

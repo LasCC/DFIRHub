@@ -1,0 +1,62 @@
+name: Secret and ConfigMap references
+slug: config-references
+category: Workloads
+icon: services
+order: 250
+
+summary: Find pods configured to consume a Secret or ConfigMap without retrieving its values.
+format: PodList JSON
+keywords: Secret ConfigMap references projected volumes envFrom valueFrom secretKeyRef configMapKeyRef environment variables
+
+locations:
+  - kind: api
+    locator: spec.volumes[]
+    note: Check direct Secret and ConfigMap volumes and the sources inside projected volumes. Match each volume name to a mount.
+  - kind: api
+    locator: spec.containers[].envFrom and env[].valueFrom
+    note: Check references in the main, init and ephemeral container definitions. Keep names scoped to the pod’s namespace.
+
+fields:
+  - name: secretName and configMap.name
+    meaning: A reference identifies a source object by name. A newer object can reuse that name. Check whether each reference is optional.
+  - name: secretKeyRef, configMapKeyRef and envFrom
+    meaning: A key reference selects one entry. envFrom can import multiple entries. Existing processes can retain old environment values after the source changes.
+
+limit: A reference alone cannot prove a successful mount, a particular value or a read by a process. This view excludes image pull credentials, CSI volumes and application API calls.
+
+offline:
+  label: List references by pod
+  command: |-
+    jq -c '.items[] | .metadata as $m | .spec as $p |
+      (($p.volumes[]? | . as $v | (., .projected.sources[]?) |
+        {volume:$v.name, secret:(.secret.secretName // .secret.name), config:.configMap.name}),
+       (($p.containers[]?, $p.initContainers[]?, $p.ephemeralContainers[]?) |
+        .name as $c | (.envFrom[]?, .env[]?.valueFrom) |
+        {container:$c, secret:(.secretRef.name // .secretKeyRef.name),
+         config:(.configMapRef.name // .configMapKeyRef.name)})) |
+      select(.secret or .config) | . + {ns:$m.namespace, pod:$m.name, uid:$m.uid}' ./pods.json
+  note: Use a PodList. Multiple references to the same source can produce repeated rows. This query omits values and key names.
+
+live:
+  label: Read references from pod specs
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | .metadata as $m | .spec as $p |
+      (($p.volumes[]? | . as $v | (., .projected.sources[]?) |
+        {volume:$v.name, secret:(.secret.secretName // .secret.name), config:.configMap.name}),
+       (($p.containers[]?, $p.initContainers[]?, $p.ephemeralContainers[]?) |
+        .name as $c | (.envFrom[]?, .env[]?.valueFrom) |
+        {container:$c, secret:(.secretRef.name // .secretKeyRef.name),
+         config:(.configMapRef.name // .configMapKeyRef.name)})) |
+      select(.secret or .config) | . + {ns:$m.namespace, pod:$m.name, uid:$m.uid}'
+  note: Set CTX to the kubectl context and NS to the namespace. The API returns full pod objects to kubectl. Protect any saved copies, which may contain inline values.
+
+related: [secret-reads, pod-identity, init-containers]
+
+sources:
+  - label: Secret volume and environment references
+    url: https://kubernetes.io/docs/concepts/configuration/secret/
+  - label: ConfigMap consumption
+    url: https://kubernetes.io/docs/concepts/configuration/configmap/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/

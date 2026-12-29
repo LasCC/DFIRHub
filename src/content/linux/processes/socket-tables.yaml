@@ -1,0 +1,48 @@
+name: Network sockets and process owners
+slug: socket-tables
+category: Processes and connections
+icon: network
+order: 680
+
+summary: Match an active connection to its local process and network namespace before the socket closes.
+format: ss output and procfs socket tables
+keywords: ss netstat tcp udp inbound outbound connections listening ports established socket inode
+
+paths:
+  - path: /proc/<pid>/net/tcp
+    note: Lists IPv4 TCP sockets in the process’s network namespace. A row can belong to a different process.
+  - path: /proc/<pid>/net/tcp6
+    note: Check IPv6 sockets too. An IPv4 peer can appear as an IPv4-mapped IPv6 address.
+  - path: /proc/<pid>/fd/
+    note: Join socket inode links to the table while both views are current. Multiple processes can share a socket.
+
+fields:
+  - name: Local address, peer and state
+    meaning: Separate listeners from established sessions. The namespace and observation time matter when comparing endpoints with firewall or proxy logs.
+  - name: Inode and process
+    meaning: Use the inode for a short-lived join with open descriptors. A process name or port alone cannot identify the application protocol.
+
+limit: A snapshot misses closed connections and other network namespaces. Even an established connection cannot prove what data moved.
+observation: In the Debian lab, the Tomcat listener on port 8080 appeared as an IPv4-mapped IPv6 socket. Checking only the IPv4 table missed it.
+
+offline:
+  label: Inspect raw socket identifiers
+  command: |-
+    awk 'NR>1 {print $2,$3,$4,$8,$10}' ./tcp
+  note: Use an IPv4 procfs TCP table. The output retains encoded endpoints, state, UID and inode. Check byte order before decoding the addresses.
+
+live:
+  label: List TCP sockets in this namespace
+  command: |-
+    ss -H -t -a -n -p -e
+  note: Run on the verified host or in the selected network namespace. Numeric mode avoids lookups. Process details depend on permissions.
+
+related: [open-files, process-namespaces, ufw, zeek-conn]
+
+sources:
+  - label: Linux network tables and namespace scope
+    url: https://man7.org/linux/man-pages/man5/proc_pid_net.5.html
+  - label: ss options and process display
+    url: https://man7.org/linux/man-pages/man8/ss.8.html
+  - label: Linux network namespace isolation
+    url: https://man7.org/linux/man-pages/man7/network_namespaces.7.html

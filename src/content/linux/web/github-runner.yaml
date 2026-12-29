@@ -1,0 +1,48 @@
+name: GitHub Actions self-hosted runner logs
+slug: github-runner
+category: Development tools
+icon: terminal
+order: 555
+
+summary: Match a workflow job to the Linux runner that accepted it and the worker that processed it.
+format: Runner and Worker diagnostics
+keywords: GitHub Actions CI CD self hosted runner _diag Runner_ Worker_ actions.runner systemd workflow jobs
+
+paths:
+  - path: ~/actions-runner/_diag/Runner_*.log
+    note: Example installation directory. The listener starts a new diagnostic log on startup. The filename includes the UTC start time.
+  - path: ~/actions-runner/_diag/Worker_*.log
+    note: Look for a worker log for each job the runner processed. Keep the matching listener log and any update diagnostics.
+  - path: ~/actions-runner/.service
+    note: For the standard service installation, confirm the unit name here. Long service names can be truncated.
+
+fields:
+  - name: Listener startup and job assignment
+    meaning: Match UTC times with the runner's service journal. Distinguish a listener restart from a new workflow job.
+  - name: Worker job and result
+    meaning: Compare the worker's timeline with the repository, workflow run and attempt in GitHub. Verify the runner identity when machines are replaced.
+
+limit: A received job does not prove that every step ran. Ephemeral runners can disappear with their local logs. Check the external collector and the workflow run's retained logs.
+
+offline:
+  label: Inventory runner and worker diagnostics
+  command: |-
+    find ./_diag -maxdepth 1 -type f \( -name 'Runner_*.log' -o -name 'Worker_*.log' -o -name 'SelfUpdate*' \) -print | sort
+  note: Preserve the _diag directory from the runner installation. Inspect selected files in a restricted copy because job diagnostics can include private data.
+
+live:
+  label: Locate service activity without job names
+  command: |-
+    journalctl -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" --utc -o short-iso --no-pager |
+      awk '/Listening for Jobs|Running job:|completed with result:/ {print NR, $1}'
+  note: Verify UNIT against the runner's .service file and set FROM with a time zone. Review matching timestamps alongside the relevant Worker log. Custom services may use a different format.
+
+related: [cloud/github-audit, gitlab-runner, jenkins-builds, systemd-journal]
+
+sources:
+  - label: GitHub runner diagnostic files and service names
+    url: https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/monitor-and-troubleshoot
+  - label: GitHub workflow diagnostic log archives
+    url: https://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging
+  - label: GitHub runner job dispatch messages
+    url: https://raw.githubusercontent.com/actions/runner/main/src/Runner.Listener/JobDispatcher.cs

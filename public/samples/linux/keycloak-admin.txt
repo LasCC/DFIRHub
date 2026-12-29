@@ -1,0 +1,1 @@
+2026-06-18 09:13:52,035 DEBUG [org.keycloak.events] (executor-thread-4) operationType="UPDATE", realmId="lab", realmName="lab", clientId="security-admin-console", userId="admin-03", ipAddress="192.0.2.53", resourceType="USER", resourcePath="users/user-21"

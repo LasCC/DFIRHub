@@ -1,0 +1,43 @@
+name: Queued at and batch jobs
+slug: at-jobs
+category: Persistence
+icon: task-list
+order: 835
+
+summary: Check for one-time jobs that could run after the submitting user logs out.
+format: atd spool and job queue
+keywords: atd atq batch deferred scheduled tasks at jobs spool jobs one time cron
+
+paths:
+  - path: /var/spool/cron/atjobs/
+    note: Debian job spool. Preserve owner, mode and timestamps. Job files can contain a working directory and a copy of the submitting environment.
+  - path: /var/spool/cron/atspool/
+    note: Debian output spool. Check the configured mail path for results and retain corresponding service records.
+
+fields:
+  - name: Job number, queue and account
+    meaning: Use atq to match pending job IDs and owners with the service’s records. Check the effective time zone and queue policy.
+  - name: Submission context
+    meaning: Review the job script as text in a restricted environment. Compare the directory and account with sessions and process audit records. Never source the file.
+
+limit: The current queue omits many completed or removed jobs. A batch job may wait for system load to fall, so a scheduled time cannot establish an execution time.
+
+offline:
+  label: Inventory a copied job spool
+  command: |-
+    find ./atjobs -maxdepth 1 -type f -printf '%T+ %U %G %m %s %f\n'
+  note: Use GNU find with preserved numeric ownership. The file modification time and the job’s requested start time serve different purposes.
+
+live:
+  label: List pending jobs
+  command: |-
+    atq
+  note: An ordinary user sees their own jobs. An authorized administrator can see other accounts. Preserve the collection time and time zone with the listing.
+
+related: [cron, systemd-timers, linux-audit, postfix-queue]
+
+sources:
+  - label: Debian at and atq job handling
+    url: https://manpages.debian.org/bookworm/at/at.1.en.html
+  - label: Debian atd spool directories
+    url: https://manpages.debian.org/bookworm/at/atd.8.en.html

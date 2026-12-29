@@ -1,0 +1,43 @@
+name: Loaded kernel modules
+slug: kernel-modules
+category: Logs and execution
+icon: system
+order: 710
+
+summary: Check which loadable modules were present at acquisition and compare them with earlier kernel messages.
+format: procfs module table
+keywords: lsmod /proc/modules LKM kernel driver module load unload
+
+paths:
+  - path: /proc/modules
+    note: Capture the table from the running kernel. A saved disk image normally contains no live procfs data.
+  - path: /var/log/journal/
+    note: Check the kernel stream for load failures, verification messages and changes during the relevant boot.
+
+fields:
+  - name: Name and size
+    meaning: Compare the recorded module name with the expected modules for that kernel build. An installed module file can exist without being loaded.
+  - name: Use count, dependencies and state
+    meaning: Review references from other modules and whether a load or removal was still in progress when captured.
+
+limit: The table excludes built-in code and provides no historical load time. A container may see an incomplete view of its host kernel.
+
+offline:
+  label: Read the captured module table
+  command: |-
+    awk '{print $1,$2,$3,$4,$5}' ./modules
+  note: Use a text capture of /proc/modules. Retain the kernel release and acquisition time for comparison.
+
+live:
+  label: List current modules
+  command: |-
+    lsmod
+  note: This formats the live module table. Check earlier boots and the kernel journal separately for past activity.
+
+related: [syslog, systemd-journal, linux-audit]
+
+sources:
+  - label: Linux proc modules file
+    url: https://man7.org/linux/man-pages/man5/proc_modules.5.html
+  - label: kmod lsmod behavior
+    url: https://man7.org/linux/man-pages/man8/lsmod.8.html

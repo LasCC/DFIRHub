@@ -1,0 +1,50 @@
+name: Tomcat access logs
+slug: tomcat-access
+category: Web and application logs
+icon: server
+order: 400
+
+summary: Match a request that reached Tomcat to its authenticated user, response status and proxy record.
+format: AccessLogValve
+keywords: Apache Tomcat HTTP requests localhost_access_log server.xml access.log Catalina RemoteIpValve
+
+paths:
+  - path: /var/log/tomcat10/localhost_access_log.*.txt
+    note: Check the Debian Tomcat 10 log directory for the host's access log and rotated files.
+  - path: /opt/tomcat/logs/localhost_access_log.*.txt
+    note: Example for CATALINA_BASE set to /opt/tomcat. The standard valve writes under the instance's logs directory.
+  - path: /etc/tomcat10/server.xml
+    note: In the active instance's conf/server.xml, check the valve's scope, directory, prefix, suffix and pattern.
+
+fields:
+  - name: "%t, %r and %s"
+    meaning: In the common pattern, retain the time offset, request line and HTTP status. Compare the path with any rewrite at the proxy.
+  - name: "%h and %u"
+    meaning: Check which peer or forwarded address Tomcat recorded. A dash in the user field can occur when the application handles its own login.
+
+limit: A proxy can answer a request before it reaches Tomcat. A valve may also cover only one virtual host or exclude requests by condition.
+observation: On Debian 12, Tomcat 10.1.60 logged a 200 for a test JSP and a 404 for a missing page in the same dated localhost_access_log file. Both user fields contained a dash.
+
+samples: [tomcat-access.txt]
+
+offline:
+  label: Locate responses by time and status
+  command: |-
+    awk '$9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./tomcat-access.txt | tail -n 40
+  note: Use the common pattern with three-part request lines. Review URLs privately because they can contain tokens. Compare the sample's first two responses with the Catalina deployment example.
+
+live:
+  label: Find access logs for one instance
+  command: |-
+    find -H "${CATALINA_BASE:?set CATALINA_BASE}/logs" -maxdepth 1 -type f -name '*access*' -print
+  note: Set CATALINA_BASE to the instance directory, such as /var/lib/tomcat10. Check the valve if it uses a different filename or an absolute directory.
+
+related: [tomcat-catalina, tomcat-manager, web-request-bursts, request-ids, web-requests]
+
+sources:
+  - label: Tomcat access log patterns and proxy handling
+    url: https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html
+  - label: Apache Tomcat distribution server.xml
+    url: https://github.com/apache/tomcat/blob/10.1.x/conf/server.xml
+  - label: Debian Tomcat 10 package layout
+    url: https://packages.debian.org/trixie/all/tomcat10/filelist

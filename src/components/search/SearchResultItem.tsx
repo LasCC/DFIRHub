@@ -1,6 +1,7 @@
 import { BookmarkCheck } from "lucide-react";
 
 import { CommandItem } from "@/components/ui/command";
+import { referenceQuery } from "@/lib/referenceQuery";
 import { categoryLabel, RESULT_KINDS } from "@/lib/references";
 import type { SearchSummary } from "@/lib/references";
 
@@ -24,7 +25,7 @@ export const SearchResultItem = ({
   saved,
 }: SearchResultItemProps) => {
   const unit = RESULT_KINDS[hit.kind].unit;
-  const needle = query.toLowerCase();
+  const { needle } = referenceQuery(query);
   const showLocation =
     hit.title.toLowerCase().includes(needle) ||
     hit.location?.toLowerCase().includes(needle) ||

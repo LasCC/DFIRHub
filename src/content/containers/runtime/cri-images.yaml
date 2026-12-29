@@ -1,0 +1,49 @@
+name: CRI node image cache
+slug: cri-images
+category: Runtime and images
+icon: image
+order: 230
+
+summary: Compare the image a container reported using with the tags and digests still cached on its node.
+format: crictl images JSON
+keywords: crictl images ListImages repoDigests imageId imageRef containerd CRI-O pinned image cache
+
+locations:
+  - kind: api
+    locator: CRI v1 ImageService.ListImages
+    note: Confirm the image service socket. Some nodes use separate endpoints for runtime and image operations.
+  - kind: api
+    locator: CRI v1 ContainerStatus.image_id
+    note: Match the runtime’s local image ID first when available. Keep the container’s image_ref and original requested name alongside it.
+
+fields:
+  - name: images[].id and repoDigests
+    meaning: Keep the node’s image identifier distinct from registry references. Check the digest type before comparing it with a platform manifest.
+  - name: repoTags and pinned
+    meaning: Several names can point to one image. A pin asks the client to retain it during cleanup, but a client can still remove it.
+
+limit: A cached image cannot prove execution. Kubelet garbage collection can remove an unused image after its last container disappears.
+
+offline:
+  label: Match a retained node image ID
+  command: |-
+    jq -c --arg image "${IMAGE_ID:?set IMAGE_ID}" '.images[] | select(.id == $image) |
+      {id, repoTags, repoDigests, pinned}' ./images.json
+  note: Set IMAGE_ID to a full local ID. Use a crictl images -o json export from the same node. An empty result only rules out this exact ID in that capture.
+
+live:
+  label: Read the node image inventory
+  command: |-
+    crictl --runtime-endpoint "${CRI_ENDPOINT:?set CRI_ENDPOINT}" --image-endpoint "${IMAGE_ENDPOINT:?set IMAGE_ENDPOINT}" images -o json |
+      jq -c '.images[] | {id, repoTags, repoDigests, pinned}'
+  note: Set CRI_ENDPOINT and IMAGE_ENDPOINT to the respective socket URIs. They can be identical. This lists existing records without pulling an image.
+
+related: [cri-inventory, cri-status, image-identity, kubernetes/pod-status]
+
+sources:
+  - label: CRI image IDs, digests and pins
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/api.proto
+  - label: crictl endpoint selection
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
+  - label: Image garbage collection
+    url: https://kubernetes.io/docs/concepts/architecture/garbage-collection/

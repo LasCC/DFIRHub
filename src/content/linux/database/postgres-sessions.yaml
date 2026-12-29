@@ -1,0 +1,44 @@
+name: PostgreSQL connection logs
+slug: postgres-sessions
+category: Database logs
+icon: server
+order: 625
+
+summary: Trace a database session from authentication to disconnect and identify the role and client the server saw.
+format: PostgreSQL JSON or CSV logs
+keywords: postgres postgresql pgsql psql log_connections log_disconnections current_logfiles jsonlog login errors
+
+paths:
+  - path: /var/lib/postgresql/<version>/<cluster>/current_logfiles
+    note: For clusters with a logging collector, this file can point to active destinations. Resolve relative paths against the cluster data directory.
+  - path: /var/lib/postgresql/<version>/<cluster>/log/
+    note: Example when log_directory is relative. Preserve older segments. Packages may instead write to /var/log/postgresql/ or send stderr to a service manager.
+
+fields:
+  - name: session_id, pid and line_num
+    meaning: Use the session identifier and the line order within one cluster. A server PID can be reused. A pool may keep the same session for many requests.
+  - name: user, dbname and remote_host
+    meaning: Separate connection receipt from successful authorization. A local socket or a pooler can obscure the original client. Compare with application request IDs.
+
+limit: The logging destination and connection settings control coverage. A successful connection alone says nothing about which rows the client read.
+observation: With connection and disconnection logging enabled on PostgreSQL 17.6, a local psql session produced authorization and disconnection records with the same session_id. remote_host was [local].
+
+offline:
+  label: List session metadata
+  command: |-
+    jq -c 'select(.session_id and .user) | {timestamp,session_id,line_num,user,dbname,remote_host,error_severity,state_code}' ./postgres.jsonl
+  note: Use PostgreSQL jsonlog output, one record per line. This omits queries and message bodies. Check the original messages around an identified session.
+
+live:
+  label: Find the active JSON file
+  command: |-
+    psql -X -w -h "${PGSOCKET:?set PGSOCKET}" -p "${PGPORT:?set PGPORT}" -d "${PGDATABASE:?set PGDATABASE}" -c "SELECT pg_current_logfile('jsonlog')"
+  note: Set the verified local socket directory, port and database. PostgreSQL 15 or later can return a JSON destination. A null result can mean that the collector or this format is off. The check opens a session.
+
+related: [postgres-hba, request-ids, mongodb-log, systemd-journal]
+
+sources:
+  - label: PostgreSQL logging destinations and JSON fields
+    url: https://www.postgresql.org/docs/17/runtime-config-logging.html
+  - label: PostgreSQL current log file function
+    url: https://www.postgresql.org/docs/17/functions-info.html

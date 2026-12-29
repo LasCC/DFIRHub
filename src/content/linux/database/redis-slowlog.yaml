@@ -1,0 +1,44 @@
+name: Redis slow commands
+slug: redis-slowlog
+category: Database logs
+icon: timeline
+order: 645
+
+summary: Identify long-running Redis commands and compare their execution times with an application slowdown.
+format: SLOWLOG snapshot
+keywords: Redis SLOWLOG GET slowlog-log-slower-than slowlog-max-len latency logs
+
+paths:
+  - path: /etc/redis/redis.conf
+    note: Check the configured threshold in microseconds and the entry limit. The list is in memory. Look for an earlier export if the instance has restarted.
+  - path: /var/log/redis/redis-server.log*
+    note: Check for restarts near the time of collection. The server log and slow command list have different coverage.
+
+fields:
+  - name: Entry ID and Unix time
+    meaning: Order entries within a server run and convert the Unix seconds to the application time zone. IDs can restart with the process.
+  - name: Duration and arguments
+    meaning: Duration counts command execution in microseconds. The argument list can contain sensitive keys and values, so restrict the raw export and summarize timing separately.
+
+limit: The timer excludes client network I/O. Entries below the configured threshold or beyond the retained list may be absent.
+observation: With the threshold set to zero on Redis 7.0.15, the exported list included the test PING and the diagnostic client’s HELLO command.
+
+offline:
+  label: Read entry times without arguments
+  command: |-
+    jq -c '.[] | {id:.[0],epoch:.[1],microseconds:.[2]}' ./slowlog.json
+  note: Use a JSON array from SLOWLOG GET. Keep the original argument list private for targeted review.
+
+live:
+  label: Read the latest slow timings
+  command: |-
+    redis-cli -s "${REDIS_SOCKET:?set REDIS_SOCKET}" --json SLOWLOG GET 50 | jq -c '.[] | {id:.[0],epoch:.[1],microseconds:.[2]}'
+  note: Select the correct local socket and a permitted Redis client with JSON support. A diagnostic connection can add its own entries.
+
+related: [redis-acl, request-ids, mysql-slow-log]
+
+sources:
+  - label: Redis slow log fields and timing
+    url: https://redis.io/docs/latest/commands/slowlog-get/
+  - label: Redis slow log length and retention
+    url: https://redis.io/docs/latest/commands/slowlog-len/

@@ -1,5 +1,6 @@
+import { referenceQuery } from "../../lib/referenceQuery";
+
 const EVENT_ID = /^\d+$/u;
-const WHITESPACE = /\s+/u;
 
 interface Entry {
   category?: string;
@@ -17,15 +18,18 @@ export function catalogMatches<T extends Entry>(
   category?: string,
   scenario?: { slugs: string[] }
 ): T[] {
-  const needle = query.trim().toLowerCase();
-  const terms = needle.split(WHITESPACE).filter(Boolean);
-  const id = terms.find((term) => EVENT_ID.test(term));
+  const { needle, terms, eventId } = referenceQuery(query);
+  const id = eventId ?? terms.find((term) => EVENT_ID.test(term));
   const exact: T[] = [];
   const prefixes: T[] = [];
+  const phrases: T[] = [];
   const matches: T[] = [];
 
   for (const entry of entries) {
     if (category && entry.category !== category) {
+      continue;
+    }
+    if (eventId && entry.eventId !== eventId) {
       continue;
     }
     if (!needle) {
@@ -45,9 +49,11 @@ export function catalogMatches<T extends Entry>(
       exact.push(entry);
     } else if (entry.name.startsWith(needle)) {
       prefixes.push(entry);
+    } else if (terms.length > 1 && entry.search.includes(needle)) {
+      phrases.push(entry);
     } else if (terms.every((term) => entry.search.includes(term))) {
       matches.push(entry);
     }
   }
-  return [...exact, ...prefixes, ...matches];
+  return [...exact, ...prefixes, ...phrases, ...matches];
 }

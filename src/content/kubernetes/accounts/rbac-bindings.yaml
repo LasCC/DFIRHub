@@ -1,0 +1,55 @@
+name: RBAC role bindings
+slug: rbac-bindings
+category: Accounts and access
+icon: user-accounts
+order: 140
+
+summary: Find which users, groups and service accounts a binding connects to a role, and where that grant applies.
+format: RoleBinding and ClusterRoleBinding List JSON
+keywords: who has access to my namespace RBAC RoleBinding ClusterRoleBinding kubectl permissions subjects roleRef cluster admin grants
+
+locations:
+  - kind: api
+    locator: GET /apis/rbac.authorization.k8s.io/v1/namespaces/{namespace}/rolebindings
+    note: Collect the namespace where the permission applies. A subject can be a service account from a different namespace.
+  - kind: api
+    locator: GET /apis/rbac.authorization.k8s.io/v1/clusterrolebindings
+    note: Check cluster-wide grants separately, including grants to groups.
+
+fields:
+  - name: metadata.namespace and roleRef
+    meaning: A RoleBinding grants access in its own namespace even if it references a ClusterRole. Resolve a Role there and a ClusterRole at cluster scope.
+  - name: subjects[].kind, name and namespace
+    meaning: Match the kind as well as the name. For a service account, keep its namespace. Resolve group membership from the identity system at the time in question.
+
+limit: A current binding cannot establish when someone gained access or used it. Check the role rules and audit history. A binding can survive changes to the role it references.
+observation: In the Kubernetes 1.38.0 lab, the combined query returned the test namespace’s RoleBinding alongside cluster-wide bindings. The role reference named the Role and the subject named the service account.
+
+samples: [bindings.json]
+
+offline:
+  label: Map each binding to its subjects
+  command: |-
+    jq -c '.items[] | {kind, ns:.metadata.namespace, binding:.metadata.name, uid:.metadata.uid,
+       role:.roleRef.kind, name:.roleRef.name,
+       subjects:[.subjects[]? | {kind, name, namespace}]}' ./bindings.json
+  note: Use a combined List export. A null binding namespace is expected for a ClusterRoleBinding.
+
+live:
+  label: Read namespace and cluster grants
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get rolebindings.rbac.authorization.k8s.io,clusterrolebindings.rbac.authorization.k8s.io -o json |
+      jq -c '.items[] | {kind, ns:.metadata.namespace, binding:.metadata.name, uid:.metadata.uid,
+       role:.roleRef.kind, name:.roleRef.name,
+       subjects:[.subjects[]? | {kind, name, namespace}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. This also lists cluster-wide bindings. An authorization error leaves the picture incomplete.
+
+related: [rbac-rules, pod-identity, api-impersonation, api-audit]
+
+sources:
+  - label: Roles, bindings and aggregation
+    url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - label: RoleBinding API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/rbac/role-binding-v1/
+  - label: Interpreting RBAC grants
+    url: https://kubernetes.io/docs/concepts/security/rbac-good-practices/

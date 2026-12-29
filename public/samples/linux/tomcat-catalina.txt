@@ -1,0 +1,3 @@
+18-Jun-2026 08:55:01.425 INFO [main] org.apache.catalina.startup.Catalina.start Server startup in [1242] milliseconds
+18-Jun-2026 09:00:14.041 INFO [Catalina-utility-1] org.apache.catalina.startup.HostConfig.deployWAR Deploying web application archive [/var/lib/tomcat10/webapps/reports.war]
+18-Jun-2026 09:00:14.302 INFO [Catalina-utility-1] org.apache.catalina.startup.HostConfig.deployWAR Deployment of web application archive [/var/lib/tomcat10/webapps/reports.war] has finished in [261] ms

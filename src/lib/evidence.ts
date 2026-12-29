@@ -12,13 +12,13 @@ export const catalogs = [
     id: "linux",
     kind: "Linux",
     intro:
-      "Find evidence paths and commands for live hosts or collected files.",
+      "Trace logins, web requests and process activity on a live Linux host or in collected files.",
   },
   {
     id: "containers",
     kind: "Container",
     intro:
-      "Trace Docker activity, compare images and match runtime records to pods.",
+      "Trace Docker and Podman activity, compare images and match runtime records to pods.",
   },
   {
     id: "kubernetes",
@@ -70,6 +70,10 @@ const query = z.strictObject({
   note: text,
 });
 
+const samples = z
+  .array(z.string().regex(/^[a-z0-9-]+\.(?:jsonl?|txt)$/u))
+  .min(1);
+
 const artifactSchema = z.strictObject({
   name: text,
   slug,
@@ -81,6 +85,7 @@ const artifactSchema = z.strictObject({
   fields: z.array(z.strictObject({ name: text, meaning: text })).min(1),
   limit: text,
   observation: text.optional(),
+  samples: samples.optional(),
   offline: query,
   related: z
     .array(z.string().regex(/^(?:[a-z]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u))
@@ -95,13 +100,13 @@ const artifactSchema = z.strictObject({
 const linuxSchema = artifactSchema
   .extend({
     live: query,
+    keywords: text.default(""),
     paths: z
       .array(z.strictObject({ path: text.regex(/^~?\//u), note: text }))
       .min(1),
   })
   .transform(({ paths, ...artifact }) => ({
     ...artifact,
-    keywords: "",
     locations: paths.map(({ path: locator, note }) => ({
       kind: "file" as const,
       locator,
@@ -124,7 +129,7 @@ const runtimeSchema = artifactSchema.extend({
 });
 
 const cloudSchema = runtimeSchema.omit({ live: true }).extend({
-  samples: z.array(z.string().regex(/^[a-z0-9-]+\.(?:jsonl?|txt)$/u)).min(1),
+  samples,
 });
 
 const schemas = {
@@ -138,7 +143,6 @@ export type EvidenceArtifact = z.infer<typeof runtimeSchema> & {
   sourceFile: string;
   catalog: Catalog;
   provider?: ReturnType<typeof cloudProvider>;
-  samples?: string[];
   href: string;
 };
 

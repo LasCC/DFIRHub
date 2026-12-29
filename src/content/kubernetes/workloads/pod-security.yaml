@@ -1,0 +1,56 @@
+name: Pod and container privileges
+slug: pod-security
+category: Workloads
+icon: security
+order: 230
+
+summary: Check which containers requested privileged mode and which pods requested host namespaces.
+format: PodList JSON
+keywords: privileged containers hostPID hostNetwork hostIPC securityContext capabilities allowPrivilegeEscalation runAsUser
+
+locations:
+  - kind: api
+    locator: spec.hostPID, spec.hostIPC and spec.hostNetwork
+    note: Inspect the admitted pod for host namespace settings. Compare them with the template and admission records.
+  - kind: api
+    locator: spec.containers[].securityContext
+    note: Review init and ephemeral containers too. Privilege settings can differ between containers in a pod.
+
+fields:
+  - name: privileged and allowPrivilegeEscalation
+    meaning: Keep an omitted field distinct from false. Check runtime, operating system and admission defaults before interpreting an omission.
+  - name: capabilities.add and capabilities.drop
+    meaning: Compare requested changes to the runtime’s default capability set. Follow up with process evidence from the node.
+
+limit: A pod spec records requested settings. It cannot prove the effective privileges of a process or show that anyone used them. Some fields apply only to Linux containers.
+
+offline:
+  label: Compare privilege settings by container
+  command: |-
+    jq -c '.items[] | .metadata as $m | .spec as $p |
+      ($p.initContainers[]?, $p.containers[]?, $p.ephemeralContainers[]?) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName, name,
+       hostPID:$p.hostPID, hostIPC:$p.hostIPC, hostNetwork:$p.hostNetwork,
+       privileged:.securityContext.privileged, capabilities:.securityContext.capabilities,
+       allowPrivilegeEscalation:.securityContext.allowPrivilegeEscalation}' ./pods.json
+  note: Use a PodList. Review the pod security context separately for inherited settings such as the user ID.
+
+live:
+  label: Read admitted security settings
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | .metadata as $m | .spec as $p |
+      ($p.initContainers[]?, $p.containers[]?, $p.ephemeralContainers[]?) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName, name,
+       hostPID:$p.hostPID, hostIPC:$p.hostIPC, hostNetwork:$p.hostNetwork,
+       privileged:.securityContext.privileged, capabilities:.securityContext.capabilities,
+       allowPrivilegeEscalation:.securityContext.allowPrivilegeEscalation}'
+  note: Set CTX to the kubectl context and NS to the namespace. Compare unusual settings with the policy and workload purpose in effect at creation time.
+
+related: [namespace-security, hostpath-mounts, pod-status, daemonsets]
+
+sources:
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/
+  - label: Pod security standards
+    url: https://kubernetes.io/docs/concepts/security/pod-security-standards/

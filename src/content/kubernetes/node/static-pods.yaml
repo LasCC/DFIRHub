@@ -1,0 +1,59 @@
+name: Static pod manifests and mirrors
+slug: static-pods
+category: Workloads
+icon: server
+order: 320
+
+summary: Connect a mirror pod in the API to a static workload managed directly by a node’s kubelet.
+format: PodList JSON and kubelet configuration
+keywords: staticPodPath staticPodURL kubelet static pod manifests mirror pods kubernetes.io/config.mirror /etc/kubernetes/manifests
+
+locations:
+  - kind: api
+    locator: kubernetes.io/config.mirror
+    note: Look for this annotation in pod metadata. Record the mirror UID and the node name.
+  - kind: config
+    locator: staticPodPath
+    note: Read the effective kubelet configuration on that node. The path can point to a directory or one file. Check for a URL source too.
+  - kind: file
+    locator: /etc/kubernetes/manifests/
+    note: kubeadm writes control plane pod manifests here. Check the actual kubelet source on other installations.
+
+fields:
+  - name: metadata.annotations and spec.nodeName
+    meaning: Match the mirror annotation and node to the local workload. A mirror UID identifies the API object and can change when the mirror is recreated.
+  - name: spec.containers[].image
+    meaning: Compare the image names with the protected manifest copy and runtime IDs. Keep filesystem metadata from the node separately.
+
+limit: A kubelet can run a static pod even when mirror creation fails. Deleting a mirror does not stop the underlying static pod. API records alone cannot identify who edited a local manifest.
+
+offline:
+  label: Find mirror pods in an export
+  command: |-
+    jq -c '.items[] | select(.metadata.annotations["kubernetes.io/config.mirror"] != null) |
+      {ns:.metadata.namespace, mirror:.metadata.name, uid:.metadata.uid,
+       node:.spec.nodeName, marker:.metadata.annotations["kubernetes.io/config.mirror"],
+       images:[.spec.containers[]? | {name,image}]}' ./pods.json
+  note: Use a PodList. Compare results with manifests on the same node, including files with unexpected extensions.
+
+live:
+  label: Read visible mirrors
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | select(.metadata.annotations["kubernetes.io/config.mirror"] != null) |
+      {ns:.metadata.namespace, mirror:.metadata.name, uid:.metadata.uid,
+       node:.spec.nodeName, marker:.metadata.annotations["kubernetes.io/config.mirror"],
+       images:[.spec.containers[]? | {name,image}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. Check kube-system for common control plane components. A namespace filter limits the mirrors you see.
+
+related: [node-status, kubelet-journal, pod-status, containers/cri-inventory]
+
+sources:
+  - label: Static pods and mirrors
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+  - label: Kubernetes annotations
+    url: https://kubernetes.io/docs/reference/labels-annotations-taints/
+  - label: Kubelet configuration
+    url: https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
+  - label: kubeadm manifest directory
+    url: https://kubernetes.io/docs/reference/setup-tools/kubeadm/implementation-details/

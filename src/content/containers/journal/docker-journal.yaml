@@ -1,0 +1,52 @@
+name: Docker journald output
+slug: docker-journal
+category: Runtime logs
+icon: logs
+order: 160
+
+summary: Find a container’s application output in the host journal even if someone renamed it.
+format: Docker journald driver fields
+keywords: docker logs journald logging driver stdout stderr CONTAINER_ID_FULL CONTAINER_NAME SYSLOG_IDENTIFIER
+
+locations:
+  - kind: journal
+    locator: CONTAINER_ID_FULL=<64-character Docker ID>
+    note: Confirm the container used the journald driver. Match the full ID in the journal on the Docker host.
+  - kind: api
+    locator: GET /containers/{id}/json → HostConfig.LogConfig.Type
+    note: Verify the driver for the specific container. A later change to the daemon default leaves existing containers on their original driver.
+
+fields:
+  - name: CONTAINER_ID_FULL and CONTAINER_NAME
+    meaning: Docker records the name it saw at startup. A later rename can leave the journal and the current inspect record with different names.
+  - name: __REALTIME_TIMESTAMP and _BOOT_ID
+    meaning: Compare receipt times within each boot and look for gaps at rotation or restart boundaries.
+  - name: MESSAGE and CONTAINER_PARTIAL_MESSAGE
+    meaning: Inspect any flagged fragments with neighboring entries before counting messages. Preserve the original boundaries and restrict access to payloads.
+
+limit: Other software can supply similar journal fields. Corroborate the source with trusted process metadata and the driver configuration. Missing entries can reflect journal retention.
+
+offline:
+  label: Find output for one container
+  command: |-
+    jq -c --arg id "${CID:?set CID}" 'select(.CONTAINER_ID_FULL == $id) |
+      {us:.__REALTIME_TIMESTAMP, boot:._BOOT_ID, name:.CONTAINER_NAME,
+       partial:.CONTAINER_PARTIAL_MESSAGE}' ./journal.jsonl
+  note: Set CID to the full ID. Use a host journalctl -o json export that includes the container fields.
+
+live:
+  label: Inspect journal metadata for a time window
+  command: |-
+    journalctl "CONTAINER_ID_FULL=${CID:?set CID}" --since "${FROM:?set FROM}" --until "${TO:?set TO}" \
+      --no-pager -o json --output-fields=CONTAINER_ID_FULL,CONTAINER_NAME,CONTAINER_PARTIAL_MESSAGE,_BOOT_ID,_COMM
+  note: Set CID to the full ID and FROM and TO to UTC times on the Docker host. This omits application text and any extra environment fields.
+
+related: [docker-output, docker-daemon, docker-state, linux/systemd-journal]
+
+sources:
+  - label: Docker journald fields and renames
+    url: https://docs.docker.com/engine/logging/drivers/journald/
+  - label: Per-container logging driver selection
+    url: https://docs.docker.com/engine/logging/configure/
+  - label: Journal field matching and JSON output
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

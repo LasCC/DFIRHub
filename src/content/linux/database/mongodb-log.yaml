@@ -1,0 +1,43 @@
+name: MongoDB diagnostic log
+slug: mongodb-log
+category: Database logs
+icon: logs
+order: 635
+
+summary: Match a client connection to access decisions and command diagnostics on one mongod or mongos instance.
+format: MongoDB structured JSON
+keywords: mongod.log mongos MongoDB network ACCESS authentication COMMAND systemLog.path slow query
+
+paths:
+  - path: /var/log/mongodb/mongod.log*
+    note: Common package destination. Check systemLog.destination and systemLog.path on every relevant server and router.
+  - path: /etc/mongod.conf
+    note: Check component verbosity and rotation. A container may send the log to standard output.
+
+fields:
+  - name: t.$date, c and id
+    meaning: Use the time with its offset, component and message ID to locate connection and access events. The message ID identifies a type of message and can repeat.
+  - name: ctx and attr
+    meaning: Compare the connection context with remote address and authentication details where present. Check the node and process lifetime before joining contexts.
+
+limit: Verbosity, redaction and slow operation thresholds affect what survives. The diagnostic log cannot supply a complete history of reads.
+
+offline:
+  label: List connection and access markers
+  command: |-
+    jq -c 'select(.c=="NETWORK" or .c=="ACCESS") | [.t["$date"],.s,.c,.id,.ctx]' ./mongod.log
+  note: Use structured JSON lines. Review matching attr fields privately. Command documents can expose application data.
+
+live:
+  label: Count recent message IDs
+  command: |-
+    tail -n 2000 -- "${MONGO_LOG:?set MONGO_LOG}" | jq -r '[.c,.id] | @tsv' | sort | uniq -c | sort -rn | sed -n '1,25p'
+  note: Set MONGO_LOG to the current regular JSON log. Use the same window and server when comparing counts across components.
+
+related: [postgres-sessions, mariadb-audit, containers/docker-output]
+
+sources:
+  - label: MongoDB structured log fields
+    url: https://www.mongodb.com/docs/manual/reference/log-messages/
+  - label: MongoDB system log configuration
+    url: https://www.mongodb.com/docs/manual/reference/configuration-options/

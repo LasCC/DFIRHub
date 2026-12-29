@@ -1,0 +1,49 @@
+name: ModSecurity audit logs
+slug: modsecurity-audit
+category: Web and application logs
+icon: security
+order: 460
+
+summary: Connect a web application firewall alert to its transaction and check whether the rule engine intervened.
+format: Native audit sections or JSON
+keywords: ModSecurity ModSec OWASP CRS WAF rule ID SecAuditLog SecAuditEngine SecRuleEngine DetectionOnly blocked requests
+
+paths:
+  - path: /var/log/modsec_audit.log
+    note: Example serial log in the recommended configuration. In concurrent mode the audit log can be an index pointing to individual files.
+  - path: /etc/modsecurity/modsecurity.conf
+    note: Check SecAuditLogType, SecAuditLogFormat, SecAuditLogParts and SecAuditEngine. Follow SecAuditLogStorageDir for concurrent records.
+  - path: /etc/httpd/conf.d/mod_security.conf
+    note: A possible Apache include on RPM hosts. Check the engine mode, active rules and any per-site exceptions.
+
+fields:
+  - name: Transaction ID and boundaries
+    meaning: For native v2 logs, use the transaction ID in section A. Keep sections with the same boundary together through the Z marker. The separator itself is distinct from the transaction ID.
+  - name: Rule ID and intervention
+    meaning: Check section H for messages and any recorded action. Compare the disruptive decision with the response status and the web server logs.
+  - name: Audit parts
+    meaning: Header and body sections can contain cookies, passwords or uploaded files. Preserve the restricted original and redact working extracts before sharing.
+
+limit: A rule match alone does not prove a block or a compromise. DetectionOnly and CRS scoring thresholds can allow a matching request through. RelevantOnly omits some transactions.
+
+offline:
+  label: Locate native transaction boundaries
+  command: |-
+    grep -nE '^--[[:alnum:]]+-[AHZ]--[[:space:]]*$' ./modsec_audit.log | tail -n 60
+  note: Use a native serial log or one concurrent transaction file. This prints section markers only. Check the format before interpreting a missing trailer.
+
+live:
+  label: Check audit storage and engine mode
+  command: |-
+    grep -riEn --include='*.conf' '^[[:space:]]*Sec(AuditLog(Type|Parts|StorageDir|Format)?|AuditEngine|RuleEngine)[[:space:]]' "${MODSEC_CONF:?set MODSEC_CONF}"
+  note: Set MODSEC_CONF to the active configuration directory. Verify which includes applied to the affected site.
+
+related: [apache-access, apache-error, nginx-access, proxy-client-ip]
+
+sources:
+  - label: ModSecurity 2 transaction sections and concurrent logs
+    url: https://github.com/owasp-modsecurity/ModSecurity/wiki/ModSecurity-2-Data-Formats
+  - label: ModSecurity recommended configuration
+    url: https://raw.githubusercontent.com/owasp-modsecurity/ModSecurity/v3/master/modsecurity.conf-recommended
+  - label: OWASP Core Rule Set scoring and blocking
+    url: https://coreruleset.org/docs/2-how-crs-works/2-1-anomaly_scoring/

@@ -59,6 +59,27 @@ export interface EventLogEvent {
   title: string;
 }
 
+// Phrases analysts use when the provider's title uses different wording.
+const eventAliases = new Map([
+  ["security/1102", "cleared security log"],
+  ["security/4624", "successful login signed in"],
+  ["security/4625", "failed login sign-in failure attempts"],
+  ["security/4672", "special privileges assigned admin login"],
+  ["security/4688", "process creation process started command line"],
+  ["security/4689", "process termination process stopped exit"],
+  ["security/4698", "scheduled task created"],
+  ["security/4740", "account lockout"],
+  ["system/7045", "new service installation service creation"],
+  ["powershell/4103", "module logging"],
+  ["powershell/4104", "script block logging"],
+  ["powershellcore/4104", "script block logging"],
+  ["terminalservices-remoteconnectionmanager/1149", "rdp authentication"],
+]);
+
+export function eventKeywords(event: EventLogEvent) {
+  return `Windows Event ID ${event.eventId} ${event.channelLabel} ${eventAliases.get(event.slug) ?? ""}`;
+}
+
 interface RawMapValue {
   Name?: unknown;
   Value?: unknown;

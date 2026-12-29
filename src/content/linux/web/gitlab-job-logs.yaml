@@ -1,0 +1,43 @@
+name: GitLab CI job logs
+slug: gitlab-job-logs
+category: Development tools
+icon: task-list
+order: 585
+
+summary: Find the job trace GitLab stored during a run and check where it moved after the job finished.
+format: Job trace text and archived job.log
+keywords: GitLab CI CD job trace pipeline artifacts runner logs section_start section_end job.log object storage
+
+paths:
+  - path: /var/opt/gitlab/gitlab-ci/builds/<YYYY_mm>/<project_id>/<job_id>.log
+    note: Linux package example for an active job using local trace storage. Check custom builds_directory settings and incremental logging.
+  - path: /var/opt/gitlab/gitlab-rails/shared/artifacts/<disk_hash>/<YYYY_mm_dd>/<job_id>/<artifact_id>/job.log
+    note: Sidekiq can archive a completed job's trace here. If object storage is configured, check the artifact store for the corresponding object.
+
+fields:
+  - name: Project, job and artifact IDs
+    meaning: Match the job ID in the path with the runner's service log and the pipeline attempt. Preserve the archive location with the trace.
+  - name: section_start and section_end
+    meaning: Use section timestamps to locate build phases and compare them with runner events. Scripts can print their own section markers.
+
+limit: A line in a job log can come from the job itself. Confirm a reported deployment or file change independently. Upload delays and interrupted jobs can leave partial traces.
+
+offline:
+  label: Locate job section boundaries
+  command: |-
+    grep -anEo 'section_(start|end):[0-9]+' ./job.log
+  note: Use an uncompressed raw trace. The query omits command output, names and terminal control codes. Keep the original restricted because job output can contain secrets.
+
+live:
+  label: Check the active job trace directory
+  command: |-
+    find "${PROJECT_LOG_DIR:?set PROJECT_LOG_DIR}" -maxdepth 1 -type f -name '*.log' -printf '%T+ %s %f\n'
+  note: Set PROJECT_LOG_DIR to the verified month and project directory for local traces. Check archived artifacts or object storage separately for completed jobs.
+
+related: [gitlab-runner, gitlab-requests, jenkins-builds, containers/docker-output]
+
+sources:
+  - label: GitLab trace storage and archive lifecycle
+    url: https://docs.gitlab.com/administration/cicd/job_logs/
+  - label: GitLab job trace sections and timestamps
+    url: https://docs.gitlab.com/ci/jobs/job_logs/

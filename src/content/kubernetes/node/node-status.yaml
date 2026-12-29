@@ -1,0 +1,55 @@
+name: Node identity and conditions
+slug: node-status
+category: Control plane
+icon: server
+order: 300
+
+summary: Check which machine a node name referred to and when its reported readiness last changed.
+format: NodeList JSON
+keywords: Node status nodeInfo bootID machineID providerID Ready DiskPressure MemoryPressure PIDPressure kubeletVersion containerRuntimeVersion
+
+locations:
+  - kind: api
+    locator: GET /api/v1/nodes
+    note: Match the pod’s spec.nodeName to the Node name at the time of interest. Keep the Node UID and any infrastructure identifier.
+
+fields:
+  - name: metadata.uid and spec.providerID
+    meaning: Use the UID for this Node object and providerID for the backing instance if populated. Node names can outlive a machine.
+  - name: status.nodeInfo.bootID
+    meaning: Compare the boot identifier with the host journal. Normalize formatting differences before matching.
+  - name: conditions[].lastTransitionTime
+    meaning: This records when a condition changed state. Check lastHeartbeatTime and the node Lease separately for liveness.
+
+limit: The API exposes the most recent report from the node. It can be stale and cannot reconstruct every boot, outage or pressure event.
+
+offline:
+  label: Compare node identity and transitions
+  command: |-
+    jq -c '.items[] | {node:.metadata.name, uid:.metadata.uid, provider:.spec.providerID,
+       bootID:.status.nodeInfo.bootID, kubelet:.status.nodeInfo.kubeletVersion,
+       runtime:.status.nodeInfo.containerRuntimeVersion,
+       conditions:[.status.conditions[]? |
+         {type, status, reason, lastHeartbeatTime, lastTransitionTime}]}' ./nodes.json
+  note: Use a NodeList from the incident window. Record capture time before comparing heartbeats across nodes.
+
+live:
+  label: Read the latest node reports
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get nodes -o json |
+      jq -c '.items[] | {node:.metadata.name, uid:.metadata.uid, provider:.spec.providerID,
+       bootID:.status.nodeInfo.bootID, kubelet:.status.nodeInfo.kubeletVersion,
+       runtime:.status.nodeInfo.containerRuntimeVersion,
+       conditions:[.status.conditions[]? |
+         {type, status, reason, lastHeartbeatTime, lastTransitionTime}]}'
+  note: Set CTX to the kubectl context. Check the matching Lease if the Ready condition is stale or Unknown.
+
+related: [node-leases, kubelet-journal, pod-evictions, certificate-requests, linux/systemd-journal]
+
+sources:
+  - label: Node identity and health
+    url: https://kubernetes.io/docs/concepts/architecture/nodes/
+  - label: Node API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/node-v1/
+  - label: Node leases and heartbeats
+    url: https://kubernetes.io/docs/concepts/architecture/leases/

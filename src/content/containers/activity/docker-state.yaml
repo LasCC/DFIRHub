@@ -1,0 +1,56 @@
+name: Docker container state and restarts
+slug: docker-state
+category: Docker activity
+icon: timeline
+order: 70
+
+summary: Check when a container last ran, how it exited and whether Docker could restart it automatically.
+format: Docker state and host configuration JSON
+keywords: docker inspect restart policy OOMKilled out of memory exit code 137 RestartCount config.v2.json
+
+locations:
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/config.v2.json
+    note: On a rootful Linux host, check the daemon’s data-root and preserve hostconfig.json from the same directory.
+  - kind: api
+    locator: GET /containers/{id}/json
+    note: The API combines state and HostConfig. Its Id field corresponds to ID in the on-disk file.
+
+fields:
+  - name: State.StartedAt and State.FinishedAt
+    meaning: Check Running and Restarting before calculating a duration. A zero date can mean the event has yet to occur.
+  - name: State.ExitCode and State.OOMKilled
+    meaning: For an exited container, check the memory flag against kernel messages and Docker oom events. Exit code 137 alone cannot establish memory pressure.
+  - name: RestartCount and RestartPolicy
+    meaning: Compare the counter with the policy name and retry limit. Look for individual die and start events to reconstruct the sequence.
+
+limit: A state snapshot can lose the details of earlier runs. A replacement with the same name starts a separate history under a different ID.
+observation: Docker Engine 29.10.2 reported ExitCode 0 and a year-one FinishedAt timestamp for a running test container. The main process had yet to exit.
+
+offline:
+  label: Pair the two metadata files
+  command: |-
+    jq -c --slurpfile host ./hostconfig.json '
+      {ID, Created, RestartCount, policy:$host[0].RestartPolicy,
+       state:(.State | {Running,Restarting,StartedAt,FinishedAt,ExitCode,OOMKilled})}' ./config.v2.json
+  note: Use copies from one container directory. Keep both originals private because they can include credentials.
+
+live:
+  label: Check the last run and policy
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {Id, Created, RestartCount, policy:.HostConfig.RestartPolicy,
+        state:(.State | {Status,StartedAt,FinishedAt,ExitCode,OOMKilled})}'
+  note: Set DCTX to the Docker context and CID to the full retained container ID.
+
+related: [docker-events, docker-health, docker-daemon, linux/docker]
+
+sources:
+  - label: Docker restart policies
+    url: https://docs.docker.com/engine/containers/start-containers-automatically/
+  - label: Moby container metadata files
+    url: https://github.com/moby/moby/blob/master/daemon/container/container.go
+  - label: Persisted state fields
+    url: https://github.com/moby/moby/blob/master/daemon/container/state.go
+  - label: Docker inspect response
+    url: https://github.com/moby/moby/blob/master/api/types/container/container.go

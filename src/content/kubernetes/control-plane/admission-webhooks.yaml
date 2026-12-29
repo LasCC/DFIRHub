@@ -1,0 +1,56 @@
+name: Admission webhook configuration
+slug: admission-webhooks
+category: Control plane
+icon: server
+order: 180
+
+summary: Find which webhook services could receive a resource change and how the API server handles call failures.
+format: Admission webhook configuration List JSON
+keywords: MutatingWebhookConfiguration ValidatingWebhookConfiguration failurePolicy clientConfig namespaceSelector objectSelector admission registration
+
+locations:
+  - kind: api
+    locator: GET /apis/admissionregistration.k8s.io/v1/mutatingwebhookconfigurations
+    note: Keep the configuration UID and the names of individual webhooks. Compare with mutation annotations.
+  - kind: api
+    locator: GET /apis/admissionregistration.k8s.io/v1/validatingwebhookconfigurations
+    note: Check validating rules when an API request failed after mutation.
+
+fields:
+  - name: rules, namespaceSelector and objectSelector
+    meaning: Check the requested operation and subresource, then resolve selectors against labels at request time. Also check matchConditions.
+  - name: clientConfig.service or url
+    meaning: A service reference identifies an in-cluster destination. An explicit URL can contain private details, so the query reports only its presence.
+  - name: failurePolicy
+    meaning: Ignore and Fail control how errors calling the webhook affect admission. An explicit rejection is a different outcome.
+
+limit: Current configuration cannot establish whether a webhook matched or received a specific request. Check the API audit record, webhook logs and previous configurations.
+
+offline:
+  label: Match rules to webhook destinations
+  command: |-
+    jq -c '.items[] | .kind as $kind | .metadata as $m | .webhooks[]? |
+      {kind:$kind, configuration:$m.name, uid:$m.uid, name, failurePolicy,
+       service:.clientConfig.service.name, ns:.clientConfig.service.namespace,
+       hasURL:(.clientConfig.url != null), rules}' ./webhooks.json
+  note: Use a combined List. Inspect selectors in the original privately when a rule covers the operation.
+
+live:
+  label: List current webhook rules
+  command: |-
+    kubectl --context "${CTX:?set CTX}" get mutatingwebhookconfigurations.admissionregistration.k8s.io,validatingwebhookconfigurations.admissionregistration.k8s.io -o json |
+      jq -c '.items[] | .kind as $kind | .metadata as $m | .webhooks[]? |
+      {kind:$kind, configuration:$m.name, uid:$m.uid, name, failurePolicy,
+       service:.clientConfig.service.name, ns:.clientConfig.service.namespace,
+       hasURL:(.clientConfig.url != null), rules}'
+  note: Set CTX to the kubectl context. The output excludes URL values, service paths and CA bundles.
+
+related: [webhook-mutations, managed-fields, services, api-audit]
+
+sources:
+  - label: Webhook matching and audit annotations
+    url: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - label: MutatingWebhookConfiguration API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/admissionregistration/mutating-webhook-configuration-v1/
+  - label: ValidatingWebhookConfiguration API
+    url: https://kubernetes.io/docs/reference/kubernetes-api/admissionregistration/validating-webhook-configuration-v1/

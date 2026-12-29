@@ -35,7 +35,7 @@ live:
   command: journalctl -u kubelet.service --since "${FROM:?set FROM}" --until "${TO:?set TO}" --utc -o json --output-fields=_SYSTEMD_UNIT,_BOOT_ID
   note: Set FROM and TO to UTC times on the node. This view omits MESSAGE. Include it in the offline export.
 
-related: [kube-events, cri-logs, pod-status, linux/systemd-journal]
+related: [kube-events, cri-logs, pod-status, node-status, static-pods, linux/systemd-journal]
 
 sources:
   - label: System component logs

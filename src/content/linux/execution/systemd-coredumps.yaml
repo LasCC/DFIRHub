@@ -1,0 +1,45 @@
+name: systemd crash records
+slug: systemd-coredumps
+category: Logs and execution
+icon: logs
+order: 705
+
+summary: Identify a program that crashed and check whether systemd still has a memory image for it.
+format: Journal metadata and core files
+keywords: systemd-coredump coredumpctl core dump segfault COREDUMP_PID COREDUMP_EXE COREDUMP_UNIT
+
+paths:
+  - path: /var/log/journal/
+    note: Preserve the journal for the affected boot. A crash entry can remain after the external file expires.
+  - path: /var/lib/systemd/coredump/
+    note: Common location for external core images. Preserve metadata and treat memory contents as highly sensitive.
+  - path: /etc/systemd/coredump.conf
+    note: Check storage and size limits and any drop-ins. Other crash handlers may be active on the host.
+
+fields:
+  - name: COREDUMP_EXE, COREDUMP_PID and COREDUMP_UNIT
+    meaning: Use the crashed process fields to identify the application. The journal writer can be the crash handler itself.
+  - name: Signal and storage state
+    meaning: Compare the signal and boot time with service restarts. Check whether coredumpctl reports a present, missing, truncated or inaccessible image.
+
+limit: A crash does not establish malicious activity. Limits, retention and permissions can leave metadata without a retrievable core file.
+
+offline:
+  label: List crashes in a journal copy
+  command: |-
+    coredumpctl --directory=./journal --no-pager list
+  note: Use a systemd version supporting --directory with the copied journal files. The list alone cannot confirm the availability of external cores on the original machine.
+
+live:
+  label: Check one executable
+  command: |-
+    coredumpctl --no-pager list "${EXE:?set EXE}"
+  note: Set EXE to the absolute executable path. This lists metadata without opening a debugger or dumping process memory.
+
+related: [systemd-journal, process-status, syslog]
+
+sources:
+  - label: systemd crash capture and retention
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd-coredump.html
+  - label: coredumpctl metadata and selection
+    url: https://www.freedesktop.org/software/systemd/man/latest/coredumpctl.html

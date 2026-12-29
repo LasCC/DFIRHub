@@ -1,0 +1,43 @@
+name: Zeek HTTP transactions
+slug: zeek-http
+category: Network services
+icon: server
+order: 740
+
+summary: Compare a network observation of an HTTP request with the reverse proxy and application logs.
+format: Zeek http.log
+keywords: Zeek http.log method host trans_depth status_code HTTP logs user_agent
+
+paths:
+  - path: /opt/zeek/logs/current/http.log
+    note: Example location for cleartext or otherwise visible HTTP. Check capture placement relative to TLS termination.
+  - path: /opt/zeek/logs/current/conn.log
+    note: Join by UID for connection state and byte counts. Retain the logger and time window.
+
+fields:
+  - name: uid and trans_depth
+    meaning: Look for several transactions on a persistent connection. Preserve their order and the request timestamp when comparing proxy logs.
+  - name: method, host and status_code
+    meaning: Compare with the receiving virtual host. A proxy can rewrite the host or path. Missing response fields may reflect incomplete capture.
+
+limit: The sensor cannot normally read HTTP inside TLS. A user agent is supplied by the client, and a response code cannot confirm an application side effect.
+
+offline:
+  label: Read transaction metadata
+  command: |-
+    jq -c '[.ts,.uid,.trans_depth,.method,.status_code,.response_body_len]' ./http.log
+  note: Use Zeek JSON output. The query leaves URIs and authorization data out of the report.
+
+live:
+  label: Follow a connection UID
+  command: |-
+    jq -c --arg uid "${CONN_UID:?set CONN_UID}" 'select(.uid==$uid) | [.ts,.trans_depth,.method,.status_code]' "${HTTP_LOG:?set HTTP_LOG}"
+  note: Set HTTP_LOG to this logger’s JSON file and CONN_UID to the value from conn.log. Check earlier rotations if the connection spans files.
+
+related: [zeek-conn, nginx-access, apache-access, web-request-bursts, squid-access]
+
+sources:
+  - label: Zeek HTTP transaction fields
+    url: https://docs.zeek.org/en/current/logs/http.html
+  - label: Zeek connection log
+    url: https://docs.zeek.org/en/current/logs/conn.html

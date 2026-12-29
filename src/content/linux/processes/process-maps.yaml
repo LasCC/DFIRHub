@@ -1,0 +1,44 @@
+name: Process memory mappings
+slug: process-maps
+category: Processes and connections
+icon: program-execution
+order: 660
+
+summary: Identify executable mappings and the shared objects a process had mapped at collection time.
+format: procfs maps
+keywords: proc maps mapped libraries shared object memory regions executable anonymous mappings rwx memfd deleted
+
+paths:
+  - path: /proc/<pid>/maps
+    note: Preserve the map before process exit. Save the mount namespace and process start time alongside it.
+  - path: /proc/<pid>/map_files/
+    note: The link names give address ranges for mapped files. Permission checks may prevent reading link targets.
+
+fields:
+  - name: Address range and permissions
+    meaning: Check the execute bit. File-backed code, JIT compilation and the kernel’s virtual shared object can all produce executable ranges.
+  - name: Offset, device and inode
+    meaning: Match mapped files by backing object and offset. A path can become stale if a library is replaced. Anonymous ranges can have no pathname.
+
+limit: A mapping alone cannot tell whether the process executed a particular function. A deleted suffix can reflect an ordinary upgrade.
+observation: The sleep process in the Debian 12 lab had executable mappings for the program, libc, the dynamic loader and [vdso].
+
+offline:
+  label: List executable regions
+  command: |-
+    awk '$2 ~ /x/ {print}' ./maps
+  note: Use a procfs maps capture. For anonymous ranges with no sixth field, inspect the raw line. Keep paths with spaces intact.
+
+live:
+  label: Read one process map
+  command: |-
+    grep -E '^[0-9a-f]+-[0-9a-f]+ ..x' "/proc/${PID:?set PID}/maps"
+  note: Set PID to the process under review. The address space can change during collection. Handle the output as sensitive data.
+
+related: [process-status, open-files, loader-preload, process-mounts]
+
+sources:
+  - label: Linux maps format and path caveats
+    url: https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html
+  - label: Mapped file links and permissions
+    url: https://man7.org/linux/man-pages/man5/proc_pid_map_files.5.html

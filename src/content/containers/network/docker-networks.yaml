@@ -1,0 +1,53 @@
+name: Docker network endpoints
+slug: docker-networks
+category: Container networking
+icon: network
+order: 130
+
+summary: Resolve a container IP address to an endpoint on a specific Docker network.
+format: Network inspect JSON array
+keywords: docker network inspect IP address IPv4 IPv6 bridge EndpointID network connect disconnect
+
+locations:
+  - kind: api
+    locator: GET /networks/{id}
+    note: Use the network ID and daemon that owned the address. On a cluster, record which node answered the query.
+  - kind: api
+    locator: GET /containers/{id}/json → NetworkSettings.Networks
+    note: Compare the endpoint and network IDs from the container side. One container can have several interfaces.
+
+fields:
+  - name: Id, Driver and Scope
+    meaning: Distinguish a local bridge from a swarm network. Separate hosts can use overlapping address ranges.
+  - name: Containers and EndpointID
+    meaning: On a local bridge, the Containers map normally uses full container IDs as keys. Check each attachment’s endpoint ID.
+  - name: IPv4Address and IPv6Address
+    meaning: Preserve the prefix length. Compare the address with contemporaneous proxy, DNS or flow records.
+
+limit: Endpoints can disappear on disconnect and IP addresses can be reassigned. Membership alone provides no record of packets exchanged.
+
+offline:
+  label: Map captured endpoints to addresses
+  command: |-
+    jq -c '.[] | .Id as $network | (.Containers // {} | to_entries[]) |
+      {network:$network, member:.key, endpoint:.value.EndpointID,
+       ipv4:.value.IPv4Address, ipv6:.value.IPv6Address}' ./networks.json
+  note: Use docker network inspect output. Check special entries on overlay networks before treating a key as a container ID.
+
+live:
+  label: Read one network’s attachments
+  command: |-
+    docker --context "${DCTX:?set DCTX}" network inspect "${NET_ID:?set NET_ID}" |
+      jq -c '.[] | {Id, Driver, Scope, endpoints:[(.Containers // {} | to_entries[]) |
+        {member:.key, endpoint:.value.EndpointID, ipv4:.value.IPv4Address, ipv6:.value.IPv6Address}]}'
+  note: Set DCTX to the Docker context and NET_ID to the network ID. Compare connect and disconnect events over the same period.
+
+related: [docker-ports, docker-network-events, docker-events, compose-labels]
+
+sources:
+  - label: Docker network inspection
+    url: https://docs.docker.com/reference/cli/docker/network/inspect/
+  - label: Network endpoint map
+    url: https://github.com/moby/moby/blob/master/api/types/network/inspect.go
+  - label: Bridge addresses and connectivity
+    url: https://docs.docker.com/engine/network/drivers/bridge/

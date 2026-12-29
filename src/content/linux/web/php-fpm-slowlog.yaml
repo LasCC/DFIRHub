@@ -1,0 +1,47 @@
+name: PHP-FPM slow request traces
+slug: php-fpm-slowlog
+category: Web and application logs
+icon: timeline
+order: 470
+
+summary: Identify the script and PHP stack frames a worker reported after a request exceeded the pool's time threshold.
+format: PHP-FPM slowlog
+keywords: PHP FastCGI slow log backtrace request_slowlog_timeout request_slowlog_trace_depth script_filename
+
+paths:
+  - path: /var/log/php-fpm/www-slow.log
+    note: Example destination for a www pool. Read the slowlog directive to locate the actual file.
+  - path: /etc/php/*/fpm/pool.d/*.conf
+    note: Check request_slowlog_timeout and request_slowlog_trace_depth for the affected PHP version and pool.
+  - path: /etc/php-fpm.d/*.conf
+    note: Alternate location for pool settings. Compare them with the main FPM error log for trace failures.
+
+fields:
+  - name: Pool, timestamp and PID
+    meaning: Match a sample to a worker using the time and pool name. A PID alone can recur across restarts.
+  - name: script_filename and frames
+    meaning: Separate the entry script from files and functions in the sampled call stack. Compare line numbers against the deployed version at the time.
+
+limit: A trace samples a slow request at one instant. It cannot reconstruct all calls or prove why the request was slow. A zero timeout disables sampling.
+
+samples: [php-fpm-slowlog.txt]
+
+offline:
+  label: Index the sampled workers
+  command: |-
+    grep -nEo '\[pool [^]]+\] pid [0-9]+|^script_filename = |^\+\+\+ dump failed' ./php-fpm-slowlog.txt
+  note: Inspect the stack privately at these line numbers. Check for incomplete traces. The sample shows a database call inside a report script.
+
+live:
+  label: Check the trace threshold and destination
+  command: |-
+    grep -rEn --include='*.conf' '^[[:space:]]*(slowlog|request_slowlog_timeout|request_slowlog_trace_depth)[[:space:]]*=' "${POOL_DIR:?set POOL_DIR}"
+  note: Set POOL_DIR to the active pool configuration directory. Verify the pool in each file. Current settings may postdate the request.
+
+related: [php-fpm-access, php-errors, nginx-error]
+
+sources:
+  - label: PHP-FPM timeouts and trace depth
+    url: https://www.php.net/manual/en/install.fpm.configuration.php
+  - label: PHP-FPM trace writer and fields
+    url: https://raw.githubusercontent.com/php/php-src/PHP-8.4/sapi/fpm/fpm/fpm_php_trace.c

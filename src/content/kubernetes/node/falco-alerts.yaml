@@ -1,0 +1,58 @@
+name: Falco runtime alerts
+slug: falco-alerts
+category: Node logs
+icon: security
+order: 64
+
+summary: Match a Falco alert to its event source, rule and container without exposing the full command line.
+format: Falco alert JSON lines
+keywords: Falco syscall alerts runtime detection shell process container.id output_fields k8s.pod.uid terminal
+
+locations:
+  - kind: config
+    locator: json_output and stdout_output
+    note: Check the Falco configuration for JSON alerts on stdout. Identify the agent pod that covered the node and preserve its rule configuration.
+  - kind: config
+    locator: file_output.filename
+    note: If file output was enabled, resolve the configured path inside the agent. Check the configured external channels for longer retention.
+
+fields:
+  - name: time, source and rule
+    meaning: Check whether a runtime event or a plugin triggered the alert. Compare the rule against the version active on that node.
+  - name: output_fields
+    meaning: Use dotted names as literal JSON keys. Match the pod UID when present. For containers, container.id has the first 12 characters. Prefer container.full_id when available.
+
+limit: An alert means a rule matched. Legitimate activity can match too. Missing enrichment or an unavailable event source can obscure attribution, and silence cannot rule out activity.
+
+offline:
+  label: Match alert metadata to workloads
+  command: |-
+    jq -Rc 'fromjson? | select(type=="object" and .rule != null) |
+      {time, rule, priority, source, ns:.output_fields["k8s.ns.name"],
+       pod:.output_fields["k8s.pod.name"], uid:.output_fields["k8s.pod.uid"],
+       container:(.output_fields["container.full_id"] // .output_fields["container.id"]),
+       process:.output_fields["proc.name"]}' ./falco.jsonl
+  note: Use Falco JSON lines. This view skips non-JSON and non-alert output. It omits the rendered message and raw arguments.
+
+live:
+  label: Read recent JSON alerts
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --tail=500 |
+      jq -Rc 'fromjson? | select(type=="object" and .rule != null) |
+      {time, rule, priority, source, ns:.output_fields["k8s.ns.name"],
+       pod:.output_fields["k8s.pod.name"], uid:.output_fields["k8s.pod.uid"],
+       container:(.output_fields["container.full_id"] // .output_fields["container.id"]),
+       process:.output_fields["proc.name"]}'
+  note: Set CTX, NS, POD and CONTAINER for a Falco agent that writes JSON to stdout. Check forwarded alerts if the pod or node was replaced.
+
+related: [tetragon-processes, pod-status, pod-streams, daemonsets]
+
+sources:
+  - label: Falco JSON alerts and outputs
+    url: https://falco.org/docs/concepts/outputs/channels/
+  - label: Falco runtime and Kubernetes fields
+    url: https://falco.org/docs/reference/rules/supported-fields/
+  - label: Missing alert fields
+    url: https://falco.org/docs/troubleshooting/missing-fields/
+  - label: kubectl logs options
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

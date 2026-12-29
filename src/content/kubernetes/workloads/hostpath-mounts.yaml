@@ -1,0 +1,60 @@
+name: Host path mounts
+slug: hostpath-mounts
+category: Workloads
+icon: storage
+order: 240
+
+summary: Match a path on a Kubernetes node to the containers that requested it.
+format: PodList JSON
+keywords: hostPath volumeMounts mountPath subPath node filesystem host path mount propagation readOnly
+
+locations:
+  - kind: api
+    locator: spec.volumes[].hostPath
+    note: Resolve the source against the pod’s assigned node. The same path on another node can hold different data.
+  - kind: api
+    locator: spec.containers[].volumeMounts[]
+    note: Match the volume name inside each pod. Include init and ephemeral containers when checking consumers.
+
+fields:
+  - name: hostPath.path and type
+    meaning: The path names a node resource. The optional type controls what the kubelet expects at that path.
+  - name: mountPath, subPath and readOnly
+    meaning: Check which part of the source the container requested and where it appears inside the container. Account for subPathExpr and nested mounts separately.
+
+limit: Declaring a hostPath does not establish a successful mount or a file read. Check kubelet messages and the runtime mount table. A read-only parent mount can contain writable submounts.
+
+offline:
+  label: Connect node sources to container mounts
+  command: |-
+    jq -c '.items[] | .metadata as $m | .spec as $p |
+      $p.volumes[]? | select(.hostPath) as $v |
+      ($p.initContainers[]?, $p.containers[]?, $p.ephemeralContainers[]?) as $c |
+      $c.volumeMounts[]? | select(.name==$v.name) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName,
+       container:$c.name, host:$v.hostPath.path, mountPath, subPath,
+       hasExpression:(.subPathExpr != null), readOnly}' ./pods.json
+  note: Use a PodList. An unused declaration produces no row. Check block volumeDevices separately.
+
+live:
+  label: Read pod mount declarations
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get pods -o json |
+      jq -c '.items[] | .metadata as $m | .spec as $p |
+      $p.volumes[]? | select(.hostPath) as $v |
+      ($p.initContainers[]?, $p.containers[]?, $p.ephemeralContainers[]?) as $c |
+      $c.volumeMounts[]? | select(.name==$v.name) |
+      {ns:$m.namespace, pod:$m.name, uid:$m.uid, node:$p.nodeName,
+       container:$c.name, host:$v.hostPath.path, mountPath, subPath,
+       hasExpression:(.subPathExpr != null), readOnly}'
+  note: Set CTX to the kubectl context and NS to the namespace. Verify the pod UID and the node before examining a host path.
+
+related: [pod-security, pod-claims, pod-status, kubelet-journal]
+
+sources:
+  - label: Volume sources and mounts
+    url: https://kubernetes.io/docs/concepts/storage/volumes/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/
+  - label: Pod security standards
+    url: https://kubernetes.io/docs/concepts/security/pod-security-standards/

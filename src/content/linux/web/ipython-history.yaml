@@ -1,0 +1,47 @@
+name: IPython input history
+slug: ipython-history
+category: Web and application logs
+icon: history
+order: 520
+
+summary: Identify Python inputs saved by an IPython profile and group them by session before comparing them with a notebook.
+format: SQLite
+keywords: Python Jupyter kernel history.sqlite IPython commands source_raw output_history profile_default
+
+paths:
+  - path: ~/.ipython/profile_default/history.sqlite
+    note: Check the kernel or shell account's home directory. Preserve any matching journal, WAL and SHM files with the database.
+  - path: ~/.ipython/profile_*/ipython_config.py
+    note: Check named profiles, IPYTHONDIR and the history file setting. Inspect the configuration as text without starting IPython.
+
+fields:
+  - name: sessions.start and sessions.end
+    meaning: Use the session bounds to narrow the incident window. Verify clock and zone settings. Individual history rows lack execution timestamps.
+  - name: history.session and history.line
+    meaning: Match the input sequence within a session. The source_raw column keeps original input while source can contain transformed code.
+  - name: output_history
+    meaning: Output storage is optional. When present, join by session and line and handle results as sensitive.
+
+limit: A saved input cannot prove that the code completed successfully. Several frontends may share a profile, and the database does not reliably identify a notebook by path.
+
+offline:
+  label: Count input rows by session
+  command: |-
+    sqlite3 -readonly ./history.sqlite 'SELECT s.session, s.start, s.end, count(h.line) FROM sessions AS s LEFT JOIN history AS h ON h.session=s.session GROUP BY s.session ORDER BY s.session DESC LIMIT 25;'
+  note: Use a consistent working copy. Review matching input text only where authorized because cells can contain tokens or private data.
+
+live:
+  label: Find history databases and sidecars
+  command: |-
+    find "${IPYTHONDIR:?set IPYTHONDIR}" -maxdepth 2 -type f -name 'history.sqlite*' -print
+  note: Set IPYTHONDIR to the examined profile root, usually the account's .ipython directory. A custom history file can live outside it.
+
+related: [jupyter-notebooks, jupyter-server, shell-history]
+
+sources:
+  - label: IPython profiles and configuration
+    url: https://ipython.readthedocs.io/en/stable/config/intro.html
+  - label: IPython history paths and database schema
+    url: https://raw.githubusercontent.com/ipython/ipython/main/IPython/core/history.py
+  - label: SQLite read-only shell mode
+    url: https://www.sqlite.org/cli.html

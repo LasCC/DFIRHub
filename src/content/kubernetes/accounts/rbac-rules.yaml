@@ -1,0 +1,54 @@
+name: Role and ClusterRole rules
+slug: rbac-rules
+category: Accounts and access
+icon: security
+order: 150
+
+summary: Resolve an RBAC grant to the verbs, API resources and names listed in its role.
+format: Role and ClusterRole List JSON
+keywords: RBAC roles ClusterRole permission rules verbs aggregate aggregationRule resourceNames nonResourceURLs
+
+locations:
+  - kind: api
+    locator: GET /apis/rbac.authorization.k8s.io/v1/namespaces/{namespace}/roles
+    note: Match the namespace and name in the binding to the Role.
+  - kind: api
+    locator: GET /apis/rbac.authorization.k8s.io/v1/clusterroles
+    note: For a ClusterRole with aggregationRule, preserve its selectors and the labels on contributing ClusterRoles.
+
+fields:
+  - name: apiGroups, resources and verbs
+    meaning: Read each rule as a unit. The empty API group denotes the core API. A subresource can have its own entry, such as pods/log.
+  - name: resourceNames and nonResourceURLs
+    meaning: Check name restrictions alongside the requested object. A URL rule covers non-resource endpoints.
+  - name: aggregationRule
+    meaning: An aggregation controller can update a ClusterRole’s rules when other ClusterRoles change. Compare labels over time.
+
+limit: A role can exist without any bindings. Rules grant permissions additively, and other authorizers can also affect the outcome of an API request.
+
+offline:
+  label: Inspect grants without merging rules
+  command: |-
+    jq -c '.items[] | {kind, ns:.metadata.namespace, name:.metadata.name,
+       uid:.metadata.uid, aggregationRule,
+       rules:[.rules[]? | {apiGroups, resources, verbs, resourceNames, nonResourceURLs}]}' ./roles.json
+  note: Use a combined List export. Keep the name and scope when resolving roleRef from each binding.
+
+live:
+  label: Read Roles and ClusterRoles
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" get roles.rbac.authorization.k8s.io,clusterroles.rbac.authorization.k8s.io -o json |
+      jq -c '.items[] | {kind, ns:.metadata.namespace, name:.metadata.name,
+       uid:.metadata.uid, aggregationRule,
+       rules:[.rules[]? | {apiGroups, resources, verbs, resourceNames, nonResourceURLs}]}'
+  note: Set CTX to the kubectl context and NS to the namespace. The second resource requires cluster-wide list permission.
+
+related: [rbac-bindings, secret-reads, api-impersonation]
+
+sources:
+  - label: Roles, bindings and aggregation
+    url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - label: Interpreting RBAC grants
+    url: https://kubernetes.io/docs/concepts/security/rbac-good-practices/
+  - label: Request verbs and authorization
+    url: https://kubernetes.io/docs/reference/access-authn-authz/authorization/

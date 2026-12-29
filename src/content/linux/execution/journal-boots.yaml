@@ -1,0 +1,43 @@
+name: Journal boot boundaries
+slug: journal-boots
+category: Logs and execution
+icon: timeline
+order: 820
+
+summary: Separate retained boots before matching a PID, service or wall-clock time across logs.
+format: systemd journal
+keywords: journalctl --list-boots _BOOT_ID _MACHINE_ID __MONOTONIC_TIMESTAMP __REALTIME_TIMESTAMP reboot shutdown time clock
+
+paths:
+  - path: /var/log/journal/<machine-id>/
+    note: Collect the complete directory, including archived journals and any relevant namespaces. Handle one source machine at a time.
+  - path: /run/log/journal/<machine-id>/
+    note: Volatile journals can disappear at reboot. A disk image may lack the current boot’s messages.
+
+fields:
+  - name: Boot ID and machine ID
+    meaning: Use the full _BOOT_ID alongside _MACHINE_ID. Relative boot numbers depend on the files available when you query them.
+  - name: Monotonic and realtime timestamps
+    meaning: Within a boot, compare __MONOTONIC_TIMESTAMP with __REALTIME_TIMESTAMP if the wall clock moved. Both journal address fields use microseconds.
+
+limit: The first and last retained messages can fall inside a boot. A gap may reflect rotation, volatile storage or missing files. It cannot establish an exact shutdown time.
+
+offline:
+  label: List boots in a copied directory
+  command: |-
+    journalctl --directory=./journal --list-boots --utc --no-pager
+  note: Point the directory at the copied journal files for one machine. Preserve the boot IDs with the reported time ranges.
+
+live:
+  label: Check the end of one boot
+  command: |-
+    journalctl --boot="${BOOT_ID:?set BOOT_ID}" --utc --no-pager -n 40 -o short-iso-precise
+  note: Set BOOT_ID to a retained boot’s identifier. Inspect shutdown and clock-change messages privately. Service output can contain sensitive data.
+
+related: [systemd-journal, login-records, systemd-services, logrotate-state]
+
+sources:
+  - label: Journal boot selection and directories
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
+  - label: Journal record and address fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html

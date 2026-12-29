@@ -1,4 +1,5 @@
 import type { Reference } from "@/lib/dashboard";
+import { referenceQuery } from "@/lib/referenceQuery";
 import { isSearchHitKind } from "@/lib/references";
 import { matchLocation } from "@/lib/windowsPath";
 
@@ -47,18 +48,22 @@ export function updateDirectoryUrl(query: DirectoryQuery) {
   history.replaceState(history.state, "", url);
 }
 
-const spaces = /\s+/u;
 const collator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 });
 
 export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
-  const needle = query.q.toLowerCase().trim();
-  const terms = needle.split(spaces);
+  const { needle, terms, eventId } = referenceQuery(query.q);
   const hits: (Reference & { pathFilter?: string })[] = [];
   for (const row of rows) {
     if (query.type && row.kind !== query.type) {
+      continue;
+    }
+    if (
+      eventId &&
+      (row.kind !== "EventLog" || !row.name.startsWith(`${eventId} ·`))
+    ) {
       continue;
     }
     if (!needle) {

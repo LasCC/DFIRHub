@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { escapeRegExp } from "@/lib/escapeRegExp";
+import { referenceQuery } from "@/lib/referenceQuery";
 
 interface HighlightedTextProps {
   query: string;
@@ -33,9 +34,8 @@ function pathParts(text: string) {
 }
 
 const splitByQueryTerms = (text: string, query: string): TextSegment[] => {
-  const terms = query
-    .trim()
-    .split(TERM_SEPARATORS)
+  const terms = referenceQuery(query)
+    .needle.split(TERM_SEPARATORS)
     .filter(Boolean)
     .map(escapeRegExp);
   if (terms.length === 0) {

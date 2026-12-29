@@ -1,0 +1,49 @@
+name: Jenkins build records and console logs
+slug: jenkins-builds
+category: Development tools
+icon: task-list
+order: 550
+
+summary: Link a Jenkins build number and result to its console output and the agent that ran the work.
+format: Build XML and console text
+keywords: Jenkins CI CD job run pipeline build.xml JENKINS_HOME log.gz build history console output
+
+paths:
+  - path: /var/lib/jenkins/jobs/<job>/builds/<number>/build.xml
+    note: Package layout example. Check the actual JENKINS_HOME and builds directory. Nested folders and branches can introduce more jobs directories.
+  - path: /var/lib/jenkins/jobs/<job>/builds/<number>/log
+    note: Preserve the build console output and check for log.gz or a plugin that stores logs elsewhere.
+  - path: /var/lib/jenkins/jobs/<job>/config.xml
+    note: Current job configuration can help identify the source repository and retention settings. Preserve the pipeline definition at the build's revision too.
+
+fields:
+  - name: Build number, timestamp and result
+    meaning: Use the full job path and build number together. Compare the recorded duration and result with the controller and agent logs.
+  - name: Cause and console output
+    meaning: Where recorded, distinguish a scheduled, upstream or user-triggered run. Check the selected agent and checkout revision in the console output.
+
+limit: A build result does not verify each side effect of a job. Retention rules can remove older records. Console text and build parameters can expose sensitive values.
+
+offline:
+  label: Locate build metadata without printing parameters
+  command: |-
+    grep -nEo '<(timestamp|startTime|duration)>[0-9]+|<result>[A-Z_]+' ./build.xml
+  note: Use the selected build's XML copy. This locates simple fields, including possible nested matches. Verify the parent elements before assigning them to the run.
+
+live:
+  label: List records for one Jenkins job
+  command: |-
+    find "${BUILDS_DIR:?set BUILDS_DIR}" -mindepth 2 -maxdepth 2 -type f \( -name build.xml -o -name log -o -name log.gz \) -printf '%T+ %s %p\n'
+  note: Set BUILDS_DIR to the verified builds directory for one job. GNU find shows file modification times, which can differ from build start times.
+
+related: [jenkins-controller, github-runner, gitlab-job-logs, linux-audit]
+
+sources:
+  - label: Jenkins home and build record structure
+    url: https://www.jenkins.io/doc/book/managing/system-configuration/
+  - label: Jenkins default per-job build directory
+    url: https://raw.githubusercontent.com/jenkinsci/jenkins/master/core/src/main/java/jenkins/model/Jenkins.java
+  - label: Jenkins run metadata and log files
+    url: https://raw.githubusercontent.com/jenkinsci/jenkins/master/core/src/main/java/hudson/model/Run.java
+  - label: Jenkins Pipeline build retention
+    url: https://www.jenkins.io/doc/book/pipeline/syntax/

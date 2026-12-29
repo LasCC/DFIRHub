@@ -1,0 +1,1 @@
+[Thu Jun 18 09:10:02.113241 2026] [authz_core:error] [pid 311:tid 382] [client 198.51.100.27:45024] AH01630: client denied by server configuration: /var/www/html/private/report

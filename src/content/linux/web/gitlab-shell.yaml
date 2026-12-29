@@ -1,0 +1,48 @@
+name: GitLab Shell repository access
+slug: gitlab-shell
+category: Development tools
+icon: terminal
+order: 570
+
+summary: Check which GitLab identity requested a repository over SSH and whether the operation involved reading or pushing Git data.
+format: GitLab Shell JSON Lines
+keywords: GitLab Shell SSH repository access git-upload-pack git-receive-pack clone fetch pull push Gitaly gitlab-shell.log
+
+paths:
+  - path: /var/log/gitlab/gitlab-shell/gitlab-shell.log
+    note: Linux package location for GitLab Shell command records. Separate internal authorization requests from entries that name a Git command.
+  - path: /var/log/gitlab/gitaly/current
+    note: Check repository service messages and hook results. Compare the repository identifier and time window, plus any common correlation ID.
+
+fields:
+  - name: command
+    meaning: git-upload-pack serves fetches, including clones and pulls. git-receive-pack handles incoming pushes. Check the outcome before claiming a ref changed.
+  - name: gl_repository and gl_project_path
+    meaning: Match the repository ID with the project path at the event time. Project transfers or renames can change the visible path.
+  - name: user_id and username
+    meaning: Identify the GitLab principal and compare it with SSH server records. Many GitLab identities can use the same local SSH account.
+
+limit: An upload-pack request cannot distinguish an initial clone from a later fetch or prove how much data the client retained. Git over HTTPS uses a different path.
+
+offline:
+  label: Extract repository command metadata
+  command: |-
+    jq -c 'select(.command == "git-upload-pack" or .command == "git-receive-pack") | [.time,.user_id,.gl_repository,.command]' ./gitlab-shell.log
+  note: Use the JSON log from GitLab Shell. Check nearby errors and Gitaly results to distinguish command dispatch from completion.
+
+live:
+  label: Count recent Git commands
+  command: |-
+    tail -n 1000 -- /var/log/gitlab/gitlab-shell/gitlab-shell.log |
+      jq -r 'select(.command == "git-upload-pack" or .command == "git-receive-pack") | .command' | sort | uniq -c
+  note: Check the log format first. The sample covers only the latest 1,000 lines and excludes unrelated messages and older rotations.
+
+related: [gitlab-requests, gitlab-audit, git-reflogs, ssh-logins, authorized-keys]
+
+sources:
+  - label: GitLab Shell and Gitaly log examples
+    url: https://docs.gitlab.com/administration/logs/
+  - label: GitLab Shell Git command handling
+    url: https://docs.gitlab.com/development/gitlab_shell/
+  - label: Git receive-pack and ref update outcomes
+    url: https://git-scm.com/docs/git-receive-pack

@@ -1,0 +1,62 @@
+name: Pod exec, attach and port forwarding
+slug: pod-streams
+category: Control plane
+icon: terminal
+order: 70
+
+summary: Check which API identity asked for a connection to a pod and how the server responded.
+format: Kubernetes audit JSON lines
+keywords: who ran kubectl exec who executed a command in a pod kubectl attach kubectl port-forward pods/exec pods/attach pods/portforward WebSocket SPDY shell access
+
+locations:
+  - kind: export
+    locator: objectRef.resource = pods
+    note: In native audit events, check the subresource for exec, attach or portforward. Keep both GET and POST requests.
+  - kind: config
+    locator: "--audit-log-path"
+    note: Look for the configured file on each API server. If the cluster uses a webhook, obtain the corresponding export.
+
+fields:
+  - name: auditID and stage
+    meaning: Group events by auditID. Distinguish RequestReceived from a response stage. One client action can generate several requests.
+  - name: responseStatus.code
+    meaning: A 101 records a protocol switch. A 403 records a refusal. A request without a response stage has an unknown outcome.
+  - name: objectRef.name and namespace
+    meaning: Match the pod name at request time to its UID and node. Keep the requested container name privately if the URI includes it.
+
+limit: An upgrade can succeed before a command fails. The audit trail lacks the interactive transcript and forwarded traffic. The request URI itself can contain sensitive arguments.
+
+observation: During a restart in a separate lab, exec failed after an HTTP 101 upgrade. A denied attempt produced two request IDs, each with a 403.
+
+offline:
+  label: Find streaming requests by pod
+  command: |-
+    jq -c 'select(.objectRef.resource == "pods") |
+      select(.objectRef.subresource | IN("exec","attach","portforward")) |
+      {auditID, stage, verb, time:.stageTimestamp, user:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       pod:.objectRef.name, action:.objectRef.subresource, code:.responseStatus.code}' ./audit.jsonl
+  note: Use audit.k8s.io/v1 JSON lines. Preserve each stage even when multiple lines have the same ID. This view omits command arguments.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      select(.objectRef.resource == "pods") |
+      select(.objectRef.subresource | IN("exec","attach","portforward")) |
+      {auditID, stage, verb, time:.stageTimestamp, user:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       pod:.objectRef.name, action:.objectRef.subresource, code:.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [api-audit, pod-status, ephemeral-containers, tetragon-processes, cri-logs]
+
+sources:
+  - label: Streaming protocol upgrades
+    url: https://kubernetes.io/blog/2024/08/20/websockets-transition/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+  - label: Audit stages and policy
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+  - label: Pod API fields
+    url: https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/

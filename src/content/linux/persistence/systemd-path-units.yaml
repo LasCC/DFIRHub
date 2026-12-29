@@ -1,0 +1,43 @@
+name: systemd path triggers
+slug: systemd-path-units
+category: Persistence
+icon: autoruns
+order: 830
+
+summary: Check which service a file change or an existing path can activate.
+format: Path units and target services
+keywords: systemd.path .path PathChanged PathModified DirectoryNotEmpty PathExists inotify file trigger persistence
+
+paths:
+  - path: /etc/systemd/system/*.path
+    note: Check administrator files, drop-ins and links. Review /run/systemd/system/ and vendor units in /usr/lib/systemd/system/ too.
+  - path: ~/.config/systemd/user/*.path
+    note: Check the user manager separately. Match user and system paths to their own service definitions.
+
+fields:
+  - name: PathExists and DirectoryNotEmpty
+    meaning: An existing file or a nonempty directory can meet the condition as soon as the path unit starts.
+  - name: PathChanged, PathModified and Unit
+    meaning: Check which changes count and which unit receives the activation. With no Unit setting, look for the matching service name.
+
+limit: Path monitoring is nonrecursive. An active watcher cannot tell you which process changed the file. Compare the target service’s journal with Linux Audit events.
+
+offline:
+  label: Find path trigger settings
+  command: |-
+    grep -nHE '^[[:space:]]*(PathExists|PathExistsGlob|PathChanged|PathModified|DirectoryNotEmpty|Unit)=' ./system/*.path
+  note: Use the copied system directory. Check continuations, drop-ins and empty assignments before inferring the effective value.
+
+live:
+  label: List loaded path units
+  command: |-
+    systemctl list-units --type=path --all --no-pager
+  note: This lists the system manager. Check the relevant user manager separately. On releases that support list-paths, that view also identifies the monitored paths and targets.
+
+related: [systemd-user-units, systemd-services, audit-paths]
+
+sources:
+  - label: systemd path activation rules
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.path.html
+  - label: systemctl list-paths
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemctl.html

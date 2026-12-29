@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 import { dump, load } from "js-yaml";
 import { describe, expect, it } from "vitest";
@@ -20,6 +21,86 @@ import { evidencePages } from "../families/evidence";
 import { buildHomeSearchIndex } from "../homeSearch";
 import { NAV_ITEMS } from "../navigation";
 import { getSiteCounts } from "../siteCounts";
+
+describe("Synthetic evidence", () => {
+  it.each(["linux", "containers", "kubernetes"] as const)(
+    "publishes the files used by %s offline queries",
+    (id) => {
+      const directory = `public/samples/${id}`;
+      const files = new Set<string>();
+      for (const { samples, offline, slug } of catalogEntries(id)) {
+        for (const file of samples ?? []) {
+          expect(offline.command, slug).toContain(`./${file}`);
+          const text = readFileSync(`${directory}/${file}`, "utf-8").trim();
+          expect(text, slug).toBeTruthy();
+          if (file.endsWith(".jsonl")) {
+            for (const line of text.split("\n")) {
+              expect(JSON.parse(line), slug).toBeTypeOf("object");
+            }
+          } else if (file.endsWith(".json")) {
+            expect(JSON.parse(text), slug).toBeTypeOf("object");
+          }
+          files.add(file);
+        }
+      }
+      expect([...files].toSorted()).toEqual(readdirSync(directory).toSorted());
+    }
+  );
+
+  it.runIf(spawnSync("jq", ["--version"]).status === 0)(
+    "keeps request, audit and exec records correlated in the published examples",
+    () => {
+      // Exercise the filter without passing shell text to a command interpreter.
+      const query = (href: string, ...args: string[]) => {
+        const entry = evidence.find((item) => item.href === href);
+        const filter = entry?.offline.command.split("'")[1];
+        if (!entry?.samples || !filter) {
+          throw new Error(`Missing example for ${href}`);
+        }
+        const inputs = entry.samples.filter((file) => !args.includes(file));
+        return execFileSync("jq", ["-c", ...args, filter, ...inputs], {
+          cwd: `public/samples/${entry.catalog.id}`,
+          encoding: "utf-8",
+        })
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+      };
+      expect(
+        query("/linux/request-ids", "-s", "--rawfile", "edge", "access.txt")
+      ).toMatchObject([
+        { proxy: 1, api: 1, sql: 2 },
+        { proxy: 1, api: 1, sql: 0 },
+        { proxy: 1, api: 1, sql: 1 },
+        { proxy: 1, api: 0, sql: 0 },
+        { proxy: 1, api: 0, sql: 0 },
+      ]);
+      expect(
+        query(
+          "/kubernetes/api-audit",
+          "--arg",
+          "id",
+          "11111111-1111-4111-8111-111111111111"
+        )
+      ).toMatchObject([
+        { stage: "RequestReceived", name: null, code: null },
+        { stage: "ResponseComplete", name: "labels", code: 201 },
+      ]);
+      expect(query("/kubernetes/rbac-bindings")).toMatchObject([
+        { ns: "reports", subjects: [{ namespace: "batch" }] },
+      ]);
+      expect(query("/kubernetes/service-account-activity")).toMatchObject([
+        { caller: "system:serviceaccount:batch:exporter", asUser: null },
+        { caller: "lab-user", asUser: "system:serviceaccount:batch:exporter" },
+      ]);
+      expect(query("/containers/docker-exec")).toMatchObject([
+        { phase: "exec_create", exit: null },
+        { phase: "exec_start", exit: null },
+        { phase: "exec_die", exit: "0" },
+      ]);
+    }
+  );
+});
 
 describe("Container, Kubernetes and cloud evidence", () => {
   const counts = getSiteCounts();
@@ -128,7 +209,7 @@ describe("Container, Kubernetes and cloud evidence", () => {
         expect(entry.live).toBeUndefined();
       } else {
         expect(entry.live?.command).toMatch(
-          /\$\{(?:CTX|DCTX|CRI_ENDPOINT|FROM):\?/u
+          /\$\{(?:CTX|DCTX|PCTX|BUILDER|CRI_ENDPOINT|FROM):\?/u
         );
       }
     }

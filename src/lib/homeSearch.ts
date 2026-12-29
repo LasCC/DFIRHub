@@ -1,6 +1,6 @@
 import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
-import { loadEventLogEvents } from "./eventlogs";
+import { eventKeywords, loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
 import { getFeaturedTopics } from "./homepage";
 import {
@@ -93,7 +93,7 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
     h: eventLogPath(event.slug),
     k: "Event",
     n: `${event.eventId} ${event.title}`,
-    t: `${event.eventId} ${event.channelLabel}`,
+    t: eventKeywords(event),
     w: event.logFile,
     detail: dev
       ? {

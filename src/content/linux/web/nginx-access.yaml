@@ -1,0 +1,51 @@
+name: Nginx access logs
+slug: nginx-access
+category: Web and application logs
+icon: server
+order: 450
+
+summary: Compare the status Nginx sent to the client with the responses it received from upstream servers.
+format: Combined or custom access log
+keywords: Nginx logs HTTP reverse proxy requests access.log access_log log_format request_id upstream_addr upstream_status upstream_response_time
+
+paths:
+  - path: /var/log/nginx/access.log*
+    note: Check per-site access_log paths and rotations. A container image may direct this path to stdout.
+  - path: /etc/nginx/nginx.conf
+    note: Locate the selected log_format, conditional logging and any buffer or flush settings. Follow includes for the relevant server and location.
+  - path: /etc/nginx/conf.d/
+    note: Check site-specific destinations and access_log off. Also preserve any enabled site files outside this directory.
+
+fields:
+  - name: $request and $status
+    meaning: Pair the original request line with the status sent to the client. The location that finishes processing can differ from the original location after an internal redirect.
+  - name: $upstream_addr and $upstream_status
+    meaning: In a custom format, align addresses and statuses in order. A retry can add another value. A 502 can also mean Nginx could not select a server.
+  - name: $request_time and $upstream_response_time
+    meaning: Compare total request time in seconds with each upstream response time. Keep separators between attempts and upstream groups.
+
+limit: The combined format omits upstream fields. A final 200 can hide an earlier failed attempt, and conditional logging can omit the entire request.
+
+samples: [nginx-access.txt]
+
+offline:
+  label: Count final response codes
+  command: |-
+    awk '$9 ~ /^[0-9][0-9][0-9]$/ {n[$9]++} END {for (s in n) print s, n[s]}' ./nginx-access.txt | sort
+  note: Use combined format with three-part request lines. Custom JSON and malformed requests need a different parser. Compare the sample's 504 with the Nginx error example.
+
+live:
+  label: Locate access log directives
+  command: |-
+    grep -rEn --include='*.conf' '^[[:space:]]*(access_log|log_format)[[:space:]]' /etc/nginx
+  note: Include extensionless site files separately. Read the full format across line breaks and check for syslog, filters and inherited settings.
+
+related: [nginx-error, proxy-client-ip, request-ids, web-request-bursts, php-fpm-access, containers/docker-output]
+
+sources:
+  - label: Nginx access log formats and conditions
+    url: https://nginx.org/en/docs/http/ngx_http_log_module.html
+  - label: Nginx upstream fields and multiple attempts
+    url: https://nginx.org/en/docs/http/ngx_http_upstream_module.html#variables
+  - label: Nginx logging destinations
+    url: https://docs.f5.com/nginx/admin-guide/monitoring/logging/

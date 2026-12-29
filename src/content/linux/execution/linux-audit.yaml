@@ -6,6 +6,7 @@ order: 60
 
 summary: Join records from one audit event to identify the account, process and outcome.
 format: Audit log
+keywords: Linux audit logs auditd audit.log ausearch EXECVE SYSCALL command history
 
 paths:
   - path: /var/log/audit/audit.log*
@@ -38,7 +39,7 @@ live:
     ausearch --input-logs -ts today -m EXECVE
   note: Reads the configured logs for the host’s local day. Check permissions if access fails.
 
-related: [users-groups, sudo, shell-history, atop]
+related: [audit-paths, audit-coverage, users-groups, sudo, shell-history, atop]
 
 sources:
   - label: ausearch event matching and filters

@@ -1,0 +1,47 @@
+name: Envoy proxy access logs
+slug: envoy-access
+category: Web and application logs
+icon: network
+order: 490
+
+summary: Check the response flags and upstream host Envoy recorded for a request at a gateway or sidecar.
+format: Envoy text or structured access log
+keywords: Envoy service mesh Istio sidecar gateway X-Request-ID RESPONSE_FLAGS UPSTREAM_HOST access_log
+
+paths:
+  - path: /etc/envoy/envoy.yaml
+    note: Example bootstrap file. Check the active access_log settings for each listener or filter. A control plane may supply more recent configuration.
+  - path: /var/log/envoy/access.log
+    note: Example file sink. Check the configured path and log_format. Other deployments send records to stdout, stderr or a remote service.
+  - path: /var/log/pods/
+    note: For a Kubernetes sidecar using stdout, preserve the proxy container's logs, pod UID and restart number separately from application output.
+
+fields:
+  - name: RESPONSE_CODE and RESPONSE_FLAGS
+    meaning: Keep both fields. The flags can explain a proxy failure that would look like an ordinary HTTP error if only the code survived.
+  - name: X-Request-ID and UPSTREAM_HOST
+    meaning: Compare request IDs and the selected server with records from the next hop. Verify how each proxy generated or forwarded the ID.
+  - name: START_TIME and DURATION
+    meaning: Use the start time and elapsed interval to distinguish overlapping requests. Check the formatter before converting duration units.
+
+limit: The gateway and a sidecar can each write a record for the same request. The client response alone cannot establish that the upstream application completed its work.
+
+offline:
+  label: Locate response codes and flags
+  command: |-
+    awk '$5 ~ /^[0-9]+$/ {print NR, $1, $5, $6}' ./envoy-access.log | tail -n 40
+  note: Use the default Envoy text format with a three-part quoted request. Check for a custom format or runtime prefix before assigning columns.
+
+live:
+  label: Locate local access logger declarations
+  command: |-
+    grep -rEn --include='*.yaml' --include='*.yml' '^[[:space:]-]*(access_log:|name: *envoy[.]access_loggers[.])' "${ENVOY_CONF:?set ENVOY_CONF}"
+  note: Set ENVOY_CONF to the configuration directory. This checks local YAML only. Consult the saved control plane configuration for dynamically supplied listeners.
+
+related: [traefik-access, proxy-client-ip, kubernetes/cri-logs]
+
+sources:
+  - label: Envoy access log output and default fields
+    url: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage
+  - label: Envoy file access logger configuration
+    url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/access_loggers/file/v3/file.proto

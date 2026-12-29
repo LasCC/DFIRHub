@@ -1,0 +1,58 @@
+name: API deletions and finalizers
+slug: api-deletions
+category: Control plane
+icon: timeline
+order: 120
+
+summary: Find who asked to delete a resource and check whether it remained in a terminating state.
+format: Kubernetes audit JSON lines
+keywords: who deleted my pod delete deletecollection deletionTimestamp finalizers terminating deleted pods resources audit dryRun
+
+locations:
+  - kind: export
+    locator: objectRef and verb
+    note: Look for delete and deletecollection in API audit records. A collection request can have no individual object name.
+  - kind: api
+    locator: metadata.deletionTimestamp
+    note: Check the original object in a preserved export for its UID, deletion deadline and remaining finalizers.
+
+fields:
+  - name: requestReceivedTimestamp and auditID
+    meaning: Use the arrival time for the request. Match its response by auditID and check the original for a dry run.
+  - name: responseStatus.code
+    meaning: A 202 can mean the server accepted the request while finalizers still have work to do.
+  - name: metadata.finalizers
+    meaning: Check which cleanup operations remained at capture time. Correlate with the responsible controllers and later object snapshots.
+
+limit: Even a successful response cannot establish when a resource disappeared. A dry run can return success without persisting the deletion. A new object can reuse the name.
+
+offline:
+  label: Find deletion requests and responses
+  command: |-
+    jq -c 'select(.verb | IN("delete","deletecollection")) |
+      {auditID, stage, received:.requestReceivedTimestamp, user:.user.username,
+       asUser:.impersonatedUser.username, verb, resource:.objectRef.resource,
+       ns:.objectRef.namespace, name:.objectRef.name, uid:.objectRef.uid,
+       code:.responseStatus.code}' ./audit.jsonl
+  note: Use native audit JSON lines. Verify scope and selectors on collection requests in the protected original. Avoid counting stages as separate deletions.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      select(.verb | IN("delete","deletecollection")) |
+      {auditID, stage, received:.requestReceivedTimestamp, user:.user.username,
+       asUser:.impersonatedUser.username, verb, resource:.objectRef.resource,
+       ns:.objectRef.namespace, name:.objectRef.name, uid:.objectRef.uid,
+       code:.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [api-audit, pod-evictions, owner-chain, volume-claims]
+
+sources:
+  - label: Finalizers and deletion
+    url: https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+  - label: API dry run and deletion
+    url: https://kubernetes.io/docs/reference/using-api/api-concepts/

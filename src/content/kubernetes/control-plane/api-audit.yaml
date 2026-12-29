@@ -6,7 +6,7 @@ order: 10
 
 summary: Trace an API request from its identity and target to the recorded response.
 format: Kubernetes audit JSON lines
-keywords: kubectl exec pods/exec portforward auditID kube-apiserver
+keywords: auditID k8s audit logs Kubernetes audit logs kubectl exec pods/exec portforward kube-apiserver sourceIPs RequestReceived ResponseStarted ResponseComplete audit policy
 
 locations:
   - kind: config
@@ -15,6 +15,9 @@ locations:
   - kind: config
     locator: --audit-webhook-config-file
     note: Find the webhook destination. On managed clusters, check the provider’s audit export and retention.
+  - kind: config
+    locator: --audit-policy-file
+    note: Check the first rule that matches the request. The audit level controls which bodies are recorded. Review omitted stages before treating a missing response as a failure.
 
 fields:
   - name: auditID and stage
@@ -23,23 +26,28 @@ fields:
     meaning: Preserve the authenticated identity separately from an impersonated user. Neither field alone identifies a person.
   - name: objectRef and verb
     meaning: Check the resource and subresource, including exec, attach and portforward on pods.
+  - name: sourceIPs and userAgent
+    meaning: Compare the recorded addresses with trusted proxy logs. A client can supply the user agent and influence forwarded addresses.
   - name: responseStatus.code
     meaning: A denial and an upgraded connection are different outcomes. A missing code is inconclusive.
 
 limit: Even a successful stream upgrade gives no transcript of later input. A service account may be shared. An audit policy can omit requests.
-observation: During a restart, exec failed after an HTTP 101 upgrade. A denied attempt produced two request IDs, each with a 403.
+observation: In a Kubernetes 1.38.0 lab with Metadata auditing, a ConfigMap create had no object name at RequestReceived. ResponseComplete carried the name and a 201 under the same auditID. A separate read of a missing ConfigMap returned 404.
+
+samples: [audit.jsonl]
 
 offline:
-  label: Review requests to pod subresources
+  label: Trace a request across audit stages
   command: |-
-    jq -c 'select(.objectRef.resource == "pods") |
-      select(.objectRef.subresource == "exec" or .objectRef.subresource == "attach" or .objectRef.subresource == "portforward") |
-      {auditID, stage, verb, at:.stageTimestamp, user:.user.username,
-       asUser:.impersonatedUser.username, namespace:.objectRef.namespace,
-       pod:.objectRef.name, uid:.objectRef.uid, action:.objectRef.subresource, code:.responseStatus.code}' audit.jsonl
-  note: Use native audit.k8s.io/v1 JSON lines. If the UID is missing, match cluster, namespace, name and time to a pod export.
+    jq -c --arg id "${AUDIT_ID:?set AUDIT_ID}" 'select(.auditID==$id) |
+      {auditID, stage, verb, received:.requestReceivedTimestamp, at:.stageTimestamp,
+       user:.user.username, asUser:.impersonatedUser.username, sourceIPs,
+       namespace:.objectRef.namespace, resource:.objectRef.resource,
+       name:.objectRef.name, uid:.objectRef.uid, action:.objectRef.subresource,
+       code:.responseStatus.code}' ./audit.jsonl
+  note: Set AUDIT_ID to one request ID from native audit.k8s.io/v1 JSON lines. The sample uses 11111111-1111-4111-8111-111111111111 for a create. Check adjacent files across a rotation. The output excludes request URIs and both bodies.
 
-related: [pod-status, owner-chain, kube-events, cloud/aws-eks, cloud/azure-aks, cloud/gcp-gke]
+related: [pod-streams, secret-reads, token-requests, api-impersonation, pod-status, owner-chain, kube-events, cloud/aws-eks, cloud/azure-aks, cloud/gcp-gke]
 
 sources:
   - label: Audit policy and destinations

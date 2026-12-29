@@ -1,0 +1,48 @@
+name: Control group membership and memory events
+slug: process-cgroups
+category: Processes and connections
+icon: task-list
+order: 675
+
+summary: Match a process to its resource control group and check whether memory pressure affected that group.
+format: procfs and cgroup v2
+keywords: oom kill out of memory cgroup v2 memory.events systemd scope container pod restart
+
+paths:
+  - path: /proc/<pid>/cgroup
+    note: "Read from the collector’s namespace. For a unified hierarchy the line starts with 0:: followed by a path."
+  - path: /sys/fs/cgroup/<group>/memory.events
+    note: On cgroup v2, these counters include descendants. Check memory.events.local when present for events local to the group.
+  - path: /sys/fs/cgroup/<group>/cgroup.procs
+    note: Snapshot current members while the group exists. A task may have moved or exited since the incident.
+
+fields:
+  - name: Group path
+    meaning: Match the path to the runtime and systemd scope on the same host. A cgroup namespace can make a nested group appear as the root.
+  - name: high, max, oom and oom_kill
+    meaning: Separate throttling or limit pressure from kills. Compare counter changes with kernel messages and the recorded container termination.
+
+limit: Counters do not name a victim or give a timestamp. A group can contain several processes, and deleting the group removes its counters.
+observation: The collector inside the Docker lab saw 0::/ for PID 1. That path alone did not reveal the host’s container ID.
+
+offline:
+  label: Compare local and hierarchical counters
+  command: |-
+    grep -H -E '^(high|max|oom|oom_kill|oom_group_kill) ' ./memory.events ./memory.events.local
+  note: Use files from one cgroup v2 directory. If the local file was unavailable, report only the hierarchy totals.
+
+live:
+  label: Read the visible group path
+  command: |-
+    cat -- "/proc/${PID:?set PID}/cgroup"
+  note: Set PID to the host process. Resolve the matching cgroup mount in the same namespace before reading counters.
+
+related: [process-namespaces, process-status, containers/docker-state, kubernetes/pod-status, syslog]
+
+sources:
+  - label: Linux cgroup file layout
+    url: https://man7.org/linux/man-pages/man5/proc_pid_cgroup.5.html
+  - label: Linux cgroup namespaces
+    url: https://man7.org/linux/man-pages/man7/cgroups.7.html
+  - label: Kernel cgroup v2 memory event definitions
+    url: https://docs.kernel.org/admin-guide/cgroup-v2.html

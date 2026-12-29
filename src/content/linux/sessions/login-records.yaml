@@ -6,6 +6,7 @@ order: 20
 
 summary: Compare active sessions, past logins and failed attempts.
 format: Binary utmp records
+keywords: failed logins login history last lastb who logged in
 
 paths:
   - path: /var/log/wtmp*

@@ -1,0 +1,50 @@
+name: Keycloak administrative events
+slug: keycloak-admin
+category: Web and application logs
+icon: security
+order: 540
+
+summary: Match an administrative change to its authenticated caller, resource and outcome in Keycloak.
+format: Administrative event messages and API exports
+keywords: Keycloak admin events admin console REST audit realm changes role assignments operationType resourcePath
+
+paths:
+  - path: /opt/keycloak/data/log/keycloak.log*
+    note: When the file handler and logging listener retain administrative events, look for operationType and resourcePath. Confirm the installation directory and file overrides.
+  - path: /var/log/journal/
+    note: Check the journal for a service writing to the console. Also preserve a separate admin events export from the affected realm if available.
+
+fields:
+  - name: operationType, resourceType and resourcePath
+    meaning: Identify the operation and its target. Check for an error and compare the resource with a known configuration or a later event.
+  - name: Authenticated user and realm
+    meaning: The logging listener uses the caller's authentication details. A user ID in the resource path can identify a different account from the administrator.
+  - name: Representation
+    meaning: If the realm saved request representations, inspect the proposed values in a restricted copy. They may contain sensitive configuration.
+
+limit: Stored admin events depend on the realm's audit settings. Even a recorded request body may differ from the final resource state. The caller could be a service account.
+
+samples: [keycloak-admin.txt]
+
+offline:
+  label: Locate administrative actions
+  command: |-
+    grep -nEo 'operationType="?[A-Z_]+"?' ./keycloak-admin.txt
+  note: Use text output from the logging listener. Check the resource path and outcome at each line number. In the sample, admin-03 changed the account user-21.
+
+live:
+  label: Check recent administration events in the journal
+  command: |-
+    journalctl -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" -o cat --no-pager |
+      grep -Eo 'operationType="?[A-Z_]+"?' | sort | uniq -c
+  note: Set UNIT to the Keycloak service and FROM to a start time with its zone. Confirm the listener and log thresholds. Check retained realm events separately.
+
+related: [keycloak-events, wildfly-audit, request-ids]
+
+sources:
+  - label: Keycloak administrative event settings
+    url: https://www.keycloak.org/docs/latest/server_admin/index.html
+  - label: Keycloak event listener and caller fields
+    url: https://raw.githubusercontent.com/keycloak/keycloak/main/services/src/main/java/org/keycloak/events/log/JBossLoggingEventListenerProvider.java
+  - label: Keycloak admin events API
+    url: https://www.keycloak.org/docs-api/latest/rest-api/index.html

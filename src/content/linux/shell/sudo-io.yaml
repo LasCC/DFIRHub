@@ -1,0 +1,44 @@
+name: sudo I/O logs
+slug: sudo-io
+category: Shell activity
+icon: terminal
+order: 805
+
+summary: Match a sudo event’s TSID to the recording directory and check what the policy captured.
+format: Session metadata and timed streams
+keywords: sudo sudoreplay TSID ttyin ttyout timing log.json log_output log_input sudo-io iolog_dir commands
+
+paths:
+  - path: /var/log/sudo-io/
+    note: The usual local root contains nested sequence directories. Check the configured iolog_dir and iolog_file template or remote logging service.
+  - path: /etc/sudoers
+    note: Read applicable Defaults and per-command tags alongside included files. Input, output and individual streams can have different settings.
+
+fields:
+  - name: TSID and log.json
+    meaning: Use the TSID in the event log to find the session. On newer sudo versions, compare the submit user, run user, command and timestamp. Older records can use the plain log file.
+  - name: timing and streams
+    meaning: Inventory timing, ttyin, ttyout, stdin, stdout and stderr together. The timing file describes the order and lengths of recorded events.
+
+limit: The recording can omit input or output. A recorded command can launch other processes. Treat every stream and argument as sensitive, including input with terminal echo disabled.
+observation: With log_output set in a Debian container, sudo 1.9.13p3 wrote log, log.json, timing, stdout, stderr and ttyout for a single printf invocation. The metadata query returned both accounts, the command path and a Unix timestamp.
+
+offline:
+  label: Read selected session metadata
+  command: |-
+    jq -c '{submituser,runuser,command,ts:.timestamp.seconds}' ./log.json
+  note: Use the JSON metadata for one session. This omits the argument vector and environment. Preserve the compressed streams as collected.
+
+live:
+  label: Find local recordings
+  command: |-
+    find /var/log/sudo-io -type f \( -name log.json -o -name log -o -name timing \) -printf '%T+ %s %p\n'
+  note: Use GNU find with access to the configured directory. Match the directory names to the TSID before reviewing any session content.
+
+related: [sudo, sudo-policy, linux-audit]
+
+sources:
+  - label: sudoers I/O logging and policy options
+    url: https://manpages.debian.org/bookworm/sudo/sudoers.5.en.html
+  - label: Session identifiers and recorded streams
+    url: https://manpages.debian.org/bookworm/sudo/sudoreplay.8.en.html

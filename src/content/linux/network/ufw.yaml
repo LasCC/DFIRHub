@@ -36,7 +36,7 @@ live:
     grep -F '[UFW ' /var/log/ufw.log | tail -n 30
   note: If the file is absent, check the kernel journal and rsyslog routing.
 
-related: [syslog, systemd-journal, web-requests, remote-support]
+related: [syslog, systemd-journal, web-requests, remote-support, openvpn-status, fail2ban]
 
 sources:
   - label: UFW logging levels

@@ -1,0 +1,58 @@
+name: Docker exec events
+slug: docker-exec
+category: Docker activity
+icon: terminal
+order: 310
+
+summary: Match an extra process requested through Docker exec to its start request and recorded exit code.
+format: Docker Engine event JSON lines
+keywords: docker exec history shell commands interactive session exec_create exec_start exec_die exec_detach execID exitCode
+
+locations:
+  - kind: api
+    locator: GET /events → container
+    note: Collect a bounded window on the Docker daemon that hosted the container. Docker retains only the last 256 past events.
+  - kind: export
+    locator: docker-events.jsonl
+    note: Use a protected JSON lines export. The Action field can contain the complete command and arguments, including secrets.
+
+fields:
+  - name: Actor.ID and Actor.Attributes.execID
+    meaning: Keep the container ID and the exec ID together. Two simultaneous commands in the same container can have separate exec IDs.
+  - name: Action
+    meaning: exec_create records preparation. Docker can emit exec_start before the runtime launches the process. exec_detach can leave the process running.
+  - name: Actor.Attributes.exitCode
+    meaning: Check exec_die for the exit status of the extra process. The main container can keep running after it exits.
+
+limit: Exec events cannot identify the operator or reconstruct commands typed inside an interactive shell. Compare the sequence with host audit records and process logs.
+observation: Running /bin/true in a Debian container on Docker Engine 29.10.2 produced exec_create, exec_start and exec_die with the same exec ID. Only exec_die carried the exit code 0.
+
+samples: [docker-events.jsonl]
+
+offline:
+  label: Pair exec events without printing arguments
+  command: |-
+    jq -c 'select(.Type == "container" and (.Action | startswith("exec_"))) |
+      {at:.time, container:.Actor.ID, exec:.Actor.Attributes.execID,
+       phase:(.Action | split(":")[0]), exit:.Actor.Attributes.exitCode}' ./docker-events.jsonl
+  note: Use docker system events --format json output. Keep timeNano in the original for ordering events within one second.
+
+live:
+  label: Find recent exec requests for one container
+  command: |-
+    docker --context "${DCTX:?set DCTX}" system events --filter type=container --filter "container=${CID:?set CID}" \
+      --since "${FROM:?set FROM}" --until "${TO:?set TO}" --format json |
+      jq -c 'select(.Type == "container" and (.Action | startswith("exec_"))) |
+        {at:.time, container:.Actor.ID, exec:.Actor.Attributes.execID,
+         phase:(.Action | split(":")[0]), exit:.Actor.Attributes.exitCode}'
+  note: Set DCTX to the Docker context, CID to the container ID and FROM and TO to past UTC timestamps. A missing phase can reflect event retention.
+
+related: [docker-events, docker-state, linux/linux-audit, kubernetes/pod-streams]
+
+sources:
+  - label: Docker events and retention
+    url: https://docs.docker.com/reference/cli/docker/system/events/
+  - label: Exec create, start and detach events
+    url: https://github.com/moby/moby/blob/master/daemon/exec.go
+  - label: Exec exit event and status
+    url: https://github.com/moby/moby/blob/master/daemon/monitor.go

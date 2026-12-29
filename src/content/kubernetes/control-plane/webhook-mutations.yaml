@@ -1,0 +1,59 @@
+name: Admission webhook mutations
+slug: webhook-mutations
+category: Control plane
+icon: security
+order: 185
+
+summary: Identify the admission webhook that reported changing an object during an API request.
+format: Kubernetes audit JSON lines
+keywords: mutation.webhook.admission.k8s.io admission audit annotations patch.webhook.admission.k8s.io sidecar injection
+
+locations:
+  - kind: export
+    locator: annotations["mutation.webhook.admission.k8s.io/round_X_index_Y"]
+    note: Look on the audit event itself. These keys differ from metadata.annotations on the submitted object.
+
+fields:
+  - name: round and index
+    meaning: Use the key suffix to order webhook calls within a request. One webhook can run again in a later round.
+  - name: configuration, webhook and mutated
+    meaning: Decode the annotation’s JSON string. A true value records a mutation at that point. Patch annotations may expose sensitive content.
+  - name: auditID and responseStatus.code
+    meaning: Check the final response for rejection. Check privately for dryRun=All before attributing a persistent change.
+
+limit: A later webhook can alter the same fields or admission can reject the object. These annotations cover mutating webhook calls, not every change the API server makes.
+
+offline:
+  label: Read mutation decisions without patches
+  command: |-
+    jq -c '. as $e | (.annotations // {}) | to_entries[] |
+      select(.key | startswith("mutation.webhook.admission.k8s.io/")) |
+      (.value | fromjson) as $v |
+      {auditID:$e.auditID, stage:$e.stage, at:$e.stageTimestamp,
+       resource:$e.objectRef.resource, ns:$e.objectRef.namespace, name:$e.objectRef.name,
+       step:.key, configuration:$v.configuration, webhook:$v.webhook,
+       mutated:$v.mutated, code:$e.responseStatus.code}' ./audit.jsonl
+  note: Use native audit JSON lines with annotation values still encoded as strings. Check the original event if a provider decoded them on export.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      . as $e | (.annotations // {}) | to_entries[] |
+      select(.key | startswith("mutation.webhook.admission.k8s.io/")) |
+      (.value | fromjson) as $v |
+      {auditID:$e.auditID, stage:$e.stage, at:$e.stageTimestamp,
+       resource:$e.objectRef.resource, ns:$e.objectRef.namespace, name:$e.objectRef.name,
+       step:.key, configuration:$v.configuration, webhook:$v.webhook,
+       mutated:$v.mutated, code:$e.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [admission-webhooks, managed-fields, api-audit]
+
+sources:
+  - label: Webhook matching and audit annotations
+    url: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+  - label: API dry run and deletion
+    url: https://kubernetes.io/docs/reference/using-api/api-concepts/

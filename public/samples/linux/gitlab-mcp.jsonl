@@ -1,0 +1,3 @@
+{"time":"2026-06-18T09:15:31.932Z","event_name":"initialize","ai_component":"mcp_server","mcp_client_name":"ExampleClient"}
+{"time":"2026-06-18T09:15:32.259Z","event_name":"tools_call","ai_component":"mcp_server","request_id":2,"gl_user_id":42,"tool_name":"get_project","tool_status":"ok","status":200}
+{"time":"2026-06-18T09:15:34.386Z","event_name":"tools_call","ai_component":"mcp_server","request_id":3,"gl_user_id":42,"tool_name":"save_project","tool_status":"unauthorized"}

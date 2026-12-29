@@ -1,0 +1,51 @@
+name: Apache HTTP Server access logs
+slug: apache-access
+category: Web and application logs
+icon: server
+order: 430
+
+summary: Identify the virtual host, request and final HTTP status that Apache recorded.
+format: Common, combined or custom access log
+keywords: apache2 httpd access.log access_log other_vhosts_access.log CustomLog LogFormat requests vhost HTTP traffic
+
+paths:
+  - path: /var/log/apache2/access.log*
+    note: Check the active site's CustomLog on Debian or Ubuntu. Preserve compressed rotations and the matching LogFormat definition.
+  - path: /var/log/apache2/other_vhosts_access.log*
+    note: A shared log can prepend the virtual host and port. Check the first field before applying a common log parser.
+  - path: /var/log/httpd/access_log*
+    note: Common RPM installation path. Look for per-site files, SSL logs and piped loggers in the virtual host configuration.
+
+fields:
+  - name: "%v, %t and %r"
+    meaning: When logged, the server name distinguishes sites that share an address. Preserve the request time offset and original request line before decoding the target.
+  - name: "%s and %>s"
+    meaning: After an internal redirect, %s reports the original status and %>s the final one. Confirm which field the site recorded.
+  - name: "%u and %L"
+    meaning: A username on a 401 response can be unreliable. Use the request log ID to join the error log if both formats include it and a value exists.
+
+limit: A request can end at a reverse proxy or be excluded by conditional logging. A successful response does not show which code ran or whether a file changed.
+
+samples: [apache-access.txt]
+
+offline:
+  label: Locate client and server errors
+  command: |-
+    awk '$9 ~ /^[45][0-9][0-9]$/ {print NR, $4, $5, $9}' ./apache-access.txt | tail -n 40
+  note: Use common or combined format with three-part request lines. A virtual host prefix shifts these columns. The sample includes a 403 and a 404. Compare the Apache error sample to see which request left a diagnostic.
+
+live:
+  label: Identify Apache access log settings
+  command: |-
+    grep -rEin --include='*.conf' '^[[:space:]]*(CustomLog|TransferLog|GlobalLog|LogFormat)[[:space:]]' "${APACHE_CONF:?set APACHE_CONF}"
+  note: Set APACHE_CONF to /etc/apache2 or /etc/httpd. Check enabled sites and included files before relying on a match. Keep formats that name sensitive headers private.
+
+related: [apache-error, apache-htaccess, proxy-client-ip, modsecurity-audit, web-request-bursts, web-requests]
+
+sources:
+  - label: Apache access log fields and conditional logging
+    url: https://httpd.apache.org/docs/2.4/mod/mod_log_config.html
+  - label: Apache log destinations and virtual hosts
+    url: https://httpd.apache.org/docs/2.4/logs.html
+  - label: Ubuntu Apache site and log configuration
+    url: https://ubuntu.com/server/docs/how-to/web-services/configure-apache2-settings/

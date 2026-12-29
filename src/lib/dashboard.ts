@@ -2,7 +2,7 @@ import type { SearchHitKind } from "@/lib/references";
 
 import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
-import { loadEventLogEvents } from "./eventlogs";
+import { eventKeywords, loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
 import { targetLocations, loadAllTargets, referenceName } from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
@@ -76,6 +76,7 @@ export function buildDirectory(): Reference[] {
     category: event.channelLabel,
     artworkCategory: event.category,
     location: event.logFile,
+    keywords: eventKeywords(event),
     description: getEventLogInsight(event.slug)?.answer || event.summary,
   }));
   const entries = evidence.map<Reference>((artifact) => ({

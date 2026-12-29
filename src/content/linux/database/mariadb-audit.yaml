@@ -1,0 +1,44 @@
+name: MariaDB audit log
+slug: mariadb-audit
+category: Database logs
+icon: security
+order: 620
+
+summary: Follow a MariaDB connection from authentication to the queries and table operations the audit plugin recorded.
+format: Audit plugin file or syslog
+keywords: server_audit server_audit.log MariaDB SQL queries plugin logins connect disconnect
+
+paths:
+  - path: /var/lib/mysql/server_audit.log*
+    note: Default relative filename under a common data directory when the plugin writes to a file. Check server_audit_file_path and rotation.
+  - path: /etc/mysql/mariadb.conf.d/*.cnf
+    note: Packaged configuration fragments. Verify plugin loading, event classes and account exclusions. For SYSLOG follow the configured facility and identifier.
+
+fields:
+  - name: connectionid and queryid
+    meaning: Join records within one server run. A single query may account for several table events. Use the connection ID to check the general log.
+  - name: operation and retcode
+    meaning: Separate CONNECT, QUERY and table operations. A zero result means that operation succeeded. A later rollback can still undo a transaction.
+
+limit: The plugin may omit users, truncate statements or record only selected event classes. A comma in SQL text can shift columns in a naive split.
+observation: With CONNECT and QUERY enabled on MariaDB 10.11.19, three queries shared the same connection ID. A comma in one SELECT added an extra field when we split the line on commas.
+
+offline:
+  label: Review connection boundaries
+  command: |-
+    awk -F, '$7 == "CONNECT" || $7 == "DISCONNECT" || $7 == "FAILED_CONNECT" {print NR,$1,$5,$7,$NF}' ./server_audit.log
+  note: Use the plugin file format with ordinary comma-free account and host fields. For quoted or multiline values, parse the original format before reporting counts.
+
+live:
+  label: Check the running audit plugin
+  command: |-
+    mariadb --protocol=SOCKET --socket="${SOCKET:?set SOCKET}" --batch -e "SHOW GLOBAL VARIABLES WHERE Variable_name IN ('server_audit_logging','server_audit_events','server_audit_output_type','server_audit_file_path')"
+  note: Set SOCKET to the MariaDB instance socket. The query adds activity if the plugin records your account. No rows can mean the plugin is absent.
+
+related: [mysql-general-log, mysql-binlog, syslog]
+
+sources:
+  - label: MariaDB audit plugin file format
+    url: https://mariadb.com/docs/server/reference/plugins/mariadb-audit-plugin/mariadb-audit-plugin-log-format
+  - label: MariaDB audit settings
+    url: https://mariadb.com/docs/server/reference/plugins/mariadb-audit-plugin/mariadb-audit-plugin-options-and-system-variables

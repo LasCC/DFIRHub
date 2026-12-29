@@ -1,0 +1,45 @@
+name: Gemini CLI file checkpoints
+slug: gemini-checkpoints
+category: AI tools
+icon: history
+order: 905
+
+summary: Find a pre-change snapshot and compare it with the file left in the project after the session.
+format: JSON and a separate Git repository
+keywords: Gemini CLI shadow Git repository file edit tool call checkpoints restore pre-change snapshot AI history
+
+paths:
+  - path: ~/.gemini/tmp/<project_hash>/checkpoints/
+    note: Check for checkpoint JSON in the project’s temporary directory. Treat file names and saved conversations as private.
+  - path: ~/.gemini/history/<project_hash>/
+    note: Collect the separate Git snapshot repository, including objects and references. Check the project and user account before correlating it with a checkout.
+
+fields:
+  - name: Checkpoint name and tool
+    meaning: Check the recorded time, target and proposed operation against the chat session. The checkpoint can predate execution of the tool.
+  - name: Snapshot and working tree
+    meaning: Compare the saved state with independent copies of the project and file events. The user’s project repository can have a different commit history.
+
+limit: Checkpointing is optional. A snapshot can include pre-existing edits by other people or processes. It cannot establish that the proposed change succeeded. Restoring it would alter the examined files.
+
+offline:
+  label: Inventory checkpoint metadata
+  command: |-
+    find ./checkpoints -type f -name '*.json' -printf '%T+ %s %f\n'
+  note: Use GNU find on a copy with preserved metadata. Check names against file contents privately. File times alone cannot establish the exact sequence of edits.
+
+live:
+  label: Check for shadow repository metadata
+  command: |-
+    find "${HISTORY_DIR:?set HISTORY_DIR}" -maxdepth 3 -type f \( -name HEAD -o -name packed-refs \) -printf '%T+ %s %p\n'
+  note: Set HISTORY_DIR to the verified project snapshot directory. This reads file metadata without opening the project in Gemini CLI or invoking Git.
+
+related: [gemini-sessions, git-reflogs, audit-paths]
+
+sources:
+  - label: Gemini CLI checkpoint contents and timing
+    url: https://geminicli.com/docs/cli/checkpointing/
+  - label: Gemini CLI storage directory implementation
+    url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/config/storage.ts
+  - label: Git repository layout
+    url: https://git-scm.com/docs/gitrepository-layout

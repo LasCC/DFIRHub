@@ -1,0 +1,23 @@
+{
+  "kind": "List",
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "read-reports",
+        "namespace": "reports",
+        "uid": "22222222-2222-4222-8222-222222222222"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "reader"
+      },
+      "subjects": [
+        { "kind": "ServiceAccount", "name": "exporter", "namespace": "batch" }
+      ]
+    }
+  ]
+}

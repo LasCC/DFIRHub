@@ -1,0 +1,47 @@
+name: Claude Code transcripts
+slug: claude-sessions
+category: AI tools
+icon: terminal
+order: 890
+
+summary: Locate the session and any subagent transcripts for a project before comparing tool requests with host activity.
+format: Local JSON Lines
+keywords: Claude Code CLI session history projects jsonl transcript_path session_id agent_transcript_path subagents tools MCP local agent logs
+
+paths:
+  - path: ~/.claude/projects/<project>/<session-id>.jsonl
+    note: Default local layout. Resolve the project from the working directory or a recorded transcript_path. The directory name can be customized.
+  - path: ~/.claude/projects/<project>/<session-id>/subagents/
+    note: Look for separate agent transcripts. Check any retained hook records for agent identifiers and the path actually used.
+  - path: ~/.claude/settings.json
+    note: Check the retention setting and the account’s effective configuration directory. CLAUDE_CONFIG_DIR can move the tree.
+
+fields:
+  - name: Session and transcript path
+    meaning: Use the session ID and any captured hook metadata to find related files. Keep the parent and child sessions separate when ordering the records.
+  - name: Record type and time
+    meaning: The internal format can change. Identify messages, tool uses and results in the installed version. Match any recorded call IDs before inferring completion.
+
+limit: Missing records can reflect cleanup or a session that skipped persistence. A transcript can contain copied logs, instructions and private text. Confirm changes with independent process, file or service records.
+
+offline:
+  label: Inventory records without showing messages
+  command: |-
+    jq -c '{line:input_line_number,type,timestamp,sessionId}' ./transcript.jsonl
+  note: Run on one restricted copy. Check missing fields against that version’s layout. A line with no type may be metadata. Avoid loading the transcript into an agent.
+
+live:
+  label: Inventory stored transcripts
+  command: |-
+    find "${CLAUDE_DIR:?set CLAUDE_DIR}/projects" -type f -name '*.jsonl' -printf '%T+ %s %p\n'
+  note: Set CLAUDE_DIR to the examined account’s verified configuration directory. Use GNU find. Paths can disclose project names, and modification time may reflect later activity.
+
+related: [agent-tool-events, codex-sessions, gemini-sessions, gitlab-mcp, audit-paths]
+
+sources:
+  - label: Claude Code transcript storage and retention
+    url: https://code.claude.com/docs/en/sessions
+  - label: Hook metadata and subagent transcript paths
+    url: https://code.claude.com/docs/en/hooks
+  - label: Session persistence options
+    url: https://code.claude.com/docs/en/cli-reference

@@ -38,7 +38,7 @@ live:
     journalctl --list-boots --utc --no-pager
   note: Compare boot IDs with the incident window. Permissions limit which entries are visible.
 
-related: [syslog, ssh-logins, systemd-services, linux-audit]
+related: [journal-boots, syslog, ssh-logins, systemd-services, linux-audit]
 
 sources:
   - label: systemd journal fields

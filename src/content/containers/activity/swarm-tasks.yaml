@@ -1,0 +1,52 @@
+name: Docker Swarm task history
+slug: swarm-tasks
+category: Docker activity
+icon: task-list
+order: 110
+
+summary: Trace a service replica across task replacements and identify the node that ran each container.
+format: Swarm task inspect JSON array
+keywords: docker swarm service ps task history failed tasks node ID ServiceID slot task-history-limit
+
+locations:
+  - kind: api
+    locator: GET /tasks/{id}
+    note: Query a Swarm manager. Use the full task ID from the retained service history.
+  - kind: export
+    locator: docker service ps --no-trunc <service>
+    note: Previous tasks can appear below their replacements. Keep the service ID, task IDs and collection time with the export.
+
+fields:
+  - name: ServiceID, Slot and NodeID
+    meaning: For a replicated service, compare tasks for the same service and slot. The scheduler can assign a replacement task to another node.
+  - name: DesiredState and Status.State
+    meaning: Compare the requested state with the state the manager recorded at Status.Timestamp. A failed assignment may never create a container.
+  - name: Status.ContainerStatus.ContainerID
+    meaning: Use this ID on the assigned node to locate local container logs and mounts, if they survived cleanup.
+
+limit: The swarm’s history limit bounds the retained tasks. Status.Timestamp dates the recorded status and cannot serve as a complete execution timeline.
+
+offline:
+  label: Map the tasks to nodes
+  command: |-
+    jq -c '.[] | {ID, ServiceID, Slot, NodeID, DesiredState,
+      state:.Status.State, time:.Status.Timestamp,
+      container:.Status.ContainerStatus.ContainerID}' ./tasks.json
+  note: Use a docker inspect --type task JSON array. Empty node or container IDs can occur before an assignment or launch.
+
+live:
+  label: Read retained task IDs and states
+  command: |-
+    docker --context "${DCTX:?set DCTX}" service ps --no-trunc \
+      --format '{{.ID}} {{.Node}} {{.DesiredState}} {{.CurrentState}}' "${SERVICE:?set SERVICE}"
+  note: Set DCTX to a manager context and SERVICE to a service ID. The displayed times are relative. Use task inspect for timestamps.
+
+related: [docker-state, docker-output, docker-events, image-identity]
+
+sources:
+  - label: Swarm task history and retention
+    url: https://docs.docker.com/reference/cli/docker/service/ps/
+  - label: Task and container status fields
+    url: https://github.com/moby/moby/blob/master/api/types/swarm/task.go
+  - label: Docker inspect object types
+    url: https://docs.docker.com/reference/cli/docker/inspect/

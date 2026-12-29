@@ -1,0 +1,54 @@
+name: Pod eviction requests
+slug: pod-evictions
+category: Control plane
+icon: timeline
+order: 130
+
+summary: Distinguish a request to evict a pod through the API from a kubelet eviction under node pressure.
+format: Kubernetes audit JSON lines
+keywords: pods/eviction kubectl drain PodDisruptionBudget PDB node pressure evicted audit 429
+
+locations:
+  - kind: api
+    locator: POST /api/v1/namespaces/{namespace}/pods/{name}/eviction
+    note: In native audit events, look for a create on the eviction subresource of a pod.
+  - kind: api
+    locator: status.reason
+    note: Check a contemporaneous pod export and the kubelet journal for node pressure.
+
+fields:
+  - name: auditID and responseStatus.code
+    meaning: A 429 can reflect a disruption budget or API rate limiting. A 200 accepts eviction and starts the deletion process.
+  - name: objectRef.namespace and name
+    meaning: Match the name and request time to a pod UID. Follow its owner to distinguish a replacement from the original instance.
+
+limit: The kubelet can evict a pod locally without a pods/eviction request. A direct pod delete also bypasses this filter. Check the audit policy before interpreting a gap.
+
+offline:
+  label: Find eviction attempts and responses
+  command: |-
+    jq -c 'select(.objectRef.resource == "pods" and .objectRef.subresource == "eviction") |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       pod:.objectRef.name, code:.responseStatus.code}' ./audit.jsonl
+  note: Use native audit JSON lines. Check other requests for the same pod to see if the caller retried.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      select(.objectRef.resource == "pods" and .objectRef.subresource == "eviction") |
+      {auditID, stage, at:.stageTimestamp, caller:.user.username,
+       asUser:.impersonatedUser.username, ns:.objectRef.namespace,
+       pod:.objectRef.name, code:.responseStatus.code}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [api-deletions, pod-status, node-status, kubelet-journal, kube-events]
+
+sources:
+  - label: Pod eviction API
+    url: https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/
+  - label: Node pressure eviction
+    url: https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/

@@ -1,0 +1,43 @@
+name: MySQL slow queries
+slug: mysql-slow-log
+category: Database logs
+icon: timeline
+order: 610
+
+summary: Check whether a web request coincided with a long database operation or a large result set.
+format: Slow query log or mysql.slow_log
+keywords: long_query_time slow_query_log_file Query_time Rows_examined slow SQL database logs
+
+paths:
+  - path: /var/lib/mysql/<hostname>-slow.log
+    note: Default file name under the data directory. Verify slow_query_log_file and the value of log_output.
+  - path: /etc/mysql/mysql.conf.d/mysqld.cnf
+    note: Example settings for thresholds and destinations. Check included fragments and the settings in effect at the time.
+
+fields:
+  - name: Query_time and Lock_time
+    meaning: Compare statement duration and lock wait with upstream request timing. MySQL writes the entry after execution, so adjacent entries can be out of start order.
+  - name: Rows_sent and Rows_examined
+    meaning: A large scan can return few rows. Compare the volume sent to the client with the application response and any network records.
+
+limit: Thresholds, filtering and session settings decide which statements qualify. Row counts do not identify the data a user received.
+
+offline:
+  label: Extract timing and row counts
+  command: |-
+    awk '/^# Query_time:/ {print NR,$2,$4,$6,$8}' ./slow.log
+  note: Use the standard MySQL FILE layout. Check the header order before reading these as seconds, lock seconds, rows sent and rows examined.
+
+live:
+  label: Read threshold and destination settings
+  command: |-
+    mysql --protocol=SOCKET --socket="${SOCKET:?set SOCKET}" --batch -e 'SELECT @@global.slow_query_log, @@global.slow_query_log_file, @@global.log_output, @@global.long_query_time, @@global.min_examined_row_limit'
+  note: Set SOCKET for the affected local instance. These global settings can differ from an earlier session.
+
+related: [mysql-general-log, mysql-error-log, web-requests]
+
+sources:
+  - label: MySQL slow query log fields and timing
+    url: https://dev.mysql.com/doc/refman/8.4/en/slow-query-log.html
+  - label: MySQL log output selection
+    url: https://dev.mysql.com/doc/refman/8.4/en/log-destinations.html

@@ -1,0 +1,59 @@
+name: Nginx and application request IDs
+slug: request-ids
+category: Web and application logs
+icon: network
+order: 395
+
+summary: Follow one HTTP request through the proxy, application and database without equating a SQL statement with a separate request.
+format: Extended access logs and JSON Lines
+keywords: Nginx request ID req_id request_id X-Request-ID correlation ID API logs trace SQL VAmPI web app red team ARTEX
+
+paths:
+  - path: /var/log/nginx/access.log*
+    note: Check for a logged request identifier. The standard combined format lacks one. In the ARTEX × Splunk lab the extra field is req_id.
+  - path: /etc/nginx/nginx.conf
+    note: Follow includes to the active log_format, access_log and proxy_set_header directives. Check whether the edge overwrites incoming IDs or trusts them.
+  - path: /var/log/<application>/
+    note: Resolve the application’s actual log destination. The lab export names redteam_api.log and redteam_vampi_sql.log are examples from Splunk. A container may send these records to stdout.
+
+fields:
+  - name: Request ID and origin
+    meaning: Nginx exposes $request_id as a string of 32 hexadecimal characters. Verify how the application receives it. An ID supplied by a client can recur or be misleading.
+  - name: Time, route and status
+    meaning: Compare the method, virtual host and timestamps with the proxy. Use the response status to check the join. Keep requests with no application match.
+  - name: SQL result and duration
+    meaning: Group all statements under their request ID. Inspect errors and transaction boundaries separately. Many statements can belong to one request.
+
+limit: A matching ID links records only within the trust and uniqueness guarantees of that deployment. It cannot prove who acted or that a transaction committed. Bodies, headers and SQL parameters can expose credentials.
+observation: In papa-anniekey’s second lab export, all 12,157 API records matched an Nginx request by ID and status. The 671 application SQL records shared 347 of those IDs. One request had six SQL records. The separate MySQL general log did not carry that same structured field.
+
+samples: [access.txt, api.jsonl, queries.jsonl]
+
+offline:
+  label: Count proxy, API and SQL records per request
+  command: |-
+    jq -sc --rawfile edge ./access.txt '
+      . + [$edge | split("\n")[] |
+        capture(" req_id=\"?(?<req_id>[0-9a-f]{32})\"? req_len=") | .proxy = true] |
+      map(select(.req_id | type == "string" and length > 0)) | group_by(.req_id)[] |
+      {id:.[0].req_id, proxy:map(select(.proxy))|length,
+       api:map(select(has("status")))|length, sql:map(select(has("sql")))|length}
+    ' ./api.jsonl ./queries.jsonl
+  note: Use small copies. This loads all three files into memory. The lab’s Nginx format puts req_id before req_len. API records have status and SQL records have sql. Check unmatched lines and missing IDs separately. The sample includes two proxy-only requests.
+
+live:
+  label: Count requests with a logged ID
+  command: |-
+    tail -n 1000 -- "${ACCESS_LOG:?set ACCESS_LOG}" |
+      awk '/ req_id="?[0-9a-f]+"?([[:space:]]|$)/ {n++} END {print n+0,NR}'
+  note: Set ACCESS_LOG to the verified Nginx file. This checks the lab’s key=value layout and prints matches and lines read. Adjust for other field names and JSON formats.
+
+related: [web-request-bursts, nginx-access, proxy-client-ip, tomcat-access, mysql-general-log, containers/docker-output, kubernetes/cri-logs]
+
+sources:
+  - label: Nginx request identifier
+    url: https://nginx.org/en/docs/http/ngx_http_core_module.html
+  - label: Nginx proxy header settings
+    url: https://nginx.org/en/docs/http/ngx_http_proxy_module.html
+  - label: papa-anniekey, ARTEX × Splunk lab exports, CC BY-NC 4.0
+    url: https://github.com/papa-anniekey/artex__x_splunk/tree/df1d4bdd303491cf7649bd6b617716520fdc9449

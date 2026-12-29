@@ -6,7 +6,7 @@ order: 40
 
 summary: Match output and partial lines to the right pod and container attempt.
 format: CRI text
-keywords: podLogsDir kubectl logs --previous /var/log/pods
+keywords: Kubernetes pod logs k8s pod logs podLogsDir kubectl logs --previous /var/log/pods previous pod logs container logs after restart where are my pod logs stored
 
 locations:
   - kind: file
@@ -37,7 +37,7 @@ live:
       awk 'NR==1 {first=$1} {last=$1} END {if(NR) print NR, first, last}'
   note: Set CTX, NS, POD and CONTAINER to the context, namespace, pod and container names. Previous output may have expired.
 
-related: [pod-status, containers/cri-inventory, kubelet-journal]
+related: [pod-status, containers/cri-inventory, kubelet-journal, init-containers, ephemeral-containers, falco-alerts]
 
 sources:
   - label: Node logging and rotation

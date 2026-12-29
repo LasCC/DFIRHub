@@ -1,0 +1,47 @@
+name: MySQL server error log
+slug: mysql-error-log
+category: Database logs
+icon: server
+order: 605
+
+summary: Determine when mysqld restarted and which warnings or failures the server recorded near the incident.
+format: Traditional log, JSON or system log
+keywords: mysqld log_error log_error_services log_sink_json error codes server shutdown startup
+
+paths:
+  - path: /var/lib/mysql/<hostname>.err
+    note: Possible file under the data directory when the server chooses its own error filename. Check log_error before collecting.
+  - path: /var/log/mysql/error.log*
+    note: Common package location. Preserve rotated files and numbered JSON outputs produced by configured sinks.
+  - path: /var/log/journal/
+    note: Check the service journal if the server writes to stderr. A service manager may forward it elsewhere.
+
+fields:
+  - name: Time and thread
+    meaning: Group messages by server instance and thread ID. Server-wide messages can use thread 0. Check the timestamp offset against the query log.
+  - name: Priority, code and subsystem
+    meaning: Use the MY- code and subsystem to distinguish connection errors from startup or storage failures. Check adjacent messages for recovery activity.
+
+limit: Filters and log sinks change which messages survive. Multiple destinations can contain the same event. Silence here does not establish a successful login.
+
+offline:
+  label: Locate MySQL diagnostic codes
+  command: |-
+    grep -nEo 'MY-[0-9]{6}' ./error.log | tail -n 40
+  note: Start with a traditional MySQL 8 log. Inspect the original line numbers for severity and context. Older messages may lack a code.
+
+live:
+  label: Identify current error sinks
+  command: |-
+    mysql --protocol=SOCKET --socket="${SOCKET:?set SOCKET}" --batch -e 'SELECT @@global.log_error, @@global.log_error_services, @@global.log_error_verbosity'
+  note: Use the local MySQL 8 socket for this instance. Resolve relative paths and check the service unit for stderr handling.
+
+related: [mysql-general-log, mysql-slow-log, systemd-journal]
+
+sources:
+  - label: MySQL error log
+    url: https://dev.mysql.com/doc/refman/8.4/en/error-log.html
+  - label: MySQL log destinations
+    url: https://dev.mysql.com/doc/refman/8.4/en/error-log-destination-configuration.html
+  - label: MySQL error message format
+    url: https://dev.mysql.com/doc/refman/8.4/en/error-log-format.html

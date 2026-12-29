@@ -8,6 +8,7 @@ import {
   EVENTLOG_CONTRIBUTORS_URL,
   EVENTLOG_LICENSE_URL,
   EVENTLOG_MAPS_URL,
+  eventKeywords,
   loadEventLogEvents,
 } from "../../lib/eventlogs";
 import { EVENTLOG_INDEX_PATH, eventLogPath } from "../../lib/routes";
@@ -23,7 +24,7 @@ const groups = groupCatalog(
     path: event.logFile,
     detail: event.channelLabel,
     keywords: [
-      `event ID ${event.eventId}`,
+      eventKeywords(event),
       event.channel,
       event.logFile,
       ...event.maps.flatMap((map) => [

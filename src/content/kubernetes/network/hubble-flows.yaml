@@ -1,0 +1,64 @@
+name: Cilium Hubble flow logs
+slug: hubble-flows
+category: Network
+icon: network
+order: 375
+
+summary: Check whether Cilium recorded a forwarded or dropped flow between pods and where it observed it.
+format: Hubble exporter JSON lines
+keywords: Cilium Hubble network flow logs pod traffic connections packet drops verdict DROPPED POLICY_DENIED TCP UDP
+
+locations:
+  - kind: config
+    locator: hubble-export-file-path
+    note: Read the running Cilium agent’s exporter configuration. The destination can be a file or stdout. Check dynamic exporters for additional destinations and filters.
+  - kind: file
+    locator: /var/run/cilium/hubble/events.log
+    note: Example in the upstream exporter guide. Resolve the file in the agent’s filesystem and check rotation before assuming it exists on the host.
+
+fields:
+  - name: flow.source and flow.destination
+    meaning: Match namespace, pod name and IP to pod exports from the same time. Record the observing node. Source and destination enrichment can be incomplete.
+  - name: flow.verdict and drop_reason_desc
+    meaning: Check the reason for a drop at this observation point. Compare with the network policies that selected the pods.
+  - name: flow.l4
+    meaning: Use the protocol and ports to distinguish traffic between the same endpoints. Keep the direction when comparing requests with replies.
+
+limit: The exporter can filter events or omit fields. A forwarded flow cannot establish end-to-end delivery or an application response. Several observations can describe one connection.
+
+offline:
+  label: Read endpoint and verdict metadata
+  command: |-
+    jq -Rc 'fromjson? | select(type=="object" and .flow != null) |
+      .flow as $f | ($f.l4.TCP // $f.l4.UDP // {}) as $ports |
+      {time:($f.time // .time), node:($f.node_name // .node_name),
+       src:$f.IP.source, dst:$f.IP.destination, srcNS:$f.source.namespace,
+       srcPod:$f.source.pod_name, dstNS:$f.destination.namespace,
+       dstPod:$f.destination.pod_name, protocol:(($f.l4 // {}) | keys),
+       sport:$ports.source_port, dport:$ports.destination_port,
+       verdict:$f.verdict, reason:$f.drop_reason_desc}' ./hubble.jsonl
+  note: Use exporter JSON lines with the flow wrapper. This query skips malformed lines and non-flow events. Check the original for gaps and loss reports.
+
+live:
+  label: Sample a Cilium agent’s stdout
+  command: |-
+    kubectl --context "${CTX:?set CTX}" -n "${NS:?set NS}" logs "${POD:?set POD}" -c "${CONTAINER:?set CONTAINER}" --tail=500 |
+      jq -Rc 'fromjson? | select(type=="object" and .flow != null) |
+      .flow as $f | ($f.l4.TCP // $f.l4.UDP // {}) as $ports |
+      {time:($f.time // .time), node:($f.node_name // .node_name),
+       src:$f.IP.source, dst:$f.IP.destination, srcNS:$f.source.namespace,
+       srcPod:$f.source.pod_name, dstNS:$f.destination.namespace,
+       dstPod:$f.destination.pod_name, protocol:(($f.l4 // {}) | keys),
+       sport:$ports.source_port, dport:$ports.destination_port,
+       verdict:$f.verdict, reason:$f.drop_reason_desc}'
+  note: Set CTX, NS, POD and CONTAINER for one Cilium agent configured to export flows to stdout. If the exporter writes to a file, use a collected copy instead.
+
+related: [network-policies, endpoint-slices, pod-status, coredns-queries]
+
+sources:
+  - label: Hubble exporter formats and filters
+    url: https://docs.cilium.io/en/stable/observability/hubble/configuration/export/
+  - label: Hubble flow schema
+    url: https://github.com/cilium/cilium/blob/main/api/v1/flow/flow.proto
+  - label: kubectl logs options
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/

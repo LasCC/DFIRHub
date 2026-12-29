@@ -1,0 +1,47 @@
+name: Samba share operations
+slug: samba-audit
+category: Network services
+icon: network-shares
+order: 870
+
+summary: Find file operations requested through an SMB share and whether Samba reported success or failure.
+format: vfs_full_audit messages
+keywords: Samba smb.conf smbd vfs_full_audit SMB network share read delete rename unlinkat openat access logs
+
+paths:
+  - path: /etc/samba/smb.conf
+    note: Check the share’s effective vfs objects, full_audit prefix, operation lists, facility and priority. Collect includes as well.
+  - path: /var/log/syslog*
+    note: Look for smb_audit messages if syslog is the destination. Verify the configured facility and routing before choosing an archive.
+  - path: /var/log/samba/
+    note: Check the server log destination if full_audit uses Samba logging. Include per-client files and rotated copies.
+
+fields:
+  - name: Prefix and operation
+    meaning: Read the prefix template first. Its default contains the user and client address separated by a pipe. Custom prefixes can change every subsequent field number.
+  - name: Result and target
+    meaning: Keep the result with the VFS operation and path. Compare an open with later writes, renames or removals. A name can itself contain a delimiter.
+
+limit: Only configured operations and results appear. A successful open cannot establish how many bytes a client read. Check the installed Samba version for operation names.
+
+offline:
+  label: Count operations and results
+  command: |-
+    awk -F '[|]' '/smb_audit/ && NF>=5 {n[$3 " " $4]++} END {for(k in n) print n[k],k}' ./samba.log | sort -rn
+  note: Use messages with the default two-part prefix and no earlier pipes. Inspect a complete line privately before applying the field positions.
+
+live:
+  label: Locate recorded share activity
+  command: |-
+    journalctl --since today --utc --no-pager -g 'smb_audit' -n 80
+  note: Use this on hosts that route smb_audit into the journal. Keep paths, account names and client addresses private.
+
+related: [audit-paths, ssh-logins, syslog]
+
+sources:
+  - label: Samba full audit message layout and selectors
+    url: https://www.samba.org/samba/docs/current/man-html/vfs_full_audit.8.html
+  - label: Samba logging and substitution variables
+    url: https://www.samba.org/samba/docs/current/man-html/smb.conf.5.html
+  - label: Journal message matching
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

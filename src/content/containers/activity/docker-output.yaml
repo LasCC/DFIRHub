@@ -6,7 +6,7 @@ order: 20
 
 summary: Identify the logging driver and compare stdout with stderr.
 format: Docker json-file JSON lines
-keywords: json-file LogPath docker logs
+keywords: Docker container logs json-file LogPath docker logs
 
 locations:
   - kind: api
@@ -35,7 +35,7 @@ live:
   command: docker --context "${DCTX:?set DCTX}" container inspect --format '{{.HostConfig.LogConfig.Type}} {{.LogPath}}' "${CID:?set CID}"
   note: Set DCTX to the Docker context and CID to the container ID. Remote drivers can leave LogPath empty.
 
-related: [docker-events, docker-mounts, linux/docker]
+related: [docker-events, docker-mounts, linux/docker, docker-journal, docker-health]
 
 sources:
   - label: Logging driver selection

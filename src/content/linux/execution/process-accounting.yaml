@@ -1,0 +1,43 @@
+name: Process accounting records
+slug: process-accounting
+category: Logs and execution
+icon: history
+order: 700
+
+summary: Find short-lived programs that exited between process snapshots when kernel accounting was enabled.
+format: Binary acct or pacct
+keywords: GNU acct pacct psacct lastcomm sa execution history process ran command
+
+paths:
+  - path: /var/log/account/pacct*
+    note: Debian GNU acct location. Check the service settings and accounting rotations for other files.
+  - path: /var/account/pacct*
+    note: Alternative layout on some systems. Confirm the filename used when accounting started and preserve each segment.
+
+fields:
+  - name: ac_comm and ac_uid
+    meaning: The command name has limited space. Keep the numeric user ID from the source record. Look up names using the examined system’s account data.
+  - name: ac_btime, ac_etime and ac_exitcode
+    meaning: Compare start time, elapsed time and termination status. Accounting writes a record on process exit. Version 3 can also provide PID and parent PID.
+
+limit: Accounting can be disabled or suspended for low disk space. It does not preserve the full command line, and a still-running process may have no entry.
+
+offline:
+  label: Read a copied accounting file
+  command: |-
+    lastcomm --file ./pacct --pid | sed -n '1,40p'
+  note: Use GNU acct on a compatible system. PID output depends on the record version. Local name resolution can differ from the source.
+
+live:
+  label: Check recent exits
+  command: |-
+    lastcomm | sed -n '1,40p'
+  note: Check the default location in lastcomm --help first. An empty file alone does not establish that accounting ran during the incident.
+
+related: [process-status, linux-audit, atop, shell-history]
+
+sources:
+  - label: Linux process accounting format
+    url: https://man7.org/linux/man-pages/man5/acct.5.html
+  - label: GNU lastcomm on Debian
+    url: https://manpages.debian.org/bookworm/acct/lastcomm.1.en.html

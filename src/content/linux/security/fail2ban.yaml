@@ -1,0 +1,43 @@
+name: Fail2ban decisions
+slug: fail2ban
+category: Security logs
+icon: security
+order: 790
+
+summary: Check when a jail matched an address and whether Fail2ban recorded a ban or an unban.
+format: Application log and jail status
+keywords: fail2ban.log fail2ban-client sshd bans jail.local authentication failure blocked IP
+
+paths:
+  - path: /var/log/fail2ban.log*
+    note: Common file destination. Verify logtarget and check the journal if the service uses syslog or standard output.
+  - path: /etc/fail2ban/jail.d/
+    note: Read the jail fragments together with jail.conf and jail.local. Preserve the referenced filters and action settings.
+
+fields:
+  - name: Jail and action
+    meaning: Keep the jail name with each Found, Ban and Unban message. Match the address and time to the original service log.
+  - name: findtime, maxretry and bantime
+    meaning: Check which events counted toward the threshold and how long a ban should have lasted. A restart can restore earlier bans.
+
+limit: A ban reflects a jail decision. An action can fail at the firewall, and one address may serve many users. Confirm the outcome in firewall and service logs.
+
+offline:
+  label: Locate ban transitions
+  command: |-
+    grep -nEo '\[[^]]+\] (Restore Ban|Ban|Unban) ' ./fail2ban.log
+  note: Use a text log from one instance. This shows line numbers and jail actions without publishing the addresses.
+
+live:
+  label: Inspect one active jail
+  command: |-
+    fail2ban-client status "${JAIL:?set JAIL}"
+  note: Set JAIL to the configured name, such as sshd. Status describes the running jail and may display client addresses. Keep it private.
+
+related: [ssh-logins, ufw, syslog]
+
+sources:
+  - label: Fail2ban jail settings and log destinations
+    url: https://manpages.debian.org/bookworm/fail2ban/jail.conf.5.en.html
+  - label: Fail2ban client status queries
+    url: https://manpages.debian.org/bookworm/fail2ban/fail2ban-client.1.en.html

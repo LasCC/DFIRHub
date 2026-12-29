@@ -1,0 +1,51 @@
+name: Docker image events
+slug: docker-image-events
+category: Docker activity
+icon: image
+order: 320
+
+summary: Check when a daemon recorded a pull, push, tag change or image removal.
+format: Docker Engine event JSON lines
+keywords: docker pull push registry image tag untag delete image events supply chain
+
+locations:
+  - kind: api
+    locator: GET /events → image
+    note: Query the daemon that handled the registry operation. Container-only captures exclude these events.
+  - kind: export
+    locator: image-events.jsonl
+    note: Preserve the original events with the daemon identity and collection time. Image labels can include private build metadata.
+
+fields:
+  - name: Action and time
+    meaning: Compare pull or push times with registry records. Check tag, untag and delete events separately to track changes to the local image names.
+  - name: Actor.ID and Actor.Attributes.name
+    meaning: Read both values before joining to an image inventory. A Docker pull event can carry a tagged image reference as Actor.ID, even when the image has a digest.
+
+limit: A pull event cannot show that the image ran or how much content crossed the network. A later tag lookup can resolve to a different digest.
+
+offline:
+  label: Read the retained image timeline
+  command: |-
+    jq -c 'select(.Type == "image") |
+      {at:.time, action:.Action, object:.Actor.ID, name:.Actor.Attributes.name}' ./image-events.jsonl
+  note: Use an image or unfiltered Docker event capture. The query leaves out custom image labels.
+
+live:
+  label: Check recent image operations
+  command: |-
+    docker --context "${DCTX:?set DCTX}" system events --filter type=image \
+      --since "${FROM:?set FROM}" --until "${TO:?set TO}" --format json |
+      jq -c 'select(.Type == "image") |
+        {at:.time, action:.Action, object:.Actor.ID, name:.Actor.Attributes.name}'
+  note: Set DCTX to the Docker context and FROM and TO to past UTC timestamps. The daemon returns at most 256 past events across its history.
+
+related: [image-identity, buildkit-history, docker-state, docker-events]
+
+sources:
+  - label: Docker image event types and history limit
+    url: https://docs.docker.com/reference/cli/docker/system/events/
+  - label: Image event identifiers and attributes
+    url: https://github.com/moby/moby/blob/master/daemon/containerd/image_events.go
+  - label: Image reference used for a pull event
+    url: https://github.com/moby/moby/blob/master/daemon/containerd/image_pull.go

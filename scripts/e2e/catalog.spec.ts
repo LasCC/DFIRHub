@@ -297,6 +297,24 @@ test("a narrow event list selects the exact ID before prefixes with the keyboard
   await expect(page).toHaveURL("/eventlogs/sysmon/1");
 });
 
+test("event questions keep the channel and select an exact ID", async ({
+  page,
+}) => {
+  await page.goto("/eventlogs");
+  const browser = page.locator("[data-catalog]");
+  const input = browser.getByRole("searchbox");
+  const rows = browser.locator("[data-catalog-rows] a");
+  await input.fill("Event 4688");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute(
+    "href",
+    "/eventlogs/security/4688"
+  );
+  await input.fill("What is Sysmon Event ID 1?");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute("href", "/eventlogs/sysmon/1");
+});
+
 test("shared event IDs keep long log names readable and keyboard accessible on mobile", async ({
   page,
 }) => {
@@ -365,24 +383,26 @@ test.describe("server-rendered directory", () => {
   });
 });
 
-test("short catalogs show descriptions in larger cards on a desktop", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1720, height: 1000 });
-  await page.goto("/kubernetes");
-  const summaries = page.locator(".catalog-group .entry-summary");
-  await expect(summaries).toHaveCount(6);
-  await expect(summaries.first()).toBeVisible();
-  await expect(summaries.last()).toBeInViewport();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(summaries.first()).toBeHidden();
-
-  // A long catalog keeps compact cards.
-  await page.setViewportSize({ width: 1720, height: 1000 });
-  await page.goto("/linux");
-  await expect(summaries.first()).toBeHidden();
-});
+for (const catalog of ["kubernetes", "containers", "linux"]) {
+  test(`${catalog} uses compact cards and exposes every entry in list view`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1720, height: 1000 });
+    await page.goto(`/${catalog}`);
+    const cards = page.locator(".catalog-group .entry-summary");
+    const count = await cards.count();
+    expect(count).toBeGreaterThan(12);
+    await expect(cards.first()).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(cards.first()).toBeHidden();
+    await page.getByRole("button", { name: "List view" }).click();
+    const rows = page.locator("[data-catalog-rows] [data-artifact-link]");
+    await expect(rows).toHaveCount(count);
+    const last = rows.last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+  });
+}
 
 for (const path of [
   "/category/apps",

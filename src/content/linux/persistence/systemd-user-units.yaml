@@ -1,0 +1,47 @@
+name: systemd user services
+slug: systemd-user-units
+category: Persistence
+icon: autoruns
+order: 825
+
+summary: Check how a service can start under a user account and whether the user manager can remain active after logout.
+format: User units and drop-ins
+keywords: systemd --user service .config/systemd/user default.target wants linger loginctl user manager persistence
+
+paths:
+  - path: ~/.config/systemd/user/
+    note: Start with the account’s config directory. Check XDG_CONFIG_HOME, drop-ins and symlinks under target wants directories.
+  - path: /etc/systemd/user/
+    note: Look for administrator-supplied units and enablement links available to user managers. Compare with vendor files in /usr/lib/systemd/user/.
+  - path: /run/user/<uid>/systemd/
+    note: Check runtime settings and transient units while the user manager exists. These files can disappear at logout.
+
+fields:
+  - name: Unit, drop-ins and dependencies
+    meaning: Resolve the effective ExecStart and any environment files privately. Check the target links and timer, socket or path units that can start the service.
+  - name: UID and linger
+    meaning: Compare the account to user@UID.service and the journal’s _SYSTEMD_USER_UNIT. With lingering enabled, a user manager can start at boot and survive logout.
+
+limit: An installed or enabled unit does not establish that the service ran. The investigator’s user manager can have a different configuration from the account under review.
+
+offline:
+  label: List user units and links
+  command: |-
+    find ./user -type f -o -type l
+  note: Use a copy of the account’s unit directory and retain symlinks. Resolve absolute links against the collected filesystem, away from the analyst’s live configuration.
+
+live:
+  label: Check user manager lifetime
+  command: |-
+    loginctl show-user "${ACCOUNT:?set ACCOUNT}" -p UID -p State -p Linger -p Service
+  note: Set ACCOUNT to the account of interest. logind may have no live record for an inactive user. Compare with archived journal entries and system-wide user units.
+
+related: [systemd-services, systemd-path-units, systemd-timers, shell-startup]
+
+sources:
+  - label: systemd unit load paths and drop-ins
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - label: loginctl user manager and linger settings
+    url: https://www.freedesktop.org/software/systemd/man/latest/loginctl.html
+  - label: Journal user service fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html

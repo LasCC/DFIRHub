@@ -1,0 +1,43 @@
+name: Zeek TLS handshakes
+slug: zeek-tls
+category: Network services
+icon: security
+order: 745
+
+summary: Match a TLS handshake to its connection and check which server name and protocol were visible.
+format: Zeek ssl.log
+keywords: Zeek SSL TLS logs ssl.log SNI ClientHello ALPN cipher server_name
+
+paths:
+  - path: /opt/zeek/logs/current/ssl.log
+    note: Example TLS log location. Check the active logger’s format, enabled analyzers and rotations.
+  - path: /opt/zeek/logs/current/conn.log
+    note: Match the UID to the observed endpoints. Compare the address with DNS answers from the same time window.
+
+fields:
+  - name: server_name and uid
+    meaning: Use the requested server name as a clue. It may be absent, hidden or shared by many tenants. Keep the endpoint and timestamp alongside it.
+  - name: version, cipher and established
+    meaning: Distinguish a client proposal from a negotiated session. Look for an alert or missing packets when the handshake appears incomplete.
+
+limit: A completed handshake does not show which HTTP route the client used. A common TLS stack can serve many applications.
+
+offline:
+  label: Read negotiation results
+  command: |-
+    jq -c '[.ts,.uid,.version,.cipher,.established,.resumed]' ./ssl.log
+  note: Use Zeek JSON lines. Missing fields are kept as null. Check the original server name only where appropriate.
+
+live:
+  label: Check TLS records for a connection
+  command: |-
+    jq -c --arg uid "${CONN_UID:?set CONN_UID}" 'select(.uid==$uid) | [.ts,.server_name,.version,.established]' "${TLS_LOG:?set TLS_LOG}"
+  note: Set TLS_LOG to the active JSON ssl.log and CONN_UID to a connection from this sensor.
+
+related: [zeek-conn, zeek-dns, suricata-tls]
+
+sources:
+  - label: Zeek TLS handshake fields
+    url: https://docs.zeek.org/en/current/logs/ssl.html
+  - label: Zeek connection metadata
+    url: https://docs.zeek.org/en/current/logs/conn.html

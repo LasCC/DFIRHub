@@ -1,0 +1,52 @@
+name: Ollama service and API logs
+slug: ollama-logs
+category: Web and application logs
+icon: server
+order: 525
+
+summary: Check when an Ollama server handled model requests and compare the results with proxy and client records.
+format: Service journal or container output
+keywords: AI LLM Ollama inference API requests /api/chat /api/generate /v1/chat/completions systemd journal Gin
+
+paths:
+  - path: /var/log/journal/
+    note: For the systemd installation, check the ollama.service journal. Look in /run/log/journal if the journal is volatile.
+  - path: /etc/systemd/system/ollama.service.d/override.conf
+    note: Check for overrides affecting service behavior and logging. Avoid sharing environment values that can include credentials.
+  - path: /var/log/pods/
+    note: For a Kubernetes deployment, identify the Ollama pod and container attempt. Other runtimes can retain stdout and stderr separately.
+
+fields:
+  - name: Route, method and status
+    meaning: On builds using the Gin request logger, distinguish chat and generation requests from inventory checks. Compare each result with the request at the proxy.
+  - name: Timestamp, duration and client address
+    meaning: Account for long streaming responses when matching times. An address can identify an intermediary shared by several clients.
+
+limit: A request summary does not contain the conversation or establish who initiated it. A successful HTTP status cannot prove that a client received the entire response or acted on it.
+
+samples: [ollama-logs.txt]
+
+offline:
+  label: Locate chat and generation requests
+  command: |-
+    grep -nEo '"/(api/(chat|generate)|v1/(chat/completions|completions|responses|messages))"' ./ollama-logs.txt
+  note: Use standard Gin request lines. Check the timestamp and status on each matching line. The sample also includes an inventory request that the query skips.
+
+live:
+  label: Count selected API routes in the journal
+  command: |-
+    journalctl -u ollama.service --since "${FROM:?set FROM}" -o cat --no-pager |
+      grep -Eo '"/(api/(chat|generate)|v1/(chat/completions|completions|responses|messages))"' | sort | uniq -c
+  note: Set FROM to the incident start time with its zone. Confirm the unit and log format. Counts cover only the selected routes retained in this journal.
+
+related: [ollama-debug-requests, agent-tool-events, systemd-journal, nginx-access, containers/docker-output]
+
+sources:
+  - label: Ollama service and container logs
+    url: https://docs.ollama.com/troubleshooting
+  - label: Ollama Linux service configuration
+    url: https://docs.ollama.com/linux
+  - label: Ollama HTTP routing and Gin request logging
+    url: https://raw.githubusercontent.com/ollama/ollama/main/server/routes.go
+  - label: Gin request log formatter
+    url: https://raw.githubusercontent.com/gin-gonic/gin/master/logger.go

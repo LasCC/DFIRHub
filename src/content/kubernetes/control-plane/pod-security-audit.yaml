@@ -1,0 +1,61 @@
+name: Pod security audit annotations
+slug: pod-security-audit
+category: Control plane
+icon: security
+order: 205
+
+summary: Check whether Pod Security Admission flagged a request, applied an enforcement policy or recorded an exemption.
+format: Kubernetes audit JSON lines
+keywords: Pod Security Admission audit violations exemptions pod-security.kubernetes.io/audit-violations denied pods privileged
+
+locations:
+  - kind: export
+    locator: annotations["pod-security.kubernetes.io/audit-violations"]
+    note: Check annotations on the API audit event itself. These keys differ from the labels that configure a namespace.
+
+fields:
+  - name: audit-violations
+    meaning: Review the original annotation privately to identify the policy and fields involved. Audit mode can report a violation on a successful request.
+  - name: enforce-policy and exempt
+    meaning: Compare the recorded enforcement policy or reason for exemption with the namespace and cluster configuration in effect at request time.
+  - name: responseStatus.code
+    meaning: Check the response stage for the outcome. A denial can come from another check even when a security annotation is present.
+
+limit: An annotation alone cannot prove that a pod ran or that Pod Security Admission refused it. Policy settings, exemptions and an incomplete audit trail can explain missing annotations.
+
+offline:
+  label: Find annotated admission requests
+  command: |-
+    jq -c '(.annotations // {} | with_entries(
+        select(.key | startswith("pod-security.kubernetes.io/")))) as $a |
+      select(($a | length)>0) |
+      {auditID, stage, at:.stageTimestamp, ns:.objectRef.namespace,
+       resource:.objectRef.resource, name:.objectRef.name, code:.responseStatus.code,
+       policy:$a["pod-security.kubernetes.io/enforce-policy"],
+       exemption:$a["pod-security.kubernetes.io/exempt"],
+       flagged:($a | has("pod-security.kubernetes.io/audit-violations"))}' ./audit.jsonl
+  note: Use native audit JSON lines. The flag reports the presence of the violation key and excludes its detailed message. Group stages by auditID.
+
+live:
+  label: Filter the active audit file
+  command: |-
+    jq -c --arg from "${FROM:?set FROM}" 'select(.requestReceivedTimestamp[:19] >= $from) |
+      (.annotations // {} | with_entries(
+        select(.key | startswith("pod-security.kubernetes.io/")))) as $a |
+      select(($a | length)>0) |
+      {auditID, stage, at:.stageTimestamp, ns:.objectRef.namespace,
+       resource:.objectRef.resource, name:.objectRef.name, code:.responseStatus.code,
+       policy:$a["pod-security.kubernetes.io/enforce-policy"],
+       exemption:$a["pod-security.kubernetes.io/exempt"],
+       flagged:($a | has("pod-security.kubernetes.io/audit-violations"))}' "${AUDIT_LOG:?set AUDIT_LOG}"
+  note: On a control plane host, set AUDIT_LOG to the active JSON lines file and FROM to a UTC second such as 2026-03-01T10:00:00 without a suffix. Check rotated files and other API servers separately.
+
+related: [namespace-security, pod-security, webhook-mutations, api-audit]
+
+sources:
+  - label: Pod security audit annotations
+    url: https://kubernetes.io/docs/reference/labels-annotations-taints/audit-annotations/
+  - label: Pod Security Admission modes
+    url: https://kubernetes.io/docs/concepts/security/pod-security-admission/
+  - label: Audit event schema
+    url: https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/

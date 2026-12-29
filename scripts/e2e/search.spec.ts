@@ -410,6 +410,27 @@ test("SigmaHQ filters, previews and pages through matches on a phone", async ({
   ).toBeVisible();
 });
 
+for (const [query, url] of [
+  ["Event 4688", "/eventlogs/security/4688"],
+  ["Sysmon Event ID 1", "/eventlogs/sysmon/1"],
+  ["Where are Tomcat access logs?", "/linux/tomcat-access"],
+  ["K8s audit logs", "/kubernetes/api-audit"],
+  ["Kubernetes pod logs", "/kubernetes/cri-logs"],
+  ["Docker container logs", "/containers/docker-output"],
+  ["Apache error logs", "/linux/apache-error"],
+  ["Where are Nginx logs?", "/linux/nginx-access"],
+  ["Nginx request ID", "/linux/request-ids"],
+  ["Kubernetes API audit logs", "/kubernetes/api-audit"],
+  ["Where can I see failed logins on Windows?", "/eventlogs/security/4625"],
+]) {
+  test(`production palette ranks “${query}”`, async ({ page }) => {
+    const { input, list } = await openSearch(page);
+    const first = list.getByRole("option").first();
+    await input.fill(query);
+    await expect(first).toHaveAttribute("data-value", url);
+  });
+}
+
 test("search the production index for Kubernetes and Docker fields", async ({
   page,
 }) => {

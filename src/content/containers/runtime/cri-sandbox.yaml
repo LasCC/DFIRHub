@@ -1,0 +1,52 @@
+name: CRI pod sandbox addresses
+slug: cri-sandbox
+category: Container networking
+icon: network
+order: 220
+
+summary: Check the pod UID and addresses that a node runtime associated with a particular sandbox attempt.
+format: crictl inspectp JSON
+keywords: crictl inspectp PodSandboxStatus pod IP containerd CRI-O runtimeHandler additionalIps sandbox network
+
+locations:
+  - kind: api
+    locator: CRI v1 PodSandboxStatus
+    note: Select the sandbox ID from the same node’s CRI inventory. Keep the runtime endpoint and collection time with it.
+  - kind: export
+    locator: crictl inspectp -o json <sandbox-id>
+    note: Retain the sandbox status separately from the statuses for individual containers that shared it.
+
+fields:
+  - name: metadata.uid and metadata.attempt
+    meaning: Use the pod UID to match Kubernetes records. Compare the sandbox attempt separately from each container’s restart attempt.
+  - name: network.ip and network.additionalIps
+    meaning: Keep the primary and additional addresses. A dual-stack pod can have both IPv4 and IPv6 records.
+  - name: createdAt and state
+    meaning: Check whether the runtime marked the sandbox ready when collected. Creation time alone cannot establish when an address became usable.
+
+limit: A host-networked pod can share an address with the node. IPs can be reused after teardown and the runtime can omit network status.
+
+offline:
+  label: Map the pod UID to network addresses
+  command: |-
+    jq -c '.status | {id, uid:.metadata.uid, attempt:.metadata.attempt, createdAt, state,
+      primary:.network.ip, others:[.network.additionalIps[]?.ip]}' ./sandbox.json
+  note: Use a single crictl inspectp export. Compare each address with node and network records covering the incident time.
+
+live:
+  label: Read the selected sandbox
+  command: |-
+    crictl --runtime-endpoint "${CRI_ENDPOINT:?set CRI_ENDPOINT}" inspectp --quiet -o json "${SID:?set SID}" |
+      jq -c '.status | {id, uid:.metadata.uid, state, runtimeHandler,
+        primary:.network.ip, others:[.network.additionalIps[]?.ip]}'
+  note: Set CRI_ENDPOINT to the runtime socket URI and SID to the sandbox ID. A pod UID cannot substitute for the sandbox ID here.
+
+related: [cri-inventory, cri-status, crio-journal, kubernetes/pod-status]
+
+sources:
+  - label: Pod sandbox network and attempt fields
+    url: https://github.com/kubernetes/cri-api/blob/master/pkg/apis/runtime/v1/api.proto
+  - label: crictl sandbox inspection
+    url: https://github.com/kubernetes-sigs/cri-tools/blob/master/cmd/crictl/sandbox.go
+  - label: Inspecting node runtimes
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/

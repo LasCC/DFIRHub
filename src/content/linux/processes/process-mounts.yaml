@@ -1,0 +1,46 @@
+name: Process mount table
+slug: process-mounts
+category: Processes and connections
+icon: storage
+order: 670
+
+summary: Determine which filesystem a process could see at a path and whether a mount covered the original files.
+format: procfs mountinfo
+keywords: mount namespace bind mounts overlay filesystem overlayfs tmpfs container mount paths mountinfo
+
+paths:
+  - path: /proc/<pid>/mountinfo
+    note: Capture from the process under review. The mount point is relative to that process’s root.
+  - path: /proc/<pid>/fdinfo/<fd>
+    note: The mnt_id value can link an open descriptor to a mount entry from the same snapshot.
+
+fields:
+  - name: Mount ID and parent ID
+    meaning: Trace the mount tree. A missing parent can lie outside the visible root. Mount IDs can be reused after unmount.
+  - name: Root, mount point and options
+    meaning: Compare the root within the source filesystem to the path visible inside the process. Locate the dash separator before reading the filesystem type and source.
+
+limit: A mount is an opportunity to access files. It cannot establish a read or a write. Escaped paths and overlaid directories can confuse path-only comparisons.
+observation: In the test container, PID 1 saw an overlay filesystem at its root and separate mounts for procfs and the cgroup hierarchy.
+
+offline:
+  label: Extract mount identity and type
+  command: |-
+    awk '{for(i=7;i<=NF;i++) if($i=="-"){print $1,$2,$3,$4,$5,$6,$(i+1); break}}' ./mountinfo
+  note: This preserves encoded path characters and skips optional fields. Check filesystem options and source separately in the restricted original.
+
+live:
+  label: Read the process view
+  command: |-
+    awk '{print $1,$2,$3,$4,$5,$6}' "/proc/${PID:?set PID}/mountinfo"
+  note: Set PID to a verified process. Capture the full original separately if propagation or filesystem-specific options matter.
+
+related: [process-namespaces, open-files, containers/docker-mounts, kubernetes/hostpath-mounts]
+
+sources:
+  - label: Linux mountinfo fields
+    url: https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html
+  - label: Linux mount namespaces
+    url: https://man7.org/linux/man-pages/man7/mount_namespaces.7.html
+  - label: Descriptor mount IDs
+    url: https://man7.org/linux/man-pages/man5/proc_pid_fdinfo.5.html

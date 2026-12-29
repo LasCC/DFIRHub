@@ -1,0 +1,52 @@
+name: Docker privileges and isolation
+slug: docker-privileges
+category: Docker activity
+icon: security
+order: 90
+
+summary: Check which Linux capabilities, namespaces and filesystem permissions a container requested.
+format: HostConfig JSON
+keywords: privileged containers CapAdd CapDrop seccomp AppArmor PID namespace read only rootfs security options
+
+locations:
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/hostconfig.json
+    note: Check the Docker data root and match the directory name to the ID in config.v2.json.
+  - kind: api
+    locator: GET /containers/{id}/json → HostConfig
+    note: Keep the Engine version and host security settings with the inspect result. Defaults can differ across hosts.
+
+fields:
+  - name: Privileged, CapAdd and CapDrop
+    meaning: Compare the privilege flag and explicit capability changes with the deployment policy. An empty CapAdd list can still leave default capabilities.
+  - name: PidMode, IpcMode and NetworkMode
+    meaning: A host value indicates a shared namespace of that type. Review each mode separately.
+  - name: ReadonlyRootfs and SecurityOpt
+    meaning: Check mounts separately for writable data. Review explicit security options privately, including any override of the default seccomp profile.
+
+limit: The configuration alone cannot show which privileges a process used. Correlate changes with audit records on the host.
+
+offline:
+  label: Review stored isolation settings
+  command: |-
+    jq -c '{Privileged,CapAdd,CapDrop,PidMode,IpcMode,NetworkMode,ReadonlyRootfs,
+      securityOptions:[.SecurityOpt[]? | split("=")[0] | split(":")[0]]}' ./hostconfig.json
+  note: Use a preserved hostconfig.json object. The display omits option values, which can include a full security profile.
+
+live:
+  label: Read the requested privileges
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {Id, settings:(.HostConfig |
+        {Privileged,CapAdd,CapDrop,PidMode,IpcMode,NetworkMode,ReadonlyRootfs})}'
+  note: Set DCTX to the Docker context and CID to the full ID. Inspect the matching mount record before concluding a path was read-only.
+
+related: [docker-mounts, docker-ports, linux/linux-audit]
+
+sources:
+  - label: Runtime privileges and capabilities
+    url: https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities
+  - label: Host configuration fields
+    url: https://github.com/moby/moby/blob/master/api/types/container/hostconfig.go
+  - label: Docker seccomp defaults
+    url: https://docs.docker.com/engine/security/seccomp/

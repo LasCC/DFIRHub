@@ -1,0 +1,43 @@
+name: Suricata EVE alerts and flows
+slug: suricata-eve
+category: Network services
+icon: threat-hunting
+order: 750
+
+summary: Check what a network alert matched and whether Suricata also logged a related application transaction.
+format: EVE JSON Lines
+keywords: IDS IPS alert eve.json flow_id tx_id Suricata network signature event_type agentic attack detection
+
+paths:
+  - path: /var/log/suricata/eve.json*
+    note: Common file destination. Check for rotated or per-thread files on the same sensor.
+  - path: /etc/suricata/suricata.yaml
+    note: Check eve-log outputs, event types and sensor settings. There may be multiple destinations with different subsets of records.
+
+fields:
+  - name: flow_id and tx_id
+    meaning: Use the flow ID within a sensor and observation window. For protocols with multiple transactions, check tx_id and the application event as well.
+  - name: alert.signature_id, rev and action
+    meaning: Retain the rule ID and revision. Compare the action with the configured inspection mode and any verdict record before claiming traffic was blocked.
+
+limit: One flow can raise many alerts. A matching signature cannot prove an application action succeeded or identify the operator. Missing application events may reflect output settings.
+
+offline:
+  label: Follow one flow without payloads
+  command: |-
+    jq -c --arg id "${FLOW_ID:?set FLOW_ID}" 'select((.flow_id|tostring)==$id) | [.timestamp,.event_type,.tx_id,.alert.signature_id,.alert.rev,.alert.action]' ./eve.json
+  note: Set FLOW_ID to an exact decimal identifier from a copied JSON line. Use a parser that preserves integer precision and check the raw identifier.
+
+live:
+  label: Count recent event types
+  command: |-
+    tail -n 5000 -- "${EVE_LOG:?set EVE_LOG}" | jq -r '.event_type' | sort | uniq -c | sort -rn
+  note: Set EVE_LOG to a verified regular EVE JSON file. Compare all logger outputs before treating a missing event type as a collection gap.
+
+related: [suricata-tls, zeek-conn, zeek-http, ufw]
+
+sources:
+  - label: Suricata EVE output configuration
+    url: https://docs.suricata.io/en/latest/output/eve/eve-json-output.html
+  - label: Suricata EVE field format and correlation
+    url: https://docs.suricata.io/en/latest/output/eve/eve-json-format.html

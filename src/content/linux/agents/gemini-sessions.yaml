@@ -1,0 +1,45 @@
+name: Gemini CLI chat records
+slug: gemini-sessions
+category: AI tools
+icon: terminal
+order: 900
+
+summary: Identify which Gemini CLI sessions belong to a project and distinguish a session header from later message updates.
+format: Session JSON Lines or legacy JSON
+keywords: Google Gemini CLI conversation chat history toolCalls messages jsonl sessions agent subagent projectHash
+
+paths:
+  - path: ~/.gemini/tmp/<project_hash>/chats/
+    note: Look under the relevant account. Check the project identifier against the recorded metadata. Preserve legacy JSON as well as newer JSON Lines files.
+  - path: ~/.gemini/tmp/<project_hash>/checkpoints/
+    note: When checkpointing was enabled, related state may include the proposed tool call and conversation before a file change.
+
+fields:
+  - name: sessionId, projectHash and kind
+    meaning: Identify a session by its full ID and project. Check for main and subagent records. A short identifier in a filename may be ambiguous.
+  - name: startTime, lastUpdated and patches
+    meaning: Read the initial record and later updates in order. A patch can update an earlier message, so a line count cannot tell you how many messages or actions occurred.
+
+limit: Retention, file migration and later updates affect what remains on disk. A recorded tool call alone cannot establish that a file changed. Keep chat data and tool parameters restricted.
+
+offline:
+  label: Read the initial session metadata
+  command: |-
+    jq -c 'select(input_line_number==1) | {sessionId,projectHash,startTime,lastUpdated,kind}' ./session.jsonl
+  note: Use the current JSON Lines layout. This reports initial values only. A legacy multi-line JSON object needs a separate review.
+
+live:
+  label: Inventory a project’s chat files
+  command: |-
+    find "${CHATS_DIR:?set CHATS_DIR}" -type f \( -name '*.jsonl' -o -name '*.json' \) -printf '%T+ %s %f\n'
+  note: Set CHATS_DIR to the selected project’s chats directory. GNU find includes nested files. Inspect content on a protected working copy.
+
+related: [gemini-checkpoints, claude-sessions, codex-sessions, git-reflogs]
+
+sources:
+  - label: Gemini CLI project session storage
+    url: https://geminicli.com/docs/cli/session-management/
+  - label: Gemini CLI session records and patches
+    url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts
+  - label: Session naming and JSON migration
+    url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingService.ts

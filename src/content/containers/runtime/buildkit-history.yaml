@@ -1,0 +1,51 @@
+name: BuildKit build records
+slug: buildkit-history
+category: Runtime and images
+icon: history
+order: 190
+
+summary: Match a Docker Buildx build to its recorded source revision, build window and input digests.
+format: Buildx history inspect JSON
+keywords: docker buildx history inspect BuildKit provenance VCSRevision supply chain materials Dockerfile SBOM
+
+locations:
+  - kind: api
+    locator: docker buildx history inspect <build-ref>
+    note: Identify the builder that handled the build. Its history can differ from the history available in the local Docker context.
+  - kind: export
+    locator: build.json
+    note: Save the inspect result in JSON format under restricted access. It can include build arguments and error details.
+
+fields:
+  - name: Ref, StartedAt and CompletedAt
+    meaning: Match the build reference and time window to a CI job. Check Status for failed or canceled work before looking for an output image.
+  - name: VCSRevision and Platform
+    meaning: Compare the recorded revision with the CI checkout and the requested targets. The revision can be missing for a local build context.
+  - name: Materials[].Digests and Attachments[].Digest
+    meaning: Materials identify build inputs. Attachments can identify separate provenance or software inventory records. Keep each digest with its role.
+
+limit: A completed build cannot establish a registry push or deployment. Confirm the output digest against registry records and the image the runtime actually used.
+
+offline:
+  label: Read the build window and inputs
+  command: |-
+    jq -c '{Ref, StartedAt, CompletedAt, Status, VCSRevision, Platform,
+      inputs:[.Materials[]?.Digests[]?], attachments:[.Attachments[]? | {Digest,Type}]}' ./build.json
+  note: Use docker buildx history inspect --format json for one build. The output excludes build arguments, source URLs and logs.
+
+live:
+  label: Inspect a retained build reference
+  command: |-
+    docker --context "${DCTX:?set DCTX}" buildx --builder "${BUILDER:?set BUILDER}" history inspect --format json "${BUILD_REF:?set BUILD_REF}" |
+      jq -c '{Ref, Status, StartedAt, CompletedAt, VCSRevision, Platform, inputs:[.Materials[]?.Digests[]?]}'
+  note: Set DCTX to the Docker context, BUILDER to the existing running builder and BUILD_REF to an ID from its history list. Use a Buildx version with history support.
+
+related: [image-history, image-identity, compose-labels]
+
+sources:
+  - label: Buildx history inspection
+    url: https://docs.docker.com/reference/cli/docker/buildx/history/inspect/
+  - label: Listing retained build IDs
+    url: https://docs.docker.com/reference/cli/docker/buildx/history/ls/
+  - label: Docker builder selection
+    url: https://docs.docker.com/build/builders/

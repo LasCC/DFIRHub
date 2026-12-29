@@ -1,0 +1,52 @@
+name: Docker published ports
+slug: docker-ports
+category: Container networking
+icon: network
+order: 120
+
+summary: Match a host address and port in a connection log to a container port and protocol.
+format: Container inspect JSON array
+keywords: docker port mapping published exposed ports PortBindings NetworkSettings.Ports HostIp HostPort bridge NAT
+
+locations:
+  - kind: api
+    locator: GET /containers/{id}/json → NetworkSettings.Ports
+    note: Capture this mapping while the container is running. Keep the host identity and time with it.
+  - kind: file
+    locator: /var/lib/docker/containers/<id>/hostconfig.json
+    note: A typical rootful location for requested PortBindings. Docker can choose an available host port when one was left unspecified.
+
+fields:
+  - name: NetworkSettings.Ports
+    meaning: The key combines the internal port and protocol, such as 8080/tcp. A null value has no published binding in this map.
+  - name: HostIp and HostPort
+    meaning: Keep every binding for the key. A loopback address, a specific interface address and an all-interface binding describe different scopes.
+  - name: HostConfig.NetworkMode
+    meaning: In host mode, the container shares the host network namespace. Docker port publishing does not apply there.
+
+limit: A published port cannot establish that an application accepted traffic. Check routing, firewall rules and connection logs from the incident window.
+
+offline:
+  label: Expand every port mapping
+  command: |-
+    jq -c '.[] | {Id, mode:.HostConfig.NetworkMode,
+      ports:[(.NetworkSettings.Ports // {} | to_entries[]) |
+        {internal:.key, bindings:[.value[]? | {HostIp,HostPort}]}]}' ./inspect.json
+  note: Use docker container inspect output. The result keeps entries with no bindings as empty lists.
+
+live:
+  label: Read the current port map
+  command: |-
+    docker --context "${DCTX:?set DCTX}" container inspect "${CID:?set CID}" |
+      jq -c '.[] | {Id, mode:.HostConfig.NetworkMode, ports:.NetworkSettings.Ports}'
+  note: Set DCTX to the Docker context and CID to the full container ID. Record the collection time before matching a historical connection.
+
+related: [docker-networks, docker-state, docker-privileges, linux/web-requests]
+
+sources:
+  - label: Port mapping fields
+    url: https://docs.docker.com/reference/cli/docker/inspect/
+  - label: Publishing and routing behavior
+    url: https://docs.docker.com/engine/network/port-publishing/
+  - label: Host networking
+    url: https://docs.docker.com/engine/network/drivers/host/

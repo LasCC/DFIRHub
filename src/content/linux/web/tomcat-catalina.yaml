@@ -1,0 +1,53 @@
+name: Tomcat Catalina and JULI logs
+slug: tomcat-catalina
+category: Web and application logs
+icon: logs
+order: 405
+
+summary: Check when Tomcat started, which application failed to load and where the exception began.
+format: JULI files and console output
+keywords: Apache Tomcat errors catalina.out catalina.log localhost.log Java exceptions stack trace systemd journal servlet
+
+paths:
+  - path: /var/log/tomcat10/catalina.*.log
+    note: On Debian, start with the dated container log. In other installations resolve logs against CATALINA_BASE.
+  - path: /var/log/tomcat10/localhost.*.log
+    note: Look for messages from the default host's web applications. Collect the stack trace across line breaks.
+  - path: /opt/tomcat/logs/catalina.out
+    note: Example console capture from the Unix startup script. A service manager or container runtime can capture stdout and stderr elsewhere.
+  - path: /etc/tomcat10/logging.properties
+    note: Check the active conf/logging.properties for each handler's directory, prefix and level. An application can also supply its own logging configuration.
+
+fields:
+  - name: Logger, thread and time
+    meaning: Track startup and deployment messages from the same instance. Check the JVM time zone before comparing a local timestamp to an access log.
+  - name: Exception and cause
+    meaning: Follow the exception through its nested causes and match the affected context to the deployed application. Worker threads can handle many requests.
+
+limit: The same message can appear in both a JULI file and the console. Count it once. These logs need not record individual HTTP requests.
+observation: On Debian 12, the Tomcat 10.1.60 startup message appeared in the dated Catalina log and on the console. Running the packaged startup script in the foreground produced no catalina.out.
+
+samples: [tomcat-catalina.txt]
+
+offline:
+  label: Locate exceptions and deployment messages
+  command: |-
+    grep -nEo 'SEVERE|WARNING|Caused by:|HostConfig[.]deploy[A-Za-z]*|Server startup' ./tomcat-catalina.txt
+  note: Use one dated file. These English markers locate lines for review. Keep any continuation in the next file. The sample uses UTC so you can compare it with the Tomcat access example.
+
+live:
+  label: Count service records by minute
+  command: |-
+    journalctl --utc -u "${UNIT:?set UNIT}" --since "${FROM:?set FROM}" --no-pager -o short-iso |
+      awk '/^[0-9]/ {print substr($1,1,16)}' | uniq -c
+  note: Set UNIT to the verified service name, such as tomcat10.service, and FROM to a UTC start time with its zone. Check JULI files separately if the service redirects its output.
+
+related: [tomcat-access, tomcat-deployments, systemd-journal, containers/docker-output]
+
+sources:
+  - label: Apache Tomcat logging and console redirection
+    url: https://tomcat.apache.org/tomcat-10.1-doc/logging.html
+  - label: Tomcat JULI handlers and log destinations
+    url: https://github.com/apache/tomcat/blob/10.1.x/conf/logging.properties
+  - label: Tomcat instance directories
+    url: https://tomcat.apache.org/tomcat-10.1-doc/introduction.html

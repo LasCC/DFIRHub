@@ -1,0 +1,47 @@
+name: AppArmor profile decisions
+slug: apparmor-denials
+category: Security logs
+icon: security
+order: 785
+
+summary: Match an AppArmor decision to the confined profile, operation and requested object.
+format: Kernel or audit messages
+keywords: AppArmor DENIED ALLOWED profile requested_mask denied_mask apparmor kernel auditd
+
+paths:
+  - path: /var/log/audit/audit.log*
+    note: Check audit records when auditd handles security messages. An AVC record type alone does not identify the security module.
+  - path: /var/log/kern.log*
+    note: Check kernel log routing and journal retention. Preserve messages from the same boot.
+  - path: /etc/apparmor.d/
+    note: Review the profile, abstractions and local overrides. Verify when a profile was loaded.
+
+fields:
+  - name: apparmor and profile
+    meaning: Check the decision and the profile name, including child profiles. Complain mode can log operations that it allows.
+  - name: operation, name and denied_mask
+    meaning: Compare the requested operation and target with the denied permissions. Tie the PID and command to process activity in the same time window.
+
+limit: Policy mode and explicit deny rules affect logging. A record for one denied operation cannot establish whether the application ultimately succeeded.
+
+offline:
+  label: Find recorded decisions
+  command: |-
+    grep -nEo 'apparmor="(DENIED|ALLOWED|AUDIT|STATUS)"' ./kern.log
+  note: Use a plain kernel or audit log. Inspect the event at each line before treating it as a failure.
+
+live:
+  label: Check the current boot
+  command: |-
+    journalctl -k -b --utc --no-pager -g 'apparmor="(DENIED|ALLOWED)"'
+  note: Requires a systemd journal with kernel records. Compare with the audit log and check other boots separately.
+
+related: [selinux-avc, audit-coverage, systemd-journal, containers/docker-privileges]
+
+sources:
+  - label: Ubuntu AppArmor logs and profile modes
+    url: https://documentation.ubuntu.com/server/how-to/security/apparmor/
+  - label: AppArmor policy and confinement
+    url: https://manpages.debian.org/bookworm/apparmor/apparmor.7.en.html
+  - label: Journal filtering
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

@@ -1,0 +1,47 @@
+name: Process identity and parents
+slug: process-status
+category: Processes and connections
+icon: task-list
+order: 650
+
+summary: Check the parent, account and namespace of a running process before its PID disappears or gets reused.
+format: procfs status and stat
+keywords: pid ppid ps process tree parent child /proc executable web server spawned shell privilege command execution
+
+paths:
+  - path: /proc/<pid>/status
+    note: Capture with the host name, boot ID and collection time. PIDs depend on the collector’s view of procfs.
+  - path: /proc/<pid>/stat
+    note: Preserve the complete line. Field 22 records start time in clock ticks since boot. The parenthesized process name can contain spaces.
+  - path: /proc/<pid>/exe
+    note: Record the link target. A script may point to the interpreter. Preserve command arguments separately only when needed and restrict access.
+
+fields:
+  - name: PPid and NSpid
+    meaning: Compare the current parent with earlier process events. NSpid can show identifiers across nested PID namespaces visible from this mount.
+  - name: Uid, Gid and CapEff
+    meaning: The first two values in each identity row are the real and effective IDs. Check the user namespace before interpreting a numeric ID as a host account.
+
+limit: An orphan can acquire a different parent. A process can change its name. Recheck start time across separate reads and compare with Audit records from the same boot.
+
+offline:
+  label: Read a status snapshot
+  command: |-
+    grep -E '^(Name|State|Tgid|Pid|PPid|NSpid|Uid|Gid|CapEff|NoNewPrivs|Seccomp):' ./status
+  note: Use the file captured for the PID in question. Ordinary disk images do not contain a historical procfs tree.
+
+live:
+  label: Check one process
+  command: |-
+    grep -E '^(Name|State|Pid|PPid|NSpid|Uid|Gid|CapEff):' "/proc/${PID:?set PID}/status"
+  note: Set PID to the numeric process ID in the collector’s namespace. Access controls and process exit can prevent the read.
+
+related: [open-files, process-maps, process-namespaces, linux-audit, process-accounting]
+
+sources:
+  - label: Linux process status fields
+    url: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html
+  - label: Process start time and parent ID
+    url: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+  - label: Process executable link
+    url: https://man7.org/linux/man-pages/man5/proc_pid_exe.5.html

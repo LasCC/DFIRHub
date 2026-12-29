@@ -1,0 +1,2 @@
+{"ts":1781774414.071,"logger":"http.log.access.log0","request":{"remote_ip":"192.0.2.4","client_ip":"198.51.100.19","method":"GET","host":"app.example.org","uri":"/status"},"duration":0.0015,"status":200}
+{"ts":1781774417.986,"logger":"http.log.access.log0","request":{"remote_ip":"192.0.2.4","client_ip":"198.51.100.21","method":"POST","host":"app.example.org","uri":"/reports"},"duration":0.011,"status":403}
