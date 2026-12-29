@@ -384,6 +384,32 @@ test("an active library keeps its color and shortcuts across the rail and drawer
   ).toHaveAttribute("aria-current", "page");
 });
 
+test.describe("mobile menu focus", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("the logo has a focus ring for keyboard navigation and stays clear on tap", async ({
+    page,
+  }) => {
+    await page.goto("/linux?category=network-services");
+    const menu = page.getByRole("button", { name: "Open navigation menu" });
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    const logo = drawer.getByRole("link", { name: "DFIRHub home" });
+
+    await page.keyboard.press("Tab");
+    await menu.press("Enter");
+    await expect(logo).toBeFocused();
+    await expect(logo).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+
+    await menu.tap();
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveCSS("outline-style", "none");
+    await logo.tap();
+    await expect(page).toHaveURL("/");
+  });
+});
+
 test("the rail and quick access remember their width and visibility", async ({
   page,
 }) => {

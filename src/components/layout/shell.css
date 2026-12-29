@@ -650,6 +650,10 @@ img.nav-glyph {
   background: #08080999;
   backdrop-filter: blur(3px);
 }
+/* WebKit marks the drawer’s first link as focus-visible even after a tap. */
+body:not(.keyboard-navigation) .nav-drawer .brand-link:focus {
+  outline: none;
+}
 html:has(.nav-drawer[open]) {
   overflow: hidden;
 }
