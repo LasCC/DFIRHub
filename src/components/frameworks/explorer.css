@@ -38,9 +38,79 @@
     }
   }
   .finding-menu .panel-header,
+  .finding-hunt .panel-header,
   .finding-indicators .panel-header {
     padding-inline: var(--inset);
     min-height: 3.5rem;
+  }
+  .target-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: var(--radius-control);
+    padding: 0.4rem 0.55rem;
+    color: var(--muted-foreground);
+    font-weight: 520;
+    font-size: 0.83rem;
+    &:hover {
+      background: var(--muted);
+      color: var(--foreground);
+    }
+    &[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+  }
+  .finding-location {
+    color: var(--foreground);
+    font-weight: 520;
+  }
+  .on-target,
+  .finding-hunt .panel-title > svg {
+    color: var(--primary);
+  }
+  .hunt-body {
+    padding: 0.95rem var(--inset);
+    color: var(--muted-foreground);
+    font-size: 0.865rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    strong {
+      color: var(--foreground);
+      font-weight: 580;
+      font-size: 0.8rem;
+      background: var(--muted);
+      border-radius: var(--radius-inner);
+      padding: 0.15rem 0.38rem;
+      margin-right: 0.25rem;
+    }
+    .shiki-wrapper pre {
+      padding: 0.85rem 0.95rem;
+      border: var(--line);
+      border-radius: var(--radius-control);
+      margin-top: 0.65rem;
+    }
+    .hunt-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.3rem 0.7rem;
+      justify-content: space-between;
+      margin-top: 0.65rem;
+      font-size: 0.8rem;
+      .panel-action {
+        background: transparent;
+        color: var(--primary);
+        border: none;
+        box-shadow: none;
+        padding-inline: 0;
+        font-size: inherit;
+        min-height: 1.65rem;
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
   }
   .finding-menu p {
     color: var(--muted-foreground);
@@ -184,6 +254,7 @@
       color: var(--muted-foreground);
     }
     button[data-hit] code,
+    button[data-hit] code span,
     button:hover .copy-icon {
       color: var(--primary);
     }
@@ -324,7 +395,7 @@
   &[data-empty-results] :is(.reader-nav, .framework-finding) {
     display: none;
   }
-  &:not([data-ready]) :is(.reader-nav, .finding-toolbar) {
+  &:not([data-ready]) :is(.reader-nav, .finding-toolbar, .target-toggle) {
     display: none;
   }
 }
@@ -398,6 +469,7 @@
       padding: 0.7rem 0.5rem;
     }
     .source-match a span,
+    .target-toggle svg,
     .source-links small {
       display: none;
     }

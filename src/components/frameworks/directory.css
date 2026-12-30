@@ -31,6 +31,16 @@
     background: var(--muted);
   }
 }
+.target-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--primary);
+  font-weight: 550;
+  &:hover {
+    text-decoration: underline;
+  }
+}
 .framework-status {
   display: flex;
   align-items: center;
@@ -82,6 +92,9 @@
   }
   img {
     flex: none;
+  }
+  &[data-scope="target"] .entry-count {
+    color: var(--primary);
   }
 }
 @container project (width < 21rem) {

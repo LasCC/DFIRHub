@@ -6,17 +6,24 @@ import type { DecorationItem } from "shiki";
 import { highlightCodeToHtml } from "../../lib/highlight";
 import type { CodeBlockProps } from "../../lib/highlightShared";
 
-interface Props extends CodeBlockProps {
+interface Props extends Omit<CodeBlockProps, "language"> {
+  language: CodeBlockProps["language"] | "sql" | "ripgrep" | "yara";
+  inline?: boolean;
   scrollableParent?: boolean;
   decorations?: DecorationItem[];
 }
-const { code, language, scrollableParent, decorations } = Astro.props;
+const { code, language, scrollableParent, decorations, inline } = Astro.props;
 const html = await highlightCodeToHtml(
   code,
   language,
   scrollableParent,
-  decorations
+  decorations,
+  inline ? "inline" : "classic"
 );
 ---
 
-<div class="shiki-wrapper" set:html={html} />
+{inline ? (
+  <code class="shiki" set:html={html} />
+) : (
+  <div class="shiki-wrapper" set:html={html} />
+)}

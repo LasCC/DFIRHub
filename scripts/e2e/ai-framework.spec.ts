@@ -1,10 +1,26 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import type { Framework } from "../../src/lib/frameworks";
+import type { Finding, Framework } from "../../src/lib/frameworks";
 
 const directory = "/ai-framework";
+
+async function trackClipboard(page: Page) {
+  await page.addInitScript(() => {
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        readText: () => Promise.resolve(copied),
+        writeText: (text: string) => {
+          copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+}
 
 test("Registry filters match hive spellings and exclude writes from read and deletion results", async ({
   page,
@@ -39,7 +55,7 @@ test("Registry filters match hive spellings and exclude writes from read and del
 test("A single startup finding appears under command, persistence and Registry with a direct source match", async ({
   page,
 }) => {
-  await page.goto(directory + "?category=command&q=SystemUpdate+reg.exe");
+  await page.goto(directory + "?category=command&q=SystemUpdate+REG_SZ");
   const directoryView = page.locator("[data-frameworks]");
   const results = directoryView.locator("a[data-kind]:visible");
   await expect(results).toHaveCount(1);
@@ -55,7 +71,7 @@ test("A single startup finding appears under command, persistence and Registry w
   const link = page.locator(".framework-finding:has(:target) .source-match a");
   await expect(link).toHaveAttribute(
     "title",
-    String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+    String.raw`reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v SystemUpdate /t REG_SZ`
   );
   await expect(link).toHaveAttribute("href", /\/blob\/[0-9a-f]{40}\/.*#L\d+$/u);
 });
@@ -134,18 +150,7 @@ test("AI Framework mobile search preserves target scope and copies the original 
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.addInitScript(() => {
-    let copied = "";
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        readText: () => Promise.resolve(copied),
-        writeText: (text: string) => {
-          copied = text;
-          return Promise.resolve();
-        },
-      },
-    });
-  });
+  await trackClipboard(page);
   await page.goto(directory + "?category=registry");
   const directoryView = page.locator("[data-frameworks]");
   const query = directoryView.getByRole("searchbox");
@@ -159,7 +164,7 @@ test("AI Framework mobile search preserves target scope and copies the original 
   await platform.selectOption("windows");
   await scope.selectOption("target");
   const hit = directoryView.locator(
-    'a[href^="/ai-framework/cyberstrikeai#"]:visible'
+    'a[data-kind][href^="/ai-framework/cyberstrikeai?scope=target#"]:visible'
   );
   await expect(hit.locator("code")).toHaveText(path);
   await page.reload();
@@ -173,8 +178,7 @@ test("AI Framework mobile search preserves target scope and copies the original 
   await hit.click();
   await expect(page.locator("main h1")).toHaveText("CyberStrikeAI");
   await page
-    .locator('[data-copy-label="Indicator"]')
-    .filter({ hasText: path })
+    .getByRole("button", { name: "Copy indicator " + path, exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
@@ -212,14 +216,14 @@ test("A project card opens a single record with its exact matching indicator and
     .locator(".framework-profile")
     .filter({ has: page.getByRole("heading", { name: /^RedAmon/u }) });
   await expect(project.locator("a[data-kind]:visible")).toHaveCount(3);
-  const shortcut = project.getByRole("link", { name: /Recurring scans/u });
+  const shortcut = project.getByRole("link", { name: /Cache canary/u });
   const href = await shortcut.getAttribute("href");
   await shortcut.click();
   await expect(page).toHaveURL(String(href));
   const reader = page.locator(".framework-finding:visible");
   await expect(reader).toHaveCount(1);
   await expect(
-    reader.getByRole("heading", { name: /Recurring scans/u })
+    reader.getByRole("heading", { name: /Cache canary/u })
   ).toBeVisible();
   const line = reader.locator(".source-match a");
   await expect(line).toHaveAttribute(
@@ -230,18 +234,18 @@ test("A project card opens a single record with its exact matching indicator and
   await expect(
     reader.locator(".indicator-row:has(.source-match) code")
   ).toHaveText(String(term));
-  await expect(reader.locator(".note-limit")).toBeHidden();
-  await reader.getByText("How to verify", { exact: true }).click();
   await expect(reader.locator(".note-limit")).toBeVisible();
+  await reader.getByText("How to verify", { exact: true }).click();
+  await expect(reader.locator(".note-limit")).toBeHidden();
   await reader.locator("summary").filter({ hasText: "Sources" }).click();
   await expect(reader.locator("a[data-citation]").first()).toBeVisible();
   await page.getByRole("button", { name: "Next finding" }).click();
   await expect(
-    reader.getByRole("heading", { name: /Queue delay/u })
+    reader.getByRole("heading", { name: /Authenticated and anonymous reads/u })
   ).toBeVisible();
   await page.reload();
   await expect(
-    reader.getByRole("heading", { name: /Queue delay/u })
+    reader.getByRole("heading", { name: /Authenticated and anonymous reads/u })
   ).toBeVisible();
   await page.getByRole("button", { name: "Previous finding" }).click();
   await expect(page).toHaveURL(String(href));
@@ -253,12 +257,14 @@ test("Mobile project search preserves the filtered list when returning from a re
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto(directory + "/cairn");
   const search = page.getByRole("searchbox", { name: "Search findings" });
-  await search.fill("PI_CODING_AGENT_DIR");
   const options = page.locator(".finding-option:visible");
+  const total = await options.count();
+  expect(total).toBeGreaterThan(1);
+  await search.fill("PI_CODING_AGENT_DIR");
   await expect(options).toHaveCount(1);
   await options.click();
   await expect(page.locator(".framework-finding:visible")).toHaveCount(1);
-  await expect(page.locator("[data-hit]:visible")).toHaveText(
+  await expect(page.locator("[data-hit]:visible")).toContainText(
     "PI_CODING_AGENT_DIR"
   );
   await page.getByRole("button", { name: "All findings" }).click();
@@ -267,7 +273,7 @@ test("Mobile project search preserves the filtered list when returning from a re
   await search.fill("missing_test_path_123456");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(search).toHaveValue("");
-  await expect(options).toHaveCount(10);
+  await expect(options).toHaveCount(total);
 });
 
 test("Clearing the framework search keeps active filters and reset restores the project grid", async ({
@@ -365,6 +371,7 @@ test("The framework grid fills the last row and stacks shortcuts on mobile", asy
             top: box.top,
             width: box.width,
             count: links.length,
+            available: card.querySelectorAll("a[data-kind]").length,
             columns: new Set(links.map((link) => link.left)).size,
           };
         }
@@ -382,7 +389,7 @@ test("The framework grid fills the last row and stacks shortcuts on mobile", asy
     expect(row.at(-1)?.right).toBeCloseTo(wide.right, 0);
     for (const card of row) {
       expect(card.width).toBeCloseTo(row[0].width, 0);
-      expect(card.count).toBe(last ? 6 : 3);
+      expect(card.count).toBe(last ? Math.min(6, card.available) : 3);
       expect(card.columns).toBe(last ? 2 : 1);
     }
   }
@@ -396,4 +403,148 @@ test("The framework grid fills the last row and stacks shortcuts on mobile", asy
     expect(card.count).toBe(3);
     expect(card.columns).toBe(1);
   }
+});
+
+test("Target exports and deep links keep controller records out of the selected scope", async ({
+  page,
+}) => {
+  await page.goto(directory);
+  await page.getByRole("link", { name: /Browse \d+ target hunts/u }).click();
+  const catalog = page.locator("[data-frameworks]");
+  await expect(catalog.getByLabel("Evidence location")).toHaveValue("target");
+  const rows = catalog.locator("a[data-kind]:visible");
+  await expect(
+    catalog.locator('a[data-kind]:not([data-scope="target"]):visible')
+  ).toHaveCount(0);
+  const pending = page.waitForEvent("download");
+  await catalog.getByRole("link", { name: /target hunts \(JSON\)/u }).click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe("ai-framework-target-hunts.json");
+  const targets: (Finding & { href: string })[] = JSON.parse(
+    await readFile(await file.path(), "utf-8")
+  );
+  expect(targets.length).toBeGreaterThan(0);
+  expect(
+    targets.every(
+      (f) => f.scope === "Target" && f.basis === "Source" && f.hunt.query
+    )
+  ).toBe(true);
+  expect(
+    await rows.evaluateAll((links) => links.map((a) => a.getAttribute("href")))
+  ).toEqual(targets.map(({ href }) => href));
+  const first = catalog
+    .locator('a[data-kind][href*="/cyberstrikeai?scope=target#"]')
+    .first();
+  const href = await first.getAttribute("href");
+  await first.click();
+  await expect(page).toHaveURL(String(href));
+  const toggle = page.getByRole("button", { name: "Target only" });
+  const controllers = page.locator(
+    '.finding-option[data-scope="Controller"]:visible'
+  );
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(controllers).toHaveCount(0);
+  await toggle.click();
+  await expect(page).not.toHaveURL(/scope=target/u);
+  await expect(controllers.first()).toBeVisible();
+  await controllers.first().click();
+  await toggle.click();
+  await expect(page).toHaveURL(/\?scope=target$/u);
+  await expect(controllers).toHaveCount(0);
+  await expect(
+    page.locator('.finding-option[aria-current="true"]')
+  ).toHaveAttribute("data-scope", "Target");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(controllers).toHaveCount(0);
+});
+
+for (const engine of ["ripgrep", "PostgreSQL"]) {
+  test(`Shiki highlights ${engine} hunts without changing the copied evidence`, async ({
+    page,
+  }) => {
+    await trackClipboard(page);
+    const theme = engine === "ripgrep" ? "dark" : "light";
+    await page.addInitScript(
+      (name) => localStorage.setItem("dfirhub-theme", name),
+      theme
+    );
+    const response = await page.request.get(directory + "/evidence.json");
+    const all: Framework[] = await response.json();
+    const profile = all.find((p) => p.slug === "pentagi");
+    if (!profile) {
+      throw new Error("Missing PentAGI evidence");
+    }
+    const finding = profile.findings.find((f) => f.hunt.engine === engine);
+    if (!finding) {
+      throw new Error("Missing " + engine + " query");
+    }
+    await page.goto(profile.href + "#" + finding.id);
+    await expect(
+      page.getByText(/No distinct target marker verified/u)
+    ).toBeVisible();
+    const reader = page.locator(".framework-finding:visible");
+    const hunt = reader.locator(".finding-hunt");
+    const code = hunt.locator("pre.shiki code");
+    await expect(
+      code
+        .locator(engine === "ripgrep" ? ".tok-command" : ".tok-keyword")
+        .first()
+    ).toBeVisible();
+    expect(await code.textContent()).toBe(finding.hunt.query);
+    const colors = await code
+      .locator("span[class^=tok-]")
+      .evaluateAll((spans) => [
+        ...new Set(spans.map((span) => getComputedStyle(span).color)),
+      ]);
+    expect(colors.length).toBeGreaterThanOrEqual(3);
+    await hunt.getByRole("button", { name: /Copy hunt query/iu }).click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(finding.hunt.query);
+    if (finding.hunt.engine === "ripgrep") {
+      await hunt.getByRole("button", { name: /Copy regex/iu }).click();
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(finding.hunt.pattern);
+      const indicator = reader.locator(".indicator-row code.shiki").first();
+      await expect(indicator.locator(".tok-command").first()).toBeVisible();
+      expect(await indicator.textContent()).toBe(finding.indicators[0]);
+      await indicator.click();
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(finding.indicators[0]);
+    }
+  });
+}
+
+test("The client hunt returns a highlighted YARA rule with identical text in the download and export", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const result = await page.request.get(directory + "/target-hunts.json");
+  const targets: (Finding & { href: string })[] = await result.json();
+  const beacon = targets.find((finding) => finding.hunt.engine === "YARA");
+  if (!beacon) {
+    throw new Error("Missing CyberStrikeAI rule");
+  }
+  await page.goto(directory + "?scope=target&q=yara");
+  const match = page.locator("a[data-kind]:visible").first();
+  await expect(match).toHaveAttribute("href", beacon.href);
+  await match.click();
+  const panel = page.locator(
+    "[data-explorer][data-ready] .finding-hunt:visible"
+  );
+  await expect(panel).toHaveCount(1);
+  const code = panel.locator("pre.shiki code");
+  await expect(code.locator(".tok-variable").first()).toBeVisible();
+  expect(await code.textContent()).toBe(beacon.hunt.query);
+  const downloading = page.waitForEvent("download");
+  await panel.getByRole("link", { name: "Download YARA rule" }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(/\.yar$/u);
+  expect(await readFile(await file.path(), "utf-8")).toBe(beacon.hunt.query);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(360);
 });

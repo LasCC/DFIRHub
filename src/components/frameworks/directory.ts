@@ -14,6 +14,7 @@ function setup(root: HTMLElement) {
   const operationField = operation?.closest("label");
   const reset = root.querySelector<HTMLButtonElement>("[data-reset]");
   const status = root.querySelector<HTMLElement>('[role="status"]');
+  const targetExport = root.querySelector<HTMLElement>("[data-target-export]");
   const empty = root.querySelector<HTMLElement>(".framework-empty");
   if (!(
     input &&
@@ -22,6 +23,7 @@ function setup(root: HTMLElement) {
     reset &&
     form &&
     status &&
+    targetExport &&
     empty &&
     operation &&
     operationField &&
@@ -67,22 +69,26 @@ function setup(root: HTMLElement) {
     if (!group) {
       throw new Error("Missing framework findings");
     }
-    const matches = [...group.querySelectorAll<HTMLElement>("[data-kind]")].map(
-      (row) => {
-        const indicators = row.dataset.indicators?.split("\n") ?? [];
-        const haystack = normalize(
-          [
-            section.dataset.profile,
-            row.querySelector(".shortcut")?.textContent,
-            row.querySelector(".result")?.textContent,
-            ...indicators,
-          ].join(" ")
-        );
-        return { row, indicators, haystack, code: row.querySelector("code") };
-      }
-    );
+    const matches = [
+      ...group.querySelectorAll<HTMLAnchorElement>("[data-kind]"),
+    ].map((row) => {
+      const indicators = row.dataset.indicators?.split("\n") ?? [];
+      const haystack = normalize(
+        [
+          section.dataset.profile,
+          row.dataset.input,
+          row.querySelector(".shortcut")?.textContent,
+          row.querySelector(".result")?.textContent,
+          ...indicators,
+        ].join(" ")
+      );
+      return { row, indicators, haystack, code: row.querySelector("code") };
+    });
     return {
       section,
+      profile: section.querySelector<HTMLAnchorElement>("h2 a"),
+      targets: matches.filter(({ row }) => row.dataset.scope === "target")
+        .length,
       counter: section.querySelector<HTMLElement>("[data-count-label]"),
       matches,
     };
@@ -93,14 +99,20 @@ function setup(root: HTMLElement) {
     root.toggleAttribute("data-filtering", filtered);
     clear.classList.toggle("hidden", !input.value);
     reset.hidden = !filtered;
+    const targetOnly = scope.value === "target";
+    targetExport.hidden = !targetOnly;
+    const scopeQuery = targetOnly ? "?scope=target" : "";
     // Keep an active filter from a saved URL visible so it can be cleared.
     operationField.hidden =
       category.value !== "registry" ||
       (registryActions.size < 2 && !operation.value);
     let count = 0;
     let total = 0;
-    for (const { section, counter, matches } of profiles) {
+    for (const { section, profile, counter, matches, targets } of profiles) {
       let visible = 0;
+      if (profile && profile.search !== scopeQuery) {
+        profile.setAttribute("href", profile.pathname + scopeQuery);
+      }
       for (const { row, indicators, haystack, code } of matches) {
         const data = row.dataset;
         row.hidden = Boolean(
@@ -119,6 +131,9 @@ function setup(root: HTMLElement) {
           continue;
         }
         visible++;
+        if (row.search !== scopeQuery) {
+          row.setAttribute("href", row.pathname + scopeQuery + row.hash);
+        }
         if (filtered && code) {
           code.textContent =
             indicators.find((s) =>
@@ -127,12 +142,10 @@ function setup(root: HTMLElement) {
         }
       }
       if (counter) {
-        const suffix = filtered ? "match" : "finding";
-        counter.textContent =
-          String(visible) +
-          " " +
-          suffix +
-          (visible === 1 ? "" : filtered ? "es" : "s");
+        const coverage = targets ? `${targets} on target` : "framework only";
+        counter.textContent = filtered
+          ? `${visible} ${visible === 1 ? "match" : "matches"}`
+          : `${visible} findings, ${coverage}`;
       }
       section.hidden = !visible;
       if (visible) {

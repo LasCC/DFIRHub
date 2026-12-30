@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "astro/zod";
 import { load } from "js-yaml";
 
+import { quoteBashSingle } from "./commandText";
 import { evidenceTypes as kinds } from "./frameworkArtwork";
 import { AI_FRAMEWORK_PATH } from "./routes";
 import { createSlug } from "./slug";
@@ -49,6 +50,40 @@ function citedLine(source: string, ranges: string[]) {
   });
 }
 const unique = (values: string[]) => new Set(values).size === values.length;
+const huntSchema = z.union([
+  z
+    .strictObject({
+      input: text,
+      pattern: text.regex(/^[^\r\n]+$/u),
+    })
+    .transform(({ input, pattern }) => ({
+      input,
+      engine: "ripgrep" as const,
+      pattern,
+      query: `rg --no-config --crlf -n -e ${quoteBashSingle(pattern)} events.log`,
+    })),
+  z
+    .strictObject({
+      input: text,
+      dialect: z.enum(["PostgreSQL", "SQLite"]),
+      sql: text.regex(/^SELECT\s[^;]+;?$/iu),
+    })
+    .transform(({ input, sql, dialect }) => ({
+      input,
+      engine: dialect,
+      query: sql,
+    })),
+  z
+    .strictObject({
+      input: text,
+      yara: text.regex(/^rule [a-zA-Z_]\w*\s*\{[^{}]+\}$/u),
+    })
+    .transform(({ input, yara }) => ({
+      input,
+      engine: "YARA" as const,
+      query: yara,
+    })),
+]);
 const findingSchema = z
   .strictObject({
     title: text,
@@ -59,6 +94,8 @@ const findingSchema = z
     platform: z.enum(platforms),
     scope: z.enum(["Target", "Runtime", "Controller"]),
     indicators: z.array(text).min(1).refine(unique, "Duplicate indicator"),
+    hunt: huntSchema,
+    syntax: z.enum(["bash", "batch", "powershell", "xml", "sql"]).optional(),
     match: z.strictObject({
       text,
       source: text.refine(isLineReference).regex(/#L[1-9]\d*$/u),
@@ -76,6 +113,10 @@ const findingSchema = z
       .refine(unique, "Duplicate citation"),
     basis: z.enum(["Source", "Deployment example"]).default("Source"),
   })
+  .refine(
+    ({ scope, basis }) => scope !== "Target" || basis === "Source",
+    "A deployment example cannot establish a target hunt"
+  )
   .refine(
     ({ kind, also }) => unique([kind, ...also]),
     "Duplicate finding category"
@@ -155,6 +196,8 @@ export function frameworkKeywords(profile: Framework) {
         f.scope,
         f.platform,
         f.registryAction ?? "",
+        f.hunt.engine,
+        f.hunt.input,
         ...f.indicators,
       ])
     ),

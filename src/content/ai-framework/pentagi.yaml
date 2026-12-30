@@ -2,266 +2,166 @@ slug: pentagi
 name: PentAGI
 repo: vxcontrol/pentagi
 revision: bfe9bf15a5748c71d265cad6c1ef8eab293ce98b
-summary: Use the controller's startup log and generated TLS certificate to identify its deployment, then match the worker's flow number to its schema. Check Docker execution records before treating a terminal entry as a completed command.
-limits: The reviewed controller, worker, installer and deployment code establishes how PentAGI runs on its own infrastructure. It gives no fixed Windows Registry key or startup artifact to attribute to PentAGI on a remote target; the certificates, keys, logs and container artefacts are on the controller, installer host or PentAGI's own Docker workers.
+summary: PentAGI runs commands in a Docker worker. If you have the worker or controller, match the flow to the client's connection logs by destination and time.
+limits: This revision supplies no distinctive command or header that a remote target should always see. The worker runs the command supplied for each task. Its wrapper and the controller's search traffic stay on the framework side.
 findings:
-  - title: Controller identity on a shared Docker host
-    kind: Log
-    scope: Controller
-    platform: Container
-    indicators: ['Instance identity', tenant_id, installation_id, data_dir, schema, pentagi.tenant, '<tenant>-pentagi-terminal-<flow>', '/opt/pentagi/data']
-    check: Find the Instance identity entry at startup. Compare tenant_id with the pentagi.tenant label on worker containers and their named volumes. Use schema to select the PostgreSQL records and data_dir to locate the corresponding files. The same installation_id is stored in <data_dir>/installation_id. Keep the installation ID with each set of records.
-    caveat: Instances without a tenant use the public schema and omit the label. Two controllers can have the same flow number, so check both the full container ID and the controller before joining records.
-    match: { text: 'Instance identity', source: backend/cmd/pentagi/main.go#L83 }
-    sources:
-      - backend/cmd/pentagi/main.go#L74-L83
-      - backend/pkg/config/tenant.go#L143-L150
-      - backend/pkg/config/tenant.go#L177-L189
-      - backend/pkg/config/config.go#L370-L414
-      - backend/pkg/docker/client.go#L201-L207
-      - backend/pkg/docker/client.go#L326-L339
-      - backend/pkg/docker/client.go#L352-L365
-      - backend/pkg/tools/terminal.go#L594-L607
-      - docker-compose.yml#L222-L229
-
-  - title: Parallel scraper requests and saved screenshots
-    kind: Network
-    scope: Controller
-    platform: Cross-platform
-    indicators: [/markdown, /html, /links, /screenshot, 'screenshots/flow-<id>/screenshot-<time>.png', screenshots, 'failed to capture screenshot, continuing without it']
-    check: In scraper access logs, pair a content request with a concurrent screenshot request for the same URL. Match the PNG to the screenshots table by flow_id and name. Compare url, subtask_id and created_at with the destination server logs. The filename uses Unix time in seconds.
-    caveat: The destination need not log two visits. Screenshots in the same flow and second can share a filename. The tool can save the PNG even if the database insert fails.
-    match: { text: '/screenshot', source: backend/pkg/tools/browser.go#L497 }
-    sources:
-      - backend/pkg/tools/browser.go#L116-L127
-      - backend/pkg/controller/screenshot.go#L35-L52
-      - backend/sqlc/models/screenshots.sql#L1-L7
-      - backend/sqlc/models/screenshots.sql#L42-L53
-      - backend/pkg/tools/browser.go#L196-L220
-      - backend/pkg/tools/browser.go#L239-L258
-      - backend/pkg/tools/browser.go#L264-L299
-      - backend/pkg/tools/browser.go#L362-L374
-      - backend/pkg/tools/browser.go#L395-L400
-      - backend/pkg/tools/browser.go#L427-L432
-      - backend/pkg/tools/browser.go#L446-L459
-      - backend/pkg/tools/browser.go#L494-L500
-
-  - title: Controller TLS certificate and startup key files
-    shortcut: Controller TLS certs
-    kind: File
+  - title: Task shell wrapper in Docker exec records
+    syntax: bash
+    shortcut: Task shell wrapper
+    kind: Process
     also: [Command]
-    scope: Controller
+    scope: Runtime
     platform: Container
-    indicators: ['O=PentAGI/OU=Project/CN=PentAGI CA', 'O=PentAGI/OU=Project/CN=localhost', 'DNS:pentagi.local', 'Gen service ssl key and crt', 'service ssl crt and key already exist', 'Ollama signing key generated and saved to /root/.ollama/id_ed25519', /root/.ollama/id_ed25519, ssl/service_ca.crt, ssl/server.crt, ssl/server.key]
-    check: In the controller container or its mounted ssl volume, look under /opt/pentagi/ssl for server.crt, server.key and service_ca.crt, and inspect the TLS certificate on port 8443 for issuer O=PentAGI, OU=Project, CN=PentAGI CA and SAN DNS:pentagi.local. The supplied Compose file defaults SERVER_USE_SSL to true and publishes port 8443. Startup output shows Gen service ssl key and crt or service ssl crt and key already exist. Look for /root/.ollama/id_ed25519 and the log line Ollama signing key generated and saved to /root/.ollama/id_ed25519.
-    caveat: The entrypoint generates the certificate only when the key and cert files are missing and SERVER_USE_SSL is true. Mounted or operator-supplied certificates remain untouched and need not carry these subjects. After signing it deletes service_ca.key and the CSR and appends the CA certificate to server.crt. The Ollama key is generated even when Ollama is not configured.
-    match: { text: 'O=PentAGI/OU=Project/CN=PentAGI CA', source: scripts/entrypoint.sh#L24 }
+    indicators:
+      - 'read -r adj 2>/dev/null </proc/self/oom_score_adj'
+      - 'echo $((adj + 1)) 2>/dev/null >/proc/self/oom_score_adj'
+    hunt:
+      input: Docker exec arguments or decoded process command lines on the worker
+      pattern: 'read -r adj 2>/dev/null </proc/self/oom_score_adj && echo \$\(\(adj \+ 1\)\) 2>/dev/null >/proc/self/oom_score_adj'
+    check: Find both fragments in the same shell argument. The next argument holds the requested command. Match the container ID to a pentagi-terminal- worker, then check for a child process or a connection to the affected client at that time.
+    caveat: A Docker exec request can fail before the command starts. Commands outside a task skip this wrapper. The remote host never receives the wrapper as part of normal execution.
+    match: { text: 'read -r adj 2>/dev/null </proc/self/oom_score_adj', source: backend/pkg/docker/flow_commands.go#L12 }
     sources:
-      - scripts/entrypoint.sh#L3-L14
-      - scripts/entrypoint.sh#L16-L53
-      - Dockerfile#L197-L212
-      - Dockerfile#L258-L264
-      - docker-compose.yml#L158-L162
-      - docker-compose.yml#L226-L229
+      - backend/pkg/docker/flow_commands.go#L9-L24
+      - backend/pkg/tools/terminal.go#L193-L232
+      - backend/pkg/tools/terminal.go#L260-L272
+      - backend/pkg/tools/terminal.go#L594-L607
 
-  - title: Controller update check at the update proxy
-    kind: Network
-    scope: Controller
-    platform: Cross-platform
-    indicators: [/api/v1/proxy/updates/pentagi/check, pentagi_updates_check, update.pentagi.com, UPDATE_SERVER_HOST, UPDATE_CHECK_INTERVAL, UPDATE_STRATEGY]
-    check: Look for outbound POSTs from the controller to update.pentagi.com, or the host in UPDATE_SERVER_HOST, at /api/v1/proxy/updates/pentagi/check. The first call follows a random delay under two minutes after startup and repeats every UPDATE_CHECK_INTERVAL, three hours by default. Distinguish this path from installer calls to /api/v1/proxy/updates/check and the package endpoints.
-    caveat: UPDATE_CHECK_INTERVAL=0 disables the check, and UPDATE_SERVER_HOST or PROXY_URL redirects the traffic. The route name pentagi_updates_check and SDK client name PentAGI with the build version are set in code; the SDK builds the actual User-Agent, so proxy logs may show only host, path, timing and TLS metadata. The request carries version, platform, binary hash, strategy and an instance summary; it does not prove a flow ran or an update was applied.
-    match: { text: '/api/v1/proxy/updates/pentagi/check', source: backend/pkg/server/update/update.go#L52 }
-    sources:
-      - backend/pkg/server/update/update.go#L46-L65
-      - backend/pkg/server/update/update.go#L180-L210
-      - backend/pkg/server/update/update.go#L212-L269
-      - backend/pkg/server/update/update.go#L437-L489
-      - backend/cmd/pentagi/main.go#L209-L215
-      - backend/pkg/config/config.go#L276-L285
-
-  - title: Flow container identity and retries
+  - title: Flow containers and their work volumes
     shortcut: Flow containers
     kind: Process
-    also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [pentagi-terminal-, 'tail -f /dev/null', on-failure, DOCKER_PORTS_BASE, 'tmp-id-', local_id, flow_id]
-    check: Search Docker events for pentagi-terminal- followed by a flow number, allowing a tenant prefix. Match the full container ID to containers.local_id and the number to flow_id. The hostname is the 8-digit hex CRC32 of the container name, the container publishes two consecutive TCP host ports computed from DOCKER_PORTS_BASE (default 28000) modulo 2000, and it runs tail -f /dev/null with a five-retry on-failure policy.
-    caveat: The database initially assigns a tmp-id- placeholder. The same idle process also runs during a sandbox check, and failure retries do not establish boot persistence. Port mappings wrap modulo 2000, so flows a thousand apart can share host ports.
-    match: { text: 'tmp-id-', source: backend/pkg/docker/client.go#L280 }
+    indicators: [pentagi-terminal-, pentagi.tenant]
+    hunt:
+      input: Docker container and volume names from the worker host, one name per line
+      pattern: '^/?([a-z][a-z0-9_]{0,31}-)?pentagi-terminal-[0-9]+(-data)?$'
+    check: Look for a name such as acme-pentagi-terminal-42. Match the full Docker ID to containers.local_id and the suffix to flow_id in the controller database. Inspect the /work mount for a volume named after the container with -data appended, or a bind mount. Preserve files before the worker disappears.
+    caveat: A worker can start without running a task. On shared hosts, match the pentagi.tenant label to the database schema. Single-instance deployments omit the label and use public.
+    match: { text: pentagi-terminal-, source: backend/pkg/docker/client.go#L34 }
     sources:
-      - backend/pkg/tools/terminal.go#L594-L606
-      - backend/pkg/docker/worker_spec.go#L9-L23
-      - backend/pkg/docker/client.go#L32-L37
-      - backend/pkg/config/config.go#L63-L67
-      - backend/pkg/docker/client.go#L120-L132
-      - backend/pkg/docker/client.go#L274-L295
-      - backend/pkg/docker/client.go#L326-L357
-      - backend/pkg/docker/client.go#L400-L427
-      - backend/pkg/docker/client.go#L513-L522
+      - backend/pkg/tools/terminal.go#L594-L607
+      - backend/pkg/tools/tools.go#L521-L541
+      - backend/pkg/docker/client.go#L32-L36
+      - backend/pkg/docker/client.go#L260-L282
+      - backend/pkg/docker/client.go#L326-L365
+      - backend/pkg/docker/client.go#L510-L522
+      - backend/pkg/config/tenant.go#L16-L21
+      - backend/pkg/config/tenant.go#L47-L55
+      - backend/pkg/config/tenant.go#L143-L150
+      - backend/pkg/config/tenant.go#L177-L189
       - backend/sqlc/models/containers.sql#L52-L73
 
-  - title: Temporary sandbox check at controller startup
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators: ['pentagi-sandbox-check-', 'sandbox-probe-', PENTAGI_TEST_IMAGE, DOCKER_DEFAULT_IMAGE_FOR_TEST, DOCKER_INSIDE_HOST, DOCKER_INSIDE_POLICY_TESTS, 'sandbox isolation verified', 'failed to remove the check container']
-    check: Compare the controller's start time with Docker create, exec and removal events for a pentagi-sandbox-check- container. The suffix uses Unix time in nanoseconds. The check sets PENTAGI_TEST_IMAGE to DOCKER_DEFAULT_IMAGE_FOR_TEST, sends Docker API requests naming sandbox-probe-<uuid> images, containers, volumes and networks, and on the positive path pulls that image and creates sandbox-probe-<uuid>-run, -okvol and -oknet. Check for PENTAGI_TEST_IMAGE and the absence of the flow's work volume.
-    caveat: The check runs only when DOCKER_INSIDE is true, DOCKER_INSIDE_HOST is set and DOCKER_INSIDE_POLICY_TESTS is true; an empty DOCKER_DEFAULT_IMAGE_FOR_TEST fails the probe before container creation. It can generate activity before any flow starts. Denied probes name absent objects and change nothing, while a probe killed before its exit trap can leave sandbox-probe objects behind; the pulled test image stays. A failed cleanup can leave the check container.
-    match: { text: 'pentagi-sandbox-check-', source: backend/pkg/docker/sandbox.go#L150 }
-    sources:
-      - backend/cmd/pentagi/main.go#L221-L224
-      - backend/pkg/config/config.go#L54-L73
-      - backend/pkg/docker/client.go#L211-L215
-      - backend/pkg/docker/sandbox.go#L115-L131
-      - backend/pkg/docker/sandbox.go#L150-L181
-      - backend/pkg/docker/sandbox.go#L226-L258
-      - backend/pkg/docker/sandbox.go#L270-L283
-      - backend/pkg/docker/sandbox_probe.sh#L13-L29
-      - backend/pkg/docker/sandbox_probe.sh#L62-L81
-      - backend/pkg/docker/sandbox_probe.sh#L104-L118
-      - backend/pkg/docker/sandbox_probe.sh#L131-L177
-      - backend/pkg/docker/sandbox_probe.sh#L178-L189
-      - docker-compose.yml#L209-L217
-
-  - title: Tool requests and recorded outcomes
-    kind: Tool
-    scope: Controller
-    platform: Cross-platform
-    indicators: [toolcalls, call_id, pentagidb, terminal, file, browser, web_search, duration_seconds, subtask_id]
-    check: In the PostgreSQL snapshot, group toolcalls by flow_id and subtask_id. Retain the call_id and name for each request and compare status, result and duration_seconds with the worker timeline. Restrict access to args and result.
-    caveat: A finished tool call can return a nonzero command exit code. The normal flow query also excludes flows marked deleted.
-    match: { text: 'web_search', source: backend/pkg/tools/registry.go#L32 }
-    sources:
-      - backend/pkg/tools/registry.go#L23-L48
-      - backend/sqlc/models/toolcalls.sql#L1-L7
-      - backend/sqlc/models/toolcalls.sql#L10-L19
-      - backend/sqlc/models/toolcalls.sql#L32-L70
-      - backend/pkg/config/config.go#L323-L325
-      - backend/pkg/tools/terminal.go#L340-L349
-
-  - title: Search engine retries behind one tool call
-    kind: Tool
-    scope: Controller
-    platform: Cross-platform
-    indicators: [web_search, searchlogs, 'web_search engine failed, falling back', 'web_search resolved', 'web_search exhausted', 'web_search exhausted all configured engines', 'web_search failed:', 'web_search unavailable', attempts]
-    check: Match searchlogs to the flow and subtask. Compare the query and engine with the controller's fallback warnings, then check attempts on the resolution event. Separate requests to different providers from repeats at the same provider. A single tool call can produce both.
-    caveat: A successful search records the winning engine. If all attempted engines fail, the row can name only the last one. The attempts count advances once per available engine, even when that engine retries. A result containing a URL does not establish a visit.
-    match: { text: 'web_search engine failed, falling back', source: backend/pkg/tools/web_search.go#L291 }
-    sources:
-      - backend/pkg/tools/web_search.go#L118-L121
-      - backend/pkg/tools/web_search.go#L261-L292
-      - backend/pkg/tools/web_search.go#L318-L335
-      - backend/pkg/tools/web_search.go#L341-L357
-      - backend/pkg/tools/web_search.go#L369-L384
-      - backend/pkg/controller/slog.go#L55-L66
-      - backend/sqlc/models/searchlogs.sql#L43-L56
-
-  - title: SearXNG search requests identify PentAGI
-    kind: Network
-    scope: Controller
-    platform: Cross-platform
-    indicators: ['PentAGI/1.0', SEARXNG_URL, format=json, '/search?', SEARXNG_CATEGORIES, SEARXNG_LANGUAGE, SEARXNG_SAFESEARCH, SEARXNG_TIME_RANGE]
-    check: In SearXNG or reverse-proxy access logs, match GET requests to /search with format=json and User-Agent PentAGI/1.0. The controller sends requests to /search on SEARXNG_URL, appending the path when absent, with q, format=json, limit and the configured language, categories, safesearch and time_range values.
-    caveat: Only requests made through the SearXNG searcher carry this User-Agent. The header identifies the controller making a search request, not the flow, task or target; searches using other engines or direct commands from the agent sandbox do not carry it.
-    match: { text: 'PentAGI/1.0', source: backend/pkg/tools/searchers/searxng.go#L121 }
-    sources:
-      - backend/pkg/tools/searchers/searxng.go#L80-L129
-      - backend/pkg/config/config.go#L246-L252
-      - docker-compose.yml#L178-L183
-
-  - title: Shell input before Docker execution
+  - title: Recover commands and their recorded results
+    shortcut: Command history
     kind: Log
     also: [Command]
     scope: Controller
     platform: Cross-platform
-    indicators: [termlogs, stdin, stdout, container_id, /work, 'failed to put terminal log (stdin)']
-    check: Sort termlogs by created_at within the flow, container and task. Each stdin row records <cwd> $ <command> with ANSI styling; the default cwd is /work. Preserve the raw text and read a copy without ANSI formatting. Match the working directory and command to Docker exec events, shell process creation and any subsequent output.
-    caveat: PentAGI records input before requesting a Docker exec. It adds the exit code to the returned result after writing the output row, so the transcript alone can omit the outcome.
-    match: { text: 'termlogs', source: backend/sqlc/models/termlogs.sql#L37 }
-    sources:
-      - backend/sqlc/models/termlogs.sql#L34-L60
-      - backend/pkg/docker/client.go#L32-L36
-      - backend/pkg/tools/terminal.go#L199-L234
-      - backend/pkg/docker/flow_commands.go#L16-L24
-      - backend/pkg/tools/terminal.go#L327-L349
-
-  - title: Task shell wrappers and interrupted commands
-    shortcut: Interrupted commands
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators: [/proc/self/oom_score_adj, 'echo $((adj + 1)) 2>/dev/null >/proc/self/oom_score_adj', 'trap "" HUP', 'exec sh -c "$0"', task_id, 'command execution timeout', 'Partial output:', 'failed to put terminal log (timeout partial)', 'interrupted: the sandbox container stopped']
-    check: Compare the shell arguments in Docker exec records with the command text in termlogs. PentAGI adds a wrapper referencing /proc/self/oom_score_adj for task commands. Check later shell processes against the controller's stop sequence, which sweeps by oom_score_adj mark and sends TERM then KILL. For a timeout, preserve the stdout row as well as the shorter error returned to the tool.
-    caveat: A shell launched outside a task uses a HUP-trap wrapper without the oom marker. The timeout handler closes the output stream and can log partial output without a final exit code. Check the process lifetime separately.
-    match: { text: '/proc/self/oom_score_adj', source: backend/pkg/docker/flow_commands.go#L12 }
-    sources:
-      - backend/pkg/tools/terminal.go#L199-L230
-      - backend/pkg/docker/flow_commands.go#L9-L24
-      - backend/pkg/docker/flow_commands.go#L26-L52
-      - backend/pkg/docker/client.go#L767-L794
-      - backend/pkg/docker/client.go#L811-L819
-      - backend/pkg/tools/terminal.go#L283-L308
-      - backend/pkg/tools/terminal.go#L312-L325
-      - backend/pkg/tools/terminal.go#L327-L349
-
-  - title: Background command results
-    kind: Tool
-    also: [Command]
-    scope: Controller
-    platform: Cross-platform
-    indicators: [terminal, input, cwd, detach, timeout, message, 'Command started in background with timeout', still running]
-    check: In the terminal tool's saved arguments, separate input and cwd from the description in message. If detach was true, check the result for a background start notice and extend the process timeline past the tool response.
-    caveat: A detached call can return while the process is still active. The notice cannot establish when it ended or what it did.
+    indicators:
+      - 'Command started in background with timeout'
+      - '[interrupted: the sandbox container stopped]'
+    hunt:
+      input: Read-only copy of the controller database with the flow's schema selected
+      dialect: PostgreSQL
+      sql: |-
+        SELECT created_at, flow_id, task_id, subtask_id, call_id,
+               args->>'cwd' AS cwd, args->>'input' AS command,
+               args->>'detach' AS detached, status, result
+        FROM toolcalls
+        WHERE name = 'terminal'
+        ORDER BY created_at, id;
+    check: Compare the input and result with the worker's exec records and the client's logs. Use flow_id, task_id and subtask_id to find the corresponding termlogs rows. Keep this output private because commands and results can contain secrets.
+    caveat: PentAGI records stdin before execution. A finished call can report a Docker launch failure, a nonzero exit or a process still running in the background. Long results may be summarized or truncated.
     match: { text: 'Command started in background with timeout', source: backend/pkg/tools/terminal.go#L253 }
     sources:
+      - backend/pkg/tools/registry.go#L45-L48
+      - backend/pkg/tools/registry.go#L149-L152
+      - backend/pkg/tools/terminal.go#L98-L119
+      - backend/pkg/tools/executor.go#L341-L379
       - backend/pkg/tools/args.go#L186-L191
       - backend/pkg/tools/terminal.go#L132-L144
-      - backend/pkg/tools/terminal.go#L236-L257
-      - backend/sqlc/models/toolcalls.sql#L32-L60
+      - backend/pkg/tools/terminal.go#L215-L257
+      - backend/pkg/tools/terminal.go#L327-L349
+      - backend/pkg/controller/tclog.go#L47-L105
+      - backend/pkg/database/models.go#L1089-L1113
+      - backend/sqlc/models/toolcalls.sql#L32-L70
+      - backend/sqlc/models/termlogs.sql#L34-L60
 
-  - title: Workspace files written through Docker
+  - title: Uploaded files and copies pulled from the worker
     kind: File
-    scope: Runtime
+    scope: Controller
     platform: Container
-    indicators: [/work, pentagi-terminal-, '-data', read_file, write_file, edit_file, 'File successfully saved to']
-    check: Resolve the worker mount at /work. When no host directory is supplied, look for a local volume named after the container with a -data suffix. Compare file metadata and hashes with paths in the controller's File successfully saved to messages.
-    caveat: The file tool can copy data through the Docker API and record a success message as terminal input. Counting every input row as a shell command inflates the execution count.
-    match: { text: 'pentagi-terminal-', source: backend/pkg/docker/client.go#L34 }
+    indicators:
+      - /opt/pentagi/data
+      - 'flow-<id>-data/uploads/'
+      - 'flow-<id>-data/resources/'
+      - 'flow-<id>-data/container/'
+    hunt:
+      input: Paths from the controller data volume or a file timeline
+      pattern: '(^|/)flow-[0-9]+-data/(uploads|resources|container)/'
+    check: Under the controller's data directory, match the flow number to the worker. Compare hashes of uploads and resources with the files under /work in that container. Check the separate container directory for files copied back from the worker.
+    caveat: PentAGI only fills missing uploads and resources when it syncs. A file with the same name may have different contents. A cached copy alone cannot show that the client received or ran it.
+    match: { text: /opt/pentagi/data, source: docker-compose.yml#L227 }
     sources:
-      - backend/pkg/docker/client.go#L32-L36
-      - backend/pkg/docker/client.go#L352-L365
-      - backend/pkg/tools/args.go#L21-L38
-      - backend/pkg/tools/terminal.go#L491-L508
-      - backend/pkg/tools/terminal.go#L543-L556
+      - docker-compose.yml#L226-L229
+      - backend/pkg/flowfiles/files.go#L23-L26
+      - backend/pkg/flowfiles/files.go#L82-L96
+      - backend/pkg/tools/tools.go#L555-L603
+      - backend/pkg/tools/tools.go#L623-L632
+      - backend/pkg/tools/tools.go#L702-L713
+      - backend/pkg/server/services/flow_files.go#L1281-L1284
 
-  - title: Installer requests at the update proxy
+  - title: Pages captured by the browser tool
+    kind: File
+    scope: Controller
+    platform: Container
+    indicators:
+      - /opt/pentagi/data
+      - 'screenshots/flow-<id>/screenshot-<time>.png'
+    hunt:
+      input: Paths from the controller data volume or a file timeline
+      pattern: '(^|/)screenshots/flow-[0-9]+/screenshot-[0-9]{10}\.png\b'
+    check: Match the PNG to screenshots.name and flow_id in PostgreSQL. Compare the stored URL, subtask and creation time with the client's web logs. The number in the filename is Unix time in seconds.
+    caveat: The screenshot can survive a failed database insert. Two captures in the same flow and second can overwrite one another. A screenshot may show an error page.
+    match: { text: /opt/pentagi/data, source: docker-compose.yml#L227 }
+    sources:
+      - docker-compose.yml#L226-L229
+      - backend/pkg/tools/browser.go#L124-L127
+      - backend/pkg/tools/browser.go#L196-L223
+      - backend/pkg/tools/browser.go#L362-L379
+      - backend/pkg/tools/browser.go#L488-L509
+      - backend/pkg/controller/screenshot.go#L35-L52
+      - backend/pkg/database/models.go#L1043-L1051
+
+  - title: Tool arguments and results sent to Graphiti
+    kind: Tool
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['PentAGI tool execution in flow']
+    hunt:
+      input: Graphiti message exports with source descriptions
+      pattern: 'PentAGI tool execution in flow [0-9]+\b'
+    check: Search the source description for the flow number and any task or subtask numbers. The message includes the tool name, arguments and response. Compare the destination and timestamp with the affected service's logs.
+    caveat: This copy depends on the optional Graphiti integration and a successful write. The status reflects the tool call. Verify the effect on the client separately.
+    match: { text: 'PentAGI tool execution in flow', source: backend/pkg/providers/performer.go#L1172 }
+    sources:
+      - backend/pkg/providers/performer.go#L226-L235
+      - backend/pkg/providers/performer.go#L999-L1023
+      - backend/pkg/providers/performer.go#L1124-L1189
+      - backend/pkg/providers/performer.go#L1206-L1213
+
+  - title: Searches sent to SearXNG
     kind: Network
-    scope: Runtime
+    scope: Controller
     platform: Cross-platform
-    indicators: [PentAGI-Installer, update.pentagi.com, /api/v1/proxy/updates/check, /api/v1/proxy/packages/info, /api/v1/proxy/packages/download, UPDATE_SERVER_HOST]
-    check: In DNS and outbound proxy records, identify clients reaching the default update service. Where HTTP metadata is available, check the installer User-Agent and version, then distinguish a version check from a package transfer using the request path and response.
-    caveat: Installers can use a different server. The controller's own update check uses the same default host at /api/v1/proxy/updates/pentagi/check. Even a confirmed package download cannot show that a flow ran.
-    match: { text: 'PentAGI-Installer', source: backend/cmd/installer/cloud/client.go#L44 }
+    indicators: ['PentAGI/1.0']
+    hunt:
+      input: SearXNG combined access logs with the request line and User-Agent
+      pattern: '"GET [^ ]*/search\?(?:[^ &]+&)*format=json(?:&[^ ]*)? HTTP/[^"]+" [0-9]{3} ([0-9]+|-) "[^"]*" "PentAGI/1\.0"'
+    check: Check the q parameter for the client's domain and compare the caller and time with the controller's activity. Confirm that the request went to the configured SearXNG service.
+    caveat: This User-Agent belongs to the search request. It does not follow links to the client's website. Other engines use different headers and any caller can copy this one.
+    match: { text: 'PentAGI/1.0', source: backend/pkg/tools/searchers/searxng.go#L121 }
     sources:
-      - backend/cmd/installer/cloud/client.go#L27-L44
-      - backend/cmd/installer/cloud/client.go#L54-L72
-      - backend/cmd/installer/cloud/client.go#L111-L123
-
-  - title: Installer command log in the working directory
-    kind: Log
-    also: [Command]
-    scope: Runtime
-    platform: Cross-platform
-    indicators: [log.json, INSTALLER_LOG_FILE, '# PentAGI Environment Configuration', '# Generated by PentAGI Installer v', 'waiting for command:', 'waiting for terminal to finish:', 'terminal finished:', 'PentAGI Installer v', 'Environment file:']
-    check: Resolve INSTALLER_LOG_FILE from the installer process or inspect log.json in its working directory. Preserve the original and strip color codes from a copy. Pair the command and terminal completion messages with process creation records. Captured console output can also identify the installer version and environment file path. A generated .env begins with the header PentAGI Environment Configuration and Generated by PentAGI Installer v.
-    caveat: Despite the filename, the wizard appends formatted text to log.json. Its time format can omit the date. Commands run without the wizard terminal follow a different logging path. Installation activity alone cannot identify a worker task, and a generated .env does not prove a flow ran.
-    match: { text: 'INSTALLER_LOG_FILE', source: backend/cmd/installer/wizard/logger/logger.go#L17 }
-    sources:
-      - backend/cmd/installer/wizard/logger/logger.go#L13-L32
-      - backend/cmd/installer/processor/logic.go#L95-L124
-      - backend/cmd/installer/main.go#L151-L172
-      - backend/cmd/installer/main.go#L192-L195
+      - backend/pkg/tools/web_search.go#L177-L187
+      - backend/pkg/tools/searchers/searxng.go#L80-L129

@@ -17,6 +17,9 @@ import {
   BookOpen,
   Check,
   FolderSearch,
+  SquareTerminal,
+  Crosshair,
+  Download,
 } from "lucide-react";
 
 import SearchInput from "../../components/artifacts/SearchInput.astro";
@@ -24,6 +27,7 @@ import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyIcon from "../../components/copy/CopyIcon.astro";
 import FilterPicker from "../../components/frameworks/FilterPicker.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
+import CodeBlock from "../../components/ui/CodeBlock.astro";
 import { frameworkPages } from "../../lib/families/framework";
 
 import "../../components/artifacts/catalogControls.css";
@@ -41,8 +45,15 @@ const { profile, page } = Astro.props;
 const { name, summary, limits, repo, revision, findings, upstream } = profile;
 const title = name + " forensic artifacts (AI Framework)";
 const types = [...new Set(findings.flatMap(findingKinds))];
+const targets = findings.filter((f) => f.scope === "Target").length;
+const huntLanguages = {
+  PostgreSQL: "sql",
+  SQLite: "sql",
+  ripgrep: "ripgrep",
+  YARA: "yara",
+} as const;
 const platforms = new Set(findings.map((f) => f.platform));
-const indicators = new Set(findings.flatMap((f) => f.indicators));
+const indicators = findings.flatMap((f) => f.indicators);
 const operations = findings
   .map((f) => f.registryAction)
   .join(" ")
@@ -55,8 +66,8 @@ const article = buildArticleJsonLd(page, {
   keywords: [name, "DFIR", "AI Framework", ...types],
 });
 const shortLocation = {
-  Target: "Target",
-  Runtime: "Worker",
+  Target: "Target system",
+  Runtime: "Host or worker",
   Controller: "Controller",
 };
 const references = [
@@ -81,7 +92,7 @@ const references = [
               ],
             ]
           : []),
-        ...(indicators.has("4698")
+        ...(indicators.some((s) => s.includes("schtasks"))
           ? [
               [
                 "/eventlogs/security/4698",
@@ -98,18 +109,18 @@ const references = [
         ["/linux/shell-history", "Shell history"],
       ]
     : []),
-  ...([...indicators].some((value) =>
-    value.startsWith("~/.config/systemd/user")
-  )
+  ...(indicators.some((value) => value.startsWith("~/.config/systemd/user"))
     ? [["/linux/systemd-user-units", "Systemd user units"]]
     : []),
-  ...([...indicators].some((value) => value.startsWith("/etc/systemd/system"))
+  ...(indicators.some((value) => value.startsWith("/etc/systemd/system"))
     ? [["/linux/systemd-services", "Systemd services"]]
     : []),
-  ...([...indicators].some((value) => value.endsWith(".timer"))
+  ...(indicators.some((value) => value.endsWith(".timer"))
     ? [["/linux/systemd-timers", "Systemd timers"]]
     : []),
-  ...(indicators.has("crontab") ? [["/linux/cron", "Cron schedules"]] : []),
+  ...(indicators.some((s) => s.includes("crontab"))
+    ? [["/linux/cron", "Cron schedules"]]
+    : []),
   ...(platforms.has("Container")
     ? [
         ["/containers/docker-events", "Docker lifecycle events"],
@@ -130,6 +141,7 @@ function label(href: string) {
 <DetailPage
   title={title}
   description={summary}
+  summary={summary}
   imageAlt={title}
   page={page}
   article={article}
@@ -168,6 +180,12 @@ function label(href: string) {
         </a>
       </dd>
     </div>
+    {!targets && (
+      <div>
+        <dt class="sr-only">Evidence location</dt>
+        <dd>No distinct target marker verified</dd>
+      </div>
+    )}
   </Fragment>
   <div slot="explorer" class="framework-explorer" data-explorer>
     <section class="finding-browser" aria-label="Findings">
@@ -194,6 +212,17 @@ function label(href: string) {
               {findings.length}
             </span>
           </h2>
+          {targets > 0 && targets < findings.length && (
+            <button
+              type="button"
+              class="focus-ring target-toggle"
+              data-target-only
+              aria-pressed="false"
+            >
+              <Crosshair size={15} aria-hidden="true" />
+              Target only
+            </button>
+          )}
         </div>
         <nav
           id="finding-options"
@@ -205,6 +234,7 @@ function label(href: string) {
               class="focus-ring finding-option"
               href={"#" + f.id}
               data-types={findingKinds(f).map(createSlug).join(" ")}
+              data-scope={f.scope}
               data-pagefind-ignore
             >
               <img
@@ -218,7 +248,14 @@ function label(href: string) {
                 <small>
                   <span>{f.registryAction ?? f.kind}</span>{" "}
                   <span>{f.platform}</span>{" "}
-                  <span>{shortLocation[f.scope]}</span>
+                  <span
+                    class:list={[
+                      "finding-location",
+                      { "on-target": f.scope === "Target" },
+                    ]}
+                  >
+                    {shortLocation[f.scope]}
+                  </span>
                 </small>
               </span>
               <ChevronRight size={15} aria-hidden="true" />
@@ -248,7 +285,15 @@ function label(href: string) {
               </h2>
               <p>
                 {f.registryAction && <span>{f.registryAction}</span>}{" "}
-                <span>{scopes[f.scope]}</span> <span>{f.platform}</span>{" "}
+                <span
+                  class:list={[
+                    "finding-location",
+                    { "on-target": f.scope === "Target" },
+                  ]}
+                >
+                  {scopes[f.scope]}
+                </span>{" "}
+                <span>{f.platform}</span>{" "}
                 {f.basis === "Deployment example" && <span>{f.basis}</span>}
               </p>
             </div>
@@ -265,6 +310,62 @@ function label(href: string) {
               <Check size={16} className="copy-icon-done" aria-hidden="true" />
             </button>
           </div>
+          <section class="finding-hunt panel" aria-labelledby={f.id + "-hunt"}>
+            <div class="panel-header">
+              <h3 class="panel-title" id={f.id + "-hunt"}>
+                <SquareTerminal size={17} aria-hidden="true" />
+                {f.hunt.engine === "YARA" ? "Hunt rule" : "Hunt query"}
+              </h3>
+              <CopyButton
+                text={f.hunt.query}
+                label={f.hunt.engine === "YARA" ? "Hunt rule" : "Hunt query"}
+                variant="action"
+                class="panel-action-primary"
+              >
+                <Copy size={13} aria-hidden="true" />
+                {f.hunt.engine === "YARA" ? "Copy rule" : "Copy query"}
+              </CopyButton>
+            </div>
+            <div class="hunt-body panel-card">
+              <p>
+                <strong>{f.hunt.engine}</strong> {f.hunt.input}
+              </p>
+              <CodeBlock
+                code={f.hunt.query}
+                language={huntLanguages[f.hunt.engine]}
+              />
+              {f.hunt.engine === "YARA" && (
+                <div class="hunt-footer">
+                  <a
+                    class="panel-action focus-ring"
+                    href={
+                      "data:text/plain;charset=utf-8," +
+                      encodeURIComponent(f.hunt.query)
+                    }
+                    download={profile.slug + "-" + f.id + ".yar"}
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    Download YARA rule
+                  </a>
+                </div>
+              )}
+              {f.hunt.engine === "ripgrep" && (
+                <div class="hunt-footer">
+                  <span>
+                    Run in Bash with one record per line in{" "}
+                    <code>events.log</code>.
+                  </span>
+                  <CopyButton
+                    text={f.hunt.pattern}
+                    label="Regex"
+                    variant="action"
+                  >
+                    <Copy size={13} aria-hidden="true" />Copy regex
+                  </CopyButton>
+                </div>
+              )}
+            </div>
+          </section>
           <section
             class="finding-indicators panel"
             aria-labelledby={f.id + "-indicators"}
@@ -272,18 +373,19 @@ function label(href: string) {
             <div class="indicator-title panel-header">
               <h3 class="panel-title" id={f.id + "-indicators"}>
                 <Fingerprint size={17} aria-hidden="true" />
-                Indicators{" "}
+                Indicator fragments{" "}
                 <span class="trace-count">{f.indicators.length}</span>
               </h3>
-              <CopyButton
-                text={f.indicators.join("\n")}
-                label="All indicators"
-                kind="all"
-                variant="action"
-                class="panel-action-primary"
-              >
-                <Copy size={13} aria-hidden="true" />Copy all
-              </CopyButton>
+              {f.indicators.length > 1 && (
+                <CopyButton
+                  text={f.indicators.join("\n")}
+                  label="All indicators"
+                  kind="all"
+                  variant="action"
+                >
+                  <Copy size={13} aria-hidden="true" />Copy all
+                </CopyButton>
+              )}
             </div>
             <ul class="indicator-list panel-card">
               {f.indicators.map((indicator) => (
@@ -297,7 +399,11 @@ function label(href: string) {
                     aria-label={"Copy indicator " + indicator}
                     title="Copy indicator"
                   >
-                    <code>{indicator}</code>
+                    {f.syntax ? (
+                      <CodeBlock code={indicator} language={f.syntax} inline />
+                    ) : (
+                      <code>{indicator}</code>
+                    )}
                     <CopyIcon />
                   </button>
                   {indicator === f.match.text && (
@@ -323,7 +429,7 @@ function label(href: string) {
               ))}
             </ul>
           </section>
-          <details class="finding-note panel">
+          <details class="finding-note panel" open>
             <summary>
               <ListChecks size={17} aria-hidden="true" />
               How to verify
@@ -393,7 +499,6 @@ function label(href: string) {
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <div class="note-body">
-          <p>{summary}</p>
           <div class="note-limit">
             <Info size={17} aria-hidden="true" />
             <p>

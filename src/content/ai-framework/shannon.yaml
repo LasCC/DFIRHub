@@ -1,224 +1,108 @@
 slug: shannon
 name: Shannon
 repo: KeygraphHQ/shannon
-revision: d557fb80c5380bba4a099f001d990a0ff7bd044f
-summary: 'Shannon runs one Docker worker per scan with Temporal, writes workspace internals under .shannon, and launches a stealth Playwright browser. The CLI also ships a separate php2shell multipart probe with a distinctive boundary.'
-limits: 'This review covers the public CLI and worker. Workspace files, the deliverables git repo, and the Temporal volume preserve run history on the controller. The reviewed worker makes no target-side persistence change and defines no Windows Registry value.'
+revision: 79b79a9a003682293ec589b60adcb48bcec283e4
+summary: Search incoming POST headers for ----shannonPhp2shellProbe. In this revision, only the optional PHP check sends that multipart boundary prefix. Routine Shannon scans have no reliable target-side marker in the reviewed source.
+limits: The PHP check runs without a Docker worker. Container labels, scan logs and reports come from the scanning host. Compare the source IP and request times with authorized testing records.
 findings:
-  - title: Browser stealth config and request headers
-    shortcut: Browser stealth
-    kind: Network
-    scope: Target
-    platform: Cross-platform
-    indicators:
-      - Chrome/124.0.0.0
-      - X11; Linux x86_64
-      - --disable-blink-features=AutomationControlled
-      - .playwright/cli.config.json
-      - .playwright/scripts/stealth.js
-      - 'Playwright stealth config:'
-    check: 'Before browser agents run, the worker writes .playwright/cli.config.json and .playwright/scripts/stealth.js into the repo unless a config already exists. The config launches headless Chromium with --disable-blink-features=AutomationControlled, drops --enable-automation, sets Accept-Language to en-US,en;q=0.9 and the Linux X11 Chrome/124.0.0.0 User-Agent, and loads the stealth script. In proxy, WAF, or access logs look for the Chrome/124.0.0.0 string with X11; Linux x86_64 and correlate with workspace timing or source address. On disk inspect .playwright/ in the target repo or the archived .shannon/.playwright/ workspace overlay; worker logs contain the Playwright stealth config message with wrote or leaving existing.'
-    caveat: 'Real browsers or other automation can send the same User-Agent, and an existing .playwright/cli.config.json is left untouched. Presence of the files proves config creation, not which requests the browser made, and target logs alone cannot prove Shannon.'
-    match: { text: 'Chrome/124.0.0.0', source: apps/worker/src/ai/playwright-config-writer.ts#L68 }
-    sources:
-      - apps/worker/src/ai/playwright-config-writer.ts#L29-L52
-      - apps/worker/src/ai/playwright-config-writer.ts#L54-L73
-      - apps/worker/src/ai/playwright-config-writer.ts#L77-L89
-      - apps/worker/src/temporal/activities.ts#L1148-L1164
-      - apps/worker/src/temporal/workflows.ts#L1399-L1401
-
-  - title: Worker container labels and command line
-    shortcut: Worker identity
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators:
-      - shannon-worker-
-      - shannon.workspace
-      - shannon.task-queue
-      - shannon.workflow-id
-      - shannon.worker-protocol
-      - workflow-id-v1
-      - shannon-net
-      - TEMPORAL_ADDRESS=shannon-temporal:7233
-      - apps/worker/dist/temporal/worker.js
-      - seccomp=unconfined
-    check: 'The CLI starts a container named shannon-worker-<8 hex> on network shannon-net with labels shannon.workspace, shannon.task-queue, shannon.workflow-id, and shannon.worker-protocol set to workflow-id-v1. The image is keygraph/shannon:<version> or local shannon-worker. Container env includes TEMPORAL_ADDRESS=shannon-temporal:7233; the command is node apps/worker/dist/temporal/worker.js <url> <repo path> with --task-queue shannon-<8 hex>, --workflow-id, --workspace, and optional --config or --output /app/output. The launch uses --shm-size 2gb and --security-opt seccomp=unconfined. Use container inspect and event logs to map a workflow ID to workspace files and processes.'
-    caveat: 'Labels are stamped before session.json exists and the default --rm removes the worker on exit; --keep-container retains it. A creation event alone cannot show the worker reached the target, and older workers may lack the newer labels.'
-    match: { text: 'shannon.workflow-id', source: apps/cli/src/docker.ts#L35 }
-    sources:
-      - apps/cli/src/commands/start.ts#L362-L366
-      - apps/cli/src/docker.ts#L25-L39
-      - apps/cli/src/docker.ts#L426-L457
-      - apps/cli/src/docker.ts#L500-L527
-      - apps/cli/src/env.ts#L100-L102
-      - Dockerfile#L44-L47
-      - Dockerfile#L154-L155
-
-  - title: Entrypoint UID and GID remapping
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators:
-      - SHANNON_HOST_UID
-      - SHANNON_HOST_GID
-      - /app/entrypoint.sh
-      - exec su -m pentest -c
-      - userdel pentest
-      - chown -R pentest:pentest
-      - 'useradd -u "$TARGET_UID" -g pentest -s /bin/bash -M pentest'
-    check: 'On Linux the CLI passes SHANNON_HOST_UID and SHANNON_HOST_GID into the worker. When the host UID differs from the image account UID 1001, /app/entrypoint.sh runs userdel pentest, groupadd, useradd with the host UID and GID, and chown -R pentest:pentest over /app/sessions, /app/workspaces, /tmp/.claude, and /tmp/.pi, then execs su -m pentest -c. Hunt container or audit events for those exact commands and for docker run -e entries containing SHANNON_HOST_UID.'
-    caveat: 'The branch runs only on Linux when the host UID differs from 1001; userdel and groupdel failures are ignored. The account changes stay inside the ephemeral worker container and do not prove any change to host accounts.'
-    match: { text: 'SHANNON_HOST_UID', source: entrypoint.sh#L4 }
-    sources:
-      - entrypoint.sh#L4-L18
-      - apps/cli/src/docker.ts#L450-L456
-      - Dockerfile#L97-L104
-      - Dockerfile#L140-L141
-
-  - title: Workspace session, launch, and resume records
-    kind: File
-    scope: Controller
-    platform: Cross-platform
-    indicators:
-      - ~/.shannon/workspaces/
-      - ./workspaces/
-      - .shannon/session.json
-      - .shannon/launch.json
-      - .shannon/pending-workflows/
-      - launch-shannon-
-      - startup-error.json
-      - originalWorkflowId
-      - resumeAttempts
-      - resumedFromCheckpoint
-      - RESUMED
-      - Security-Assessment-Report.pdf
-    check: 'Runs are stored under ~/.shannon/workspaces/ in npx mode or ./workspaces/ in a source clone. Each run directory keeps session.json under .shannon/ with session.id, session.webUrl, originalWorkflowId, resumeAttempts (each with workflowId, timestamp, terminatedPrevious, resumedFromCheckpoint), and metrics. Fresh named workspaces get <workspace>_shannon-<timestamp> workflow IDs; resumes get <workspace>_resume_<timestamp>. .shannon/launch.json pins customer_output_path, while .shannon/pending-workflows/launch-shannon-<8 hex>.json bridges a launch before session registration and startup-error.json records pre-workflow failures. Reports are surfaced at the workspace root as Security-Assessment-Report.pdf and Security-Assessment-Report.md. A RESUMED heading plus New Workflow ID and Resume checkpoint lines mark each resume in .shannon/workflow.log; per-agent files get --- RESUMED (<id>) ---.'
-    caveat: 'One workspace can span several workflow IDs, and a resume can replace the final report, so report timestamps may describe only the latest attempt. Pending launch records are cleared after registration or verified stop; legacy workspaces keep session.json and workflow.log at the run root.'
-    match: { text: '~/.shannon/workspaces/', source: docs/workspaces.md#L9 }
-    sources:
-      - docs/workspaces.md#L7-L15
-      - apps/cli/src/commands/start.ts#L63-L79
-      - apps/cli/src/commands/start.ts#L271-L274
-      - apps/cli/src/commands/start.ts#L362-L366
-      - apps/cli/src/pending-workflow.ts#L22-L28
-      - apps/worker/src/audit/utils.ts#L52-L62
-      - apps/worker/src/audit/metrics-tracker.ts#L152-L158
-      - apps/worker/src/audit/metrics-tracker.ts#L160-L187
-      - apps/worker/src/audit/metrics-tracker.ts#L769-L789
-      - apps/worker/src/audit/workflow-logger.ts#L587-L628
-      - apps/worker/src/temporal/worker.ts#L367-L382
-      - apps/worker/src/temporal/worker.ts#L574-L588
-
-  - title: Workflow log and per-agent tool trace
-    shortcut: Workflow log
-    kind: Log
-    scope: Controller
-    platform: Cross-platform
-    indicators:
-      - .shannon/workflow.log
-      - .shannon/agents/
-      - 'Shannon agent log:'
-      - Shannon Pentest - Scan Log
-      - Shannon - Authentication Validation Log
-      - 'task: started subagent'
-      - '[AGENTIC-SAST]'
-      - Scan CANCELLED
-    check: 'Read .shannon/workflow.log for the primary timeline. The header is Shannon Pentest - Scan Log or Shannon - Authentication Validation Log. Tool calls appear as [UTC timestamp] [actor] tool: {json arguments}; conditional follow-up lines record failed, slow (over 5 seconds for bash or 10 seconds for other tools), or submitted N findings. Delegations write task: started subagent "..."; agent lifecycle lines use [AGENT]; SAST stages use [AGENTIC-SAST]. Terminal headings are Scan COMPLETED, Scan PARTIAL, Scan FAILED, or Scan CANCELLED (or Validation for validation-only runs), with RESUMED boundaries separating executions. Per-agent copies live in .shannon/agents/<slug>.log and start with === Shannon agent log: <slug> ===.'
-    caveat: 'Per-agent files repeat combined log lines and delegated subagents fold into the parent file. Successful calls usually have no second line, task calls have no outcome line, and the log records tool arguments rather than proving a command succeeded on target. Tool arguments can contain secrets and should be handled carefully.'
-    match: { text: 'Shannon agent log:', source: apps/worker/src/audit/workflow-logger.ts#L202 }
-    sources:
-      - apps/worker/src/audit/utils.ts#L73-L79
-      - apps/worker/src/audit/workflow-logger.ts#L141-L145
-      - apps/worker/src/audit/workflow-logger.ts#L201-L206
-      - apps/worker/src/audit/workflow-logger.ts#L331-L370
-      - apps/worker/src/audit/workflow-logger.ts#L587-L628
-      - apps/worker/src/audit/workflow-logger.ts#L673-L750
-      - apps/worker/src/audit/actor-projection.ts#L73-L97
-      - apps/worker/src/audit/trace.ts#L104-L124
-      - apps/cli/src/commands/logs.ts#L24-L39
-
-  - title: Temporal history and retention
-    kind: Log
-    scope: Controller
-    platform: Container
-    indicators:
-      - shannon-temporal
-      - temporal-data
-      - /home/temporal/temporal.db
-      - SHANNON_TEMPORAL_RETENTION
-    check: 'The CLI starts Temporal as container shannon-temporal on network shannon-net using server start-dev --db-filename /home/temporal/temporal.db on the temporal-data volume key (Compose prefixes it with the project name unless overridden), publishing 127.0.0.1:7233 and 127.0.0.1:8233. Before scans it reads the default namespace retention and updates it to 168h unless SHANNON_TEMPORAL_RETENTION=<N>h sets a positive whole-hour value. Preserve the temporal-data volume or a consistent copy of temporal.db before running reset, and query workflow histories by IDs from .shannon/session.json or the worker shannon.workflow-id label.'
-    caveat: 'Retention can be overridden or an update can fail, and expired executions disappear from history. A live copy of temporal.db can be inconsistent; stop the container or use Temporal export before copying. The local dev database exists only when the bundled compose stack runs.'
-    match: { text: 'SHANNON_TEMPORAL_RETENTION', source: apps/cli/src/docker.ts#L156 }
-    sources:
-      - docker-compose.yml#L5-L14
-      - apps/cli/infra/compose.yml#L5-L14
-      - apps/cli/src/docker.ts#L95-L101
-      - apps/cli/src/docker.ts#L155-L177
-      - apps/cli/src/docker.ts#L196-L236
-
-  - title: Browser auth state and Playwright session directory
-    kind: File
-    scope: Controller
-    platform: Cross-platform
-    indicators:
-      - .shannon/auth-state.json
-      - 'Failed to clean up auth-state.json'
-      - .shannon/.playwright-cli/
-      - PLAYWRIGHT_MCP_OUTPUT_DIR
-      - state-load
-      - state-save
-    check: 'The authentication preflight saves cookies and storage to .shannon/auth-state.json, and downstream browser agents load it with playwright-cli -s=<session> state-load. Playwright CLI state is kept under the repo .shannon/.playwright-cli directory, backed by the workspace .shannon/.playwright-cli overlay and exposed through PLAYWRIGHT_MCP_OUTPUT_DIR. At workflow completion the worker deletes auth-state.json and logs Failed to clean up auth-state.json: <detail> only if removal fails. Hunt for the file, its timestamps in the workspace, and session files in .shannon/.playwright-cli.'
-    caveat: 'Normal cleanup removes auth-state.json, so a leftover file implies removal failure, a crash, or a stopped run. Playwright CLI state can remain regardless, and the presence of auth-state.json does not prove that login succeeded. Both paths hold live credentials and should not be copied into tickets.'
-    match: { text: 'Failed to clean up auth-state.json', source: apps/worker/src/temporal/activities.ts#L2147 }
-    sources:
-      - apps/worker/src/audit/utils.ts#L64-L71
-      - apps/worker/src/temporal/activities.ts#L2136-L2148
-      - apps/worker/src/services/agent-execution.ts#L199-L217
-      - apps/worker/src/ai/pi/pi-executor.ts#L263-L270
-      - apps/cli/src/docker.ts#L466-L472
-      - apps/worker/prompts/shared/_shared-session.txt#L5-L18
-      - apps/worker/prompts/validate-authentication.txt#L22-L27
-
-  - title: Experimental php2shell multipart probe
+  - title: PHP check in incoming request headers
+    shortcut: POST boundary
     kind: Network
     scope: Target
     platform: Cross-platform
     indicators:
       - '----shannonPhp2shellProbe'
-      - 'X-h0: a'
-      - php2shell-report.json
-      - --exp-php2shell
-    check: 'Running start --exp-php2shell -u <url> sends requests directly from the CLI without starting the worker, Temporal, or Docker. It first sends a POST multipart control with a single field named probe and value control, then one or two probe POSTs whose boundary starts with ----shannonPhp2shellProbe followed by 32 random hex digits. Each probe body is one part with no Content-Disposition and many headers beginning X-h0: a, X-h1: a, and so on; the small body has 80000 headers (about 1 MiB) and the full body has 540000 headers (about 7.4 MiB). With -o <dir> the CLI writes php2shell-report.json. Match the boundary prefix in WAF, proxy, or packet logs and look for the report file on the controller.'
-    caveat: 'The boundary suffix is random per request, and the CLI runs only when the operator passes --exp-php2shell. The probe reproduces only the PHP worker crash step and never sends the code-execution request; the report records a local verdict, not proof of compromise or patching.'
+    hunt:
+      input: Content-Type lines or values from POST requests at the WAF or reverse proxy
+      pattern: '^(?:(?i:Content-Type):\s*)?multipart/form-data;\s*boundary=----shannonPhp2shellProbe[0-9a-f]{32}\s*$'
+    check: Group matching POSTs by source, host and path. Check origin access logs and PHP worker exits at those times. Ordinary access logs may omit Content-Type.
+    caveat: The initial control request uses the same prefix. A proxy hit cannot establish that a follow-up reached PHP or crashed a worker. This check does not attempt code execution.
     match: { text: '----shannonPhp2shellProbe', source: apps/cli/src/exp-php2shell/multipart.ts#L26 }
     sources:
-      - apps/cli/src/exp-php2shell/multipart.ts#L13-L47
-      - apps/cli/src/exp-php2shell/probe.ts#L62-L82
-      - apps/cli/src/exp-php2shell/run.ts#L70-L77
-      - apps/cli/src/index.ts#L208-L216
+      - apps/cli/src/commands/start.ts#L281-L290
+      - apps/cli/src/exp-php2shell/run.ts#L43-L48
+      - apps/cli/src/exp-php2shell/run.ts#L81-L94
+      - apps/cli/src/exp-php2shell/probe.ts#L18-L19
+      - apps/cli/src/exp-php2shell/probe.ts#L68-L82
+      - apps/cli/src/exp-php2shell/multipart.ts#L25-L33
+      - apps/cli/src/exp-php2shell/multipart.ts#L40-L47
+      - apps/cli/src/exp-php2shell/transport.ts#L99-L105
 
-  - title: Deliverables git checkpoints and error log
+  - title: PHP check report on the scanning host
     kind: File
+    also: [Command]
     scope: Controller
     platform: Cross-platform
     indicators:
-      - .shannon/deliverables/
-      - Pentest Agent
-      - agent@localhost
-      - Initial deliverables checkpoint
-      - 'Checkpoint:'
-      - error.log
-      - pi-executor
-    check: 'The worker initializes .shannon/deliverables inside the repo (mounted from the workspace) as a private git repo. System git config in the image sets user.name to Pentest Agent and user.email to agent@localhost, so commits carry that identity and messages prefixed with 📍 or ✅, such as 📍 Initial deliverables checkpoint and 📍 Checkpoint: <description> (attempt N). Failed agent attempts append JSONL records with agent pi-executor to .shannon/deliverables/error.log. Inspect the deliverables git log and error log, and match checkpoint hashes with resumedFromCheckpoint in .shannon/session.json.'
-    caveat: 'A repo or environment can override the image git identity, and other git commands inside the container inherit it. error.log appears only after an agent failure, and commit messages are a behavioral pattern rather than cryptographic proof. Workspace cleanup or reset removes this history.'
-    match: { text: 'agent@localhost', source: Dockerfile#L102 }
+      - php2shell-report.json
+      - '--exp-php2shell'
+    hunt:
+      input: File paths from the scanning host
+      pattern: '(^|[\\/])php2shell-report\.json$'
+    check: Look for the flag in Shannon process arguments and the report in the selected output directory. Compare its url, control.status and probe.status with proxy records from the process lifetime. The JSON has no request timestamps.
+    caveat: The report is optional. It records one probe result even when the CLI sent two follow-ups. The CLI records 0 for a timeout or transport failure, even if it already received response headers.
+    match: { text: 'php2shell-report.json', source: apps/cli/src/exp-php2shell/run.ts#L74 }
     sources:
-      - apps/worker/src/temporal/activities.ts#L1123-L1146
-      - apps/worker/src/services/git-manager.ts#L367-L376
-      - apps/worker/src/services/git-manager.ts#L408-L417
-      - apps/worker/src/ai/pi/pi-executor.ts#L161-L180
-      - apps/worker/src/paths.ts#L24-L28
-      - Dockerfile#L101-L104
+      - apps/cli/src/index.ts#L208-L216
+      - apps/cli/src/index.ts#L255-L268
+      - apps/cli/src/commands/start.ts#L281-L290
+      - apps/cli/src/exp-php2shell/run.ts#L70-L94
+      - apps/cli/src/exp-php2shell/probe.ts#L71-L102
+      - apps/cli/src/exp-php2shell/transport.ts#L29-L47
+      - apps/cli/src/exp-php2shell/transport.ts#L107-L120
+
+  - title: Docker worker labels and target URL
+    shortcut: Worker labels
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - shannon.workflow-id
+      - shannon.workspace
+      - apps/worker/dist/temporal/worker.js
+    hunt:
+      input: Docker start arguments or single-line container metadata with both labels
+      pattern: 'shannon\.workflow-id\b.*shannon\.workspace\b|shannon\.workspace\b.*shannon\.workflow-id\b'
+    check: Find both labels on the same container in Docker metadata or captured launch arguments. The argument after apps/worker/dist/temporal/worker.js is the configured URL. Follow the /app/workspaces mount to the host. In <workspace>/.shannon/session.json, match the workflow ID to session.originalWorkflowId or session.resumeAttempts[].workflowId.
+    caveat: Docker removes the worker on exit by default. The CLI sets both labels before startup, including for validation runs. A launch alone cannot establish contact with the application.
+    match: { text: 'shannon.workflow-id', source: apps/cli/src/docker.ts#L35 }
+    sources:
+      - apps/cli/src/commands/start.ts#L425-L445
+      - apps/cli/src/docker.ts#L28-L35
+      - apps/cli/src/docker.ts#L426-L442
+      - apps/cli/src/docker.ts#L455-L457
+      - apps/cli/src/docker.ts#L511-L535
+      - apps/cli/src/commands/start.ts#L399-L408
+      - apps/cli/src/commands/start.ts#L507-L514
+      - apps/cli/src/paths.ts#L31-L37
+      - apps/cli/src/paths.ts#L64-L73
+
+  - title: Scan timeline in the controller workspace
+    shortcut: Scan log
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - Shannon Pentest - Scan Log
+      - Shannon - Authentication Validation Log
+    hunt:
+      input: Headers from collected workflow.log files
+      pattern: 'Shannon (Pentest - Scan Log|- Authentication Validation Log)'
+    check: Search <workspace>/.shannon/workflow.log under ~/.shannon/workspaces/ or the local checkout's workspaces/ directory. The header shows the target origin. Read session.webUrl in the adjacent session.json for the configured URL. Compare paths in tool arguments and UTC call times with application access logs.
+    caveat: The authentication validation heading identifies a login check only. Shannon logs tool arguments when a call starts. They can contain secrets and cannot confirm the outcome on the server.
+    match: { text: 'Shannon Pentest - Scan Log', source: apps/worker/src/audit/workflow-logger.ts#L144 }
+    sources:
+      - apps/cli/src/home.ts#L13-L25
+      - apps/worker/src/paths.ts#L30-L35
+      - apps/worker/src/audit/utils.ts#L42-L62
+      - apps/worker/src/audit/utils.ts#L73-L79
+      - apps/worker/src/audit/workflow-logger.ts#L141-L145
+      - apps/worker/src/temporal/workflows.ts#L1402-L1421
+      - apps/worker/src/audit/workflow-logger.ts#L504-L524
+      - apps/worker/src/audit/safe-fields.ts#L105-L115
+      - apps/worker/src/audit/metrics-tracker.ts#L232-L240
+      - apps/worker/src/ai/pi/pi-executor.ts#L374-L376
+      - apps/worker/src/ai/pi/trace-emitter.ts#L33-L48
+      - apps/worker/src/audit/workflow-logger.ts#L219-L221
+      - apps/worker/src/audit/workflow-logger.ts#L331-L339

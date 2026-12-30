@@ -90,7 +90,11 @@ describe("AI framework references", () => {
 
   it.each([
     [runKey, "cyberstrikeai"],
-    ["SystemUpdate schtasks.exe", "cyberstrikeai"],
+    ["SystemUpdate schtasks", "cyberstrikeai"],
+    ["__CSAI_PROBE_", "cyberstrikeai"],
+    ["artex-health-check", "artex"],
+    ["RDMNNOOP", "redamon"],
+    ["pswxssctlpswxss", "pentest-swarm"],
     ["RedAmon-JsRecon/1.0", "redamon"],
     ["model_providers.cairn.wire_api", "cairn"],
     ["cs-mcp-transfer-", "cobalt-strike"],
@@ -104,7 +108,7 @@ describe("AI framework references", () => {
     ).toContain(url);
   });
 
-  it("separates target startup artifacts from runtime files and deployment examples", () => {
+  it("separates target activity from workers, controllers and deployment examples", () => {
     const find = (slug: string, ...tokens: string[]) =>
       frameworks
         .find((p) => p.slug === slug)
@@ -112,7 +116,11 @@ describe("AI framework references", () => {
           tokens.every((token) => f.indicators.includes(token))
         );
     expect(
-      find("cyberstrikeai", runKey, "SystemUpdate", "REG_SZ")
+      find(
+        "cyberstrikeai",
+        runKey,
+        `reg add ${runKey} /v SystemUpdate /t REG_SZ`
+      )
     ).toMatchObject({
       kind: "Registry",
       registryAction: "Write",
@@ -120,22 +128,31 @@ describe("AI framework references", () => {
       platform: "Windows",
     });
     expect(
-      find("cyberstrikeai", "\\SystemUpdate", "schtasks.exe")
+      find(
+        "cyberstrikeai",
+        'schtasks /create /tn "SystemUpdate"',
+        "/sc onlogon /rl highest /f"
+      )
     ).toMatchObject({
       kind: "Persistence",
       scope: "Target",
       platform: "Windows",
     });
-    expect(find("openhack", "~/.local/bin/openhack")).toMatchObject({
-      kind: "File",
+    expect(
+      find("pentagi", "pentagi-terminal-", "pentagi.tenant")
+    ).toMatchObject({
+      kind: "Process",
       scope: "Runtime",
-      platform: "Cross-platform",
+      platform: "Container",
     });
-    expect(find("artex", "/etc/systemd/system/artex.service")).toMatchObject({
-      kind: "Persistence",
+    expect(find("pentagi", "PentAGI/1.0")).toMatchObject({
+      kind: "Network",
       scope: "Controller",
-      basis: "Deployment example",
     });
+    expect(find("artex", "/etc/systemd/system/artex.service")).toBeUndefined();
+    expect(find("pentagi", "/usr/local/bin/dind-cleanup")).toBeUndefined();
+    expect(find("strix", "git/2.43.0")).toBeUndefined();
+    expect(find("shannon", "Chrome/124.0.0.0")).toBeUndefined();
   });
 
   it("links each finding to its revision and pins supplemental GitHub code too", () => {
@@ -175,6 +192,7 @@ describe("Framework source validation", () => {
     scope: "Runtime",
     platform: "Linux",
     indicators: ["worker.log"],
+    hunt: { input: "Worker file events", pattern: "worker[.]log" },
     match: { text: "worker.log", source: "src/log.go#L12" },
     check: "Check the writing process.",
     caveat: "Logs can rotate.",
@@ -191,6 +209,37 @@ describe("Framework source validation", () => {
   };
   const parse = (overrides: Record<string, unknown>) =>
     parseFramework("example.yaml", dump({ ...profile, ...overrides }));
+
+  it("keeps the query and its input together and quotes shell metacharacters", () => {
+    const sample = (hunt: unknown) =>
+      parse({ findings: [{ ...finding, hunt }] }).findings[0].hunt;
+    expect(sample({ input: "Export", pattern: "worker's $log" })).toEqual({
+      engine: "ripgrep",
+      input: "Export",
+      pattern: "worker's $log",
+      query: "rg --no-config --crlf -n -e 'worker'\\''s $log' events.log",
+    });
+    expect(() => sample({ pattern: "worker" })).toThrow();
+    expect(() => sample(undefined)).toThrow();
+    expect(() => sample({ input: "Export", pattern: "one\ntwo" })).toThrow();
+    const database = { input: "Copied DB", dialect: "SQLite" };
+    expect(sample({ ...database, sql: "SELECT id FROM tasks;" })).toMatchObject(
+      {
+        engine: "SQLite",
+        query: "SELECT id FROM tasks;",
+      }
+    );
+    expect(() =>
+      sample({ ...database, sql: "SELECT 1; DELETE FROM tasks;" })
+    ).toThrow();
+    expect(() =>
+      parse({
+        findings: [
+          { ...finding, scope: "Target", basis: "Deployment example" },
+        ],
+      })
+    ).toThrow(/deployment example/u);
+  });
 
   it("requires a project line reference even alongside external docs", () => {
     const docs = "https://example.org/guide";

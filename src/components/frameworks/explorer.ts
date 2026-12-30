@@ -3,6 +3,18 @@ import { normalize, queryTerms } from "./search";
 function setup(root: HTMLElement) {
   const search = root.querySelector<HTMLInputElement>("input");
   const type = root.querySelector("select");
+  const targets = root.querySelector<HTMLButtonElement>("[data-target-only]");
+  const targetOnly = () => targets?.getAttribute("aria-pressed") === "true";
+  const showTargets = (only: boolean) => {
+    targets?.setAttribute("aria-pressed", String(only));
+    const url = new URL(window.location.href);
+    if (only) {
+      url.searchParams.set("scope", "target");
+    } else {
+      url.searchParams.delete("scope");
+    }
+    history.replaceState(history.state, "", url);
+  };
   const counter = root.querySelector<HTMLElement>("[data-total]");
   const position = root.querySelector<HTMLElement>("[data-position]");
   const empty = root.querySelector<HTMLElement>("[data-empty]");
@@ -89,6 +101,7 @@ function setup(root: HTMLElement) {
     const terms = queryTerms(search.value);
     results = items.filter((item) => {
       item.link.hidden = !!(
+        (targetOnly() && item.link.dataset.scope !== "Target") ||
         (type.value && !item.types.includes(type.value)) ||
         !terms.every((term) => item.text.includes(term))
       );
@@ -118,14 +131,21 @@ function setup(root: HTMLElement) {
   const reset = () => {
     search.value = "";
     type.value = "";
+    showTargets(false);
     browse();
     search.focus();
   };
   const restore = () => {
     const requested = items.find((item) => item.link.hash === location.hash);
+    const targetScope =
+      new URLSearchParams(location.search).get("scope") === "target";
+    targets?.setAttribute("aria-pressed", String(targetScope));
     if (requested) {
       search.value = "";
       type.value = "";
+      if (targetScope && requested.link.dataset.scope !== "Target") {
+        showTargets(false);
+      }
     }
     const fallback = filter();
     select(requested ?? fallback, !!requested);
@@ -141,6 +161,10 @@ function setup(root: HTMLElement) {
   });
   search.addEventListener("input", browse);
   type.addEventListener("change", browse);
+  targets?.addEventListener("click", () => {
+    showTargets(!targetOnly());
+    browse();
+  });
   root.querySelector("[data-clear-search]")?.addEventListener("click", reset);
   for (const item of items) {
     item.link.addEventListener("click", (event) => {

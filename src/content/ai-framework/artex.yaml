@@ -1,170 +1,154 @@
 slug: artex
 name: ARTEX
 repo: BaaRai/ARTEX
-revision: bed6181f68300238318418bae1a17aa342115b1a
-summary: If you have the ARTEX server, start with the activity table. Pair tool requests with results, then match the task to its worker and outbound connections.
-limits: This profile covers the BaaRai continuation. Its Linux service example, worker sockets and task logs belong to the deployment. The reviewed launcher and sandbox code gives no fixed Windows Run key or scheduled task to hunt on a remote target.
+revision: 13afe834033e8f46014b60936cf97fd27581476d
+summary: Search edge logs for a GET to the site root with the artex-health-check User-Agent after a series of denied requests. Look back from that check to the requests that triggered the block.
+limits: Either User-Agent can appear during an approved assessment or be copied by another client. Verify any suspected access in application and endpoint logs. The traffic index, command records and worker files require access to the ARTEX deployment.
 findings:
-  - title: Tool requests and returned results
-    shortcut: Tool calls and results
-    kind: Log
-    also: [Command]
-    scope: Controller
-    platform: Cross-platform
-    indicators: [activity, exploration_id, worker, tool_use_id, tool_use, tool_result, is_error]
-    check: In a database snapshot, group activity rows by exploration_id, worker and tool_use_id. Compare the nearest matching tool_use and tool_result rows with the tool, detail and created_at fields. The application also handles replayed pairs stored out of order.
-    caveat: A request can have no matching result. The list query fills in a missing error flag with false, so verify that the result row exists before reporting success.
-    match: { text: 'tool_use', source: db/commands.go#L32 }
-    sources:
-      - db/commands.go#L24-L51
-      - db/commands.go#L135-L142
-
-  - title: Server startup unit and journal identity
-    basis: Deployment example
-    kind: Persistence
-    scope: Controller
-    platform: Linux
-    indicators: [/etc/systemd/system/artex.service, /opt/artex/artex, 'ExecStart=/opt/artex/artex -addr 127.0.0.1:8787 -proxy 127.0.0.1:8788', ARTEX_JWT_KEY_DIR=/opt/artex/keys, SyslogIdentifier=artex, Restart=on-failure, multi-user.target]
-    check: Compare the unit on disk with the active service definition and its overrides. Check the enablement link, service account, working directory and journal for starts after boot. The sample installs the unit at /etc/systemd/system/artex.service, runs /opt/artex/artex -addr 127.0.0.1:8787 -proxy 127.0.0.1:8788 as artex from /opt/artex with ARTEX_JWT_KEY_DIR=/opt/artex/keys, and logs under SyslogIdentifier=artex.
-    caveat: The repository supplies a sample unit. A copy on disk does not show that systemd loaded or enabled it, and the restart policy covers failure recovery. The example runs as non-root artex, which disables executor privilege drop and starts in degraded isolation, so agent processes share the service identity and can read config.json, keys and data.
-    match: { text: '/etc/systemd/system/artex.service', source: docs/local-systemd-deployment.md#L14 }
-    sources:
-      - docs/examples/artex.service#L7-L25
-      - docs/local-systemd-deployment.md#L7-L15
-      - docs/local-systemd-deployment.md#L81-L83
-      - docs/local-systemd-deployment.md#L104-L107
-      - docs/local-systemd-deployment.md#L114-L121
-
-  - title: Worker exec wrapper and Landlock command line
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators: [/usr/local/bin/artex-exec-wrap, '--init', '--landlock=', '--lockdown=', '--allow-read=', '--allow-write=', '--exec-id=', '--kill-exec', '--kill-uid', 'landlock policy not applied', 'refusing to run the command']
-    check: In worker process or exec telemetry, match /usr/local/bin/artex-exec-wrap. Worker containers start it as PID 1 with --init; command execs use --landlock=enforce or --landlock=required, optional --allow-read= or --allow-write= grants, optional --exec-id=<hex>, a timeout in milliseconds, then -- and the task argv. In enforce or required mode the wrapper forks itself as --lockdown=<mode> before exec. Timeout and cancel paths call --kill-exec <id> or --kill-uid 10001.
-    caveat: Every worker starts the wrapper as PID 1, so the path alone does not show that a task ran. The timeout, policy flags and grants come from artex-runner, and an administrator-supplied MCP image built against an older wrapper may omit the policy flag. A refusal or degradation prints artex-exec-wrap with refusing to run the command or landlock policy not applied on stderr.
-    match: { text: '--landlock=', source: cmd/artex-exec-wrap/main.go#L49 }
-    sources:
-      - cmd/artex-exec-wrap/main.go#L3-L24
-      - cmd/artex-exec-wrap/main.go#L44-L72
-      - cmd/artex-exec-wrap/main.go#L112-L140
-      - landlock/notices.go#L3-L16
-      - sandbox/docker.go#L2296-L2300
-      - sandbox/docker.go#L3344-L3360
-      - sandbox/docker.go#L3505-L3515
-
-  - title: Worker and egress proxy ownership
-    kind: Tool
-    scope: Runtime
-    platform: Container
-    indicators: [artex.managed_by, artex-runner, artex.task, artex.component, artex-worker-, artex-egress-, artex-task-, 'http://artex-egress-', 'socks5h://']
-    check: Group container metadata by artex.task after checking that artex.managed_by names artex-runner. Worker, proxy and network names use artex-worker-<taskID>, artex-egress-<taskID> and artex-task-<taskID>. Use artex.component to distinguish worker from egress-proxy, and on the Docker backend expect worker environment HTTP_PROXY and HTTPS_PROXY at http://artex-egress-<taskID>:3128 and ALL_PROXY at socks5h://artex-egress-<taskID>:1080. Preserve full container IDs and creation times before matching process events.
-    caveat: A runner can recover containers that predate its current process. The labels identify the intended task and role, without proving that any particular command ran. ARTEX_TASK_NET_PREFIX can change the network prefix.
-    match: { text: 'artex.managed_by', source: sandbox/types.go#L132 }
-    sources:
-      - sandbox/types.go#L59-L63
-      - sandbox/types.go#L130-L143
-      - sandbox/types.go#L163-L165
-      - sandbox/docker.go#L652-L701
-      - sandbox/docker.go#L2167-L2171
-      - sandbox/docker.go#L2273-L2292
-
-  - title: Long-lived Python interpreter
-    kind: Process
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators: [py_exec, '/tmp/artex-py-', '/usr/local/lib/artex-pycache', 'pycache_prefix=', 'PYTHONPYCACHEPREFIX=/usr/local/lib/artex-pycache', 'python3 -I -B -u']
-    check: In worker process and network telemetry, look for python3 -I -B -u -X pycache_prefix=/usr/local/lib/artex-pycache with /tmp/artex-py-<taskID or 16-hex digest> in its arguments. The persistent interpreter runs with serve behind that path and listens on <session>.s in the same directory, with a lock file beside it. Compare the process lifetime and task with py_exec activity rows. The client process exits after each call while the orphan interpreter remains.
-    caveat: The pycache path is also the worker's general Python setting in PYTHONPYCACHEPREFIX, so pair it with /tmp/artex-py- or the serve argument. One interpreter can handle several calls in one session. Outside the sandbox the interpreter runs as a child of the server rather than an orphan in the worker, so the parent and filesystem differ.
-    match: { text: '/tmp/artex-py-', source: agent/py_exec.go#L422 }
-    sources:
-      - agent/py_exec.go#L33-L41
-      - agent/py_exec.go#L414-L433
-      - agent/py_exec.py#L349-L368
-      - agent/py_exec.py#L384-L411
-      - sandbox/types.go#L152-L153
-      - sandbox/docker.go#L2276-L2283
-
-  - title: Interactive shell socket
-    shortcut: Shell sockets
-    kind: Tool
-    also: [Command]
-    scope: Runtime
-    platform: Container
-    indicators: [ARTEX_SANDBOX_INTERACTIVE_SHELL, '/tmp/artex-shell-*.sock', '/tmp/artex-shell-', shell_open, shell_send, shell_read, shell_close, shell_list, 'tmux -S', remain-on-exit]
-    check: Match the tmux socket in the worker's temporary directory to the task. The suffix is a task ID or a 16-hex digest. Worker-side shell tools run tmux -S /tmp/artex-shell-... with remain-on-exit and create sessions through new-session -d. Compare tmux process arguments with the sequence of shell tool calls in the server records. The feature requires ARTEX_SANDBOX_INTERACTIVE_SHELL and ARTEX_SANDBOX=required.
-    caveat: Interactive shells are optional. A session listing or a read can reuse an existing socket without starting a command in the shell, and the feature stays off unless explicitly enabled.
-    match: { text: '/tmp/artex-shell-', source: agent/sandbox_shell.go#L129 }
-    sources:
-      - agent/sandbox_shell.go#L31-L40
-      - agent/sandbox_shell.go#L127-L133
-      - agent/sandbox_shell.go#L142-L153
-      - agent/sandbox_shell.go#L4090-L4109
-      - agent/sandbox_shell.go#L4314-L4323
-
-  - title: Per-task connection decisions
+  - title: Root request after a block or rate limit
+    shortcut: Block follow-up request
     kind: Network
-    scope: Runtime
-    platform: Container
-    indicators: [/audit/egress.jsonl, './data/egress-audit/<task_id>/egress.jsonl', ARTEX_EGRESS_LOG_PATH, task_id, resolved_ip, decision, bytes]
-    check: Resolve the proxy's /audit bind mount. In the supplied Compose layout, look under the task ID in data/egress-audit. Match the timestamp, protocol, host, port and resolved IP to firewall sessions and the receiving service's logs. Panel-side dials append panel-* entries to the same per-task file.
-    caveat: A policy decision alone says nothing about the remote application's response. A standalone proxy with no explicit log path uses a different path under /app/data/tasks when a task ID is present.
-    match: { text: 'ARTEX_EGRESS_LOG_PATH', source: cmd/artex-egress-proxy/main.go#L38 }
+    scope: Target
+    platform: Cross-platform
+    indicators: [artex-health-check]
+    hunt:
+      input: Combined access logs with the quoted request followed by status, bytes, referrer and User-Agent
+      pattern: '"GET / HTTP/1\.1" [0-9]{3} ([0-9]+|-) "[^"]*" "artex-health-check"'
+    check: Look back for GETs without a query or body on the same host and port. Check for 429 or 503 responses with Retry-After of at least two minutes on two routes, one previously accessible, or three if the host never answered normally. After a normal anonymous GET to /, also check for ten refusals with the same status (403, 406 or 429) and normalized body across at least four previously accessible routes in two or more directories.
+    caveat: A single refusal cannot trigger this check. ARTEX can recheck when the wait ends or a task resumes. The root request carries no credentials. Use application request IDs to verify access to protected resources before and after the pause.
+    match: { text: artex-health-check, source: server/target_ban.go#L509 }
     sources:
-      - docker-compose.yml#L285-L290
-      - sandbox/docker.go#L1692-L1699
-      - sandbox/docker.go#L2500-L2507
-      - sandbox/docker.go#L2535-L2540
-      - sandbox/policy.go#L61-L74
-      - agent/sandbox.go#L333-L345
-      - agent/sandbox.go#L1244-L1268
-      - cmd/artex-egress-proxy/main.go#L38-L43
-
-  - title: Kubernetes worker generations
-    kind: Tool
-    scope: Runtime
-    platform: Container
-    indicators: [artex-w-, artex-p-, artex.task_hash, artex.task, artex.scope_hash, artex.landlock, artex.capture_ca]
-    check: In Kubernetes audit records or retained manifests, group worker and proxy pods by the artex.task_hash label. Read the actual task ID from the artex.task annotation. The proxy pod carries artex.scope_hash and the worker pod carries artex.landlock, plus artex.capture_ca when capture is configured. Compare pod UIDs and creation times before assigning an exec event to a worker.
-    caveat: Each replacement receives a new suffix. Several pods for one task can reflect recovery. A pod name by itself does not identify a target.
-    match: { text: 'artex.scope_hash', source: sandbox/kube.go#L37 }
-    sources:
-      - sandbox/kube.go#L31-L38
-      - sandbox/kube.go#L597-L611
-      - sandbox/kube.go#L784-L791
-      - sandbox/kube.go#L984-L989
-      - sandbox/kube.go#L1036-L1046
-      - sandbox/kube.go#L1804-L1821
+      - server/target_ban.go#L481-L518
+      - server/target_ban.go#L439-L475
+      - server/target_ban.go#L56-L88
+      - traffic/target_ban.go#L18-L47
+      - traffic/target_ban.go#L125-L153
+      - traffic/target_ban.go#L165-L230
 
   - title: Optional assessment label in web requests
     shortcut: Assessment User-Agent
     kind: Network
     scope: Target
     platform: Cross-platform
-    indicators: [ARTEX-Assessment/1.0, 'ARTEX-Assessment/1.0 (engagement=', 'engagement=', task_user_agents, assessment_identification]
-    check: In access or WAF logs that retain the User-Agent header, compare the exact ARTEX-Assessment/1.0 value and optional engagement reference with the approved host and testing window. The code applies the label only when the request has a task context and no explicit User-Agent header, and only for listed exact origins. Match each request to an independent request ID, response and source address.
-    caveat: The code applies this label only to selected clients and opted-in destinations. A captured label can be replayed. It cannot authenticate the caller or stand in for proof of authorization.
-    match: { text: 'ARTEX-Assessment/1.0', source: config/task_user_agents.go#L15 }
+    indicators: [ARTEX-Assessment/1.0, 'ARTEX-Assessment/1.0 (engagement=']
+    hunt:
+      input: HTTP User-Agent values alone, one per line
+      pattern: '^ARTEX-Assessment/1\.0( \(engagement=[A-Za-z0-9._-]{1,64}\))?$'
+    check: Check the engagement reference against the approved hosts, source addresses and dates. Preserve the request ID, URL and response status for any mismatch. The label can appear on HTTP enrichment requests and custom HTTP tool calls.
+    caveat: ARTEX adds the label only for configured tasks and exact origins when the client has not supplied its own User-Agent. The reference is optional and anyone can copy it.
+    match: { text: ARTEX-Assessment/1.0, source: config/task_user_agents.go#L15 }
     sources:
       - config/task_user_agents.go#L15-L24
-      - config/task_user_agents.go#L54-L68
-      - intercept/assessment_identification.go#L5-L17
-      - docs/scanner-user-agent.md#L29-L43
+      - config/task_user_agents.go#L55-L80
+      - intercept/assessment_identification.go#L5-L18
+      - enrich/enrich.go#L546-L567
+      - server/customtool.go#L1287-L1299
+      - server/customtool.go#L1377
 
-  - title: Task and worker lifecycle in controller logs
+  - title: Recorded requests and the task behind them
+    shortcut: HTTP captures
     kind: Log
     scope: Controller
     platform: Cross-platform
-    indicators: ['[task] created task #', '[task] task state changed', 'claimed intent #', '[worker ', '[runner] task ', '[sandbox] task ', '[activity] task ', 'sandbox=off: task running without container sandbox']
-    check: "Search controller stdout, journal and container logs for these prefixes. The task creation line records the task ID, description and goal, and task state changes record task_id and action such as paused or resumed. Worker claim lines follow [worker <name>] and pair the task ID, worker name and intent ID. Runner and sandbox lines report worker replacement, stale worker removal and scope warnings. When sandbox mode is off, the activity log records sandbox=off: task running without container sandbox (ARTEX_SANDBOX=off)."
-    caveat: These messages go to standard output or the journal, so retention and parsing depend on the deployment and container log driver. Task descriptions and goals in creation lines can contain sensitive case data. A log line shows the controller's view of the task, not proof of target-side execution.
-    match: { text: '[task] created task #', source: server/server.go#L2655 }
+    indicators: [traffic/_index/index.sqlite, traffic/_blobs/, artex-traffic.har, _artexExchangeId]
+    hunt:
+      input: Read-only snapshot of traffic/_index/index.sqlite from the ARTEX data directory
+      dialect: SQLite
+      sql: |-
+        SELECT datetime(ts, 'unixepoch') AS utc, task_id, id, host,
+               method, url, status, incomplete, wire_error
+        FROM exchanges
+        WHERE task_id <> ''
+        ORDER BY ts, id;
+    check: Preserve the traffic directory under the controller's data path, including any SQLite WAL. In a snapshot, match exchanges.host, method, url, status and ts (Unix seconds) to the client's web logs. Follow task_id to the worker. In a recovered HAR, join _artexExchangeId to exchanges.id.
+    caveat: The recording proxy can be disabled. Imported HAR entries can retain exchange IDs and an export can be truncated. Check incomplete and wire_error before inferring a response.
+    match: { text: _artexExchangeId, source: traffic/har.go#L94 }
     sources:
-      - server/server.go#L2655-L2655
-      - server/engine.go#L1396-L1402
-      - server/engine.go#L1428-L1430
-      - server/engine.go#L2254-L2254
-      - server/task_control.go#L292-L295
-      - sandbox/docker.go#L2200-L2202
-      - sandbox/docker.go#L2270-L2272
+      - cmd/artex/main.go#L118-L119
+      - server/manager.go#L725-L729
+      - traffic/traffic.go#L52-L68
+      - traffic/traffic.go#L501-L505
+      - traffic/traffic.go#L524-L530
+      - traffic/traffic.go#L1398-L1404
+      - traffic/har.go#L87-L95
+      - traffic/har.go#L197-L204
+      - traffic/har.go#L878-L885
+      - server/traffic_har.go#L256-L263
+
+  - title: Missing tool results and replayed records
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['[activity] outbox entry dropped', 'activity_outbox']
+    hunt:
+      input: ARTEX server logs with structured fields retained
+      pattern: '\[activity\] outbox entry dropped.*\bexploration_id\b'
+    check: On a PostgreSQL snapshot, group activity by exploration_id, worker and tool_use_id. Order tool_use and tool_result rows by ID. Pair each request with the next row if it is a result. For replayed requests, check the preceding row only if it is an unpaired result. For gaps, check activity_outbox and match the exploration_id to dropped entries in the server logs.
+    caveat: Tool IDs can repeat. Verify that a result row exists before interpreting is_error. The command list defaults a missing error flag to false.
+    match: { text: '[activity] outbox entry dropped', source: db/activity_outbox.go#L145 }
+    sources:
+      - db/intercept_execution.go#L50-L51
+      - db/commands.go#L22-L52
+      - db/commands.go#L134-L142
+      - db/activity_outbox.go#L38-L55
+      - db/activity_outbox.go#L125-L147
+
+  - title: Docker worker commands and outbound connections
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [/usr/local/bin/artex-exec-wrap, artex-worker-, artex-egress-, artex.managed_by=artex-runner, artex.task, 'data/egress-audit/<task_id>/egress.jsonl']
+    hunt:
+      input: Docker exec command lines with arguments joined by spaces
+      pattern: '/usr/local/bin/artex-exec-wrap (?:--[^ ]+ )*[0-9]+ -- \S'
+    check: In Docker exec events, find the wrapper followed by a timeout in milliseconds, a double hyphen and the task command. Match artex.task on the worker and egress proxy. Resolve the proxy's /audit mount and compare egress.jsonl timestamps, decisions, resolved_ip and port with firewall records.
+    caveat: The wrapper also runs as PID 1 with --init. Exclude that startup event. An allowed connection or a command request alone cannot establish what ran on the receiving system.
+    match: { text: /usr/local/bin/artex-exec-wrap, source: sandbox/docker.go#L3350 }
+    sources:
+      - sandbox/docker.go#L3348-L3360
+      - sandbox/docker.go#L2167-L2172
+      - sandbox/docker.go#L2296-L2306
+      - sandbox/types.go#L130-L143
+      - sandbox/types.go#L163-L165
+      - docker-compose.yml#L288-L289
+      - sandbox/docker.go#L1693-L1699
+      - sandbox/docker.go#L2498-L2505
+      - sandbox/docker.go#L2526-L2540
+      - sandbox/policy.go#L61-L74
+
+  - title: Paired Python and JSON files for a custom tool
+    kind: File
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['.artex-tool-', '/workspace/.artex-tool-*.json', '/workspace/.artex-tool-*.py']
+    hunt:
+      input: Sandbox process command lines with full Python arguments
+      pattern: '\bpython3 -P -c .* /workspace/\.artex-tool-[a-f0-9]{16}\.json /workspace/\.artex-tool-[a-f0-9]{16}\.py\b'
+    check: In file events on the task workspace, pair a .py file and a .json file with the same 16 hexadecimal characters after the prefix. Check worker process arguments for python3 with the JSON path followed by the script path, both under /workspace. Compare outbound connections with the tool's task ID.
+    caveat: The controller schedules both files for removal after use. Creation alone can reflect a failed launch. This pair belongs to the sandboxed script path.
+    match: { text: '.artex-tool-', source: server/customtool.go#L2260 }
+    sources:
+      - server/customtool.go#L1083-L1097
+      - server/customtool.go#L2236-L2261
+      - server/customtool.go#L2275-L2286
+
+  - title: Interactive shell socket
+    syntax: bash
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['tmux -S /tmp/artex-shell-', '/tmp/artex-shell-*.sock', '/tmp/artex-shell-']
+    hunt:
+      input: Docker exec or worker process command lines
+      pattern: '\btmux -S /tmp/artex-shell-[^/\s]+\.sock -f /dev/null .*new-session -d -s \S+'
+    check: In worker process logs, match the tmux socket suffix to the task ID or its 16-character digest. A new-session invocation includes the session name and working directory. Follow child processes from that session and correlate them with task traffic.
+    caveat: Interactive shells are optional. The same socket appears during has-session and list-sessions checks that start no shell.
+    match: { text: '/tmp/artex-shell-', source: agent/sandbox_shell.go#L129 }
+    sources:
+      - agent/sandbox_shell.go#L31-L44
+      - agent/sandbox_shell.go#L127-L133
+      - agent/sandbox_shell.go#L4092-L4106
+      - agent/sandbox_shell.go#L4314-L4323

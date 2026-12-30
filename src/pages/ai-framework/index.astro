@@ -31,18 +31,11 @@ import "../../components/frameworks/directory.css";
 
 const title = "AI Framework";
 const description =
-  "Look up registry values, startup entries, process arguments and files in public AI framework repositories. Follow each finding to the source lines.";
+  "Hunt for AI framework activity in client logs, then check the source, expected false positives and evidence on the operator's host.";
 const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
-
-// Keep the full finding titles in search and in the evidence export.
-const compactLabels = new Map([
-  ["container-account-changes-during-startup", "Container accounts"],
-  ["original-session-and-resumed-runs", "Resumed sessions"],
-  ["tool-arguments-and-conditional-outcomes", "Tool arguments and results"],
-  ["browser-header-on-repeated-requests", "Browser User-Agent"],
-  ["user-and-group-changes-during-container-startup", "User and group IDs"],
-  ["proxy-settings-in-shell-startup-files", "Shell proxy settings"],
-]);
+const targets = frameworks
+  .flatMap((p) => p.findings)
+  .filter((f) => f.scope === "Target");
 ---
 
 <CatalogPage
@@ -57,7 +50,10 @@ const compactLabels = new Map([
     title={title}
     count={frameworks.length}
   >
-    Trace commands, startup entries and log fields across {total} findings.
+    <a class="focus-ring target-link" href={path + "?scope=target"}>
+      Browse {targets.length} target hunts
+    </a>{" "}
+    or check a recovered worker or controller.
     <a
       slot="actions"
       class="framework-export panel-action focus-ring"
@@ -67,7 +63,7 @@ const compactLabels = new Map([
       title="Download all findings as JSON"
     >
       <Download size={15} aria-hidden="true" />
-      <span>Export JSON</span>
+      <span>Export all</span>
     </a>
   </CatalogHeading>
   <div
@@ -146,6 +142,16 @@ const compactLabels = new Map([
       <span role="status" aria-live="polite">
         {total} findings in {frameworks.length} frameworks
       </span>
+      <a
+        class="focus-ring target-link"
+        data-target-export
+        hidden
+        href={path + "/target-hunts.json"}
+        download="ai-framework-target-hunts.json"
+      >
+        <Download size={14} aria-hidden="true" />
+        All {targets.length} target hunts (JSON)
+      </a>
       <FilterPicker
         name="operation"
         label="Registry operation"
@@ -231,6 +237,7 @@ const compactLabels = new Map([
                 data-platform={createSlug(f.platform)}
                 data-scope={createSlug(f.scope)}
                 data-operation={f.registryAction?.toLowerCase()}
+                data-input={f.hunt.engine + " " + f.hunt.input}
                 data-indicators={f.indicators.join("\n")}
                 data-shortcut={f.shortcut}
               >
@@ -242,11 +249,10 @@ const compactLabels = new Map([
                   title={f.kind}
                 />
                 <span class="shortcut" title={f.title}>
-                  {f.shortcut ?? compactLabels.get(f.id) ?? f.title}
+                  {f.shortcut ?? f.title}
                 </span>
                 <span class="entry-count" aria-hidden="true">
-                  {f.indicators.length}{" "}
-                  {f.indicators.length === 1 ? "indicator" : "indicators"}
+                  {f.scope === "Runtime" ? "Worker" : f.scope}
                 </span>
                 <span class="result">
                   <strong>{f.title}</strong>
