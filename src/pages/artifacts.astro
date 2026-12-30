@@ -1,5 +1,5 @@
 ---
-import { catalogTarget, groupCatalog } from "../components/artifacts/catalog";
+import { catalogTargets, groupCatalog } from "../components/artifacts/catalog";
 import Catalog from "../components/artifacts/Catalog.astro";
 import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
@@ -9,7 +9,7 @@ import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../lib/routes";
 import { KAPEFILES_REPO_URL } from "../lib/site";
 
 const targets = loadAllTargets();
-const groups = groupCatalog(targets.map(catalogTarget), {
+const groups = groupCatalog(catalogTargets(targets), {
   Apps: [
     "anydesk",
     "visualstudiocode",

@@ -429,7 +429,6 @@
 
 /* Only the rows scroll. Keep the group heading and field filter in view. */
 @media screen {
-  .event-fields,
   .reference-detail .evidence-rows,
   .related-events {
     max-height: min(30rem, 55dvh);

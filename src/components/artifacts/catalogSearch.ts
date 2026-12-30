@@ -1,3 +1,4 @@
+import "../copy/copy";
 import {
   createSearchTracker,
   trackCategoryFilterUsed,
@@ -7,6 +8,7 @@ import { CATALOG_CATEGORY_CHANGE } from "../../lib/navigation";
 import {
   ARTIFACTS_PATH,
   CATEGORY_QUERY_PARAM,
+  COLLECTIONS_PATH,
   PROVIDER_QUERY_PARAM,
   SEARCH_QUERY_PARAM,
   searchListPath,
@@ -33,9 +35,17 @@ function find<T extends Element = HTMLElement>(
 
 // Let only the folders shrink before the file name. Keep the text intact
 // for sorting, copying and assistive technology.
-function showLocation(cell: HTMLElement, path: string) {
-  const location = shortenWindowsPath(path);
-  const split = Math.max(0, location.lastIndexOf("\\"));
+function showLocation(cell: HTMLElement, location: string) {
+  const end = location.length - 2;
+  const split = Math.max(
+    0,
+    location.lastIndexOf("\\", end),
+    location.lastIndexOf("/", end)
+  );
+  if (!split) {
+    cell.textContent = location;
+    return;
+  }
   const folders = document.createElement("span");
   folders.textContent = location.slice(0, split);
   const file = document.createElement("span");
@@ -47,34 +57,27 @@ function showLocation(cell: HTMLElement, path: string) {
 }
 
 function readRows(container: HTMLElement) {
-  const toggle = container
-    .closest(".catalog-browser")
-    ?.querySelector<HTMLTemplateElement>("[data-path-toggle]")
-    ?.content.querySelector("button");
   return [...container.querySelectorAll<HTMLLIElement>("li[data-search]")].map(
     (row) => {
+      const link = find<HTMLAnchorElement>(row, "[data-artifact-link]");
       const name = find(row, ".entry-name").textContent.trim();
-      const paths: string[] = [];
-      if (toggle && row.dataset.paths !== undefined) {
-        const link = find(row, "[data-full-path]");
-        const path = link.dataset.fullPath ?? "";
-        paths.push(path);
-        if (row.dataset.paths) {
-          paths.push(...row.dataset.paths.split("\n"));
-        }
-        showLocation(find(link, ".font-mono"), path);
-        const button = toggle.cloneNode(true) as HTMLButtonElement;
-        button.setAttribute("aria-label", `Preview full path for ${name}`);
-        row.append(button);
-      }
+      const location = link.dataset.fullPath;
+      const paths = [location ?? "", ...(row.dataset.paths?.split("\n") ?? [])];
+      const windows = link.pathname.startsWith("/artifact/");
       return {
+        windows,
         row,
-        location: paths[0],
+        link,
+        location,
         category: row.parentElement?.dataset.category,
         provider: row.dataset.provider,
         eventId: row.dataset.eventId,
         name: name.toLowerCase(),
-        search: [row.dataset.search, ...paths, ...paths.map(shortenWindowsPath)]
+        search: [
+          row.dataset.search,
+          ...paths,
+          ...(windows ? paths.map(shortenWindowsPath) : []),
+        ]
           .join(" ")
           .toLowerCase(),
         slug: row.dataset.slug,
@@ -85,26 +88,77 @@ function readRows(container: HTMLElement) {
 
 type Rows = ReturnType<typeof readRows>;
 
-function showMatchingPaths(matches: Rows, query: string) {
+// A lookup for a second key or file should preview and copy that match.
+// Only Windows targets accept a filter in the destination URL.
+function firstMatchingLocation(query: string, primary: string, rest: string) {
+  const needle = query.toLowerCase();
+  if (primary.toLowerCase().includes(needle)) {
+    return;
+  }
+  const location = rest
+    .split("\n")
+    .find((path) => path.toLowerCase().includes(needle));
+  return location ? { location, pathFilter: undefined } : undefined;
+}
+
+// Build actions only for rows that make it into a list. A card link stays
+// a single tab stop, and the copied value always follows the displayed match.
+function prepareLocations(
+  matches: Rows,
+  query: string,
+  actions?: DocumentFragment
+) {
   const restore: (() => void)[] = [];
-  for (const { row, name, location } of matches) {
-    if (!location || !row.dataset.paths) {
+  if (!actions) {
+    return restore;
+  }
+  for (const { row, link, name, location, windows } of matches) {
+    if (!location) {
       continue;
     }
-    const match = matchLocation(name, query, location, row.dataset.paths);
-    if (!match?.pathFilter) {
+    const cell = find(link, ".entry-path");
+    const display = (path: string) =>
+      showLocation(cell, windows ? shortenWindowsPath(path) : path);
+    let copy = row.querySelector<HTMLButtonElement>(".location-copy");
+    if (!copy) {
+      const buttons = actions.cloneNode(true) as DocumentFragment;
+      const title = row.dataset.eventId
+        ? `${find(link, ".entry-detail").textContent.trim()} event ${row.dataset.eventId}`
+        : find(link, ".entry-name").textContent.trim();
+      copy = find<HTMLButtonElement>(buttons, ".location-copy");
+      copy.dataset.copy = location;
+      copy.setAttribute(
+        "aria-label",
+        `Copy ${copy.dataset.copyLabel} for ${title}`
+      );
+      find(buttons, ".path-toggle").setAttribute(
+        "aria-label",
+        `Preview ${row.dataset.eventId ? "log file" : "full path"} for ${title}`
+      );
+      display(location);
+      row.append(buttons);
+    }
+    if (!query || !row.dataset.paths) {
       continue;
     }
-    const link = find<HTMLAnchorElement>(row, "[data-full-path]");
-    const cell = find(link, ".font-mono");
+    const match = windows
+      ? matchLocation(name, query, location, row.dataset.paths)
+      : firstMatchingLocation(query, location, row.dataset.paths);
+    if (!match) {
+      continue;
+    }
     const href = link.pathname;
     link.href = locationLink(href, match.pathFilter);
     link.dataset.fullPath = match.location;
-    showLocation(cell, match.location);
+    delete copy.dataset.copied;
+    copy.dataset.copy = match.location;
+    display(match.location);
     restore.push(() => {
       link.href = href;
       link.dataset.fullPath = location;
-      showLocation(cell, location);
+      delete copy.dataset.copied;
+      copy.dataset.copy = location;
+      display(location);
     });
   }
   return restore;
@@ -118,16 +172,27 @@ function revealStart(root: HTMLElement) {
   }
 }
 
+interface ListPosition {
+  sort?: string;
+  descending: boolean;
+  top: number;
+}
+
 function sortableResults(root: HTMLElement, results: HTMLElement) {
   const list = find(results, "[data-catalog-rows]");
+  const actions =
+    results.querySelector<HTMLTemplateElement>("[data-path-toggle]")?.content;
   const buttons = results.querySelectorAll<HTMLButtonElement>("[data-sort]");
   const collator = new Intl.Collator("en", {
     numeric: true,
     sensitivity: "base",
   });
   let rows: Rows = [];
-  let active: HTMLButtonElement | undefined;
-  let descending = false;
+  const previous: ListPosition | undefined = history.state?.catalogList;
+  let active = [...buttons].find(
+    (button) => button.dataset.sort === previous?.sort
+  );
+  let descending = previous?.descending ?? false;
   let restorePaths: (() => void)[] = [];
 
   function render() {
@@ -146,13 +211,7 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
     list.replaceChildren(...sorted.map(({ row }) => row));
   }
 
-  function sort(button: HTMLButtonElement) {
-    if (button === active && descending) {
-      active = undefined;
-    } else {
-      descending = active === button;
-      active = button;
-    }
+  function updateSort(feedback: boolean) {
     for (const control of buttons) {
       delete control.dataset.direction;
       control.removeAttribute("aria-description");
@@ -161,14 +220,27 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
       const direction = descending ? "descending" : "ascending";
       active.dataset.direction = direction;
       active.setAttribute("aria-description", direction);
-      announce(`${button.getAttribute("aria-label")}, ${direction}`);
-    } else {
+      if (feedback) {
+        announce(`${active.getAttribute("aria-label")}, ${direction}`);
+      }
+    } else if (feedback) {
       announce("Default order restored");
     }
+  }
+
+  function sort(button: HTMLButtonElement) {
+    if (button === active && descending) {
+      active = undefined;
+    } else {
+      descending = active === button;
+      active = button;
+    }
+    updateSort(true);
     render();
     revealStart(root);
   }
 
+  updateSort(false);
   for (const button of buttons) {
     button.addEventListener("click", () => sort(button));
   }
@@ -178,7 +250,7 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
     for (const restore of restorePaths) {
       restore();
     }
-    restorePaths = query ? showMatchingPaths(matches, query) : [];
+    restorePaths = prepareLocations(matches, query, actions);
     rows = matches;
     render();
   };
@@ -194,71 +266,45 @@ function selectFilter(select: HTMLSelectElement, value: string | null) {
 
 function catalogFilter(
   root: HTMLElement,
-  select: HTMLSelectElement,
+  select: HTMLSelectElement | null,
   provider: HTMLSelectElement | null
 ) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
-  const groups = find(root, "[data-default]");
+  const groups = root.querySelector<HTMLElement>("[data-default]");
   const results = find(root, "[data-results]");
   const empty = find(root, "[data-empty]");
+  const broader = empty.querySelector<HTMLAnchorElement>("[data-empty-link]");
   const status = find(results, "[data-status]");
   const views = root.querySelectorAll<HTMLButtonElement>("[data-view]");
-  const panel = find(root, ".catalog-options");
-  const categories = panel.querySelectorAll("input");
+  const panel = root.querySelector<HTMLElement>(
+    ".catalog-categories .catalog-options"
+  );
   const render = sortableResults(root, results);
-  // Move the existing links between their category and the unified table.
-  // Search uses source order, independent of the featured items in each card.
+  // Search and sort use source order. The grid retains its curated order.
   const sections = [
-    ...groups.querySelectorAll<HTMLElement>("[data-category]"),
+    ...root.querySelectorAll<HTMLElement>("[data-category]"),
   ].map((section) => ({
     section,
     entries: readRows(section),
   }));
-  const rows = sections.flatMap(({ entries }) => entries);
+  const rows = groups
+    ? sections
+        .flatMap(({ entries }) => entries)
+        .toSorted(
+          (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
+        )
+    : readRows(results);
   let previousCategory = "";
-  rows.sort(
-    (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
-  );
 
-  return (value: string, params: URLSearchParams) => {
-    const query = value.trim();
-    const categoryLabel = selectFilter(
-      select,
-      params.get(CATEGORY_QUERY_PARAM) ||
-        (isArtifacts ? params.get("filter") : null)
-    );
-    const providerLabel =
-      provider && selectFilter(provider, params.get(PROVIDER_QUERY_PARAM));
-    const scope = [providerLabel, categoryLabel].filter(Boolean).join(" ");
-    const category = select.value;
-    // Catalog controls update history in place, without a page navigation.
-    if (previousCategory !== category) {
-      previousCategory = category;
+  function syncCategory() {
+    if (!select || !panel) {
+      return;
+    }
+    if (previousCategory !== select.value) {
+      previousCategory = select.value;
       window.dispatchEvent(new Event(CATALOG_CATEGORY_CHANGE));
     }
-    const pickerFocused = document.activeElement === select;
-    const scenarioId = isArtifacts ? params.get("scenario") : null;
-    const scenario =
-      scenarioId && Object.hasOwn(scenarios, scenarioId)
-        ? scenarios[scenarioId]
-        : undefined;
-    const filtering = Boolean(query || category || provider?.value || scenario);
-    const list = filtering || params.get("view") === "list";
-    root.toggleAttribute("data-filtering", filtering);
-    for (const button of views) {
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.view === (list ? "list" : "grid"))
-      );
-    }
-    if (!list && groups.hidden) {
-      for (const { section, entries } of sections) {
-        section.replaceChildren(...entries.map(({ row }) => row));
-      }
-    }
-    groups.hidden = list;
-    // Both controls are rendered from the same ordered set of categories.
-    const option = categories[select.selectedIndex];
+    const option = panel.querySelectorAll("input")[select.selectedIndex];
     if (!option.checked) {
       option.checked = true;
       const row = option.closest("label");
@@ -268,8 +314,47 @@ function catalogFilter(
           : 0;
     }
     // On wide screens the list replaces the focused dropdown.
-    if (pickerFocused && option.checkVisibility()) {
+    if (document.activeElement === select && option.checkVisibility()) {
       option.focus();
+    }
+  }
+
+  return (value: string, params: URLSearchParams) => {
+    const query = value.trim();
+    const providerLabel =
+      provider && selectFilter(provider, params.get(PROVIDER_QUERY_PARAM));
+    const scenarioId = isArtifacts ? params.get("scenario") : null;
+    const scenario =
+      scenarioId && Object.hasOwn(scenarios, scenarioId)
+        ? scenarios[scenarioId]
+        : undefined;
+    const categoryLabel = select
+      ? selectFilter(
+          select,
+          params.get(CATEGORY_QUERY_PARAM) ||
+            (isArtifacts ? params.get("filter") : null)
+        )
+      : root.dataset.scope;
+    const category = select?.value;
+    const filtering = Boolean(query || category || provider?.value || scenario);
+    const list = !groups || filtering || params.get("view") === "list";
+    if (groups) {
+      if (!list && groups.hidden) {
+        for (const { section, entries } of sections) {
+          section.replaceChildren(...entries.map(({ row }) => row));
+        }
+      }
+      groups.hidden = list;
+    }
+    root.toggleAttribute("data-list", list);
+    syncCategory();
+    root.toggleAttribute("data-filtering", filtering);
+    root.toggleAttribute("data-single-category", Boolean(category));
+    for (const button of views) {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.view === (list ? "list" : "grid"))
+      );
     }
     const scopedRows = provider?.value
       ? rows.filter((entry) => entry.provider === provider.value)
@@ -281,10 +366,20 @@ function catalogFilter(
     empty.classList.toggle("hidden", !list || Boolean(matches.length));
     render(matches, query);
 
-    const suffix = scope ? ` in ${scope}` : "";
+    const scope = [providerLabel, categoryLabel].filter(Boolean).join(" ");
+    const suffix =
+      scope && root.dataset.catalog !== COLLECTIONS_PATH ? ` in ${scope}` : "";
     find(empty, "[data-empty-match]").hidden = !query;
     find(empty, "[data-empty-query]").textContent = query;
     find(empty, "[data-empty-category]").textContent = suffix;
+    if (broader) {
+      broader.href = searchListPath(ARTIFACTS_PATH, query);
+    }
+    for (const link of root.querySelectorAll<HTMLAnchorElement>(
+      "a.catalog-option"
+    )) {
+      link.href = query ? searchListPath(link.pathname, query) : link.pathname;
+    }
     status.textContent = filtering
       ? `${matches.length} of ${rows.length} ${root.dataset.noun}`
       : `${rows.length} ${root.dataset.noun}`;
@@ -295,55 +390,37 @@ function catalogFilter(
   };
 }
 
-function listFilter(root: HTMLElement) {
-  const rows = readRows(root);
-  const results = find(root, "[data-results]");
-  const render = sortableResults(root, results);
-  const status = find(results, "[data-status]");
-  const initialStatus = status.textContent;
-  const label = find(results, "[data-result-label]");
-  const initialLabel = label.textContent;
-
-  return (value: string) => {
-    const query = value.trim();
-    root.toggleAttribute("data-filtering", Boolean(query));
-    const matches = catalogMatches(rows, query);
-    render(matches, query);
-    find(root, "[data-empty]").classList.toggle(
-      "hidden",
-      Boolean(matches.length)
-    );
-    find(root, "[data-empty-query]").textContent = query;
-    find<HTMLAnchorElement>(root, "[data-empty-link]").href = searchListPath(
-      ARTIFACTS_PATH,
-      query
-    );
-    status.textContent = query
-      ? `${matches.length} of ${initialStatus}`
-      : initialStatus;
-    results.hidden = !matches.length;
-    label.textContent = query ? `Results for “${query}”` : initialLabel;
-    return matches.length;
-  };
+async function restoreScroll(
+  viewport: HTMLElement,
+  top: number,
+  signal: AbortSignal
+) {
+  viewport.scrollTop = top;
+  // WebKit can clamp the position while fallback fonts make the rows shorter.
+  const restored = viewport.scrollTop;
+  if (restored < top) {
+    await document.fonts.ready;
+    if (!signal.aborted && viewport.scrollTop === restored) {
+      viewport.scrollTop = top;
+    }
+  }
 }
 
 function bindSearch(root: HTMLElement) {
   const controller = new AbortController();
   const { signal } = controller;
-  const disconnect = observeScrollFrame(find(root, ".scroll-frame"));
+  const viewport = find(root, ".scroll-viewport");
   const input = find<HTMLInputElement>(root, 'input[type="search"]');
   const clear = find(root, "[data-clear]");
-  const basePath = root.dataset.catalog;
-  const select = basePath
-    ? find<HTMLSelectElement>(root, "[data-category-select]")
-    : null;
+  const basePath = root.dataset.catalog ?? window.location.pathname;
+  const select = root.querySelector<HTMLSelectElement>(
+    "[data-category-select]"
+  );
   const toolbar = find(root, "[data-catalog-toolbar]");
   const provider = root.querySelector<HTMLSelectElement>(
     "[data-provider-select]"
   );
-  const apply = select
-    ? catalogFilter(root, select, provider)
-    : listFilter(root);
+  const apply = catalogFilter(root, select, provider);
   const tracking = createSearchTracker("catalog");
   let appliedQuery = "";
   let timer: number | undefined;
@@ -382,15 +459,24 @@ function bindSearch(root: HTMLElement) {
     apply(query, params);
   }
 
+  // Astro restores document scroll. Save the list's own scrollport and order
+  // on the entry we're leaving, never on a Back/Forward destination.
+  function savePosition() {
+    const active = root.querySelector<HTMLElement>("[data-direction]");
+    const catalogList: ListPosition = {
+      sort: active?.dataset.sort,
+      descending: active?.dataset.direction === "descending",
+      top: viewport.scrollTop,
+    };
+    history.replaceState({ ...history.state, catalogList }, "");
+  }
+
   function submit(changeCategory = false, view?: string) {
     window.clearTimeout(timer);
     const query = input.value.trim();
-    const url = new URL(
-      basePath ?? window.location.href,
-      window.location.origin
-    );
+    const url = new URL(basePath, window.location.origin);
     if (
-      basePath &&
+      select &&
       (view ?? new URLSearchParams(window.location.search).get("view")) ===
         "list"
     ) {
@@ -404,13 +490,13 @@ function bindSearch(root: HTMLElement) {
     }
     if (query) {
       url.searchParams.set(SEARCH_QUERY_PARAM, query);
-    } else {
-      url.searchParams.delete(SEARCH_QUERY_PARAM);
     }
+    const state = { ...history.state, catalogList: undefined };
     if (changeCategory) {
-      history.pushState(history.state, "", url);
+      savePosition();
+      history.pushState(state, "", url);
     } else {
-      history.replaceState(history.state, "", url);
+      history.replaceState(state, "", url);
     }
     revealStart(root);
     const count = apply(query, url.searchParams);
@@ -564,9 +650,40 @@ function bindSearch(root: HTMLElement) {
   );
   clear.addEventListener("click", reset, { signal });
   window.addEventListener("popstate", refresh, { signal });
+  document.querySelector('.workspace-footer a[href="#top"]')?.addEventListener(
+    "click",
+    () => {
+      viewport.scrollTop = 0;
+    },
+    { signal }
+  );
+  // The new page can accept input before astro:page-load. Preserve an early
+  // edit without replacing filters already present in the incoming URL.
+  const initialUrl = new URL(window.location.href);
+  for (const [control, key] of [
+    [input, SEARCH_QUERY_PARAM],
+    [provider, PROVIDER_QUERY_PARAM],
+    [select, CATEGORY_QUERY_PARAM],
+  ] as const) {
+    if (
+      control?.value &&
+      (control === document.activeElement || !initialUrl.searchParams.has(key))
+    ) {
+      initialUrl.searchParams.set(key, control.value);
+    }
+  }
+  if (initialUrl.href !== window.location.href) {
+    history.replaceState(history.state, "", initialUrl);
+  }
+  refresh();
+  // Measure only after the filtered table has replaced the category grid.
+  const disconnect = observeScrollFrame(find(root, ".scroll-frame"));
   document.addEventListener(
     "astro:before-swap",
-    () => {
+    (event) => {
+      if (event.navigationType === "push") {
+        savePosition();
+      }
       window.clearTimeout(timer);
       tracking.cancel();
       disconnect?.();
@@ -574,27 +691,19 @@ function bindSearch(root: HTMLElement) {
     },
     { once: true }
   );
-  // The new page can accept input before astro:page-load. Preserve an early
-  // edit without replacing filters already present in the incoming URL.
-  for (const [control, key] of [
-    [input, SEARCH_QUERY_PARAM],
-    [provider, PROVIDER_QUERY_PARAM],
-    [select, CATEGORY_QUERY_PARAM],
-  ] as const) {
-    if (control?.value && document.activeElement === control) {
-      const url = new URL(window.location.href);
-      url.searchParams.set(key, control.value);
-      history.replaceState(history.state, "", url);
-    }
+  const position: ListPosition | undefined = history.state?.catalogList;
+  if (position?.top) {
+    restoreScroll(viewport, position.top, signal);
   }
-  refresh();
 }
 
+// A fast Back navigation can finish two page loads on the same DOM.
+// Bind once, before the first render moves rows out of their category cards.
+const catalogs = new WeakSet<HTMLElement>();
 document.addEventListener("astro:page-load", () => {
-  const root = document.querySelector<HTMLElement>(
-    "[data-catalog], [data-list-search]"
-  );
-  if (root) {
+  const root = document.querySelector<HTMLElement>("[data-catalog]");
+  if (root && !catalogs.has(root)) {
+    catalogs.add(root);
     bindSearch(root);
   }
 });

@@ -27,6 +27,38 @@ test("typing while the catalog loads keeps the query and the provider", async ({
   await expect(page).toHaveURL("/cloud?provider=aws&q=AssumeRole");
 });
 
+test("early cloud choices survive initialization and repeated page loads", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "astro:page-load",
+      () => {
+        const provider = document.querySelector<HTMLSelectElement>(
+          "[data-provider-select]"
+        );
+        const category = document.querySelector<HTMLSelectElement>(
+          "[data-category-select]"
+        );
+        if (provider && category) {
+          provider.value = "aws";
+          category.value = "workloads";
+        }
+      },
+      { capture: true, once: true }
+    );
+  });
+  await page.goto("/cloud");
+  const link = page.locator('[data-results] a[href="/cloud/aws-eks"]');
+  await expect(link).toBeVisible();
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("astro:page-load"))
+  );
+  await expect(link).toBeVisible();
+  await expect(page.getByLabel("Filter by provider")).toHaveValue("aws");
+  await expect(page.getByLabel("Filter by category")).toHaveValue("workloads");
+});
+
 test("cloud provider, category and text filters work together and survive history", async ({
   page,
 }) => {
@@ -148,7 +180,7 @@ test("ultrawide registry lists keep paths and categories beside the results", as
   await expect(categories).toBeHidden();
   await expect(picker).toBeVisible();
   await expect(picker).toHaveValue("program-execution");
-  await expect(paths.first()).toBeHidden();
+  await expect(paths.first()).toBeVisible();
   await picker.selectOption("devices");
   await page.setViewportSize({ width: 2560, height: 1080 });
   await expect(
@@ -499,7 +531,7 @@ test("a filename search uses the matching path and restores the original result"
     "href",
     "/artifact/anydesk?path=Connection_Trace.TXT"
   );
-  await expect(link.locator(".entry-detail")).toHaveText(
+  await expect(link.locator(".entry-path")).toHaveText(
     String.raw`%AppData%\AnyDesk\connection_trace.txt`
   );
   await expect(page.getByRole("tooltip")).toHaveText(
@@ -507,7 +539,7 @@ test("a filename search uses the matching path and restores the original result"
   );
   await input.fill("AnyDesk");
   await expect(link).toHaveAttribute("href", "/artifact/anydesk");
-  await expect(link.locator(".entry-detail")).toHaveText(
+  await expect(link.locator(".entry-path")).toHaveText(
     String.raw`%AppData%\AnyDesk\*.trace`
   );
 
@@ -515,7 +547,7 @@ test("a filename search uses the matching path and restores the original result"
   const result = page.locator(
     '[data-catalog-rows] a[href="/artifact/anydesk?path=connection_trace.txt"]'
   );
-  await expect(result.locator(".entry-summary")).toContainText(
+  await expect(result.locator(".entry-path")).toContainText(
     "connection_trace.txt"
   );
   await page.locator("#artifacts-search").press("Escape");
@@ -533,7 +565,7 @@ test("a shortened location finds the same file in Apps and on the artifact", asy
   const link = page.locator(
     '#category-targets a[href^="/artifact/anydesk?path="]'
   );
-  await expect(link.locator(".entry-detail")).toHaveText(query);
+  await expect(link.locator(".entry-path")).toHaveText(query);
   await link.click();
   await expect(
     page.getByRole("searchbox", { name: "Filter paths" })
@@ -556,7 +588,7 @@ test.describe("touch path previews", () => {
   }) => {
     await page.goto("/category/apps");
     const file = page.locator(
-      '#category-targets a[href="/artifact/1password"] .entry-detail > span:last-child'
+      '#category-targets a[href="/artifact/1password"] .entry-path > span:last-child'
     );
     await expect(file).toContainText("1Password10.sqlite");
     expect(await file.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
@@ -586,4 +618,162 @@ test.describe("touch path previews", () => {
     ).toHaveValue("connection_trace.txt");
     await expect(page.locator(".path-entry")).toHaveCount(2);
   });
+});
+
+for (const id of ["apps", "ai-tools", "compound"]) {
+  test(`both routes for ${id} show identical rows, locations and counts`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rows = page.locator("[data-catalog-rows] li");
+    const snapshot = () =>
+      rows.evaluateAll((items) =>
+        items.map((item) => ({
+          href: item.querySelector("a")?.getAttribute("href"),
+          text: item.textContent,
+          copy: item.querySelector("[data-copy]")?.getAttribute("data-copy"),
+        }))
+      );
+    await page.goto(`/category/${id}`);
+    await expect(rows.first().locator(".entry-path")).toBeVisible();
+    await expect(rows.first().locator(".entry-count")).toBeVisible();
+    const standalone = await snapshot();
+    await page.goto(`/artifacts?category=${id}`);
+    await expect(rows).toHaveCount(standalone.length);
+    await expect(rows.first().locator(".entry-path")).toBeVisible();
+    await expect(rows.first().locator(".entry-detail")).toBeHidden();
+    expect(await snapshot()).toEqual(standalone);
+  });
+}
+
+test("switching categories and widening an empty search preserve the query", async ({
+  page,
+}) => {
+  await page.goto("/category/apps?q=Prefetch");
+  await page.getByRole("button", { name: "Switch category: Apps" }).click();
+  await page
+    .getByRole("navigation", { name: "Artifact categories" })
+    .getByRole("link", { name: /Windows/u })
+    .click();
+  await expect(page).toHaveURL("/category/windows?q=Prefetch");
+  const input = page.locator("#category-search");
+  await expect(input).toHaveValue("Prefetch");
+  await expect(
+    page.locator('#category-targets a[href="/artifact/prefetch"]')
+  ).toBeVisible();
+  await input.fill("1Password10.sqlite");
+  await page.getByRole("link", { name: "Search all artifacts" }).click();
+  await expect(page).toHaveURL("/artifacts?q=1Password10.sqlite");
+  await expect(
+    page.locator('[data-catalog-rows] a[href^="/artifact/1password"]')
+  ).toBeVisible();
+});
+
+for (const [url, slug, query, expected] of [
+  ["/linux?view=list", "ssh-logins", "/var/log/secure", "/var/log/secure*"],
+  [
+    "/category/apps",
+    "anydesk",
+    "connection_trace.txt",
+    String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`,
+  ],
+]) {
+  test(`${url} copies the matched location without opening a reference`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      let value = "";
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: (text: string) => {
+            value = text;
+            return Promise.resolve();
+          },
+          readText: () => Promise.resolve(value),
+        },
+      });
+    });
+    await page.goto(url);
+    const input = page.locator("main [data-search-input]");
+    const row = page.locator(`[data-catalog-rows] li[data-slug="${slug}"]`);
+    const copy = row.locator(".location-copy");
+    await expect(copy).toBeVisible();
+    const original = await copy.getAttribute("data-copy");
+    expect(original).toBeTruthy();
+    expect(original).not.toBe(expected);
+    await input.fill(query);
+    await expect(row.locator(".entry-path")).toContainText(query);
+    await copy.click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(expected);
+    await expect(copy).toHaveAttribute("data-copied");
+    await input.press("Escape");
+    await expect(copy).toHaveAttribute("data-copy", original ?? "");
+    await expect(copy).not.toHaveAttribute("data-copied");
+  });
+}
+
+test("collections keep task examples and search by included artifact on phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/collections");
+  const rows = page.locator("#collections-list li");
+  const first = rows.first();
+  await expect(first.locator(".entry-name")).toHaveText("Windows essentials");
+  await expect(first.locator(".entry-path")).toBeVisible();
+  await expect(first.locator(".entry-path")).toContainText("Event logs");
+  await expect(rows.locator(".location-copy")).toHaveCount(0);
+  await page.locator("#collections-search").fill("AnyDesk");
+  await expect(
+    page.locator('#collections-list a[href="/artifact/remoteadmin"]')
+  ).toBeVisible();
+  await expect(page).toHaveURL("/collections?q=AnyDesk");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page).toHaveURL("/collections");
+});
+
+for (const path of ["/category/apps", "/registry?view=list"]) {
+  test(`Back restores the sorted list position on ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(path);
+    const sort = page.getByRole("button", {
+      name: "Sort by Artifact",
+      exact: true,
+    });
+    await sort.click();
+    await sort.click();
+    await expect(sort).toHaveAttribute("data-direction", "descending");
+    const rows = page.locator("[data-catalog-rows] [data-artifact-link]");
+    const last = rows.last();
+    const href = await last.getAttribute("href");
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await expect(page.locator("main.reference-detail")).toBeVisible();
+    await page.goBack();
+    await expect(sort).toHaveAttribute("data-direction", "descending");
+    await expect(last).toHaveAttribute("href", href ?? "");
+    await expect(last).toBeInViewport();
+    await page.getByRole("link", { name: "Back to top" }).click();
+    await expect(rows.first()).toBeInViewport();
+  });
+}
+
+test("shared event IDs identify the log in each mobile row and action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/eventlogs?q=4104");
+  const results = page.locator("[data-catalog-rows]");
+  const labels = await results
+    .locator(".location-copy")
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute("aria-label"))
+    );
+  expect(labels.length).toBeGreaterThan(1);
+  expect(new Set(labels).size).toBe(labels.length);
+  await expect(results.locator(".entry-detail").first()).toBeVisible();
 });

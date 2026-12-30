@@ -1,13 +1,12 @@
 ---
 import { KeyRound } from "lucide-react";
 
-import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyRow from "../../components/copy/CopyRow.astro";
 import PathText from "../../components/copy/PathText.astro";
 import Attribution from "../../components/reference/Attribution.astro";
 import ChipList from "../../components/reference/ChipList.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
-import EvidenceFilter from "../../components/reference/EvidenceFilter.astro";
+import EvidenceList from "../../components/reference/EvidenceList.astro";
 import InsightPanel from "../../components/reference/InsightPanel.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
@@ -85,7 +84,6 @@ const keyRows = artifact.entries.map((entry) => ({
   hiveFile: getHiveInfo(entry.hive).fileName,
   path: toLivePath(entry) ?? entry.keyPath,
 }));
-const allKeyPaths = [...new Set(keyRows.map((row) => row.path))].join("\n");
 const keyNotes = [
   keyRows.some((row) => row.path.includes("CurrentControlSet")) &&
     "CurrentControlSet exists only on a running system. In a collected SYSTEM hive, Select\\Current gives the number of the ControlSet00x key to open.",
@@ -161,59 +159,41 @@ const jsonLd = buildArticleJsonLd(page, {
     </div>
   </Fragment>
 
-  <Panel
+  <EvidenceList
     slot="evidence"
     headingId="keys-heading"
+    noun="key paths"
+    values={keyRows.map(({ path }) => path)}
     hint={{
       label: "About registry keys",
       text: "Each key belongs to a hive. A value is an entry stored under that key. Copy all copies the key paths without the individual values.",
     }}
   >
     <Fragment slot="title">
-      <KeyRound size={16} aria-hidden="true" />Keys and values{" "}
-      <span class="trace-count">{keyCount}</span>
+      <KeyRound size={16} aria-hidden="true" />Keys and values
     </Fragment>
-    <Fragment slot="actions">
-      <CopyButton
-        label="All key paths"
-        kind="all"
-        text={allKeyPaths}
-        variant="action"
-      >Copy all</CopyButton>
-    </Fragment>
-    {keyCount > 5 && <EvidenceFilter label="Filter keys and values" />}
-    <div class="scroll-frame" data-evidence-frame>
-      <ul
-        tabindex="0"
-        aria-labelledby="keys-heading"
-        class="scroll-viewport evidence-rows divide-y divide-border"
-      >
-        {keyRows.map(({ entry, hiveFile, path }) => (
-          <li data-evidence-row>
-            <CopyRow label="Key path" kind="key" text={path}>
-              {entry.comment && (
-                <span class="mb-1 block text-sm font-medium text-foreground">
-                  {entry.comment}
-                </span>
-              )}
-              <PathText path={path} />
-              <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                {entry.valueName && (
-                  <span>
-                    Value{" "}
-                    <span class="font-mono text-primary">
-                      {entry.valueName}
-                    </span>
-                  </span>
-                )}
-                <span>{`${hiveFile} hive`}</span>
-                {entry.recursive && <span>Includes subkeys</span>}
+    {keyRows.map(({ entry, hiveFile, path }) => (
+      <li data-evidence-row>
+        <CopyRow label="Key path" kind="key" text={path}>
+          {entry.comment && (
+            <span class="mb-1 block text-sm font-medium text-foreground">
+              {entry.comment}
+            </span>
+          )}
+          <PathText path={path} />
+          <span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {entry.valueName && (
+              <span>
+                Value{" "}
+                <span class="font-mono text-primary">{entry.valueName}</span>
               </span>
-            </CopyRow>
-          </li>
-        ))}
-      </ul>
-    </div>
+            )}
+            <span>{`${hiveFile} hive`}</span>
+            {entry.recursive && <span>Includes subkeys</span>}
+          </span>
+        </CopyRow>
+      </li>
+    ))}
     {keyNotes.length > 0 && (
       <Fragment slot="footer">
         {keyNotes.map((note) => (
@@ -221,7 +201,7 @@ const jsonLd = buildArticleJsonLd(page, {
         ))}
       </Fragment>
     )}
-  </Panel>
+  </EvidenceList>
 
   {insight && (
     <InsightPanel

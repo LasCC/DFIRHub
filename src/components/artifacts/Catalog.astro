@@ -1,63 +1,83 @@
 ---
-import {
-  ChevronDown,
-  Cloud,
-  LayoutGrid,
-  ListFilter,
-  Rows3,
-  RotateCcw,
-} from "lucide-react";
+import { ChevronDown, Cloud, LayoutGrid, Rows3, RotateCcw } from "lucide-react";
 
-import { categoryImage } from "../../lib/categoryArtwork";
-import type { CatalogSection } from "./catalog";
+import { ARTIFACTS_PATH } from "../../lib/routes";
+import type { CatalogEntry, CatalogSection } from "./catalog";
+import CatalogCategories from "./CatalogCategories.astro";
 import CatalogGroup from "./CatalogGroup.astro";
 import CatalogResults from "./CatalogResults.astro";
 import SearchInput from "./SearchInput.astro";
 
-interface Props {
-  id:
-    | "artifacts"
-    | "eventlogs"
-    | "registry"
-    | "linux"
-    | "containers"
-    | "cloud"
-    | "kubernetes";
+interface Common {
   basePath: string;
-  providers?: Map<string, string>;
-  groups: CatalogSection[];
   label: string;
   placeholder: string;
   noun: string;
 }
+type Props = Common &
+  (
+    | {
+        id:
+          | "artifacts"
+          | "eventlogs"
+          | "registry"
+          | "linux"
+          | "containers"
+          | "cloud"
+          | "kubernetes";
+        groups: CatalogSection[];
+        providers?: Map<string, string>;
+      }
+    | {
+        id: "category" | "collections";
+        items: CatalogEntry[];
+        heading: string;
+        counts?: Record<string, number>;
+      }
+  );
 
-const { id, basePath, groups, label, placeholder, noun, providers } =
-  Astro.props;
+const { id, basePath, label, placeholder, noun } = Astro.props;
+const directory = "groups" in Astro.props ? Astro.props : undefined;
+const flat = "items" in Astro.props ? Astro.props : undefined;
+const { groups, providers } = directory ?? {};
 const byProvider =
   providers &&
+  groups &&
   Map.groupBy(
     groups.flatMap(({ items }) => items),
     (item) => item.provider
   );
 const prefix = id === "artifacts" ? "" : `${id}-`;
 const emptyId = id === "artifacts" ? "filter-empty" : `${id}-empty`;
+const listId =
+  id === "category"
+    ? "category-targets"
+    : id === "collections"
+      ? "collections-list"
+      : `${prefix}filtered-list`;
 const itemName = id === "eventlogs" ? "event" : "artifact";
-const itemCount = groups.reduce((sum, group) => sum + group.items.length, 0);
-// A short catalog fits one screen, so its cards have room for descriptions.
-const MAX_LARGE_CARD_ITEMS = 12;
+const options =
+  groups?.map(({ id, label, items }) => ({ id, label, count: items.length })) ??
+  Object.entries(flat?.counts ?? {}).map(([label, count]) => ({
+    id: label,
+    label,
+    count,
+  }));
 const categories = [
-  { id: "", label: "All categories", count: itemCount },
-  ...groups.map(({ id, label, items }) => ({ id, label, count: items.length })),
+  {
+    id: "",
+    label: "All categories",
+    count: options.reduce((total, category) => total + category.count, 0),
+  },
+  ...options,
 ];
+const current = flat?.counts ? flat.heading : undefined;
 ---
 
 <div
   class="catalog-browser"
   data-catalog={basePath}
-  data-evidence={
-    ["linux", "containers", "kubernetes", "cloud"].includes(id) || undefined
-  }
-  data-large-cards={itemCount <= MAX_LARGE_CARD_ITEMS || undefined}
+  data-scope={flat?.heading}
   data-noun={noun}
 >
   <div data-catalog-toolbar>
@@ -65,7 +85,7 @@ const categories = [
       id={`${id}-search`}
       label={label}
       placeholder={placeholder}
-      controls={`${prefix}default-view ${prefix}filtered-list`}
+      controls={groups ? `${prefix}default-view ${listId}` : listId}
     />
     {providers && byProvider && (
       <label class="catalog-picker">
@@ -92,89 +112,56 @@ const categories = [
         />
       </label>
     )}
-    <label class="catalog-picker">
-      <ListFilter
-        aria-hidden="true"
-        className="pointer-events-none absolute left-3 size-4"
-      />
-      <select data-category-select aria-label="Filter by category">
-        {categories.map((category) => (
-          <option
-            value={category.id}
-            data-label={category.id ? category.label : undefined}
-          >
-            {category.label}
-            {category.id && ` (${category.count})`}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 size-3.5"
-      />
-    </label>
-    <div class="catalog-view" role="group" aria-label="Catalog layout">
-      <button
-        type="button"
-        data-view="grid"
-        aria-label="Category view"
-        title="Category view"
-        aria-pressed="true"
+    {options.length > 0 && (
+      <CatalogCategories id={id} categories={categories} current={current} />
+    )}
+    {groups && (
+      <div class="catalog-view" role="group" aria-label="Catalog layout">
+        <button
+          type="button"
+          data-view="grid"
+          aria-label="Category view"
+          title="Category view"
+          aria-pressed="true"
+        >
+          <LayoutGrid aria-hidden="true" size={16} />
+        </button>
+        <button
+          type="button"
+          data-view="list"
+          aria-label="List view"
+          title="List view"
+          aria-pressed="false"
+        >
+          <Rows3 aria-hidden="true" size={16} />
+        </button>
+      </div>
+    )}
+    {current ? (
+      <a
+        class="catalog-reset"
+        href={ARTIFACTS_PATH}
+        aria-label="Reset filters"
+        title="Reset filters"
       >
-        <LayoutGrid aria-hidden="true" size={16} />
-      </button>
+        <RotateCcw aria-hidden="true" size={15} /> <span>Reset</span>
+      </a>
+    ) : (
       <button
+        class="catalog-reset"
         type="button"
-        data-view="list"
-        aria-label="List view"
-        title="List view"
-        aria-pressed="false"
+        data-reset
+        aria-label="Reset filters"
+        title="Reset filters"
       >
-        <Rows3 aria-hidden="true" size={16} />
+        <RotateCcw aria-hidden="true" size={15} /> <span>Reset</span>
       </button>
-    </div>
-    <button
-      class="catalog-reset"
-      type="button"
-      data-reset
-      aria-label="Reset filters"
-      title="Reset filters"
-    >
-      <RotateCcw aria-hidden="true" size={15} /> <span>Reset</span>
-    </button>
+    )}
   </div>
 
-  <div
-    class="catalog-categories"
-    role="radiogroup"
-    aria-labelledby={`${id}-categories`}
-  >
-    <h2 id={`${id}-categories`}>
-      <ListFilter aria-hidden="true" size={16} /> Categories
-    </h2>
-    <div class="catalog-options scrollbar-thin relative overflow-y-auto">
-      {categories.map((category) => {
-        const icon = categoryImage(category.id);
-        return (
-          <label>
-            <input
-              type="radio"
-              class="absolute inset-0 size-full cursor-pointer opacity-0"
-              name={`${id}-category`}
-              value={category.id}
-            />
-            {icon ? (
-              <img src={icon} width="20" height="20" alt="" />
-            ) : (
-              <LayoutGrid aria-hidden="true" size={18} />
-            )}
-            {category.label}
-            <span aria-hidden="true">{category.count}</span>
-          </label>
-        );
-      })}
-    </div>
-  </div>
+  {options.length > 0 && (
+    <CatalogCategories id={id} categories={categories} current={current} rail />
+  )}
 
   <div id={emptyId} data-empty class="catalog-empty hidden" role="status">
     <p>
@@ -185,20 +172,34 @@ const categories = [
       </span>
       <span data-empty-category></span>.
     </p>
-    <a href={basePath}>Show all {noun}</a>
+    {flat ? (
+      <a data-empty-link href={ARTIFACTS_PATH}>
+        Search all artifacts
+      </a>
+    ) : (
+      <a href={basePath}>Show all {noun}</a>
+    )}
   </div>
 
-  <div id={`${prefix}default-view`} data-default>
-    <div class="catalog-grid">
-      {groups.map((group) => (
-        <CatalogGroup
-          basePath={basePath}
-          group={group}
-          itemName={group.id === "compound" ? "target" : itemName}
-        />
-      ))}
+  {groups && (
+    <div id={`${prefix}default-view`} data-default>
+      <div class="catalog-grid">
+        {groups.map((group) => (
+          <CatalogGroup
+            basePath={basePath}
+            group={group}
+            itemName={group.id === "compound" ? "target" : itemName}
+          />
+        ))}
+      </div>
     </div>
-  </div>
-
-  <CatalogResults prefix={prefix} variant={id} />
+  )}
+  <CatalogResults
+    prefix={prefix}
+    variant={id}
+    listId={listId}
+    items={flat?.items}
+    label={flat?.heading}
+    status={flat && `${flat.items.length} ${noun}`}
+  />
 </div>

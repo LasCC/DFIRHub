@@ -34,6 +34,11 @@ const groups = groupCatalog(
     category: artifact.category,
     description: artifact.summary,
     path: artifact.locations[0].locator,
+    otherPaths:
+      artifact.locations
+        .slice(1)
+        .map(({ locator }) => locator)
+        .join("\n") || undefined,
     provider: artifact.provider?.id,
     detail: artifact.provider?.label ?? artifact.format,
     icon: artifact.icon,

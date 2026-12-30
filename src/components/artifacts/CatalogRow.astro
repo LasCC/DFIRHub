@@ -1,0 +1,67 @@
+---
+import { LayoutGrid } from "lucide-react";
+
+import { referenceIcon } from "../../lib/applicationIcons";
+import { shortenWindowsPath } from "../../lib/windowsPath";
+import type { CatalogEntry } from "./catalog";
+
+interface Props {
+  item: CatalogEntry & { order?: number; caption?: string };
+}
+
+const { item } = Astro.props;
+const icon = referenceIcon(item.href, item.icon ?? item.category);
+const isWindows = item.href.startsWith("/artifact/");
+const location =
+  item.path && isWindows ? shortenWindowsPath(item.path) : item.path;
+const search = [
+  item.name,
+  item.slug,
+  item.category,
+  item.detail === item.category ? undefined : item.detail,
+  item.description,
+  item.scope,
+  item.keywords,
+  item.caption,
+]
+  .filter(Boolean)
+  .join(" ")
+  .toLowerCase();
+---
+
+<li
+  data-order={item.order}
+  data-provider={item.provider}
+  data-event-id={item.eventId}
+  data-slug={item.slug}
+  data-search={search}
+  data-paths={item.otherPaths}
+>
+  <a
+    class="catalog-link"
+    href={item.href}
+    data-artifact-link
+    data-full-path={item.path || undefined}
+    title={item.path ? undefined : item.scope || item.name}
+  >
+    {item.eventId !== undefined && <span class="event-id">{item.eventId}</span>}
+    {item.caption && <span class="caption">{item.caption}</span>}
+    <span class="entry-name">
+      {(item.eventId === undefined || icon?.startsWith("/apps/")) &&
+        (icon ? (
+          <img src={icon} alt="" width="20" height="20" loading="lazy" />
+        ) : (
+          <LayoutGrid aria-hidden="true" size={16} />
+        ))}
+      <span>{item.name}</span>
+    </span>
+    {item.description && <span class="entry-summary">{item.description}</span>}
+    <span class:list={["entry-path", item.path && "font-mono"]}>
+      {location || item.scope}
+    </span>
+    <span class="entry-detail" title={item.detail}>
+      {item.detail}
+    </span>
+    {item.count && <span class="entry-count">{item.count}</span>}
+  </a>
+</li>

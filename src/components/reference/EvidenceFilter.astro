@@ -1,57 +1,88 @@
 ---
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 interface Props {
   label: string;
+  controls: string;
+  noun: string;
 }
 
-const { label } = Astro.props;
+const { label, controls, noun } = Astro.props;
 ---
 
-<div class="panel-toolbar evidence-filter" data-pagefind-ignore>
+<div
+  class="panel-toolbar evidence-filter"
+  data-pagefind-ignore
+  data-noun={noun}
+>
   <div class="detail-search">
     <Search size={15} aria-hidden="true" />
     <input
       type="search"
       aria-label={label}
+      aria-controls={controls}
       placeholder={label}
       autocomplete="off"
       spellcheck="false"
     />
+    <button
+      type="button"
+      class="clear-paths"
+      aria-label="Clear filter"
+      title="Clear filter"
+      hidden
+    >
+      <X size={15} aria-hidden="true" />
+    </button>
   </div>
-  <output aria-live="polite"></output>
+  <p hidden class="w-full py-3 text-center text-xs text-muted-foreground">
+    No matches
+  </p>
 </div>
 
 <script>
-  document.addEventListener("astro:page-load", () => {
-    const filter = document.querySelector(".evidence-filter");
-    const panel = filter?.closest(".panel");
-    const list = panel?.querySelector("ul");
-    const input = filter?.querySelector("input");
-    const status = filter?.querySelector("output");
-    if (!input || !panel || !list || !status) return;
+  function bindFilter(filter: HTMLElement) {
+    const panel = filter.closest(".panel");
+    const list = panel?.querySelector("[data-evidence-frame] ul");
+    const input = filter.querySelector("input");
+    const clear = filter.querySelector("button");
+    const empty = filter.querySelector("p");
+    const status = panel?.querySelector(".trace-count");
+    const copy = panel?.querySelector<HTMLButtonElement>(
+      '[data-copy-kind="all"]'
+    );
+    const count = copy?.querySelector("[data-copy-count]");
+    const noun = filter.dataset.noun;
+    if (
+      !list ||
+      !input ||
+      !clear ||
+      !empty ||
+      !status ||
+      !copy ||
+      !count ||
+      !noun
+    )
+      return;
 
+    const originalLabel = copy.dataset.copyLabel ?? noun;
     const rows = [
       ...list.querySelectorAll<HTMLElement>("[data-evidence-row]"),
-    ].map((element) => ({
-      element,
-      text: element.textContent.toLowerCase(),
-      key: element.querySelector<HTMLElement>('[data-copy-kind="key"]')?.dataset
-        .copy,
-    }));
-    const samples = [
-      ...list.querySelectorAll<HTMLDetailsElement>(
-        "[data-evidence-row] details"
-      ),
-    ].map((details) => ({
+    ].map((element) => {
+      // Include collapsed examples, but don't match the screen-reader copy prompt.
+      const content = element.cloneNode(true) as HTMLElement;
+      content.querySelector(".sr-only")?.remove();
+      return {
+        element,
+        text: content.textContent.toLowerCase(),
+        value: element.querySelector<HTMLElement>("[data-copy]")?.dataset.copy,
+      };
+    });
+    const samples = [...list.querySelectorAll("details")].map((details) => ({
       details,
       text: details.textContent.toLowerCase(),
       open: details.open,
     }));
-    const copy = panel.querySelector<HTMLButtonElement>(
-      '[data-copy-kind="all"]'
-    );
-    const label = copy?.querySelector(".copy-action-idle");
     let active = false;
 
     const update = () => {
@@ -70,42 +101,64 @@ const { label } = Astro.props;
 
       list.scrollTop = 0;
       active = Boolean(term);
-      status.textContent = !active
-        ? ""
-        : matches.length
-          ? `${matches.length} / ${rows.length}`
-          : "No matches";
+      clear.hidden = !input.value;
+      empty.hidden = matches.length > 0;
+      status.textContent = active
+        ? `${matches.length} / ${rows.length}`
+        : String(rows.length);
 
-      if (copy && label) {
-        const paths = new Set(matches.flatMap(({ key }) => key ?? []));
-        delete copy.dataset.copied;
-        copy.dataset.copy = [...paths].join("\n");
-        copy.dataset.copyLabel = active
-          ? "Matching key paths"
-          : "All key paths";
-        copy.setAttribute(
-          "aria-label",
-          `Copy ${copy.dataset.copyLabel.toLowerCase()} to clipboard`
-        );
-        copy.disabled = paths.size === 0;
-        label.textContent = active
-          ? `Copy ${paths.size} ${paths.size === 1 ? "path" : "paths"}`
-          : "Copy all";
-      }
+      const values = matches.flatMap(({ value }) => value ?? []);
+      const copies = noun === "key paths" ? [...new Set(values)] : values;
+      const label = active ? `Matching ${noun}` : originalLabel;
+      delete copy.dataset.copied;
+      copy.dataset.copy = copies.join("\n");
+      copy.dataset.copyLabel = label;
+      copy.setAttribute(
+        "aria-label",
+        `Copy ${label.toLowerCase()} to clipboard`
+      );
+      copy.disabled = !copies.length;
+      count.textContent = active ? String(copies.length) : "all";
     };
+    const reset = () => {
+      input.value = "";
+      update();
+      input.focus();
+    };
+    clear.addEventListener("click", reset);
     input.addEventListener("input", update);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && input.value && !event.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        reset();
+      }
+    });
     if (input.value) update();
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    document
+      .querySelectorAll<HTMLElement>(".evidence-filter")
+      .forEach(bindFilter);
   });
 </script>
 
 <style>
-  output {
-    font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
+  .detail-search {
+    position: relative;
+    padding-right: 0;
   }
-  output:empty {
+  input {
+    padding-right: 2rem;
+  }
+  input::-webkit-search-cancel-button {
     display: none;
+  }
+  @media (pointer: coarse) {
+    input {
+      min-height: 2.4rem;
+    }
   }
   :global(.no-js) .evidence-filter {
     display: none;

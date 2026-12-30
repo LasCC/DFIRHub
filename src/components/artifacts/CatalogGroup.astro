@@ -1,14 +1,14 @@
 ---
-import { ArrowUpRight, LayoutGrid } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
-import { referenceIcon } from "../../lib/applicationIcons";
-import { categoryImage, categoryTint } from "../../lib/categoryArtwork";
+import { categoryTint } from "../../lib/categoryArtwork";
 import {
   ARTIFACTS_PATH,
   categoryPath,
   filteredListPath,
 } from "../../lib/routes";
 import type { CatalogSection } from "./catalog";
+import CatalogRow from "./CatalogRow.astro";
 import CategoryArt from "./CategoryArt.astro";
 
 interface Props {
@@ -23,7 +23,6 @@ const {
   itemName,
 } = Astro.props;
 const isArtifacts = basePath === ARTIFACTS_PATH;
-const image = categoryImage(id);
 const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
 ---
 
@@ -44,76 +43,14 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
         </span>
       </span>
       <span class="category-open" aria-hidden="true">
-        <ArrowUpRight size={16} />
+        <span>View all</span>
+        <ChevronRight size={15} />
       </span>
     </a>
   </h2>
-  <ul data-category={id} data-artifacts={isArtifacts || undefined}>
-    {items.map((item) => {
-      const icon = referenceIcon(item.href, item.icon) ?? image;
-      return (
-        <li
-          data-order={item.order}
-          data-provider={item.provider}
-          data-event-id={item.eventId}
-          data-slug={isArtifacts ? item.slug : undefined}
-          data-search={item.search}
-          data-paths={item.paths}
-        >
-          <a
-            class="catalog-link"
-            href={item.href}
-            data-artifact-link
-            data-full-path={
-              item.isCollection ? undefined : item.location || item.path
-            }
-            title={
-              item.path || item.location
-                ? undefined
-                : item.description || item.name
-            }
-          >
-            {item.eventId !== undefined && (
-              <span class="event-id">{item.eventId}</span>
-            )}
-            {item.caption && <span class="caption">{item.caption}</span>}
-            <span class="entry-name">
-              {(item.eventId === undefined || icon?.startsWith("/apps/")) &&
-                (icon ? (
-                  <img
-                    src={icon}
-                    alt=""
-                    width="20"
-                    height="20"
-                    loading="lazy"
-                  />
-                ) : (
-                  <LayoutGrid
-                    aria-hidden="true"
-                    size={16}
-                    color={categoryTint(id)}
-                  />
-                ))}
-              <span>{item.name}</span>
-            </span>
-            {item.description !== undefined && (
-              <span
-                class:list={[
-                  "entry-summary",
-                  isArtifacts && !item.isCollection && "font-mono",
-                ]}
-              >
-                {item.description}
-              </span>
-            )}
-            {item.path && <span class="entry-path font-mono">{item.path}</span>}
-            <span class="entry-detail" title={item.detail}>
-              {item.detail}
-            </span>
-            {item.count && <span class="entry-count">{item.count}</span>}
-          </a>
-        </li>
-      );
-    })}
+  <ul data-category={id}>
+    {items.map((item) => (
+      <CatalogRow item={item} />
+    ))}
   </ul>
 </section>

@@ -1,0 +1,104 @@
+---
+import { ChevronDown, LayoutGrid, ListFilter } from "lucide-react";
+
+import { categoryImage } from "../../lib/categoryArtwork";
+import { ARTIFACTS_PATH, categoryPath } from "../../lib/routes";
+
+interface Props {
+  id: string;
+  categories: { id: string; label: string; count: number }[];
+  current?: string;
+  rail?: boolean;
+}
+const { id, categories, current, rail } = Astro.props;
+const selected = categories.find((category) => category.label === current);
+---
+
+{!rail &&
+  (selected ? (
+    <button
+      type="button"
+      popovertarget="category-menu"
+      aria-label={`Switch category: ${current}`}
+      class="catalog-picker"
+    >
+      <ListFilter aria-hidden="true" size={16} />
+      <span>
+        {current} ({selected.count})
+      </span>
+      <ChevronDown aria-hidden="true" className="ml-auto size-3.5" />
+    </button>
+  ) : (
+    <label class="catalog-picker">
+      <ListFilter
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 size-4"
+      />
+      <select data-category-select aria-label="Filter by category">
+        {categories.map((category) => (
+          <option
+            value={category.id}
+            data-label={category.id ? category.label : undefined}
+          >
+            {category.label}
+            {category.id && ` (${category.count})`}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 size-3.5"
+      />
+    </label>
+  ))}
+{(rail || selected) && (
+  <div
+    class:list={[rail ? "catalog-categories" : "anchored-menu shadow-xl"]}
+    id={rail ? undefined : "category-menu"}
+    popover={rail ? undefined : "auto"}
+    role={selected ? "navigation" : "radiogroup"}
+    aria-label={selected ? "Artifact categories" : "Categories"}
+  >
+    {rail && (
+      <h2 id={selected ? undefined : `${id}-categories`}>
+        <ListFilter aria-hidden="true" size={16} /> Categories
+      </h2>
+    )}
+    <div class="catalog-options scrollbar-thin relative overflow-y-auto overscroll-contain">
+      {categories.map((category) => {
+        const icon = categoryImage(category.id);
+        const active = selected === category;
+        const Tag = selected ? (active ? "span" : "a") : "label";
+        return (
+          <Tag
+            class="catalog-option"
+            aria-current={active ? "page" : undefined}
+            href={
+              selected && !active
+                ? category.id
+                  ? categoryPath(category.label)
+                  : ARTIFACTS_PATH
+                : undefined
+            }
+          >
+            {!selected && (
+              <input
+                type="radio"
+                class="absolute inset-0 size-full cursor-pointer opacity-0"
+                name={`${id}-category`}
+                value={category.id}
+              />
+            )}
+            {icon ? (
+              <img src={icon} width="20" height="20" alt="" />
+            ) : (
+              <LayoutGrid aria-hidden="true" size={18} />
+            )}
+            {category.label}
+            <span aria-hidden="true">{category.count}</span>
+          </Tag>
+        );
+      })}
+    </div>
+  </div>
+)}

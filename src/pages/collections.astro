@@ -1,13 +1,12 @@
 ---
+import { catalogCollection } from "../components/artifacts/catalog";
+import Catalog from "../components/artifacts/Catalog.astro";
 import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
-import CatalogResults from "../components/artifacts/CatalogResults.astro";
 import { collectionRow } from "../components/artifacts/collectionRow";
-import CollectionRow from "../components/artifacts/CollectionRow.astro";
-import SearchInput from "../components/artifacts/SearchInput.astro";
 import Attribution from "../components/reference/Attribution.astro";
 import { getCompoundTargets } from "../lib/kapefiles";
-import { ARTIFACTS_PATH, artifactPath, COLLECTIONS_PATH } from "../lib/routes";
+import { artifactPath, COLLECTIONS_PATH } from "../lib/routes";
 import { KAPEFILES_REPO_URL } from "../lib/site";
 
 const highlights = [
@@ -44,33 +43,14 @@ const others = collections
     Choose a task to review its artifacts, file paths and PowerShell commands.
   </CatalogHeading>
 
-  <div data-list-search="collection" class="catalog-browser">
-    <div data-catalog-toolbar>
-      <SearchInput
-        id="collections-search"
-        label="Search by collection or artifact"
-        placeholder="Search by collection or included artifact"
-        controls="collections-list"
-      />
-    </div>
-    <CatalogResults
-      prefix="collections-"
-      variant="collections"
-      listId="collections-list"
-      label="Browse by task"
-      status={`${collections.length} collections`}
-    >
-      {[...featured, ...others].map((row) => (
-        <CollectionRow row={row} />
-      ))}
-    </CatalogResults>
-
-    <p data-empty role="status" class="catalog-empty hidden">
-      No collections match “<span data-empty-query></span>”.
-      <a data-empty-link href={ARTIFACTS_PATH}>
-        Search all artifacts
-      </a>
-    </p>
-  </div>
+  <Catalog
+    id="collections"
+    basePath={COLLECTIONS_PATH}
+    label="Search by collection or artifact"
+    placeholder="Search by collection or included artifact"
+    heading="Browse by task"
+    items={[...featured, ...others].map(catalogCollection)}
+    noun="collections"
+  />
   <Attribution sources={[{ href: KAPEFILES_REPO_URL, label: "KapeFiles" }]} />
 </CatalogPage>

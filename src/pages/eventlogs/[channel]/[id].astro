@@ -8,7 +8,7 @@ import Attribution from "../../../components/reference/Attribution.astro";
 import ChipList from "../../../components/reference/ChipList.astro";
 import DetailPage from "../../../components/reference/DetailPage.astro";
 import EventFieldRow from "../../../components/reference/EventFieldRow.astro";
-import EvidenceFilter from "../../../components/reference/EvidenceFilter.astro";
+import EvidenceList from "../../../components/reference/EvidenceList.astro";
 import InsightPanel from "../../../components/reference/InsightPanel.astro";
 import QueryPanel from "../../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../../components/reference/ReferencesPanel.astro";
@@ -231,8 +231,10 @@ const jsonLd = buildArticleJsonLd(page, {
   )}
 
   {fieldCount > 0 && (
-    <Panel
+    <EvidenceList
       headingId="fields-heading"
+      noun="field names"
+      values={eventFields.map(({ name }) => name)}
       hint={{
         label: "About event fields",
         text: "Examples come from a sample event. Select a field name to copy it for a query. Some fields vary by event version.",
@@ -240,22 +242,12 @@ const jsonLd = buildArticleJsonLd(page, {
       class={!insight ? "-order-2" : undefined}
     >
       <Fragment slot="title">
-        <Braces size={16} aria-hidden="true" />Event fields{" "}
-        <span class="trace-count">{fieldCount}</span>
+        <Braces size={16} aria-hidden="true" />Event fields
       </Fragment>
-      {fieldCount > 5 && <EvidenceFilter label="Filter fields and values" />}
-      <div class="scroll-frame" data-evidence-frame>
-        <ul
-          class="event-fields scroll-viewport divide-y divide-border"
-          aria-labelledby="fields-heading"
-          tabindex="0"
-        >
-          {eventFields.map((field) => (
-            <EventFieldRow field={field} primary={field.isKey} />
-          ))}
-        </ul>
-      </div>
-    </Panel>
+      {eventFields.map((field) => (
+        <EventFieldRow field={field} primary={field.isKey} />
+      ))}
+    </EvidenceList>
   )}
 
   {event.maps

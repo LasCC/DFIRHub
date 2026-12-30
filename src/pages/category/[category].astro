@@ -1,14 +1,12 @@
 ---
-import { ArrowUpRight, ChevronDown, ListFilter } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
+import { catalogTargets } from "../../components/artifacts/catalog";
+import Catalog from "../../components/artifacts/Catalog.astro";
 import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
-import CatalogResults from "../../components/artifacts/CatalogResults.astro";
-import SearchInput from "../../components/artifacts/SearchInput.astro";
-import TargetRow from "../../components/artifacts/TargetRow.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
 import { AI_TOOLS } from "../../lib/aiTools";
-import { categoryImage } from "../../lib/categoryArtwork";
 import {
   getCategories,
   getCategoryCounts,
@@ -28,11 +26,7 @@ export function getStaticPaths() {
 }
 
 const { category } = Astro.props;
-const targets = getTargetsByCategory(category);
-if (category === AI_TOOLS) {
-  // Interleave DFIRHub targets and the ones from KapeFiles.
-  targets.sort((a, b) => a.name.localeCompare(b.name));
-}
+const targets = catalogTargets(getTargetsByCategory(category));
 const counts = getCategoryCounts();
 const headings: Record<string, [string, string]> = {
   [AI_TOOLS]: [
@@ -126,90 +120,14 @@ const seoDescription = truncateAtWord(
     )}
   </CatalogHeading>
 
-  <div data-list-search="target" class="catalog-browser">
-    <div data-catalog-toolbar>
-      <SearchInput
-        id="category-search"
-        label={`Search by ${searchHint.toLowerCase()}`}
-        placeholder={`Search by ${searchHint.toLowerCase()}`}
-        controls="category-targets"
-      />
-      <button
-        type="button"
-        popovertarget="category-menu"
-        aria-label={`Switch category: ${category}`}
-        class="catalog-picker"
-      >
-        <ListFilter aria-hidden="true" size={16} />
-        <span>{category}</span>
-        <ChevronDown aria-hidden="true" className="ml-auto size-3.5" />
-      </button>
-      <nav
-        id="category-menu"
-        popover="auto"
-        aria-label="Artifact categories"
-        class="anchored-menu w-52 overflow-y-auto overscroll-contain rounded-xl border bg-card p-1.5 text-sm text-foreground shadow-xl"
-      >
-        <a
-          href={ARTIFACTS_PATH}
-          class="block rounded-lg px-3 py-2 hover:bg-muted"
-        >
-          All artifacts
-        </a>
-        <ul class="mt-1 border-t pt-1">
-          {getCategories().map((name) => {
-            const icon = categoryImage(name.toLowerCase());
-            const Tag = name === category ? "span" : "a";
-            return (
-              <li>
-                <Tag
-                  href={name === category ? undefined : categoryPath(name)}
-                  aria-current={name === category ? "page" : undefined}
-                  class="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-muted aria-[current=page]:bg-primary/10 aria-[current=page]:text-console-accent"
-                >
-                  {icon && <img alt="" width="21" height="21" src={icon} />}
-                  {name}
-                  <span class="ml-auto tabular-nums text-muted-foreground">
-                    {counts[name]}
-                  </span>
-                </Tag>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </div>
-
-    <CatalogResults
-      prefix="category-"
-      variant="category"
-      listId="category-targets"
-      label={category}
-      status={`${targets.length} ${targets.length === 1 ? "target" : "targets"}`}
-    >
-      {targets.map((target) => (
-        <TargetRow target={target} />
-      ))}
-    </CatalogResults>
-    <p data-empty role="status" class="catalog-empty hidden">
-      No targets match “<span data-empty-query></span>”.
-      <a data-empty-link href={ARTIFACTS_PATH}>
-        Search all artifacts
-      </a>
-    </p>
-  </div>
+  <Catalog
+    id="category"
+    basePath={categoryPath(category)}
+    heading={category}
+    counts={counts}
+    items={targets}
+    label={`Search by ${searchHint.toLowerCase()}`}
+    placeholder={`Search by ${searchHint.toLowerCase()}`}
+    noun={category === "Compound" ? "targets" : "artifacts"}
+  />
 </CatalogPage>
-
-<style>
-  #category-menu {
-    max-height: calc(100% - 1rem);
-    position-try-order: most-height;
-  }
-
-  @supports not (position-area: block-end) {
-    #category-menu {
-      inset: 0;
-      margin: auto;
-    }
-  }
-</style>

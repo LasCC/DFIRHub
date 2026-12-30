@@ -1,12 +1,12 @@
 ---
 import type { InferGetStaticPropsType } from "astro";
-import { Copy, Download, FlaskConical, FolderOpen } from "lucide-react";
+import { Download, FlaskConical, FolderOpen } from "lucide-react";
 
-import CopyButton from "../../components/copy/CopyButton.astro";
 import CopyRow from "../../components/copy/CopyRow.astro";
 import PathText from "../../components/copy/PathText.astro";
 import CheckPanel from "../../components/reference/CheckPanel.astro";
 import DetailPage from "../../components/reference/DetailPage.astro";
+import EvidenceList from "../../components/reference/EvidenceList.astro";
 import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import RelatedPanel from "../../components/reference/RelatedPanel.astro";
@@ -134,46 +134,39 @@ const help = provider
       <dd>{format}</dd>
     </div>
   </Fragment>
-  <Panel slot="evidence" headingId="paths-heading">
+  <EvidenceList
+    slot="evidence"
+    headingId="paths-heading"
+    noun={kind === "Linux" ? "paths" : "locations"}
+    values={locations.map(({ locator }) => locator)}
+  >
     <Fragment slot="title">
       <FolderOpen size={16} aria-hidden="true" />{" "}
       {kind === "Linux" ? "Evidence paths" : "Evidence locations"}
-      <span class="trace-count">{locations.length}</span>
     </Fragment>
-    <CopyButton
-      slot="actions"
-      label={`${locationLabel}s`}
-      kind="all"
-      variant="action"
-      text={locations.map(({ locator }) => locator).join("\n")}
-    >
-      <Copy size={13} aria-hidden="true" />Copy all
-    </CopyButton>
-    <ul class="divide-y divide-border">
-      {locations.map(({ locator, note, kind: type }) => (
-        <li>
-          <CopyRow text={locator} label={locationLabel} kind="artifact">
-            {type === "file" ? (
-              <PathText path={locator} />
-            ) : (
-              <code class="wrap-anywhere">{locator}</code>
+    {locations.map(({ locator, note, kind: type }) => (
+      <li data-evidence-row>
+        <CopyRow text={locator} label={locationLabel} kind="artifact">
+          {type === "file" ? (
+            <PathText path={locator} />
+          ) : (
+            <code class="wrap-anywhere">{locator}</code>
+          )}
+          <span class="mt-1 block text-sm leading-5 text-muted-foreground">
+            {kind !== "Linux" && (
+              <strong class="mr-1">{locationNames[type]} </strong>
             )}
-            <span class="mt-1 block text-sm leading-5 text-muted-foreground">
-              {kind !== "Linux" && (
-                <strong class="mr-1">{locationNames[type]} </strong>
-              )}
-              {note}
-            </span>
-          </CopyRow>
-        </li>
-      ))}
-    </ul>
+            {note}
+          </span>
+        </CopyRow>
+      </li>
+    ))}
     {locations.some(({ locator }) => locator.startsWith("~/")) && (
       <Fragment slot="footer">
         Resolve ~ against each account’s home directory on the examined host.
       </Fragment>
     )}
-  </Panel>
+  </EvidenceList>
   <CheckPanel
     headingId="fields-heading"
     items={fields.map(({ name: term, meaning }) => ({ term, text: meaning }))}

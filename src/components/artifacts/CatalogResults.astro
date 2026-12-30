@@ -1,6 +1,10 @@
 ---
 import { ArrowDown, ArrowUpDown, Eye } from "lucide-react";
 
+import CopyIcon from "../copy/CopyIcon.astro";
+import type { CatalogEntry } from "./catalog";
+import CatalogRow from "./CatalogRow.astro";
+
 type Column = [label: string, field: string];
 const evidenceColumns = (detail = "Format"): Column[] => [
   ["Artifact", "entry-name"],
@@ -16,7 +20,7 @@ const columns = {
   cloud: evidenceColumns("Provider"),
   artifacts: [
     ["Artifact", "entry-name"],
-    ["Location or scope", "entry-summary"],
+    ["Location or scope", "entry-path"],
     ["Category", "entry-detail"],
     ["Includes", "entry-count"],
   ],
@@ -35,13 +39,13 @@ const columns = {
   ],
   collections: [
     ["Task", "entry-name"],
-    ["Examples", "entry-summary"],
+    ["Examples", "entry-path"],
     ["Collection", "entry-detail"],
     ["Includes", "entry-count"],
   ],
   category: [
     ["Artifact", "entry-name"],
-    ["Location or scope", "entry-detail"],
+    ["Location or scope", "entry-path"],
     ["Includes", "entry-count"],
   ],
 } satisfies Record<string, Column[]>;
@@ -51,7 +55,8 @@ interface Props {
   variant: keyof typeof columns;
   label?: string;
   status?: string;
-  listId?: string;
+  listId: string;
+  items?: CatalogEntry[];
 }
 
 const {
@@ -59,16 +64,22 @@ const {
   variant,
   label = "Results",
   status,
-  listId = `${prefix}filtered-list`,
+  listId,
+  items,
 } = Astro.props;
 const titleId = `${prefix}filtered-title`;
-const hasRows = Astro.slots.has("default");
+const locationLabel =
+  variant === "eventlogs"
+    ? "log file"
+    : variant === "registry"
+      ? "key path"
+      : "location";
 ---
 
 <section
   id={`${prefix}filtered-view`}
   data-results={variant}
-  class:list={[!hasRows && "hidden"]}
+  class:list={[!items && "hidden"]}
   aria-labelledby={titleId}
 >
   <div class="catalog-status">
@@ -82,10 +93,18 @@ const hasRows = Astro.slots.has("default");
     </span>
   </div>
   <div class="catalog-table scroll-frame">
-    {(variant === "category" || variant === "artifacts") && (
+    {variant !== "collections" && (
       <template data-path-toggle>
         <button type="button" class="path-toggle" aria-expanded="false">
           <Eye aria-hidden="true" size={16} />
+        </button>
+        <button
+          type="button"
+          class="location-copy"
+          data-copy-label={locationLabel}
+          title={`Copy ${locationLabel}`}
+        >
+          <CopyIcon />
         </button>
       </template>
     )}
@@ -115,7 +134,9 @@ const hasRows = Astro.slots.has("default");
           ))}
         </div>
         <ul id={listId} data-catalog-rows>
-          <slot />
+          {items?.map((item) => (
+            <CatalogRow item={item} />
+          ))}
         </ul>
       </div>
     </div>

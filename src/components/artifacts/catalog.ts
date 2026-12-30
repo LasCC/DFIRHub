@@ -1,12 +1,12 @@
+import { AI_TOOLS } from "../../lib/aiTools";
 import { targetLocations } from "../../lib/kapefiles";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { artifactPath } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
-import { shortenWindowsPath } from "../../lib/windowsPath";
 import { collectionRow } from "./collectionRow";
 import { targetRow } from "./targetRow";
 
-interface CatalogEntry {
+export interface CatalogEntry {
   category: string;
   provider?: string;
   slug: string;
@@ -14,29 +14,23 @@ interface CatalogEntry {
   name: string;
   description?: string;
   path?: string;
-  location?: string;
-  paths?: string;
+  otherPaths?: string;
+  scope?: string;
   detail: string;
   count?: string;
   eventId?: number;
   keywords?: string;
   icon?: string;
-  isCollection?: boolean;
 }
 
-// The index and dedicated category pages should match the same files,
-// including paths beyond the one shown and the contents of KAPE collections.
-export function catalogTarget(target: KapeTarget) {
+function catalogTarget(target: KapeTarget): CatalogEntry {
   const row = targetRow(target);
   // Some collections live in Apps or Antivirus, and SQLiteDatabases lists paths directly.
   const collection =
     target.isCompound || row.category === "Compound"
       ? collectionRow(target)
       : null;
-  // Keep the original casing and boundaries for the matching preview. The
-  // first path, like the detail page, prefers a current profile over XP.
   const { location, otherPaths } = targetLocations(target);
-  const preview = collection?.examples ?? shortenWindowsPath(location);
   const keywords = [
     row.description,
     target.keywords,
@@ -46,15 +40,44 @@ export function catalogTarget(target: KapeTarget) {
     .filter(Boolean)
     .join(" ");
   return {
-    ...row,
-    description: preview || row.description,
+    category: row.category,
+    slug: row.slug,
+    name: row.name,
+    count: row.count,
     detail: target.category,
     href: artifactPath(row.slug),
-    isCollection: Boolean(collection),
+    icon: collection ? "compound" : undefined,
     keywords,
-    // The primary location is already present on the link as data-full-path.
-    paths: !collection && location ? (otherPaths ?? "") : undefined,
-    location: collection ? preview : location,
+    path: collection ? undefined : location,
+    otherPaths: collection ? undefined : otherPaths,
+    scope: collection?.examples || (location ? undefined : row.description),
+  };
+}
+
+export function catalogTargets(targets: KapeTarget[]) {
+  // Interleave local and upstream AI tools in both the directory and its
+  // standalone category without changing the order of the other targets.
+  const tools = targets
+    .filter((target) => target.category === AI_TOOLS)
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  let next = 0;
+  return targets.map((target) =>
+    catalogTarget(target.category === AI_TOOLS ? tools[next++] : target)
+  );
+}
+
+export function catalogCollection(
+  row: ReturnType<typeof collectionRow>
+): CatalogEntry {
+  return {
+    category: "Compound",
+    slug: row.slug,
+    href: artifactPath(row.slug),
+    name: row.topic,
+    detail: row.name,
+    scope: row.examples,
+    count: row.count,
+    keywords: row.search,
   };
 }
 
@@ -84,22 +107,10 @@ export function groupCatalog(
     const first = [...featured.keys()].flatMap(
       (slug) => bySlug.get(slug) ?? []
     );
-    const rows = [...new Set([...first, ...items])].map((item) => {
-      const caption = featured.get(item.slug);
-      const search = [
-        item.name,
-        item.slug,
-        label,
-        item.detail === label ? undefined : item.detail,
-        item.description,
-        item.keywords,
-        caption,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return { ...item, caption, search };
-    });
+    const rows = [...new Set([...first, ...items])].map((item) => ({
+      ...item,
+      caption: featured.get(item.slug),
+    }));
     return [{ id: createSlug(label), label, items: rows }];
   });
 }

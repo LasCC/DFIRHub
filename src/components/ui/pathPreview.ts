@@ -40,9 +40,7 @@ export function bindPathPreview(viewport: HTMLElement) {
       return;
     }
     const row = link.closest("tr") ?? link;
-    const cell = row.querySelector<HTMLElement>(
-      ".entry-path, .entry-summary, .entry-detail, .col-location"
-    );
+    const cell = row.querySelector<HTMLElement>(".entry-path, .col-location");
     // A fully readable, unabbreviated path doesn't need a second label.
     if (
       trigger === link &&

@@ -208,7 +208,78 @@ test("registry filters copy each matching key once", async ({ page }) => {
   await expect.poll(() => clipboard(page)).toBe([...unique].join("\n"));
   await filter.fill("no-such-dfirhub-key");
   await expect(copy).toBeDisabled();
+  await filter.press("Escape");
+  await expect(filter).toBeFocused();
+  const allKeys = new Set(await keys.locator("code").allTextContents());
+  expect(allKeys.size).toBeGreaterThan(unique.size);
+  await page
+    .getByRole("button", { name: "Copy all key paths to clipboard" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe([...allKeys].join("\n"));
 });
+
+for (const [path, noun, term, expected] of [
+  [
+    "/linux/cron",
+    "paths",
+    "/VAR/spool",
+    "/var/spool/cron/crontabs/\n/var/spool/cron/",
+  ],
+  [
+    "/cloud/snowflake-access",
+    "locations",
+    "numeric IDs",
+    "SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY",
+  ],
+] as const) {
+  test(`${path} filters evidence and copies only matching ${noun}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 780 });
+    await page.goto(path);
+    const filter = page.getByRole("searchbox", { name: `Filter ${noun}` });
+    const list = page.locator("[data-evidence-frame] ul");
+    await expect(list).toHaveAccessibleName(
+      new RegExp(`Evidence ${noun}`, "u")
+    );
+    await expect(list).toHaveAttribute(
+      "id",
+      (await filter.getAttribute("aria-controls")) ?? ""
+    );
+    const values = list.getByRole("button").locator("code");
+    const all = await values.allTextContents();
+    expect(all.length).toBeGreaterThan(2);
+    if (noun === "paths") {
+      await expect(list).toHaveAttribute("tabindex", "0");
+      await list.press("End");
+      await expect
+        .poll(() => list.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(0);
+    }
+
+    await filter.fill(term);
+    await expect(values).toHaveText(expected.split("\n"));
+    await expect(list).toHaveAttribute("tabindex", "-1");
+    const copy = page.getByRole("button", {
+      name: `Copy matching ${noun} to clipboard`,
+    });
+    await copy.click();
+    await expect.poll(() => clipboard(page)).toBe(expected);
+    await filter.fill("no-such-dfirhub-location");
+    await expect(copy).toBeDisabled();
+    await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Clear filter", exact: true })
+      .click();
+    await expect(filter).toBeFocused();
+    await expect(filter).toHaveValue("");
+    await expect(values).toHaveText(all);
+    await page
+      .getByRole("button", { name: `Copy ${noun} to clipboard` })
+      .click();
+    await expect.poll(() => clipboard(page)).toBe(all.join("\n"));
+  });
+}
 
 test("all event fields scroll beneath the filter on mobile", async ({
   page,
@@ -256,6 +327,10 @@ test("event field search finds offscreen rows and restores collapsed values", as
   await expect(value).toBeHidden();
   await filter.fill("RemoteInteractive");
   await expect(value).toBeVisible();
+  await page
+    .getByRole("button", { name: "Copy matching field names to clipboard" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe("LogonType");
   await filter.clear();
   await expect(value).toBeHidden();
 

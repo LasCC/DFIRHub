@@ -164,7 +164,7 @@
   width: clamp(11.25rem, 21cqi, 15rem);
 }
 button.catalog-picker {
-  width: auto;
+  color: var(--catalog-color);
   gap: 0.7rem;
   padding: 0 0.875rem;
 }
@@ -221,7 +221,7 @@ button.catalog-picker {
 }
 
 [data-filtering] .catalog-view,
-.catalog-browser:not([data-filtering]) .catalog-reset {
+.catalog-browser:not([data-filtering]) button.catalog-reset {
   display: none;
 }
 
@@ -240,6 +240,12 @@ button.catalog-picker {
   border-color: var(--catalog-color);
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--catalog-color) 14%, transparent);
+}
+
+@container catalog (max-width: 22rem) {
+  .category-open span {
+    display: none;
+  }
 }
 
 /* Each heading opens the full category. The first six links are direct
@@ -324,6 +330,8 @@ button.catalog-picker {
 }
 
 .category-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 0.18rem;
   font-size: 1.025rem;
@@ -342,21 +350,20 @@ button.catalog-picker {
 }
 
 .category-open {
-  display: grid;
-  place-items: center;
-  width: 1.8rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
+  display: flex;
+  gap: 0.1rem;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 520;
+  padding: 0.35rem 0.4rem 0.35rem 0.6rem;
+  border-radius: var(--radius-control);
   margin-left: auto;
   flex: none;
   color: var(--muted-foreground);
-  border: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--overlay) 3%, transparent);
   transition:
     color 0.18s,
     background-color 0.18s;
 }
-
 .category-title:is(:hover, :focus-visible) .category-open {
   color: var(--tint);
   background: color-mix(in srgb, var(--tint) 11%, transparent);
@@ -370,7 +377,7 @@ button.catalog-picker {
     transition: transform 0.2s;
   }
   .category-title:is(:hover, :focus-visible) .category-open svg {
-    transform: translate(1px, -1px);
+    transform: translateX(2px);
   }
 }
 
@@ -437,8 +444,8 @@ button.catalog-picker {
 }
 
 .catalog-group :is(.entry-summary, .entry-detail, .caption + .entry-name),
-.catalog-columns [data-sort="entry-path"],
-.entry-path,
+.catalog-group :is(.entry-path, .path-toggle, .location-copy),
+.catalog-columns [data-sort="entry-summary"],
 .catalog-categories,
 [data-results] .caption {
   display: none;
@@ -469,7 +476,17 @@ button.catalog-picker {
   color: var(--muted-foreground);
 }
 
+.catalog-status [data-result-label] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .catalog-status h2 {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   overflow-wrap: anywhere;
   color: var(--foreground);
   font-size: 0.9rem;
@@ -489,30 +506,38 @@ button.catalog-picker {
 .catalog-source-link:hover {
   color: var(--foreground);
 }
-.catalog-browser:not([data-filtering]) .catalog-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
+.catalog-status [data-status] {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-status h2::before {
+  content: "";
+  width: 0.2rem;
+  height: 1rem;
+  background: var(--catalog-color);
+  border-radius: 2px;
+  flex: none;
 }
 .catalog-table {
-  --columns: minmax(0, 1.65fr) minmax(0, 3fr) minmax(0, 1.15fr) 5.625rem 0.65rem;
+  --columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr) 5rem 1rem;
   overflow: clip;
 }
-
 [data-results="eventlogs"] .catalog-table {
-  --columns: 3.5rem minmax(0, 1fr) minmax(0, 26%) 0.65rem;
+  --columns: 3.5rem minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) 1rem;
 }
-[data-results="category"] .catalog-table {
-  --columns: minmax(0, 1fr) minmax(0, 2fr) 5.625rem 0.65rem;
+[data-results="category"] .catalog-table,
+[data-single-category] [data-results="artifacts"] .catalog-table {
+  --columns: minmax(0, 1fr) minmax(0, 2.2fr) 5rem 1rem;
+}
+[data-results="category"] .entry-detail,
+[data-single-category]
+  [data-results="artifacts"]
+  :is([data-sort="entry-detail"], .entry-detail) {
+  display: none;
 }
 [data-results="collections"] .catalog-table {
-  --columns: minmax(0, 1.5fr) minmax(0, 2.3fr) minmax(0, 1.35fr) 5.625rem
-    0.65rem;
+  --columns: minmax(0, 1.5fr) minmax(0, 2.3fr) minmax(0, 1.35fr) 5rem 1rem;
 }
-
 .catalog-table .catalog-link,
 .catalog-columns {
   display: grid;
@@ -566,16 +591,13 @@ button.catalog-picker {
   display: none;
 }
 
-.catalog-group .entry-name :is(svg, img) {
-  display: none;
-}
-[data-evidence] .catalog-group .entry-name img,
-.catalog-group [data-artifacts] .entry-name img,
-.catalog-group .entry-name img[src^="/apps/"] {
+.catalog-group .entry-name :is(img, svg) {
   display: inline-block;
   vertical-align: middle;
   width: 1.125rem;
+  height: 1.125rem;
   margin-right: 0.62rem;
+  object-fit: contain;
 }
 .catalog-table .entry-name > span {
   min-width: 0;
@@ -649,50 +671,79 @@ button.catalog-picker {
   font-weight: 400;
 }
 
-/* Collapse the middle of Windows paths before clipping the file name. */
-.catalog-table :where([data-paths]) .font-mono:where(:has(> span)) {
+/* Let descriptions share the space under the name and location until
+   there's enough room for a sortable column of their own. */
+.catalog-table .entry-summary {
+  grid-area: 2 / 1 / 3 / 3;
+  padding-left: 2.125rem;
+}
+.catalog-table
+  .catalog-link:has(.entry-summary)
+  :is(.entry-detail, .entry-count) {
+  grid-row: span 2;
+}
+.catalog-table .catalog-link:has(.entry-summary)::after {
+  grid-row: span 2;
+}
+
+/* Collapse folders before clipping the filename or key. */
+.catalog-table .entry-path:has(> span) {
   display: flex;
 }
-.catalog-table [data-paths] .font-mono > span {
+.catalog-table .entry-path > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.catalog-table [data-paths] .font-mono > span:last-child {
+.catalog-table .entry-path > span:last-child {
   flex: none;
   max-width: 100%;
   direction: rtl;
   text-align: left;
 }
-.path-toggle {
-  display: none;
-}
-.catalog-table [data-paths] {
+.catalog-table li {
   position: relative;
 }
-.catalog-table [data-paths] .path-toggle {
+.catalog-table :is(.path-toggle, .location-copy) {
   position: absolute;
-  inset-inline-end: 0;
+  inset-inline-end: 0.5rem;
   top: 50%;
   translate: 0 -50%;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: var(--radius-control);
   color: var(--muted-foreground);
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.catalog-table .path-toggle:is(:active, [aria-expanded="true"]) {
+.catalog-table .location-copy {
+  display: grid;
+}
+.catalog-table .path-toggle {
+  display: none;
+}
+.catalog-table .catalog-link:has(+ .path-toggle)::after {
+  visibility: hidden;
+}
+.catalog-table
+  :is(.path-toggle, .location-copy):is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    [data-copied]
+  ) {
   color: var(--catalog-color);
   background: color-mix(in srgb, var(--catalog-color) 10%, transparent);
 }
 @media (any-pointer: coarse) {
   .catalog-table .path-toggle {
     display: grid;
+    inset-inline-end: 3rem;
   }
-  .catalog-table .catalog-link:has(+ .path-toggle)::after {
-    visibility: hidden;
+  .catalog-table .catalog-link,
+  .catalog-columns {
+    padding-right: 3.75rem;
   }
 }
 
@@ -780,13 +831,10 @@ button.catalog-picker {
     flex-wrap: wrap;
   }
   .catalog-group {
-    flex: 1 0 22rem;
+    flex: 1 0 calc(25% - 1rem);
     display: block;
   }
-  [data-catalog="/artifacts"] .catalog-group,
-  [data-evidence] .catalog-group {
-    flex-basis: calc(25% - 1rem);
-  }
+
   .catalog-group ul {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
@@ -826,186 +874,104 @@ button.catalog-picker {
   .catalog-table .font-mono {
     font-size: 0.8125rem;
   }
-  .catalog-table .entry-path {
-    display: block;
-  }
-  .catalog-columns [data-sort="entry-path"] {
+  .catalog-columns [data-sort="entry-summary"] {
     display: flex;
   }
-  .catalog-table .entry-summary:not(.font-mono) {
+  .catalog-table .entry-summary {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.35;
+    grid-area: auto;
+    padding-left: 0;
   }
-  [data-evidence] .catalog-table {
+  .catalog-table
+    .catalog-link:has(.entry-summary)
+    :is(.entry-detail, .entry-count),
+  .catalog-table .catalog-link:has(.entry-summary)::after {
+    grid-row: auto;
+  }
+  .catalog-table:has([data-sort="entry-summary"]) {
     --columns: minmax(0, 1.65fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.45fr)
-      4.5rem 0.65rem;
+      4.5rem 1rem;
   }
-  [data-results="registry"] .catalog-table {
+  [data-results="registry"] .catalog-table:has([data-sort="entry-summary"]) {
     --columns: minmax(0, 1.65fr) minmax(0, 2.5fr) minmax(0, 3.25fr)
-      minmax(0, 0.85fr) 4.5rem 0.65rem;
-  }
-  [data-results="eventlogs"] .catalog-table {
-    --columns: 4.5rem minmax(0, 2.6fr) minmax(0, 1.75fr) minmax(0, 1fr) 0.65rem;
+      minmax(0, 0.85fr) 4.5rem 1rem;
   }
 }
 
-/* Evidence entries show the primary location under each name. */
-[data-evidence] .catalog-group .catalog-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  row-gap: 0.125rem;
-  padding-block: 0.65rem;
+/* The wide category rail and the small category menu use the same options. */
+#category-menu {
+  max-height: calc(100% - 1rem);
+  position-try-order: most-height;
+  width: min(16rem, 100% - 1rem);
+  padding: 0.375rem;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: var(--popover);
+  font-size: 0.875rem;
 }
-[data-evidence] .catalog-group .entry-name {
+@supports not (position-area: block-end) {
+  #category-menu {
+    inset: 0;
+    margin: auto;
+  }
+}
+.catalog-categories h2,
+.catalog-option {
   display: flex;
   align-items: center;
-  white-space: normal;
+  gap: 0.75rem;
+  padding-inline: 0.875rem;
 }
-[data-evidence] .catalog-group .entry-name img {
-  flex: none;
+.catalog-option {
+  position: relative;
+  min-height: 2.625rem;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
 }
-[data-evidence] .catalog-group .entry-path {
-  display: block;
-  grid-column: 1;
-  margin-left: 1.75rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.catalog-option > span {
+  margin-left: auto;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
 }
-[data-evidence] .catalog-group .entry-count {
-  grid-column: 2;
-  grid-row: 1 / 3;
+.catalog-option:hover {
+  background: var(--hairline);
+  color: var(--foreground);
 }
-[data-evidence] .catalog-group .catalog-link::after {
-  grid-column: 3;
-  grid-row: 1 / 3;
+.catalog-option:is(:has(:checked), [aria-current]) {
+  color: var(--catalog-color);
+  font-weight: 560;
+  background: color-mix(in srgb, var(--catalog-color) 12%, transparent);
 }
-@container catalog (width < 22rem) {
-  [data-evidence] .catalog-group .entry-count {
-    display: none;
-  }
-  [data-evidence] .catalog-group :is(.entry-name, .entry-path) {
-    grid-column: 1 / 3;
-  }
+.catalog-option:is(:has(:checked), [aria-current]) > span {
+  color: inherit;
 }
-@container catalog (56rem <= width < 66rem) {
-  [data-evidence] .catalog-grid .catalog-group:last-child,
-  [data-evidence] .catalog-group {
-    grid-column: span 3;
-  }
-  [data-evidence] .catalog-grid .catalog-group:last-child ul {
-    display: block;
-  }
-}
-
-/* Short catalogs use the free space for descriptions and complete locations. */
-@container catalog (min-width: 56rem) {
-  [data-large-cards] .category-title {
-    min-height: 7rem;
-    gap: 1.15rem;
-    padding: 1rem 1.25rem;
-    --light-x: 3rem;
-    --light-size: 24rem;
-  }
-  [data-large-cards] .category-art {
-    width: 5rem;
-  }
-  [data-large-cards] .category-art img {
-    width: 100%;
-    height: auto;
-  }
-  [data-large-cards] .category-label {
-    gap: 0.3rem;
-    font-size: 1.3rem;
-  }
-  [data-large-cards] .category-meta {
-    font-size: 0.9rem;
-  }
-  [data-large-cards] .category-open {
-    width: 2.25rem;
-  }
-  /* Equal rows keep the entries aligned from one card to the next. */
-  [data-large-cards] .catalog-group ul {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 1fr;
-    gap: 0.25rem;
-    padding-top: 0.5rem;
-  }
-  [data-large-cards] .catalog-group .catalog-link {
-    --entry-indent: 2.85rem;
-    height: 100%;
-    align-content: start;
-    row-gap: 0.45rem;
-    padding: 1.1rem 1rem 1.2rem;
-    border-radius: var(--radius-control);
-  }
-  [data-large-cards] .catalog-group .entry-name {
-    font-size: 1.05rem;
-    font-weight: 560;
-  }
-  [data-large-cards] .catalog-group .entry-name img {
-    width: 2rem;
-    height: auto;
-    margin-right: 0.85rem;
-  }
-  [data-large-cards] .catalog-group .entry-summary {
-    display: block;
-    grid-column: 1 / -1;
-    margin-left: var(--entry-indent);
-    color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
-    font-size: 0.94rem;
-    line-height: 1.55;
-    text-wrap: pretty;
-  }
-  [data-large-cards] .catalog-group .entry-path {
-    grid-column: 1 / -1;
-    margin-left: var(--entry-indent);
-    font-size: 0.84rem;
-    font-weight: 400;
-    line-height: 1.5;
-    white-space: normal;
-    word-break: break-all;
-  }
-  [data-large-cards] .catalog-group .entry-count {
-    grid-row: 1;
-    font-size: 0.84rem;
-  }
-  [data-large-cards] .catalog-group .catalog-link::after {
-    grid-row: 1;
-  }
-}
-
-@container catalog (56rem <= width < 66rem) {
-  [data-large-cards] .catalog-grid .catalog-group:nth-child(odd):last-child {
-    grid-column: 1 / -1;
-  }
-  [data-large-cards] .catalog-grid .catalog-group:nth-child(odd):last-child ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.catalog-option:has(:focus-visible) {
+  outline: 2px solid var(--catalog-color);
+  outline-offset: -2px;
 }
 
 /* Once a full table fits beside it, unfold the picker into a sticky list.
    The category grid already provides direct links to every group. */
 @container catalog (min-width: 110rem) {
-  [data-catalog]:has([data-default][hidden]) {
+  .catalog-browser[data-list]:has(.catalog-categories) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(18rem, 14cqi, 21rem);
     grid-template-rows: auto 1fr;
     column-gap: clamp(1.25rem, 1.2cqi, 2rem);
   }
-  [data-catalog]:has([data-default][hidden])
-    .catalog-picker:has([data-category-select]) {
+  .catalog-browser[data-list]:has(.catalog-categories)
+    .catalog-picker:not(:has([data-provider-select])) {
     display: none;
   }
-  [data-catalog]:has([data-default][hidden]) .catalog-categories {
+  .catalog-browser[data-list]:has(.catalog-categories) .catalog-categories {
     display: flex;
     flex-direction: column;
     grid-area: 1 / 2 / span 2;
@@ -1019,12 +985,6 @@ button.catalog-picker {
     font-size: 0.9rem;
     background: linear-gradient(155deg, var(--secondary), var(--card) 30%);
   }
-  .catalog-categories :is(h2, label) {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding-inline: 0.875rem;
-  }
   .catalog-categories h2 {
     padding-block: 0.625rem 0.875rem;
     font-size: 1rem;
@@ -1034,108 +994,83 @@ button.catalog-picker {
   .catalog-categories h2 svg {
     color: var(--catalog-color);
   }
-  .catalog-categories label {
-    position: relative;
-    min-height: 2.625rem;
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
-    transition:
-      background-color 140ms,
-      color 140ms;
-  }
-  .catalog-categories label span {
-    margin-left: auto;
-    color: var(--muted-foreground);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.8125rem;
-  }
-  .catalog-categories label:hover {
-    background: var(--hairline);
-    color: var(--foreground);
-  }
-  .catalog-categories label:has(:checked) {
-    color: var(--catalog-color);
-    font-weight: 560;
-    background: color-mix(in srgb, var(--catalog-color) 12%, transparent);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--catalog-color) 18%, transparent);
-  }
-  .catalog-categories label:has(:checked) span {
-    color: inherit;
-  }
-  .catalog-categories label:has(:focus-visible) {
-    outline: 2px solid var(--catalog-color);
-    outline-offset: -2px;
-  }
 }
 
-@container catalog (max-width: 42rem) {
-  .catalog-table,
-  [data-results="collections"] .catalog-table,
-  [data-results="category"] .catalog-table {
-    --columns: minmax(0, 1fr) auto 0.65rem;
+/* Stack the actual location or collection scope beneath the name. Reserve
+   separate touch targets for preview and copy, outside the detail link. */
+@container catalog (max-width: 46rem) {
+  .catalog-browser [data-results] .catalog-table {
+    --columns: minmax(0, 1fr) auto;
   }
-  [data-results="eventlogs"] .catalog-table {
-    --columns: 3rem minmax(0, 1fr) 0.65rem;
+  .catalog-browser [data-results="eventlogs"] .catalog-table {
+    --columns: 2.5rem minmax(0, 1fr);
   }
   .catalog-columns,
   .catalog-table .catalog-link {
-    column-gap: 0.65rem;
-    padding-inline: 0.875rem;
+    column-gap: 0.55rem;
+    padding-inline: 0.875rem 5.75rem;
+  }
+  .catalog-table .catalog-link {
+    min-height: 4rem;
   }
   .catalog-columns
-    button:is([data-sort="entry-summary"], [data-sort="entry-detail"]) {
-    display: none;
-  }
-  .catalog-table .entry-summary {
-    display: none;
-  }
-  .catalog-table [data-paths] [href*="?path="] .entry-summary {
-    display: flex;
-    font-size: 0.75rem;
-  }
-  .catalog-table [data-paths] [href*="?path="] .entry-detail:not(.font-mono) {
+    button:is([data-sort="entry-path"], [data-sort="entry-detail"]),
+  .catalog-table .entry-detail,
+  .catalog-table .entry-summary,
+  .catalog-table .catalog-link::after {
     display: none;
   }
   .catalog-table .path-toggle {
     display: grid;
+    inset-inline-end: 2.9rem;
   }
-  .catalog-table [data-paths] .catalog-link {
-    padding-inline-end: 1.5rem;
-  }
-  .catalog-table .catalog-link:has(+ .path-toggle)::after {
-    visibility: hidden;
-  }
-  /* The count sits next to the name, leaving the full second line for the path. */
-  .catalog-table [data-paths] .entry-count {
-    grid-area: 1 / 2;
-  }
-  .catalog-table [data-paths] .font-mono {
-    grid-area: 2 / 1 / 3 / 3;
-  }
-  .catalog-table .entry-detail {
-    grid-area: 2 / 1;
-    font-size: 0.75rem;
-  }
-  .catalog-table .entry-name svg {
-    display: none;
+  .catalog-table .entry-name {
+    gap: 0.5rem;
   }
   .catalog-table .entry-name > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
   .catalog-table .entry-name img {
-    width: 1.1rem;
+    width: 1.125rem;
+    height: 1.125rem;
   }
-  .catalog-table .event-id ~ .entry-detail {
+  .catalog-table .entry-path {
+    grid-area: 2 / 1 / 3 / -1;
+    font-size: 0.75rem;
+  }
+  .catalog-table .catalog-link:has(.entry-summary) .entry-count {
+    grid-row: 1;
     grid-column: 2;
   }
-  .catalog-table :is(.entry-count, .event-id),
-  .catalog-table .catalog-link::after {
-    grid-row: span 2;
+  /* Keep the channel recognizable for IDs shared by multiple logs. */
+  .catalog-table .event-id ~ .entry-path {
+    display: none;
+  }
+  .catalog-table .event-id ~ .entry-detail {
+    display: block;
+    grid-area: 2 / 2;
+    font-size: 0.75rem;
+  }
+  [data-results="collections"] :is(.catalog-columns, .catalog-link),
+  .catalog-table .catalog-link:not([data-full-path]) {
+    padding-right: 0.875rem;
+  }
+}
+@container catalog (max-width: 32rem) {
+  .catalog-table .catalog-link {
+    padding: 0.75rem 5.35rem 0.75rem 0.75rem;
+  }
+  .catalog-table .entry-count {
+    padding: 0;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+    background: transparent;
+  }
+  .catalog-table .location-copy {
+    inset-inline-end: 0.15rem;
+  }
+  .catalog-table .path-toggle {
+    inset-inline-end: 2.65rem;
   }
 }
 
@@ -1243,8 +1178,9 @@ button.catalog-picker {
 }
 
 :where(.no-js) {
-  [data-catalog] [data-catalog-toolbar],
-  [data-list-search="collection"] [data-catalog-toolbar],
+  [data-catalog] [data-catalog-toolbar]:not(:has(button.catalog-picker)),
+  .catalog-reset,
+  .catalog-categories,
   .catalog-search,
   .catalog-columns {
     display: none;

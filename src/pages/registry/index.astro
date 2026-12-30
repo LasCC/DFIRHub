@@ -25,6 +25,14 @@ const groups = groupCatalog(
     name: artifact.name,
     description: artifact.summary,
     path: toLivePath(artifact.entries[0]) ?? artifact.entries[0].keyPath,
+    otherPaths:
+      [
+        ...new Set(
+          artifact.entries
+            .slice(1)
+            .map((entry) => toLivePath(entry) ?? entry.keyPath)
+        ),
+      ].join("\n") || undefined,
     detail: artifact.hives.join(", "),
     count: `${artifact.entries.length} ${artifact.entries.length === 1 ? "key" : "keys"}`,
     keywords: artifact.entries
