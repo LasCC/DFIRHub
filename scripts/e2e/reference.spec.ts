@@ -57,8 +57,15 @@ test("BloodDesk links the Windows app to both Linux guides and serves a scoped l
     "blooddesk-cli.exe",
   ]);
   const checkGuide = async (slug: string) => {
+    const guide = load(
+      readFileSync(`src/content/linux/network/${slug}.yaml`, "utf-8")
+    ) as Pick<EvidenceArtifact, "name" | "offline" | "live">;
     const links = page.getByRole("list", { name: "On Linux", exact: true });
     await links.locator(`a[href="/linux/${slug}"]`).click();
+    await expect(page).toHaveURL(`/linux/${slug}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      guide.name
+    );
     await expect(page.locator(".detail-art img")).toHaveAttribute(
       "src",
       /^\/apps\/blooddesk\.[\w-]{12}\.webp$/u
@@ -66,9 +73,6 @@ test("BloodDesk links the Windows app to both Linux guides and serves a scoped l
     await expect(
       page.getByRole("link", { name: "All Windows AI tools" })
     ).toHaveCount(0);
-    const guide = load(
-      readFileSync(`src/content/linux/network/${slug}.yaml`, "utf-8")
-    ) as Pick<EvidenceArtifact, "offline" | "live">;
     const panel = page.locator(".query-formats");
     const copy = panel.getByRole("button", {
       name: "Copy command to clipboard",
