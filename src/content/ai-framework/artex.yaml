@@ -1,0 +1,128 @@
+slug: artex
+name: ARTEX
+repo: BaaRai/ARTEX
+revision: bed6181f68300238318418bae1a17aa342115b1a
+summary: If you have the ARTEX server, start with the activity table. Pair tool requests with results, then match the task to its worker and outbound connections.
+limits: This profile covers the BaaRai continuation. Its Linux service example, worker sockets and task logs belong to the deployment. The reviewed launcher and sandbox code gives no fixed Windows Run key or scheduled task to hunt on a remote target.
+findings:
+  - title: Tool requests and returned results
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [activity, exploration_id, worker, tool_use_id, tool_use, tool_result, is_error]
+    check: In a database snapshot, group activity rows by exploration_id, worker and tool_use_id. Compare the nearest matching tool_use and tool_result rows with the tool, detail and created_at fields. The application also handles replayed pairs stored out of order.
+    caveat: A request can have no matching result. The list query fills in a missing error flag with false, so verify that the result row exists before reporting success.
+    match: { text: 'tool_use', source: db/commands.go#L32 }
+    sources:
+      - db/commands.go#L24-L51
+      - db/commands.go#L135-L142
+
+  - title: Server startup unit and journal identity
+    basis: Deployment example
+    kind: Persistence
+    scope: Controller
+    platform: Linux
+    indicators: [/etc/systemd/system/artex.service, /opt/artex/artex, SyslogIdentifier=artex, Restart=on-failure, multi-user.target]
+    check: Compare the unit on disk with the active service definition and its overrides. Check the enablement link, service account, working directory and journal for starts after boot. The example runs the server as artex from /opt/artex.
+    caveat: The repository supplies a sample unit. A copy on disk does not show that systemd loaded or enabled it. The restart policy covers failure recovery.
+    match: { text: '/etc/systemd/system/artex.service', source: docs/local-systemd-deployment.md#L14 }
+    sources:
+      - docs/examples/artex.service#L7-L25
+      - docs/local-systemd-deployment.md#L7-L15
+
+  - title: Compose restart and retained application data
+    kind: Persistence
+    scope: Controller
+    platform: Container
+    indicators: ['artex:local', unless-stopped, /app/data, pgdata, /var/lib/postgresql/data]
+    check: Inspect the deployed restart policies on the application and database containers. Compare start times with engine events, then map /app/data and the PostgreSQL data directory back to their host mounts. Preserve a consistent snapshot of each.
+    caveat: A surviving volume can belong to a stopped deployment. Overrides can change both the restart policy and the volume names.
+    match: { text: '/var/lib/postgresql/data', source: docker-compose.yml#L24 }
+    sources:
+      - docker-compose.yml#L11-L24
+      - docker-compose.yml#L38-L57
+      - docker-compose.yml#L226-L237
+
+  - title: Worker and egress proxy ownership
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators: [artex.managed_by, artex-runner, artex.task, artex.component, worker, egress-proxy]
+    check: Group container metadata by artex.task after checking that artex.managed_by names artex-runner. Use artex.component to distinguish the worker from the egress proxy. Preserve the full container IDs and creation times before matching process events.
+    caveat: A runner can recover containers that predate its current process. The labels identify the intended task and role, without proving that any particular command ran.
+    match: { text: 'artex.managed_by', source: sandbox/types.go#L132 }
+    sources:
+      - sandbox/types.go#L130-L143
+      - sandbox/docker.go#L652-L701
+
+  - title: Long-lived Python interpreter
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [py_exec, python3, /tmp/artex-py-, pycache_prefix=]
+    check: Look for python3 executions that reference a task directory beginning with /tmp/artex-py- inside the worker. Compare the process lifetime and task ID with py_exec activity rows. The interpreter can survive the short client process that started it.
+    caveat: One interpreter can handle several calls. Outside the sandbox the interpreter runs as a child of the server, so the parent and filesystem differ.
+    match: { text: '/tmp/artex-py-', source: agent/py_exec.go#L422 }
+    sources:
+      - agent/py_exec.go#L33-L41
+      - agent/py_exec.go#L414-L433
+
+  - title: Interactive shell socket
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [tmux, '/tmp/artex-shell-*.sock', shell_open, shell_send, shell_read, shell_close, shell_list]
+    check: Match the tmux socket in the worker's temporary directory to the task. The suffix is a task ID or a shortened digest. Compare tmux process arguments with the sequence of shell tool calls in the server records.
+    caveat: Interactive shells are optional. A session listing or a read can reuse an existing socket without starting a command in the shell.
+    match: { text: 'tmux', source: agent/sandbox_shell.go#L4093 }
+    sources:
+      - agent/sandbox_shell.go#L31-L40
+      - agent/sandbox_shell.go#L127-L133
+      - agent/sandbox_shell.go#L4090-L4109
+
+  - title: Per-task connection decisions
+    kind: Network
+    scope: Runtime
+    platform: Container
+    indicators: [/audit/egress.jsonl, './data/egress-audit/<task_id>/egress.jsonl', ARTEX_EGRESS_LOG_PATH, task_id, resolved_ip, decision, bytes]
+    check: Resolve the proxy's /audit bind mount. In the supplied Compose layout, look under the task ID in data/egress-audit. Match the timestamp, protocol, host, port and resolved IP to firewall sessions and the receiving service's logs.
+    caveat: A policy decision alone says nothing about the remote application's response. A standalone proxy with no explicit log path uses a different path under /app/data/tasks when a task ID is present.
+    match: { text: 'ARTEX_EGRESS_LOG_PATH', source: cmd/artex-egress-proxy/main.go#L38 }
+    sources:
+      - docker-compose.yml#L285-L290
+      - sandbox/docker.go#L1692-L1699
+      - sandbox/docker.go#L2500-L2507
+      - sandbox/docker.go#L2535-L2540
+      - sandbox/policy.go#L61-L74
+      - cmd/artex-egress-proxy/main.go#L38-L43
+
+  - title: Kubernetes worker generations
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators: [artex-w-, artex-p-, artex.task_hash, artex.task, artex.scope_hash]
+    check: In Kubernetes audit records or retained manifests, group worker and proxy pods by the artex.task_hash label. Read the actual task ID from the artex.task annotation. Compare pod UIDs and creation times before assigning an exec event to a worker.
+    caveat: Each replacement receives a new suffix. Several pods for one task can reflect recovery. A pod name by itself does not identify a target.
+    match: { text: 'artex.scope_hash', source: sandbox/kube.go#L37 }
+    sources:
+      - sandbox/kube.go#L31-L38
+      - sandbox/kube.go#L597-L611
+      - sandbox/kube.go#L784-L791
+      - sandbox/kube.go#L1804-L1821
+
+  - title: Optional assessment label in web requests
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [User-Agent, ARTEX-Assessment/1.0, 'engagement=', task_user_agents]
+    check: In access or WAF logs that retain User-Agent, compare the exact ARTEX-Assessment/1.0 value and optional engagement reference with the approved host and testing window. Match each request to an independent request ID, response and source address.
+    caveat: The code applies this label only to selected clients and opted-in destinations. A captured label can be replayed. It cannot authenticate the caller or stand in for proof of authorization.
+    match: { text: 'ARTEX-Assessment/1.0', source: config/task_user_agents.go#L15 }
+    sources:
+      - config/task_user_agents.go#L15-L24
+      - config/task_user_agents.go#L54-L68
+      - intercept/assessment_identification.go#L5-L17
+      - docs/scanner-user-agent.md#L29-L43

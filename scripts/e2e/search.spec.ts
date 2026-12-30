@@ -153,7 +153,7 @@ test("on a phone a fresh library selects its first suggestion and shows the matc
   const picks = list
     .getByRole("group", { name: "Suggested" })
     .getByRole("option");
-  await expect(picks).toHaveCount(8);
+  await expect(picks).toHaveCount(9);
   await expect(selected).toContainText("Prefetch");
   await input.press("End");
   await dialog.getByRole("button", { name: "Kubernetes", exact: true }).click();

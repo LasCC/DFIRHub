@@ -1,0 +1,136 @@
+slug: cobalt-strike
+name: Cobalt Strike MCP
+repo: Cobalt-Strike/cobaltstrike-mcp-server
+revision: 267a9cad5af0219764a0761d690aca47d51785b6
+summary: Match a saved MCP submission receipt to its team server task and Beacon session. Use the reported host, process and check-in time to narrow the search in endpoint telemetry.
+limits: The public repository implements the MCP bridge. It supplies no fixed Beacon filename, Registry value or persistence mechanism to expect on a target. Beacon activity alone cannot establish that an AI client submitted a task.
+findings:
+  - title: Bridge process and configuration path
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [cobaltstrike-mcp-server, cs_server_mcp.__main__, --config, CS_MCP_CONFIG, config.yml, --mcp-path, CS_MCP_PATH]
+    check: Identify the Python entry point and process working directory in the service or launcher records. Resolve the configuration from the explicit path, then CS_MCP_CONFIG, then config.yml in that directory. Preserve configuration and environment records with access controls.
+    caveat: A package installation can leave the entry point even if nobody started the server. An absent local config.yml does not rule out a configured process.
+    match: { text: 'cobaltstrike-mcp-server', source: pyproject.toml#L31 }
+    sources:
+      - pyproject.toml#L30-L32
+      - src/cs_server_mcp/__main__.py#L15-L30
+      - src/cs_server_mcp/config.py#L40-L48
+      - src/cs_server_mcp/config.py#L400-L410
+
+  - title: Temporary files for downloads and screenshots
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [cs-mcp-transfer-, download_id, screenshot_id, source_filename, sha256, size_bytes, expires_at]
+    check: In the bridge process's temporary directory, look for folders beginning with cs-mcp-transfer- and files named with 32 hexadecimal characters. Match size and SHA-256 to a saved transfer response, then use its resource ID to identify a download or screenshot.
+    caveat: A staged file can expire without a client ever fetching it. The bridge also removes files after delivery, so inspect historical file events.
+    match: { text: 'cs-mcp-transfer-', source: src/cs_server_mcp/file_transfer.py#L82 }
+    sources:
+      - src/cs_server_mcp/file_transfer.py#L78-L113
+      - src/cs_server_mcp/file_transfer.py#L124-L134
+      - src/cs_server_mcp/server.py#L529-L546
+      - src/cs_server_mcp/server.py#L705-L722
+      - src/cs_server_mcp/output_contracts.py#L350-L377
+
+  - title: Artifact directory and partial writes
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [../server/rest-server/restapi/artifacts, CS_MCP_ARTIFACTS_DIRECTORY, .part, '@artifacts/', artifact_reference]
+    check: Resolve the configured artifacts directory on the bridge host. Search file events there for a dot followed by 16 hexadecimal characters and the .part suffix, then a rename to the final name. Compare the destination hash with the upload response.
+    caveat: An identical file can satisfy a second upload without a new write. A file in the server directory cannot establish that a Beacon ever received it.
+    match: { text: '../server/rest-server/restapi/artifacts', source: src/cs_server_mcp/config.py#L45 }
+    sources:
+      - README.md#L59-L62
+      - src/cs_server_mcp/config.py#L40-L46
+      - src/cs_server_mcp/artifact_upload.py#L134-L157
+      - src/cs_server_mcp/server.py#L576-L588
+      - src/cs_server_mcp/resource_views.py#L145-L153
+
+  - title: File transfer direction in HTTP records
+    kind: Network
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [/mcp/files/, GET, PUT, artifact_reference, size_bytes, sha256]
+    check: In bridge HTTP logs or a proxy export, separate GET requests for staged content from PUT requests carrying artifacts to the server. Compare response status and bytes with file events. Redact the token after the path prefix from analyst notes.
+    caveat: Both directions can return 404 for an unknown link. A 201 response to a PUT can refer to an identical artifact already on the server.
+    match: { text: 'artifact_reference', source: src/cs_server_mcp/server.py#L554 }
+    sources:
+      - src/cs_server_mcp/file_transfer.py#L30-L31
+      - src/cs_server_mcp/server.py#L529-L546
+      - src/cs_server_mcp/server.py#L558-L588
+      - src/cs_server_mcp/server.py#L548-L556
+      - src/cs_server_mcp/artifact_upload.py#L134-L149
+
+  - title: Original arguments on a submission receipt
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [cs_execute_command, submission_outcome, submitted_arguments, command_arguments, command_execution_id, beacon_id, execution_status_note]
+    check: Preserve the original MCP response from the client transcript if available. Compare submitted_arguments with the encoded command_arguments in the team server task. Retain the command execution ID and Beacon ID for correlation, and restrict access to raw arguments.
+    caveat: Only the receipt carries the original argument array. An accepted submission can still lack a confirmed result, and an uncertain response can mean the task was queued.
+    match: { text: 'command_execution_id', source: src/cs_server_mcp/command_lifecycle.py#L944 }
+    sources:
+      - src/cs_server_mcp/agent_text.py#L104-L120
+      - README.md#L9-L13
+      - src/cs_server_mcp/agent_text.py#L564-L572
+      - src/cs_server_mcp/command_lifecycle.py#L929-L955
+
+  - title: Recorded command names and task times
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [taskCommand, command_name, shell, run, powershell, upload, download, submitted_at]
+    check: Compare the first token of taskCommand to command_name and keep the remaining text in its original form. For shell, run or powershell entries, compare the recorded arguments with process and script telemetry around submission and later check-ins. Check the result and error counts separately.
+    caveat: A console command name can differ from an image name. Completed tasks can contain errors, and missing counts mean the summary omitted those details.
+    match: { text: 'taskCommand', source: src/cs_server_mcp/command_lifecycle.py#L252 }
+    sources:
+      - src/cs_server_mcp/command_lifecycle.py#L95-L101
+      - src/cs_server_mcp/command_lifecycle.py#L113-L119
+      - src/cs_server_mcp/command_lifecycle.py#L240-L273
+      - src/cs_server_mcp/agent_text.py#L124-L139
+
+  - title: Beacon process and session identifiers
+    kind: Process
+    scope: Controller
+    platform: Cross-platform
+    indicators: [beacon_id, parent_beacon_id, hostname, username, process_name, process_id, last_seen_at, impersonated_as]
+    check: Match the session's hostname, reported process and PID to a process alive at the recorded check-in. Confirm the image path and process start time in endpoint records. Compare the username with any separate impersonation field.
+    caveat: parent_beacon_id identifies a session relationship. Use the operating system's own process records to establish a parent PID.
+    match: { text: 'parent_beacon_id', source: src/cs_server_mcp/resource_views.py#L84 }
+    sources:
+      - src/cs_server_mcp/resource_views.py#L27-L48
+      - src/cs_server_mcp/resource_views.py#L77-L100
+
+  - title: Process and directory listings in command output
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [cs_read_command_output, ps, ls, processList, sessid, PPID, Modified, start_line]
+    check: In saved tool output, match ps rows by PID, PPID, session and user against endpoint process events. For ls rows, retain the target's time zone when comparing Modified to UTC task times. Check whether a continuation notice indicates additional rows.
+    caveat: The bridge reformats directory timestamps without converting them to UTC. The ps and ls labels describe returned data and do not imply that executables with those names ran.
+    match: { text: 'cs_read_command_output', source: README.md#L13 }
+    sources:
+      - src/cs_server_mcp/agent_text.py#L142-L153
+      - README.md#L9-L13
+      - src/cs_server_mcp/command_output_text.py#L45-L68
+      - src/cs_server_mcp/command_output_text.py#L120-L132
+      - src/cs_server_mcp/resource_views.py#L232-L264
+
+  - title: Incomplete and completed downloads
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: [transfer_state, received_bytes, size_bytes, download_id, remote_directory, remote_file_name, downloaded_at, beacon_id]
+    check: Group transfer records by Beacon and remote path. For active transfers compare received bytes with the declared size. For completed transfers match the download ID and timestamp to the session and any endpoint file reads.
+    caveat: An active transfer lacks a download ID and can remain listed while the Beacon is offline. The bridge can supply a hostname from the session when the download record has none.
+    match: { text: 'remote_file_name', source: src/cs_server_mcp/resource_views.py#L190 }
+    sources:
+      - src/cs_server_mcp/resource_views.py#L181-L217
+      - src/cs_server_mcp/downloads.py#L30-L45

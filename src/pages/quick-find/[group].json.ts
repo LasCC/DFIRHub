@@ -84,6 +84,17 @@ const picks: Record<SearchHitKind, string[]> = {
     "/cloud/okta-system",
     "/cloud/gcp-bigquery",
   ],
+  "AI Framework": [
+    "artex",
+    "cyberstrikeai",
+    "cairn",
+    "cobalt-strike",
+    "hermes-agent",
+    "openclaw",
+    "hexstrike-ai",
+    "pentagi",
+    "shannon",
+  ].map((slug) => "/ai-framework/" + slug),
   Collection: [
     "evidenceofexecution",
     "kapetriage",

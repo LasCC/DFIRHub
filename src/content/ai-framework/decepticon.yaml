@@ -1,0 +1,75 @@
+slug: decepticon
+name: Decepticon
+repo: BitterSecurity/Decepticon
+revision: a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829
+summary: Check for the older opscontrol name when looking for Decepticon’s infracontrol daemon. The unit name, socket and container labels can link a login session to a workload.
+limits: These artifacts describe the launcher and its local container backend. The workload registry here is an in-memory map. It supplies no evidence of a Windows Registry change or of persistence on a remote system.
+findings:
+  - title: User service for the container supervisor
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: ['~/.config/systemd/user/decepticon-opscontrol.service', decepticon-opscontrol-, infracontrol daemon, DECEPTICON_HOME, Restart=on-failure]
+    check: Check the user manager for the unit, its enabled state, drop-ins and journal. Match the executable before infracontrol daemon to the running image and resolve WorkingDirectory. Named stacks append a hyphen and stack name to the unit stem.
+    caveat: On hosts without a supported service manager, the launcher can start the process itself. A running daemon alone does not establish a login trigger.
+    match: { text: 'decepticon-opscontrol-', source: clients/launcher/internal/infracontrol/paths.go#L125 }
+    sources:
+      - clients/launcher/internal/infracontrol/systemd.go#L55-L63
+      - clients/launcher/internal/infracontrol/systemd.go#L297-L319
+      - clients/launcher/internal/infracontrol/paths.go#L117-L126
+      - clients/launcher/cmd/infracontrol/install.go#L37-L50
+
+  - title: Login agent and failure restarts
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: macOS
+    indicators: ['~/Library/LaunchAgents/red.decepticon.opscontrol.plist', red.decepticon.opscontrol, RunAtLoad, KeepAlive, SuccessfulExit, infracontrol]
+    check: Check the user's LaunchAgents folder for the base label and variants with a dot followed by the stack name. Compare ProgramArguments and DECEPTICON_HOME to the running binary. The generated job runs at load and requests a restart on unsuccessful exit.
+    caveat: A plist may remain after the job unloads. Confirm the label in the correct GUI session and check launch history.
+    match: { text: 'red.decepticon.opscontrol', source: clients/launcher/internal/infracontrol/launchd.go#L19 }
+    sources:
+      - clients/launcher/internal/infracontrol/launchd.go#L13-L28
+      - clients/launcher/internal/infracontrol/launchd.go#L50-L56
+      - clients/launcher/internal/infracontrol/launchd.go#L171-L192
+
+  - title: Supervisor socket and PID file
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['$DECEPTICON_HOME/run/ops.sock', '$DECEPTICON_HOME/run/opscontrol.pid', /var/run/decepticon-ops.sock]
+    check: On a Unix host, resolve the run directory and match the PID file to the process holding the socket. Compare the host path with the socket bind mount inside the container. Named stacks insert a dot and stack name before the file extension.
+    caveat: Stale PID files and reused PIDs can point to unrelated processes. The socket paths on the host and in the container differ.
+    match: { text: '/var/run/decepticon-ops.sock', source: clients/launcher/internal/infracontrol/paths.go#L95 }
+    sources:
+      - clients/launcher/internal/infracontrol/paths.go#L63-L104
+
+  - title: Workload override and Compose process
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['decepticon-ops-labels-*.json', docker-compose.yml, --profile, --no-recreate, --wait-timeout, decepticon.run, decepticon.engagement, decepticon.workload]
+    check: Look for a Compose process descended from infracontrol with a temporary labels file. Compare the workload, engagement and run values on the resulting containers. Group by run before counting starts within an engagement.
+    caveat: The launcher schedules the override file for removal. A missing file is expected after the operation. Container creation and start events give stronger evidence than a command line.
+    match: { text: 'decepticon-ops-labels-*.json', source: clients/launcher/internal/infracontrol/docker_compose_backend.go#L247 }
+    sources:
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L48-L55
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L233-L251
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L304-L320
+
+  - title: Start and stop outcomes
+    kind: Log
+    scope: Runtime
+    platform: macOS
+    indicators: [opscontrol.out.log, opscontrol.err.log, opscontrol start ok, opscontrol start failed, opscontrol stop ok, opscontrol stop failed, engagement, workload]
+    check: Read StandardOutPath and StandardErrorPath in the plist to locate both streams for this stack. Correlate the engagement, workload and outcome messages with engine events. Check the recorded state on a successful start.
+    caveat: The server tracks workload state in memory. A restart can erase that view. Preserve existing log files and container metadata independently.
+    match: { text: 'opscontrol start failed', source: clients/launcher/internal/infracontrol/server.go#L121 }
+    sources:
+      - clients/launcher/internal/infracontrol/launchd.go#L153-L158
+      - clients/launcher/internal/infracontrol/launchd.go#L193-L199
+      - clients/launcher/internal/infracontrol/server.go#L120-L134
+      - clients/launcher/internal/infracontrol/server.go#L195-L211
+      - clients/launcher/internal/infracontrol/registry.go#L8-L33

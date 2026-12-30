@@ -1,0 +1,171 @@
+slug: hexstrike-ai
+name: HexStrike AI
+repo: 0x4m4/hexstrike-ai
+revision: d689933ff579d839c676c82b231f8e98326c5f04
+summary: Start with the Python server's working directory and process tree. A health check alone can put dozens of security tool names into command logs.
+limits: The repository supplies a client and a server that can run on different machines. The reviewed scripts and sample client configuration establish no Windows autorun key or installed OS service. The server's temporary files belong on the execution host, which may be a container.
+findings:
+  - title: MCP client configuration and interpreter
+    kind: Process
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    basis: Deployment example
+    indicators: [hexstrike-ai-mcp.json, mcpServers, hexstrike-ai, hexstrike_mcp.py, python3, hexstrike-ai-mcp, '--server']
+    check: Compare the MCP client's saved server entry with the interpreter path, parent application and script in process creation records. Resolve the configured server address before collecting the worker's files.
+    caveat: The repository includes an example with placeholder paths. A copy in a source checkout cannot confirm a client ever loaded it.
+    match: { text: 'hexstrike_mcp.py', source: hexstrike-ai-mcp.json#L6 }
+    sources:
+      - hexstrike-ai-mcp.json#L2-L12
+      - hexstrike_mcp.py#L273-L278
+      - hexstrike_mcp.py#L5418-L5442
+
+  - title: Client connection attempts
+    kind: Network
+    scope: Controller
+    platform: Cross-platform
+    indicators: [HexStrike MCP, Attempting to connect to HexStrike AI API, /health, Successfully connected to HexStrike AI API Server, '127.0.0.1:8888']
+    check: Collect the parent application's capture of the client's standard error. Compare the connection attempt and success messages with the destination socket, HTTP status and time of the server health request.
+    caveat: A single launch can make up to three connection attempts. A successful health response says nothing about a subsequent tool request.
+    match: { text: 'Attempting to connect to HexStrike AI API', source: hexstrike_mcp.py#L166 }
+    sources:
+      - hexstrike_mcp.py#L124-L145
+      - hexstrike_mcp.py#L158-L188
+
+  - title: Listener address versus startup banner
+    kind: Network
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [hexstrike_server.py, HEXSTRIKE_HOST, HEXSTRIKE_PORT, '0.0.0.0', '8888', '--port']
+    check: Match the Python PID to the listening socket in the server's network namespace. The startup banner uses API_HOST, which defaults to loopback. The standalone Flask entry point binds to all IPv4 interfaces.
+    caveat: The server prints the banner before parsing its port argument. Check the actual socket and firewall or container mappings to establish reachability.
+    match: { text: 'HEXSTRIKE_PORT', source: hexstrike_server.py#L98 }
+    sources:
+      - hexstrike_server.py#L93-L99
+      - hexstrike_server.py#L195-L200
+      - hexstrike_server.py#L17253-L17270
+      - hexstrike_server.py#L17285-L17289
+
+  - title: Temporary workspace and Python environments
+    kind: File
+    scope: Runtime
+    platform: Linux
+    indicators: [/tmp/hexstrike_envs, /tmp/hexstrike_files, bin/pip, bin/python, 'Creating virtual environment:', 'Installed package', 'Created file:']
+    check: Preserve the worker's temporary directories and match individual file creation events with the Python server PID. Compare named environments and their pip activity with server logs for package installation. Check the interpreter path in child process events.
+    caveat: The server initializes both top-level directories when loading the module. Empty directories cannot establish an operator request or a successful package installation.
+    match: { text: '/tmp/hexstrike_files', source: hexstrike_server.py#L8931 }
+    sources:
+      - hexstrike_server.py#L5705-L5733
+      - hexstrike_server.py#L5738-L5744
+      - hexstrike_server.py#L8928-L8953
+      - hexstrike_server.py#L9018-L9019
+
+  - title: Tool lookup burst during a health check
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: [/health, which, nmap, gobuster, nikto, sqlmap, nuclei, tools_status]
+    check: Match a burst of path lookups by the which utility to an incoming health request. Check the image field in endpoint process events for a separate launch of each named executable.
+    caveat: The server inventories tools by passing their names to which. Even a positive tools_status result only indicates that the lookup succeeded.
+    match: { text: 'tools_status', source: hexstrike_server.py#L9127 }
+    sources:
+      - hexstrike_server.py#L9023-L9044
+      - hexstrike_server.py#L9091-L9105
+      - hexstrike_server.py#L9123-L9132
+
+  - title: Working directory and command log
+    kind: Log
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [hexstrike.log, 'EXECUTING:', 'PROCESS: PID', 'Exit Code:', 'FINAL RESULTS']
+    check: Use the server's working directory to locate hexstrike.log. Preserve the surrounding lines, including timestamps and the PID, and compare them with captured standard output. Restrict access to raw command text.
+    caveat: A permission error opening the file sends logs to the console alone. The server logs the command before the process starts.
+    match: { text: 'hexstrike.log', source: hexstrike_server.py#L79 }
+    sources:
+      - hexstrike_server.py#L72-L91
+      - hexstrike_server.py#L6872-L6889
+      - hexstrike_server.py#L6957-L6973
+
+  - title: Shell PID and timeout results
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['PROCESS: PID', 'TIMEOUT: Command timed out', return_code, timed_out, partial_results, success]
+    check: Trace the logged PID from the server through the shell to the tool image and its exit record. In a retained response compare timed_out, return_code and partial_results with the process end time.
+    caveat: A timeout with any standard output or error can produce success set to true and a return code of -1. The logged PID can identify the intervening shell.
+    match: { text: 'partial_results', source: hexstrike_server.py#L6981 }
+    sources:
+      - hexstrike_server.py#L6875-L6889
+      - hexstrike_server.py#L6925-L6946
+      - hexstrike_server.py#L6975-L6984
+
+  - title: Repeated results from the command cache
+    kind: Log
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [Cache HIT for command, hexstrike.log, timestamp, execution_time]
+    check: For each cache hit, find the earlier execution and its PID. Compare the retained result timestamp with the later request time before counting separate launches.
+    caveat: The server can return a cached result before it creates an executor. The later request may have no corresponding process start.
+    match: { text: 'Cache HIT for command', source: hexstrike_server.py#L6696 }
+    sources:
+      - hexstrike_server.py#L72-L91
+      - hexstrike_server.py#L6686-L6697
+      - hexstrike_server.py#L6975-L6984
+      - hexstrike_server.py#L8648-L8662
+
+  - title: Temporary tool input files
+    kind: File
+    scope: Runtime
+    platform: Linux
+    indicators: [/tmp/pacu_commands.txt, /tmp/mcp_msf_resource.rc, pacu, msfconsole]
+    check: Look for writes by the Python server followed by reads from the shell or tool and a delete event. Match process identities and timestamps within the same mount namespace. Treat recovered files as sensitive.
+    caveat: The server reuses the filenames and attempts cleanup after each call. A file write alone cannot confirm tool execution or any change to a remote system.
+    match: { text: '/tmp/mcp_msf_resource.rc', source: hexstrike_server.py#L11070 }
+    sources:
+      - hexstrike_server.py#L10681-L10698
+      - hexstrike_server.py#L11069-L11083
+
+  - title: Debugger command file lifecycle
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: [/tmp/gdb_commands.txt, /tmp/gdb_peda_commands.txt, /tmp/r2_commands.txt, gdb, r2]
+    check: Associate each temporary file with its Python writer, debugger process and the binary opened around that time. Check historical file events if the file has already disappeared.
+    caveat: The wrappers create these files only when given inline commands. Analysts also use these debuggers independently, so preserve the initiating process tree.
+    match: { text: '/tmp/gdb_peda_commands.txt', source: hexstrike_server.py#L12465 }
+    sources:
+      - hexstrike_server.py#L11981-L11999
+      - hexstrike_server.py#L12024-L12042
+      - hexstrike_server.py#L12463-L12474
+      - hexstrike_server.py#L12483-L12490
+
+  - title: Browser screenshots and navigation times
+    kind: File
+    scope: Runtime
+    platform: Linux
+    indicators: [/tmp/hexstrike_screenshot_, '.png', BrowserAgent, page_info, current_url, screenshot, timestamp]
+    check: Interpret the number in the screenshot filename as Unix seconds. Compare the image's write time with Selenium Chrome activity and any retained response carrying the screenshot path, timestamp and page URL. Limit access to the images.
+    caveat: Navigation itself can save a screenshot. The separate capture handler uses the same filename pattern, so two writes within a second can share one path.
+    match: { text: '/tmp/hexstrike_screenshot_', source: hexstrike_server.py#L13687 }
+    sources:
+      - hexstrike_server.py#L13662
+      - hexstrike_server.py#L13682-L13702
+      - hexstrike_server.py#L13724-L13732
+      - hexstrike_server.py#L14189-L14199
+
+  - title: Kubernetes and Docker benchmark outputs
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: [kube-bench, docker-bench-security, /tmp/kube-bench-results.json, /tmp/docker-bench-results.json, output_file]
+    check: Match the benchmark executable and parent to the server's process tree. Check the worker's temporary directory for the requested output and compare the file contents and timestamps with the tool's exit record.
+    caveat: The caller can change the output path or format. A response can include an output_file value without checking that the file exists. Authorized compliance checks also use these tools.
+    match: { text: '/tmp/docker-bench-results.json', source: hexstrike_server.py#L10793 }
+    sources:
+      - hexstrike_server.py#L10751-L10780
+      - hexstrike_server.py#L10792-L10813

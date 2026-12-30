@@ -190,7 +190,9 @@ function LibrarySection({
       ? "target"
       : key === "eventlogs"
         ? "event"
-        : "artifact";
+        : key === "ai-framework"
+          ? "finding"
+          : "artifact";
   return (
     <div
       className="nav-section"

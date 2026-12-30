@@ -1,0 +1,103 @@
+slug: shannon
+name: Shannon
+repo: KeygraphHQ/shannon
+revision: d557fb80c5380bba4a099f001d990a0ff7bd044f
+summary: Match the Docker worker’s workflow ID to the saved session and the combined log. On a web server, use the browser headers only to narrow a known time window.
+limits: This review covers the public CLI and worker. The workspace and Temporal volume preserve run history. The reviewed launch code gives no fixed target startup entry or Windows Registry value.
+findings:
+  - title: Browser requests in access logs
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [Chrome/124.0.0.0, Linux x86_64, Accept-Language, 'en-US,en;q=0.9']
+    check: In WAF or reverse proxy logs, check for the Linux Chrome 124 User-Agent together with the recorded language header. Correlate requests with application session IDs and source addresses. If the worker is available, check whether the run wrote or reused .playwright/cli.config.json.
+    caveat: Ordinary browsers and other automation can share these headers. Shannon keeps an existing configuration, and the defaults say nothing about requests made outside Playwright.
+    match: { text: 'Chrome/124.0.0.0', source: apps/worker/src/ai/playwright-config-writer.ts#L68 }
+    sources:
+      - apps/worker/src/temporal/workflows.ts#L1392-L1405
+      - apps/worker/src/ai/playwright-config-writer.ts#L64-L69
+      - apps/worker/src/ai/playwright-config-writer.ts#L79-L89
+
+  - title: Worker process and workflow labels
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [shannon-worker-, shannon.workspace, shannon.workflow-id, shannon.task-queue, '--task-queue', '--workflow-id', '--workspace', apps/worker/dist/temporal/worker.js]
+    check: Match the Node worker path to a container ID and compare the three Shannon labels with the corresponding argument values. Use the workflow ID to recover the specific run and the workspace label to locate files on the host side of /app/workspaces.
+    caveat: The CLI assigns labels before the session file exists and normally removes the worker on exit. A creation event alone cannot establish that the worker reached the intended site.
+    match: { text: 'shannon.workflow-id', source: apps/cli/src/docker.ts#L35 }
+    sources:
+      - apps/cli/src/commands/start.ts#L362-L366
+      - apps/cli/src/docker.ts#L25-L35
+      - apps/cli/src/docker.ts#L422-L457
+      - apps/cli/src/docker.ts#L508-L521
+
+  - title: Container account changes during startup
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [pentest, SHANNON_HOST_UID, SHANNON_HOST_GID, userdel, groupdel, groupadd, useradd, su]
+    check: If an account alert mentions pentest, compare the process namespace and container ID with the worker start. On Linux, a mismatch between the host UID and the image account can trigger deletion and recreation of the user and group before the switch to pentest.
+    caveat: This sequence can be normal worker initialization. Check the host account database independently before reporting a local account change.
+    match: { text: 'SHANNON_HOST_UID', source: apps/cli/src/docker.ts#L452 }
+    sources:
+      - apps/cli/src/docker.ts#L450-L456
+      - entrypoint.sh#L4-L18
+
+  - title: Original session and resumed runs
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['~/.shannon/workspaces/', ./workspaces/, .shannon/session.json, originalWorkflowId, resumeAttempts, resumedFromCheckpoint, webUrl, RESUMED]
+    check: Open the hidden .shannon directory inside each workspace. Read session.json for the original workflow ID, URL and resume timestamps. Match each new workflow ID to a RESUMED boundary in workflow.log and keep the checkpoint hash when present.
+    caveat: One workspace can span several workflow IDs. A resume can replace the final report, so its timestamp may describe only the latest attempt.
+    match: { text: '~/.shannon/workspaces/', source: docs/workspaces.md#L9 }
+    sources:
+      - docs/workspaces.md#L7-L15
+      - apps/worker/src/audit/utils.ts#L49-L62
+      - apps/worker/src/audit/metrics-tracker.ts#L153-L170
+      - apps/worker/src/audit/metrics-tracker.ts#L769-L789
+      - apps/worker/src/audit/workflow-logger.ts#L587-L605
+
+  - title: Tool arguments and conditional outcomes
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [.shannon/workflow.log, .shannon/agents/, Shannon agent log, bash, read, task, 'task: started subagent']
+    check: Use workflow.log as the primary timeline. Each recorded call includes a UTC timestamp, an actor, a tool name and JSON arguments that may contain sensitive data. Compare bash entries with worker process events and keep child sessions with the parent agent.
+    caveat: Per-agent files repeat combined log entries. Many successful calls have no second line, and delegated tasks have their own lifecycle records.
+    match: { text: 'Shannon agent log', source: apps/worker/src/audit/workflow-logger.ts#L202 }
+    sources:
+      - apps/worker/src/audit/workflow-logger.ts#L201-L221
+      - apps/worker/src/audit/workflow-logger.ts#L265-L279
+      - apps/worker/src/audit/workflow-logger.ts#L331-L370
+      - apps/worker/src/audit/actor-projection.ts#L73-L97
+      - apps/worker/src/audit/trace.ts#L104-L123
+
+  - title: Temporal history and retention
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators: [shannon-temporal, temporal-data, /home/temporal/temporal.db, SHANNON_TEMPORAL_RETENTION]
+    check: Preserve the volume mounted at /home/temporal and obtain a consistent copy of temporal.db. Check each worker workflow ID against available Temporal history. Record the effective retention of the default namespace.
+    caveat: The CLI requests 168 hours by default. An override or a failed retention update can change the history available during collection.
+    match: { text: 'SHANNON_TEMPORAL_RETENTION', source: apps/cli/src/docker.ts#L156 }
+    sources:
+      - apps/cli/infra/compose.yml#L5-L14
+      - apps/cli/src/docker.ts#L155-L174
+      - apps/cli/src/docker.ts#L205-L235
+
+  - title: Short-lived browser state
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators: [.shannon/auth-state.json, 'Failed to clean up auth-state.json', workflow.log]
+    check: Check the hidden workspace for browser state and compare its timestamps with authentication events and the workflow completion entry. Treat the file as sensitive and keep cookies and browser storage out of tickets.
+    caveat: The worker attempts removal after recording completion. A missing file can reflect normal cleanup, while a leftover file can result from a failed removal.
+    match: { text: 'Failed to clean up auth-state.json', source: apps/worker/src/temporal/activities.ts#L2147 }
+    sources:
+      - apps/worker/src/audit/utils.ts#L64-L71
+      - apps/worker/src/temporal/activities.ts#L2136-L2148

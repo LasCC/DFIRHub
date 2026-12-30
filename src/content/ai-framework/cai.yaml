@@ -1,0 +1,99 @@
+slug: cai
+name: CAI
+repo: aliasrobotics/cai
+revision: 6dc79257777f5f1c9500b4d2319935d34a47412e
+summary: Match the cai-cops service to its working directory. CAI records the configured command, the task selected for a run and the output of each iteration in separate files.
+limits: This covers the Continuous Ops wizard, session reader and interactive shell. The service is optional and user-scoped. The reviewed modules do not establish a Windows startup key or any automatic installation on a remote target.
+findings:
+  - title: Continuous Ops user service
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: ['~/.config/systemd/user/cai-cops-*.service', cai.continuous_ops.loop_runner, --run-dir, Restart=always, default.target]
+    check: Match the service stem after cai-cops- with the run directory name. Compare WorkingDirectory, the Python image in ExecStart and the user journal. Check the user manager for the enabled unit and its actual restart history.
+    caveat: The wizard writes a unit in the run directory before attempting installation. A generated file there alone cannot establish that the user manager ever loaded it.
+    match: { text: 'cai.continuous_ops.loop_runner', source: src/cai/continuous_ops/systemd_unit.py#L44 }
+    sources:
+      - src/cai/continuous_ops/wizard.py#L883-L901
+      - src/cai/continuous_ops/systemd_unit.py#L39-L47
+      - src/cai/continuous_ops/systemd_unit.py#L61-L97
+
+  - title: Loop configuration and entry script
+    kind: File
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [run_loop_config.json, run_loop.py, cai_argv, python_interpreter, entry_script]
+    check: Recover both files in the run directory. Resolve the saved interpreter and first argument in cai_argv against the recorded process path and working directory at the time of interest.
+    caveat: The service can start the loop module directly. An unchanged run_loop.py timestamp cannot rule out a later service start.
+    match: { text: 'run_loop.py', source: src/cai/continuous_ops/scriptgen.py#L57 }
+    sources:
+      - src/cai/continuous_ops/scriptgen.py#L44-L75
+      - src/cai/continuous_ops/systemd_unit.py#L39-L46
+      - src/cai/continuous_ops/loop_runner.py#L79-L90
+
+  - title: Iteration and recovery processes
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: [cai.continuous_ops.loop_runner, stdbuf, --prompt, CAI_SINGLE_SHOT_STDIN_PROMPT_FILE, 'tick END', 'recovery_iter_*.log']
+    check: Compare the loop runner's children with the saved cai_argv. On systems with line buffering enabled, stdbuf may appear before the configured program. Match the iteration number and exit status to the corresponding log. Keep recovery runs separate.
+    caveat: A recovery process can share the same interpreter and prompt flag. A zero exit describes the client process and cannot confirm the effect of any individual tool call.
+    match: { text: 'CAI_SINGLE_SHOT_STDIN_PROMPT_FILE', source: src/cai/continuous_ops/loop_runner.py#L480 }
+    sources:
+      - src/cai/continuous_ops/loop_runner.py#L279-L296
+      - src/cai/continuous_ops/loop_runner.py#L463-L488
+      - src/cai/continuous_ops/loop_runner.py#L615-L624
+
+  - title: Queued task versus latest selection
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [state/task_queue.json, last_run_at, state/current_tick_prompt.txt, state/model_recovery_hint.txt]
+    check: In a copy of the run directory, match the task ID and last_run_at in the queue to the current prompt file and iteration logs. Treat prompt text as sensitive.
+    caveat: The next iteration can replace the prompt file. A queue timestamp records bookkeeping and cannot confirm the requested action succeeded.
+    match: { text: 'last_run_at', source: src/cai/continuous_ops/task_queue.py#L225 }
+    sources:
+      - src/cai/continuous_ops/task_queue.py#L27-L33
+      - src/cai/continuous_ops/task_queue.py#L216-L231
+      - src/cai/continuous_ops/loop_runner.py#L220-L242
+
+  - title: Iteration output and compressed history
+    kind: Log
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['logs/full/iter_*.log', logs/full/latest.log, _bootstrap_placeholder.log, CAI_COPS_LOG_FULL_DAYS, CAI_COPS_LOG_DELETE_AFTER_DAYS]
+    check: Collect dated logs, compressed copies and the destination of latest.log. Compare modification times with the run configuration. The maintenance code defaults to seven days before compression and fifteen before deletion.
+    caveat: The initial latest.log can refer to a placeholder. Retention settings can change and cleanup depends on the maintenance process running.
+    match: { text: '_bootstrap_placeholder.log', source: src/cai/continuous_ops/loop_runner.py#L364 }
+    sources:
+      - src/cai/continuous_ops/loop_runner.py#L360-L376
+      - src/cai/continuous_ops/loop_runner.py#L588-L598
+      - src/cai/continuous_ops/log_maintenance.py#L19-L46
+
+  - title: Interactive shell parent and command records
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [ssh, telnet, netcat, ncat, 'python -m http.server', 'Running in async mode']
+    check: Inspect process creation records for a CAI Python process, a shell and the actual child executable. The interactive handler uses a string list to choose an execution mode. Compare the console record and working directory with the observed child and exit.
+    caveat: Those strings select a code path. They do not form a list of programs CAI automatically runs. Even an argument containing one of the strings can match.
+    match: { text: 'python -m http.server', source: src/cai/repl/commands/shell.py#L56 }
+    sources:
+      - src/cai/repl/commands/shell.py#L50-L88
+
+  - title: Saved tool requests and outputs
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['~/.cai/logs/cai_*.jsonl', './logs/cai_*.jsonl', tool_calls, tool_message, tool_call_id, timestamp]
+    check: Preserve the session file and its original path. Match each tool call ID to the tool_message with the same tool_call_id in that session. Compare request and return times with independent process telemetry.
+    caveat: The resume code also reads older files under the working directory. The newest modification time can reflect copying or saving an earlier session.
+    match: { text: 'tool_call_id', source: src/cai/sdk/agents/run_to_jsonl.py#L740 }
+    sources:
+      - src/cai/repl/session_resume.py#L36-L59
+      - src/cai/sdk/agents/run_to_jsonl.py#L136-L145
+      - src/cai/sdk/agents/run_to_jsonl.py#L730-L747

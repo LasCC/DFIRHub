@@ -2,6 +2,7 @@ import { getEventFields } from "./eventFields";
 import { getEventLogInsight } from "./eventLogInsights";
 import { eventKeywords, loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
+import { frameworks, frameworkKeywords } from "./frameworks";
 import { getFeaturedTopics } from "./homepage";
 import {
   targetLocations,
@@ -20,6 +21,7 @@ type HomeSearchKind =
   | "Linux"
   | "Container"
   | "Kubernetes"
+  | "AI Framework"
   | "Cloud";
 
 /** Short keys limit the size of the on-demand search index. */
@@ -119,5 +121,19 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
         }
       : undefined,
   }));
-  return [...artifacts, ...registry, ...events, ...entries];
+  const profiles = frameworks.map<HomeSearchItem>((profile) => ({
+    h: profile.href,
+    k: "AI Framework",
+    n: profile.name,
+    w: profile.findings[0].indicators[0],
+    t: frameworkKeywords(profile) + " " + profile.summary,
+    detail: dev
+      ? {
+          category: "AI tools",
+          description: profile.summary,
+          pathCount: profile.findings.length,
+        }
+      : undefined,
+  }));
+  return [...artifacts, ...registry, ...events, ...entries, ...profiles];
 }

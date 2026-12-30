@@ -1,0 +1,87 @@
+slug: openhack
+name: OpenHack
+repo: openhackai/OpenHack
+revision: 31279bcc6d76ed8a1ef0aa4432a695e4d07ddb9f
+summary: Check retained HTTP headers for an engagement ID. On the runner, compare it with the job’s sandbox, tool transcript and proxy decisions.
+limits: These findings cover the local installer and Docker pentest harness. The client settings inside the sandbox are separate from host startup files. This code supplies no fixed Windows autorun key on the assessed system.
+findings:
+  - title: Engagement header in application traffic
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [X-OpenHack-Engagement, ENGAGEMENT_ID]
+    check: Look for the header in retained requests at the application or TLS terminator. Compare the UUID with authorized testing records and the request timestamps with the runner's proxy log. The code creates a fresh UUID if the application supplied an invalid ID.
+    caveat: The header is self-declared. The proxy inserts it for plain HTTP, while encrypted requests depend on client behavior. A flow record alone cannot show its presence.
+    match: { text: 'X-OpenHack-Engagement', source: src/harnesses/pentest/engine/src/ph4/marker.py#L21 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/marker.py#L1-L9
+      - src/harnesses/pentest/engine/src/ph4/marker.py#L21-L28
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L72-L91
+
+  - title: CLI installation and replacement files
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['~/.local/bin/openhack', openhack-licenses, '.openhack.XXXXXX', 'openhack-install.XXXXXX']
+    check: On a Unix host, compare the openhack executable with adjacent license notices and file rename events. The installer stages a temporary file in the installation directory before replacing the executable. XXXXXX is a generated suffix placeholder.
+    caveat: A custom installation directory changes the paths. The executable and notices show installation only. Use process events to date a run.
+    match: { text: 'openhack-install.XXXXXX', source: install.sh#L71 }
+    sources:
+      - install.sh#L30-L35
+      - install.sh#L69-L73
+      - install.sh#L93-L107
+
+  - title: Docker job and attached launcher
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [openhack-pentest-, ph4.job, openhack.pentest=1, openhack.owner, PH4_JOB_ID, /in/engagement.json, /out/run, --attach]
+    check: Match the job ID in the container name and ph4.job label with Docker create and start events. Check for the CLI child attaching to the same container. Use the optional owner label to narrow the search.
+    caveat: The launcher copies the input separately and removes its staging directory. A create event can survive a failed input transfer that prevented startup.
+    match: { text: 'openhack.pentest=1', source: src/harnesses/pentest/runner.ts#L146 }
+    sources:
+      - src/harnesses/pentest/runner.ts#L128-L136
+      - src/harnesses/pentest/runner.ts#L145-L166
+
+  - title: Sandbox HTTP client configuration
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators: ['~/.curlrc', '~/.config/ffuf/ffufrc', usercustomize.py, X-OpenHack-Engagement, curl, ffuf, python3]
+    check: On a preserved agent filesystem, compare the engagement value in curl and ffuf configuration with Python’s user-site customization file. Resolve the home directory inside the container. Compare the marker to the receiving web server's logs.
+    caveat: The setup step writes all three files. Their presence does not establish that each client ran or that the host user's Python settings changed.
+    match: { text: 'usercustomize.py', source: src/harnesses/pentest/engine/src/ph4/marker.py#L145 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/marker.py#L131-L148
+
+  - title: Requested commands and exit status
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['~/.openhack/pentests/<id>/runs/<runId>/transcript.jsonl', OPENHACK_HOME, tool_started, tool_finished, tool_refused, call_id, returncode, output_truncated]
+    check: Resolve the OpenHack home and engagement run. Pair start and finish rows by worker and call_id. Compare the recorded command, return code and truncation flag against worker process logs. Keep refused and skipped requests separate.
+    caveat: The UI clips and redacts output. An active run can still hold its transcript inside the sandbox. A start without a finish leaves the outcome open.
+    match: { text: 'tool_finished', source: src/harnesses/pentest/activity.ts#L303 }
+    sources:
+      - src/core/files.ts#L6-L8
+      - src/harnesses/pentest/pentests.ts#L188-L191
+      - src/harnesses/pentest/pentests.ts#L215-L220
+      - src/harnesses/pentest/pentests.ts#L448-L455
+      - src/harnesses/pentest/activity.ts#L241-L263
+      - src/harnesses/pentest/activity.ts#L299-L324
+
+  - title: Egress decisions and HTTP outcomes
+    kind: Network
+    scope: Runtime
+    platform: Container
+    indicators: [proxy-log.jsonl, 'decision', blocked, upstream_error, allowed, waited]
+    check: Join the proxy's at, host, port and method fields with independent edge logs. Split blocked attempts and upstream errors from allowed traffic. Retain the original path in restricted evidence.
+    caveat: The proxy limits the allowed path field to 500 characters. An allowed connection cannot establish the application's response or the result of a command.
+    match: { text: 'proxy-log.jsonl', source: src/harnesses/pentest/pentests.ts#L596 }
+    sources:
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L188-L191
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L258-L262
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L284-L293
+      - src/harnesses/pentest/pentests.ts#L594-L597

@@ -24,6 +24,7 @@ export function sourceCards({
   containerCount,
   kubernetesCount,
   cloudCount,
+  aiFrameworkCount,
   collectionCount,
   sigmaRuleCount,
 }: ReturnType<typeof getSiteCounts>): Shortcut[] {
@@ -55,6 +56,10 @@ export function sourceCards({
     cloud: [
       `${cloudCount} artifacts`,
       "Trace sign-ins and data access across AWS, Azure, Google Cloud and more",
+    ],
+    "ai-framework": [
+      `${aiFrameworkCount} frameworks`,
+      "Check startup entries, process trees and tool records against public source code",
     ],
     collections: [
       `${collectionCount} collections`,

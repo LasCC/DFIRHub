@@ -388,11 +388,7 @@
     font-weight: 530;
     font-variant-numeric: tabular-nums;
   }
-  :is(
-    [data-source="artifacts"],
-    [data-source="cloud"],
-    [data-source="converter"]
-  ) {
+  :is([data-source="artifacts"], [data-source="converter"]) {
     grid-column: span 2;
     flex-direction: row-reverse;
     align-items: center;
@@ -485,23 +481,10 @@
   .landing-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .landing-cards .access-card[data-source="cloud"] {
-    grid-column: span 1;
-    grid-row: span 2;
-    flex-direction: column;
-    justify-content: center;
-    .access-art {
-      width: min(85%, 164px);
-    }
-  }
 }
 @media (640px <= width < 960px) {
   .landing
-    .access-card:not(
-      [data-source="artifacts"],
-      [data-source="cloud"],
-      [data-source="converter"]
-    ) {
+    .access-card:not([data-source="artifacts"], [data-source="converter"]) {
     flex-direction: row;
     align-items: center;
   }

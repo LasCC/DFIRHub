@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  AI_FRAMEWORK_PATH,
   CLOUD_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
@@ -20,6 +21,7 @@ interface NavItem {
     | "linux"
     | "containers"
     | "kubernetes"
+    | "ai-framework"
     | "cloud"
     | "collections"
     | "registry"
@@ -70,6 +72,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Cloud",
     shortcut: "o",
     quickLabel: "Cloud artifacts",
+  },
+  {
+    href: AI_FRAMEWORK_PATH,
+    key: "ai-framework",
+    label: "AI Framework",
+    shortcut: "f",
   },
   {
     href: REGISTRY_INDEX_PATH,

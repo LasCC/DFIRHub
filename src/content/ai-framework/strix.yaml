@@ -1,0 +1,128 @@
+slug: strix
+name: Strix
+repo: usestrix/strix
+revision: 0477eb6ddb73f99919953f5784063da18a910fef
+summary: Match STRIX_AGENT_ID from a sandbox shell to tool_calls in run.json. If only web logs survive, use the request path and response to distinguish a Git repository check from a later transfer.
+limits: The startup files and browser trust changes below belong to the supplied sandbox. The reviewed source gives no basis for assuming the same changes or a Windows Registry modification on the remote host.
+findings:
+  - title: Git repository checks in web logs
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: ['git/2.43.0', '/info/refs?service=git-upload-pack', x-git-upload-pack-advertisement]
+    check: In reverse proxy logs, look for a GET ending in the Git reference query with the git/2.43.0 User-Agent. Check the HTTP status, response content type and any subsequent transfer in Git server logs. Strix can classify a URL as a repository after a 401.
+    caveat: Routine Git traffic shares both strings. One reference request establishes neither a successful clone nor Strix attribution.
+    match: { text: 'git/2.43.0', source: strix/interface/utils.py#L1130 }
+    sources:
+      - strix/interface/utils.py#L1127-L1135
+      - strix/interface/utils.py#L1169-L1179
+
+  - title: Browser header on repeated requests
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [Chrome/125.0.0.0, Linux x86_64, User-Agent, repeat_request]
+    check: Group repeated requests by application session, path and method. The Caido request builder can supply a Linux Chrome 125 User-Agent when no User-Agent was supplied. Compare the times with repeat_request calls in the run history if available.
+    caveat: The original request can already carry a User-Agent. This fallback string is common and cannot identify the software that sent a request.
+    match: { text: 'Chrome/125.0.0.0', source: strix/tools/proxy/caido_api.py#L195 }
+    sources:
+      - strix/tools/proxy/caido_api.py#L190-L196
+      - strix/tools/proxy/caido_api.py#L461-L486
+      - strix/report/state.py#L1113-L1124
+
+  - title: Agent IDs on shell processes
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [STRIX_AGENT_ID, exec_command, sh, bash, zsh, dash, ash, ksh]
+    check: Look for STRIX_AGENT_ID in captured process environments or the worker’s live /proc records. Restrict collection to the tag where possible. Compare the tag and shell start time with agent_id and started_at in run.json for exec_command calls, which default to Bash.
+    caveat: Only supported shells with a valid agent ID receive the tag. A process can inherit it, so several matching processes may come from one command.
+    match: { text: 'STRIX_AGENT_ID', source: strix/core/agent_processes.py#L14 }
+    sources:
+      - strix/core/agent_processes.py#L14-L26
+      - strix/core/agent_processes.py#L42-L53
+      - strix/agents/factory.py#L524-L547
+      - strix/report/state.py#L1113-L1124
+
+  - title: User and group changes during container startup
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [STRIX_HOST_UID, STRIX_HOST_GID, pentester, /etc/passwd, /etc/group, setpriv, '--reuid', '--regid']
+    check: Check for changes to the pentester account in the container’s passwd and group files near startup. Compare the changed IDs with the host mapping and the setpriv arguments. Look for corresponding ownership changes on /workspace and /home/pentester.
+    caveat: The entrypoint takes this path when the configured UID is nonzero and differs from the current UID. Resolve the file namespace before treating this as a change to the host account.
+    match: { text: 'STRIX_HOST_UID', source: containers/docker-entrypoint.sh#L4 }
+    sources:
+      - containers/docker-entrypoint.sh#L4-L18
+
+  - title: Proxy settings in shell startup files
+    kind: Persistence
+    scope: Runtime
+    platform: Container
+    indicators: [/etc/profile.d/proxy.sh, '~/.bashrc', '~/.zshrc', /etc/environment, /etc/wgetrc, '127.0.0.1:48080']
+    check: Inspect the container’s writable layer for references to proxy.sh in the user’s Bash and Zsh startup files. Compare proxy addresses in that file, /etc/environment and /etc/wgetrc with the sandbox listener.
+    caveat: This startup hook restores proxy settings for later shells in the container. It does not start a host service, and a sandbox with the proxy disabled skips this setup.
+    match: { text: '/etc/profile.d/proxy.sh', source: containers/docker-entrypoint.sh#L117 }
+    sources:
+      - containers/docker-entrypoint.sh#L20-L25
+      - containers/docker-entrypoint.sh#L86-L120
+
+  - title: Caido startup and browser trust
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [caido-cli, /tmp/caido_startup.log, certutil, /home/pentester/.pki/nssdb, Testing Root CA, /app/certs/ca.crt]
+    check: Match the Caido PID in the container output to its process start and inspect the startup log for failures. Compare the certificate fingerprint in the pentester account’s NSS database with the public certificate in the image.
+    caveat: A certificate nickname is reusable. The startup log cannot establish which HTTP requests passed through the proxy.
+    match: { text: '/tmp/caido_startup.log', source: containers/docker-entrypoint.sh#L25 }
+    sources:
+      - containers/docker-entrypoint.sh#L24-L25
+      - containers/docker-entrypoint.sh#L45-L63
+      - containers/docker-entrypoint.sh#L124-L130
+
+  - title: Run timeline and tool durations
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: [strix_runs, run.json, strix.log, tool_calls, started_at, agent_id, duration_ms, scan_id]
+    check: Under strix_runs in the launch directory, collect run.json and strix.log from the same run. Compare each tool name, start time, duration and agent ID with the scan and agent columns in the log. Establish the logging timezone before comparing with web requests.
+    caveat: The tool timing record omits arguments and results. The log appends across runs with the same scan ID, while run.json changes as the scan progresses.
+    match: { text: 'strix_runs', source: strix/core/paths.py#L8 }
+    sources:
+      - strix/core/paths.py#L8-L23
+      - strix/core/paths.py#L35-L40
+      - strix/report/state.py#L1113-L1124
+      - strix/telemetry/logging.py#L39-L47
+      - strix/telemetry/logging.py#L163-L187
+
+  - title: Agent snapshots and SQLite sessions
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators: [.state/agents.json, .state/agents.db, 'Resume: restored coordinator']
+    check: Preserve the hidden .state directory with any SQLite journal or WAL files. Match agent IDs from the JSON snapshot to session IDs in agents.db. Check strix.log for coordinator restoration before placing resumed activity on the timeline.
+    caveat: Strix can list a run as resumable from the presence of agents.json alone. Restoring it also requires the session database and a valid root agent.
+    match: { text: 'Resume: restored coordinator', source: strix/core/runner.py#L459 }
+    sources:
+      - strix/core/paths.py#L8-L19
+      - strix/report/runs.py#L48-L60
+      - strix/core/runner.py#L335-L344
+      - strix/core/runner.py#L420-L430
+      - strix/core/runner.py#L450-L461
+      - strix/core/sessions.py#L43-L45
+
+  - title: Full output behind a truncated result
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: [/workspace/.tool-output, full output saved to, failed to spill tool output to sandbox workspace]
+    check: For a shortened tool result, look for the file path in its truncation notice. Collect the matching text file under /workspace/.tool-output before the sandbox disappears and compare its opening and closing lines to the retained preview.
+    caveat: A failed write leaves a shortened result without a recovery path. The full file can contain sensitive data that the preview omitted.
+    match: { text: '/workspace/.tool-output', source: strix/tools/output_store.py#L28 }
+    sources:
+      - strix/tools/output_store.py#L22-L31
+      - strix/tools/output_store.py#L143-L166
+      - strix/core/runner.py#L483-L493

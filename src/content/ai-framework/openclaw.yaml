@@ -1,0 +1,209 @@
+slug: openclaw
+name: OpenClaw
+repo: openclaw/openclaw
+revision: 0ce58308d797b1b7ee0d91c52f9d54fcf7ee84ee
+summary: Identify whether the host ran the gateway or a node. Use the service's profile and state directory to connect a login task, agent action or scheduled run to the right account.
+limits: The service names and database layouts come from the reviewed revision. Profiles and operator overrides can change the defaults. The Windows registry queries here locate system directories and provide no evidence of a Run key write.
+findings:
+  - title: Gateway and node scheduled tasks
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Windows
+    indicators: [OpenClaw Gateway, OpenClaw Node, schtasks.exe, LogonTrigger, BootTrigger, S4U, '4698', '4702']
+    check: Compare TaskContent in Security event 4698 with TaskContentNew in later 4702 events. Match the task name, principal and action to the service on disk. A gateway task with a named unattended account can carry both boot and logon triggers, while the node template selects interactive logon.
+    caveat: Profile names can appear in parentheses. OpenClaw can preserve an operator's existing triggers during updates, so inspect the actual XML before reconstructing how a start occurred.
+    match: { text: 'OpenClaw Gateway', source: src/daemon/constants.ts#L5 }
+    sources:
+      - src/daemon/constants.ts#L3-L7
+      - src/daemon/constants.ts#L27-L33
+      - src/daemon/constants.ts#L77-L80
+      - src/daemon/constants.ts#L151-L154
+      - src/daemon/schtasks-exec.ts#L12-L19
+      - src/daemon/schtasks-install.ts#L335-L355
+      - src/daemon/schtasks-xml.ts#L14-L39
+      - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4698
+      - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4702
+
+  - title: Startup folder login items
+    kind: Persistence
+    scope: Runtime
+    platform: Windows
+    indicators: ['%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup', OpenClaw Gateway.vbs, OpenClaw Gateway.cmd, gateway.cmd, wscript.exe, OPENCLAW_WINDOWS_TASK_NAME]
+    check: Inspect the user's Startup folder for a task-named launcher and follow the referenced script to its state directory. Match the file creation time to failed task registration and check subsequent logon process events.
+    caveat: Some registration failures use a login item instead. A VBS file beside a task script can also serve a registered task. Its directory and the actual task action distinguish these cases.
+    match: { text: 'gateway.cmd', source: src/daemon/paths.ts#L50 }
+    sources:
+      - src/daemon/constants.ts#L3-L7
+      - src/daemon/schtasks-layout.ts#L51-L96
+      - src/daemon/schtasks-layout.ts#L126-L139
+      - src/daemon/schtasks-layout.ts#L468-L475
+      - src/daemon/schtasks-install.ts#L389-L424
+      - src/daemon/paths.ts#L45-L56
+
+  - title: Previous task definition and launcher backups
+    kind: File
+    scope: Runtime
+    platform: Windows
+    indicators: ['.openclaw\gateway.cmd', gateway.cmd.task.xml.bak, gateway.cmd.bak, node.cmd.task.xml.bak, OPENCLAW_STATE_DIR, OPENCLAW_TASK_SCRIPT]
+    check: Inspect the task script's directory for the UTF-16LE XML backup and previous launcher copies. Compare their principal, action path and arguments with the registered task and current scripts. Use the task's actual script path when the default directory is empty.
+    caveat: The replacement code saves the prior definition only when one exists. A backup can describe an older task and may include sensitive configuration.
+    match: { text: 'OPENCLAW_TASK_SCRIPT', source: src/daemon/paths.ts#L46 }
+    sources:
+      - src/daemon/paths.ts#L34-L56
+      - src/daemon/constants.ts#L156-L169
+      - src/daemon/constants.ts#L27-L33
+      - src/daemon/schtasks-install-files.ts#L73-L95
+      - src/daemon/schtasks-install-files.ts#L338-L348
+
+  - title: Registry reads for installation directories
+    kind: Registry
+    registryAction: Read
+    also: [Command]
+    scope: Runtime
+    platform: Windows
+    indicators: ['HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion', 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion', SystemRoot, ProgramFilesDir, 'ProgramFilesDir (x86)', ProgramW6432Dir, reg.exe, query]
+    check: In reg.exe process events, inspect the operation and value names. Compare the parent with the OpenClaw service and its start time. The Windows path resolver queries these values to find local system and program directories.
+    caveat: These are common reads. They cannot establish a registry change, startup registration or attribution to OpenClaw on their own.
+    match: { text: 'ProgramFilesDir (x86)', source: src/infra/windows-install-roots.ts#L134 }
+    sources:
+      - src/infra/windows-install-roots.ts#L11-L15
+      - src/infra/windows-install-roots.ts#L32-L35
+      - src/infra/windows-install-roots.ts#L87-L114
+      - src/infra/windows-install-roots.ts#L127-L136
+      - src/infra/windows-install-roots.ts#L183-L189
+
+  - title: Browser App Paths reads by the Control UI
+    kind: Registry
+    registryAction: Read
+    also: [Command]
+    scope: Runtime
+    platform: Windows
+    indicators: ['HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths', powershell.exe, OpenClawBrowserAssociation, AssocQueryStringW, Get-Item, handoff.html]
+    check: Search captured PowerShell text for OpenClawBrowserAssociation and match its parent to the OpenClaw application. The helper resolves the local HTML handler and reads default App Paths values for chrome.exe, firefox.exe, msedge.exe and iexplore.exe. Compare those candidates with the browser that actually started.
+    caveat: The helper also checks standard installation directories. It can discover multiple browsers without opening any of them or changing a file association.
+    match: { text: 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths', source: src/infra/control-ui-browser-windows.ts#L67 }
+    sources:
+      - src/infra/control-ui-browser-windows.ts#L10-L35
+      - src/infra/control-ui-browser-windows.ts#L40-L79
+      - src/infra/control-ui-browser-windows.ts#L87-L96
+      - src/infra/windows-install-roots.ts#L263-L273
+
+  - title: Windows task supervisor processes
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Windows
+    indicators: [openclaw-launcher.mjs, '--task-supervisor', '--task-supervisor-child', OPENCLAW_WINDOWS_TASK_HIDDEN_LAUNCHER, OPENCLAW_SERVICE_KIND]
+    check: Search captured process arguments for the supervisor markers. Compare parent and child start times with the gateway script and task instance. Check whether a child argument has a numeric suffix before counting it as another interactive session.
+    caveat: The gateway script can omit the supervisor flag when it already references openclaw-launcher.mjs. A supervisor restart can produce more than one process per task.
+    match: { text: '--task-supervisor-child', source: src/daemon/windows-task-supervisor-contract.ts#L6 }
+    sources:
+      - src/daemon/windows-task-supervisor-contract.ts#L1-L20
+      - src/daemon/schtasks-layout.ts#L710-L720
+      - src/daemon/schtasks-process.ts#L297-L308
+
+  - title: Systemd user units and environment files
+    kind: Persistence
+    scope: Runtime
+    platform: Linux
+    indicators: ['~/.config/systemd/user', openclaw-gateway.service, openclaw-node.service, gateway.systemd.env, node.systemd.env, OPENCLAW_SYSTEMD_UNIT, XDG_CONFIG_HOME]
+    check: Compare the effective unit and its enablement with the user journal. Resolve its EnvironmentFile against the service state directory and match the account, executable and profile to the running process. Restrict access to the environment file.
+    caveat: Unit names can include a profile or an explicit override. A legacy node service can refer to gateway.systemd.env, so confirm the role from the command and service markers.
+    match: { text: 'gateway.systemd.env', source: src/daemon/systemd-service-files.ts#L54 }
+    sources:
+      - src/daemon/constants.ts#L3-L7
+      - src/daemon/constants.ts#L27-L34
+      - node-runtime-env.mjs#L110-L114
+      - src/daemon/systemd-service-files.ts#L54-L68
+      - src/daemon/systemd-service-files.ts#L677-L695
+      - src/daemon/systemd-unit.ts#L184-L195
+
+  - title: LaunchAgent labels and combined log
+    kind: Persistence
+    scope: Runtime
+    platform: macOS
+    indicators: ['~/Library/LaunchAgents', ai.openclaw.gateway.plist, ai.openclaw.node.plist, OPENCLAW_LAUNCHD_LABEL, RunAtLoad, KeepAlive, '~/Library/Logs/openclaw', gateway.log]
+    check: Read the plist label and program arguments, then compare them with the loaded job. Check both output paths. The generated job can direct standard output and error to the same file under the user's Library.
+    caveat: A named gateway profile can replace the gateway suffix in its label. A node adds the profile after ai.openclaw.node. Log prefixes can also vary.
+    match: { text: 'OPENCLAW_LAUNCHD_LABEL', source: src/daemon/launchd-label.ts#L13 }
+    sources:
+      - src/daemon/constants.ts#L3-L7
+      - src/daemon/constants.ts#L46-L49
+      - src/daemon/constants.ts#L27-L29
+      - src/daemon/constants.ts#L136-L139
+      - src/daemon/launchd-label.ts#L12-L17
+      - src/daemon/launchd-service-files.ts#L60-L67
+      - src/daemon/launchd-service-files.ts#L266-L274
+      - src/daemon/launchd-plist.ts#L16-L21
+      - src/daemon/restart-logs.ts#L37-L47
+
+  - title: Gateway versus node process identity
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [openclaw.mjs, dist/entry.js, dist/entry.mjs, OPENCLAW_SERVICE_MARKER, OPENCLAW_SERVICE_KIND, OPENCLAW_PROFILE, OPENCLAW_GATEWAY_PORT, OPENCLAW_STATE_DIR]
+    check: Compare the gateway or node run argument tokens with OPENCLAW_SERVICE_KIND in the service environment. Match the gateway's port to the listening process. Use the profile and state directory to select the matching database.
+    caveat: The entry point can vary by installation. A node can reuse a saved destination, so the command line may lack the remote host.
+    match: { text: 'OPENCLAW_SERVICE_MARKER', source: src/daemon/service-env.ts#L258 }
+    sources:
+      - src/daemon/program-args.ts#L56-L60
+      - src/daemon/program-args.ts#L286-L307
+      - src/daemon/program-args.ts#L311-L336
+      - src/daemon/service-env.ts#L233-L260
+      - src/daemon/constants.ts#L156-L170
+      - src/daemon/paths.ts#L34-L43
+
+  - title: Gateway restart history
+    kind: Log
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [logs/gateway-restart.log, openclaw gateway lifecycle, 'source=', 'action=', 'mode=', 'pid=', 'interactive=']
+    check: Search the state directory's logs for gateway lifecycle records. Compare the ISO timestamp, action and source with service manager events and the next observed PID. Check whether the source was cli, safe-rpc, supervisor or handoff.
+    caveat: The PID is optional and the writer suppresses file errors. A missing log entry cannot rule out a restart.
+    match: { text: 'pid=', source: src/daemon/restart-logs.ts#L65 }
+    sources:
+      - src/daemon/restart-logs.ts#L8-L18
+      - src/daemon/restart-logs.ts#L26-L34
+      - src/daemon/restart-logs.ts#L50-L74
+
+  - title: Scheduled jobs and run receipts
+    kind: Persistence
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [state/openclaw.sqlite, cron_jobs, cron_run_receipts, store_key, job_id, owner_pid, started_at_ms, config_revision]
+    check: On a consistent SQLite copy, match cron_jobs to cron_run_receipts on both store_key and job_id. Compare enabled state, agent identity and schedule with the receipt's configuration revision, start time, end time and status. Check owner_pid and owner_start_time against process records.
+    caveat: These are application schedules. Receipts include skipped, interrupted and superseded runs. A receipt can predate the current job definition.
+    match: { text: 'cron_run_receipts', source: src/state/openclaw-state-schema.sql#L1483 }
+    sources:
+      - src/state/openclaw-state-db.paths.ts#L32-L40
+      - src/state/openclaw-state-schema.sql#L1458-L1478
+      - src/state/openclaw-state-schema.sql#L1483-L1504
+
+  - title: Command approval decisions
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [state/openclaw.sqlite, operator_approvals, exec_approvals_config, source_tool_call_id, source_run_id, source_session_id, requested_by_device_id, decision]
+    check: In operator_approvals, isolate rows whose kind is exec and compare status and decision with the requesting device, source session and tool call. Use those identifiers to find the corresponding agent transcript. Confirm execution separately on the worker.
+    caveat: An allowed request can still fail before launch. The current exec_approvals_config row describes policy and can change after the decision.
+    match: { text: 'exec_approvals_config', source: src/infra/exec-approvals-sqlite.ts#L203 }
+    sources:
+      - src/state/openclaw-state-db.paths.ts#L32-L40
+      - src/state/openclaw-state-schema.sql#L371-L411
+      - src/infra/exec-approvals-sqlite.ts#L195-L206
+
+  - title: Per-agent transcript sequence
+    kind: Tool
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [openclaw-agent.sqlite, transcript_events, session_id, seq, event_json, event_zstd, message_role, agent_tool_usage]
+    check: Look under agents/<agent-id>/agent in the state directory. In transcript_events, order records by seq within each session_id and examine the role and event data for a tool request and its response. Check event_zstd when the JSON field is empty.
+    caveat: The separate agent_tool_usage table stores a score per tool. It cannot provide an execution count or a sequence of process launches.
+    match: { text: 'openclaw-agent.sqlite', source: src/state/openclaw-agent-db.paths.ts#L32 }
+    sources:
+      - src/state/openclaw-agent-db.paths.ts#L21-L35
+      - src/state/openclaw-agent-schema.sql#L450-L469
+      - src/state/openclaw-agent-schema.sql#L696-L700

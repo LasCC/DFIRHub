@@ -443,6 +443,13 @@ export function applicationIconForPath(href: string, size: IconSize = "small") {
   if (source === "artifact" && !eventId) {
     return applicationIcon(slug, size);
   }
+  if (
+    source === "ai-framework" &&
+    !eventId &&
+    (slug === "codex" || slug === "openclaw")
+  ) {
+    return image(slug === "codex" ? "openaicodex" : slug, size);
+  }
   if (source === "linux" && !eventId) {
     return image(linux.get(slug), size);
   }

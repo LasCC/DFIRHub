@@ -1,0 +1,186 @@
+slug: cyberstrikeai
+name: CyberStrikeAI
+repo: starscow/CyberStrikeAI
+revision: 6edc70f3fc6ece3678009b58c1900de02832690d
+summary: Compare the executable named by a startup entry with the image that wrote it. On Windows, check both the user's Run key and Task Scheduler for SystemUpdate.
+limits: The optional Go beacon implements these actions as separate tasks. Its source establishes what a build can do. A deployment of CyberStrikeAI alone cannot establish that a beacon ran or changed a host.
+findings:
+  - title: SystemUpdate in the user Run key
+    kind: Registry
+    registryAction: Write
+    also: [Command, Persistence]
+    scope: Target
+    platform: Windows
+    indicators:
+      - 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+      - SystemUpdate
+      - reg.exe
+      - REG_SZ
+      - NTUSER.DAT
+      - Sysmon 13
+    check: Check the affected user's hive for a REG_SZ value named SystemUpdate. Match the path in its data to the executable above cmd.exe and reg.exe in the process tree. If available, use Sysmon event 13 to identify the writer and event 1 to look for a later launch under that account.
+    caveat: Updaters can use the same value name. A registry write alone cannot confirm execution at logon.
+    match: { text: 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run', source: internal/c2/payload_templates/beacon.go.tmpl#L1294 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1218-L1235
+      - internal/c2/payload_templates/beacon.go.tmpl#L1292-L1299
+      - internal/c2/payload_templates/beacon.go.tmpl#L713-L734
+      - https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys
+      - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+
+  - title: SystemUpdate logon task
+    kind: Persistence
+    also: [Command]
+    scope: Target
+    platform: Windows
+    indicators: ['\SystemUpdate', schtasks.exe, onlogon, LogonTrigger, TaskContent, TaskContentNew, '4698', '4702']
+    check: Search Security events 4698 and 4702 for the task name. Compare the logon trigger, principal and executable in the task XML with schtasks.exe ancestry and subsequent process starts. Check both new and changed tasks.
+    caveat: The template can register the task without leaving a matching Run value. Task registration can succeed even when a later launch fails.
+    match: { text: 'onlogon', source: internal/c2/payload_templates/beacon.go.tmpl#L1301 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1292-L1307
+      - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4698
+      - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4702
+
+  - title: Per-user systemupdate LaunchAgent
+    kind: Persistence
+    scope: Target
+    platform: macOS
+    indicators:
+      - ~/Library/LaunchAgents/com.apple.systemupdate.plist
+      - com.apple.systemupdate
+      - ProgramArguments
+      - RunAtLoad
+      - KeepAlive
+    check: Preserve the plist from the affected user's home directory. Compare its Label and first ProgramArguments entry with the image that wrote the file. Check for both boolean flags set to true and find any matching launchd child in the user's login session.
+    caveat: A name starting with com.apple conveys no signing information. Verify the referenced binary's signature and whether the job loaded.
+    match: { text: 'com.apple.systemupdate', source: internal/c2/payload_templates/beacon.go.tmpl#L1283 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1263-L1289
+      - https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html
+
+  - title: User crontab entry at startup
+    kind: Persistence
+    also: [Command]
+    scope: Target
+    platform: Linux
+    indicators: ['@reboot', crontab, /var/spool/cron/crontabs/]
+    check: Review the account's crontab for a startup entry pointing to the suspected executable. On a Debian image, compare the account file in the cron spool with crontab process events and later job logs for that path.
+    caveat: The spool location varies by implementation. Debian cron ties this schedule to daemon startup, which can differ from the host boot time.
+    match: { text: '@reboot', source: internal/c2/payload_templates/beacon.go.tmpl#L1242 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1223-L1231
+      - internal/c2/payload_templates/beacon.go.tmpl#L1240-L1248
+      - https://manpages.debian.org/trixie/cron/cron.8.en.html
+      - https://manpages.debian.org/trixie/cron/crontab.5.en.html
+
+  - title: Bash startup file append
+    kind: Persistence
+    also: [Command]
+    scope: Target
+    platform: Linux
+    indicators: ['~/.bashrc', nohup, '# cs']
+    check: Diff the user's .bashrc against a known copy. Inspect appended lines ending in the short comment and match any executable path to a subsequent Bash session and its descendants.
+    caveat: The comment is weak evidence in isolation. Shell startup behavior varies, and this code reports success without checking the write result.
+    match: { text: '# cs', source: internal/c2/payload_templates/beacon.go.tmpl#L1249 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1248-L1260
+      - https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html
+
+  - title: SAM file access during host identification
+    kind: File
+    scope: Target
+    platform: Windows
+    indicators: ['%WINDIR%\System32\config\SAM', '4656', ObjectName, ProcessName, is_admin]
+    check: Review endpoint file access telemetry and Security event 4656 where object auditing covered the SAM file. Match the requesting process to the host and PID in any recovered check-in. The Windows privilege check only tests whether the file opens.
+    caveat: A failed open can still produce telemetry. This check provides no evidence that the process copied the hive or extracted credentials.
+    match: { text: 'is_admin', source: internal/c2/payload_templates/beacon.go.tmpl#L254 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L246-L255
+      - internal/c2/payload_templates/beacon.go.tmpl#L446-L451
+      - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4656
+
+  - title: Temporary executable with a numeric suffix
+    kind: File
+    scope: Target
+    platform: Cross-platform
+    indicators: ['.cs_', '.exe', load_assembly, 'Sysmon 11', 'Sysmon 23', 'Sysmon 26']
+    check: In the process's temporary directory, look for a filename starting with .cs_ followed by a decimal nanosecond timestamp. Windows adds the .exe extension. Match the create event to a process start at that path and any later deletion by the same writer.
+    caveat: The task name alone cannot establish in-memory execution. The code attempts to run a file and schedules its removal even when execution fails.
+    match: { text: 'load_assembly', source: internal/c2/types.go#L96 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L1189-L1213
+      - internal/c2/types.go#L93-L98
+      - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+
+  - title: Screen capture in PowerShell logs
+    kind: Process
+    also: [Command]
+    scope: Target
+    platform: Windows
+    indicators: [powershell.exe, -NonInteractive, CopyFromScreen, System.Drawing.Bitmap, System.Windows.Forms.Screen, Microsoft-Windows-PowerShell/Operational, '4104']
+    check: Where script block logging was enabled, review PowerShell event 4104 for the screen and bitmap classes alongside CopyFromScreen. Match the event to the powershell.exe process and its cmd.exe parent, then identify the process above that shell.
+    caveat: Screen sharing and support software can use the same APIs. A logged script block cannot establish that an image reached a remote system.
+    match: { text: 'CopyFromScreen', source: internal/c2/payload_templates/beacon.go.tmpl#L962 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L961-L971
+      - internal/c2/payload_templates/beacon.go.tmpl#L713-L734
+      - https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging?view=powershell-5.1
+
+  - title: Temporary screen capture on Unix hosts
+    kind: Tool
+    also: [Command]
+    scope: Target
+    platform: Cross-platform
+    indicators: [/tmp/.cs_ss.png, screencapture, import, base64, /bin/sh]
+    check: Look for writes to /tmp/.cs_ss.png by screencapture on macOS or import on Linux. Check whether a sibling base64 process read that file, then trace both processes to their parent shell.
+    caveat: The file can disappear during the same task. The tool names alone match routine image processing, and the Linux and macOS paths say nothing about Windows captures.
+    match: { text: '/tmp/.cs_ss.png', source: internal/c2/payload_templates/beacon.go.tmpl#L958 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L953-L960
+      - internal/c2/payload_templates/beacon.go.tmpl#L713-L734
+
+  - title: Process inventory through a shell
+    kind: Process
+    also: [Command]
+    scope: Target
+    platform: Cross-platform
+    indicators: [cmd.exe, tasklist.exe, /bin/sh, ps]
+    check: In process telemetry, find tasklist.exe under cmd.exe on Windows or ps under /bin/sh on Unix hosts. Identify the shell's parent by image and start time, then compare it with the process responsible for other activity on this host.
+    caveat: Administrators and inventory agents issue the same queries. An isolated tasklist or ps event cannot identify the framework.
+    match: { text: '/bin/sh', source: internal/c2/payload_templates/beacon.go.tmpl#L717 }
+    sources:
+      - internal/c2/payload_templates/beacon.go.tmpl#L877-L890
+      - internal/c2/payload_templates/beacon.go.tmpl#L713-L734
+
+  - title: HTTP check-ins and task polls
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - X-Implant-Token
+      - User-Agent
+      - 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    check: In outbound HTTP logs that retain headers, look for the full User-Agent ending at AppleWebKit/537.36 and the X-Implant-Token header name. Compare POST check-ins, GET polls and POST result messages from the same process to the same destination. Redact the token value.
+    caveat: The reviewed builder supplies a fixed User-Agent with no override in its input fields. The Windows text cannot identify the host OS. A proxy that truncates long headers can make an ordinary browser string look similar.
+    match: { text: 'User-Agent', source: internal/c2/payload_templates/beacon.go.tmpl#L510 }
+    sources:
+      - internal/c2/payload_builder.go#L18-L29
+      - internal/c2/payload_builder.go#L136-L137
+      - internal/c2/payload_templates/beacon.go.tmpl#L63-L64
+      - internal/c2/payload_templates/beacon.go.tmpl#L509-L511
+      - internal/c2/payload_templates/beacon.go.tmpl#L535-L539
+      - internal/c2/payload_templates/beacon.go.tmpl#L565-L573
+
+  - title: Task history matched to a session
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: [c2_tasks, c2_sessions, session_id, task_type, approval_status, completed_at, implant_uuid, conversation_id]
+    check: In a recovered controller database, match c2_tasks.session_id to c2_sessions.id. Compare task type, approval, status, send and completion times with endpoint changes. Check whether the task has a conversation ID before trying to reconstruct an AI interaction.
+    caveat: The session row can change on a later check-in with the same implant UUID. Its current process information may differ from the process that handled an earlier task.
+    match: { text: 'implant_uuid', source: internal/database/c2.go#L401 }
+    sources:
+      - internal/database/c2.go#L401-L422
+      - internal/database/c2.go#L938-L943
+      - internal/c2/types.go#L62-L72

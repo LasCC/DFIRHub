@@ -18,6 +18,7 @@ import { getReferenceCopy } from "./searchActions";
 import { PageIcon, ResultIcon } from "./SearchSources";
 
 const queryExamples = {
+  "AI Framework": ["ARTEX", "Cairn", "CyberStrikeAI"],
   Artifact: ["Amcache", "Chrome", "Jump Lists"],
   Collection: ["Cloud storage", "Triage", "Browsers"],
   EventLog: ["4624", "4688", "7045"],
@@ -122,6 +123,8 @@ export function ReferenceInspector({
 }
 
 const pageGuides = {
+  "ai-framework":
+    "Match agent sessions to tool calls and independent host or network evidence.",
   cloud: "Check cloud audit coverage, identity changes and data access.",
   containers:
     "Check Docker mounts, image identity and container runtime records.",

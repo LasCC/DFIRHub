@@ -1,0 +1,350 @@
+---
+import type { InferGetStaticPropsType } from "astro";
+import {
+  ArrowUpRight,
+  FileCode2,
+  GitCommitHorizontal,
+  Link2,
+  Search,
+} from "lucide-react";
+
+import CopyIcon from "../../components/copy/CopyIcon.astro";
+import DetailPage from "../../components/reference/DetailPage.astro";
+import Panel from "../../components/ui/Panel.astro";
+import { frameworkPages } from "../../lib/families/framework";
+import { findingKinds, frameworkKeywords, scopes } from "../../lib/frameworks";
+import { AI_FRAMEWORK_PATH as path, filteredListPath } from "../../lib/routes";
+import { buildArticleJsonLd } from "../../lib/seo";
+import { SITE_URL } from "../../lib/site";
+import { createSlug } from "../../lib/slug";
+
+export const getStaticPaths = frameworkPages;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { profile, page } = Astro.props;
+const { name, summary, limits, repo, revision, findings, upstream } = profile;
+const title = name + " forensic artifacts · AI Framework";
+const types = [...new Set(findings.flatMap(findingKinds))];
+const platforms = new Set(findings.map((f) => f.platform));
+const indicators = new Set(findings.flatMap((f) => f.indicators));
+const operations = findings
+  .map((f) => f.registryAction)
+  .join(" ")
+  .toLowerCase();
+const article = buildArticleJsonLd(page, {
+  about: "Host and application evidence for " + name,
+  description: summary,
+  headline: title,
+  source: upstream,
+  keywords: [name, "DFIR", "AI Framework", ...types],
+});
+const references = [
+  ...(platforms.has("Windows")
+    ? [
+        ["/eventlogs/sysmon/1", "Sysmon 1 · Process creation"],
+        ["/eventlogs/security/4688", "Security 4688 · New process"],
+        ...(operations.includes("write")
+          ? [
+              ["/eventlogs/sysmon/13", "Sysmon 13 · Registry value set"],
+              [
+                "/eventlogs/security/4657",
+                "Security 4657 · Registry value modified",
+              ],
+            ]
+          : []),
+        ...(operations.includes("delete")
+          ? [
+              [
+                "/eventlogs/sysmon/12",
+                "Sysmon 12 · Registry object created or deleted",
+              ],
+            ]
+          : []),
+        ...(indicators.has("CodexSandboxService")
+          ? [["/eventlogs/system/7045", "System 7045 · Service installed"]]
+          : []),
+        ...(indicators.has("4698")
+          ? [
+              [
+                "/eventlogs/security/4698",
+                "Security 4698 · Scheduled task created",
+              ],
+              ["/registry/scheduled-tasks-taskcache", "Task Scheduler cache"],
+            ]
+          : []),
+      ]
+    : []),
+  ...(platforms.has("Linux") || platforms.has("Cross-platform")
+    ? [
+        ["/linux/linux-audit", "Linux Audit records"],
+        ["/linux/shell-history", "Shell history"],
+      ]
+    : []),
+  ...([...indicators].some((value) =>
+    value.startsWith("~/.config/systemd/user")
+  )
+    ? [["/linux/systemd-user-units", "Systemd user units"]]
+    : []),
+  ...([...indicators].some((value) => value.startsWith("/etc/systemd/system"))
+    ? [["/linux/systemd-services", "Systemd services"]]
+    : []),
+  ...([...indicators].some((value) => value.endsWith(".timer"))
+    ? [["/linux/systemd-timers", "Systemd timers"]]
+    : []),
+  ...(indicators.has("crontab") ? [["/linux/cron", "Cron schedules"]] : []),
+  ...(platforms.has("Container")
+    ? [
+        ["/containers/docker-events", "Docker lifecycle events"],
+        ["/containers/docker-exec", "Docker exec activity"],
+      ]
+    : []),
+];
+
+function label(href: string) {
+  const url = new URL(href);
+  const filename = url.pathname.split("/").at(-1);
+  return url.hostname === "github.com"
+    ? filename + " " + url.hash.slice(1).replace("-L", "–")
+    : url.hostname + " / " + filename;
+}
+---
+
+<DetailPage
+  title={title}
+  description={summary}
+  imageAlt={title}
+  page={page}
+  article={article}
+  search={{
+    title: name,
+    kind: "AI Framework",
+    category: "AI tools",
+    paths: findings.length,
+    location: findings[0].indicators[0],
+    aliases: frameworkKeywords(profile),
+  }}
+  current={name}
+  breadcrumbs={[{ name: "AI Framework", path }]}
+  summary={summary}
+  sidebarLabel="Source review and corroborating records"
+>
+  <Fragment slot="heading">{name}</Fragment>
+  <Fragment slot="metadata">
+    <div>
+      <dt>Findings</dt>
+      <dd>{findings.length}</dd>
+    </div>
+    <div>
+      <dt>Repository</dt>
+      <dd>
+        <a href={upstream} class="focus-ring inline-flex items-center gap-1">
+          {repo} <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
+      </dd>
+    </div>
+  </Fragment>
+  <Fragment slot="evidence">
+    {findings.map((f) => (
+      <Panel headingId={f.id} class="framework-finding">
+        <Fragment slot="title">{f.title}</Fragment>
+        <Fragment slot="subtitle">
+          {findingKinds(f).map((kind, i) => (
+            <Fragment>
+              {i > 0 && " · "}
+              <a
+                class="focus-ring"
+                href={filteredListPath(path, createSlug(kind))}
+              >
+                {kind}
+              </a>
+              {kind === "Registry" && " · " + f.registryAction}
+            </Fragment>
+          ))}{" "}
+          · {f.platform} · {scopes[f.scope]}
+          {f.basis === "Deployment example" && " · Deployment example"}
+        </Fragment>
+        <button
+          slot="actions"
+          type="button"
+          class="focus-ring section-copy"
+          data-copy={SITE_URL + page.path + "#" + f.id}
+          data-copy-label="Link"
+          data-copy-kind="link"
+          title="Copy link to this finding"
+          aria-label={"Copy link to " + f.title}
+        >
+          <Link2 size={15} className="copy-icon-idle" aria-hidden="true" />
+          <span class="copy-action-done">Copied</span>
+        </button>
+        <div class="finding-content">
+          <div class="indicator-list">
+            {f.indicators.map((indicator) => (
+              <button
+                type="button"
+                data-copy={indicator}
+                data-copy-label="Indicator"
+                data-copy-kind="single"
+                class="focus-ring"
+                title="Copy indicator"
+                aria-label={"Copy indicator " + indicator}
+              >
+                <code>{indicator}</code>
+                <CopyIcon />
+              </button>
+            ))}
+          </div>
+          <p>{f.check}</p>
+          <p class="finding-limit">{f.caveat}</p>
+        </div>
+        <div slot="footer" class="source-links">
+          <div class="source-match">
+            <FileCode2 size={15} aria-hidden="true" />
+            Exact text in source
+            <a
+              href={f.match.source}
+              class="focus-ring"
+              title={label(f.match.source)}
+            >
+              <code>{f.match.text}</code>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          </div>
+          <span>Context</span>
+          {f.sources.map((href) => (
+            <a href={href} class="focus-ring" title={href}>
+              {label(href)}
+            </a>
+          ))}
+        </div>
+      </Panel>
+    ))}
+  </Fragment>
+  <Fragment slot="sidebar">
+    <Panel headingId="review-heading">
+      <Fragment slot="title">
+        <GitCommitHorizontal size={17} aria-hidden="true" /> Source review</Fragment>
+      <div class="review">
+        <a class="focus-ring" href={upstream}>
+          {repo} <code>{revision.slice(0, 10)}</code>
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+        <p>{limits}</p>
+        <p class="finding-limit">
+          These findings describe the cited code. Check the installed version
+          and configuration before attributing an event. Select a value to copy
+          it. Asterisks and angle brackets mark variable parts of a path. Follow
+          the exact text link to see the matching line in GitHub.
+        </p>
+      </div>
+    </Panel>
+    {references.length > 0 && (
+      <Panel headingId="corroborate-heading">
+        <Fragment slot="title">
+          <Search size={16} aria-hidden="true" /> Corroborating records</Fragment>
+        <div class="corroboration">
+          {references.map(([href, label]) => (
+            <a href={href} class="focus-ring">
+              {label}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </Panel>
+    )}
+  </Fragment>
+</DetailPage>
+<style>
+  .finding-content,
+  .review {
+    padding: 1rem;
+    display: grid;
+    gap: 0.8rem;
+    font-size: 0.915rem;
+    line-height: 1.6;
+  }
+  .indicator-list,
+  .source-links,
+  .review a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .indicator-list button,
+  .section-copy {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    gap: 0.5rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 0.45rem;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+    text-align: left;
+  }
+  .indicator-list button {
+    background: color-mix(in srgb, var(--detail-color) 7%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--detail-color) 16%, var(--border));
+  }
+  .indicator-list code {
+    color: var(--foreground);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .indicator-list button:hover,
+  .section-copy:hover {
+    background: var(--muted);
+    color: var(--detail-color);
+  }
+  .finding-limit {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+  .source-links {
+    font-size: 0.8rem;
+    gap: 0.45rem 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .source-links a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-color: var(--border);
+  }
+  .source-match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+  }
+  .source-match a {
+    color: var(--detail-color);
+    min-width: 0;
+  }
+  .source-match svg {
+    display: inline;
+    vertical-align: middle;
+  }
+  a:hover {
+    color: var(--detail-color);
+  }
+  .review a {
+    font-weight: 550;
+  }
+  .review code {
+    color: var(--detail-color);
+    font-size: 0.85rem;
+  }
+  .corroboration a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+    padding: 0.68rem 1rem;
+  }
+  .corroboration a + a {
+    border-top: 1px solid var(--hairline);
+  }
+</style>

@@ -1,0 +1,214 @@
+import { dump } from "js-yaml";
+import { describe, expect, it } from "vitest";
+
+import {
+  filterDirectory,
+  initialQuery,
+} from "../../components/dashboard/directory";
+import { searchLookupIndex } from "../../components/search/lookupIndex";
+import { buildDirectory } from "../dashboard";
+import { frameworkPages } from "../families/framework";
+import { findingKinds, frameworks, kinds, parseFramework } from "../frameworks";
+import { buildHomeSearchIndex } from "../homeSearch";
+import { NAV_ITEMS } from "../navigation";
+import { getSiteCounts, sectionCounts } from "../siteCounts";
+
+const runKey = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
+
+describe("AI framework references", () => {
+  const index = buildHomeSearchIndex();
+  const rows = buildDirectory();
+  const query = { ...initialQuery, type: "AI Framework" } as const;
+
+  it("publishes one profile per project and counts findings by evidence type", () => {
+    const urls = frameworks.map((p) => p.href).toSorted();
+    expect(getSiteCounts().aiFrameworkCount).toBe(frameworks.length);
+    expect(NAV_ITEMS.find((item) => item.key === "ai-framework")?.href).toBe(
+      "/ai-framework"
+    );
+    expect(
+      index
+        .filter((item) => item.k === query.type)
+        .map((item) => item.h)
+        .toSorted()
+    ).toEqual(urls);
+    expect(
+      filterDirectory(rows, query)
+        .map((row) => row.url)
+        .toSorted()
+    ).toEqual(urls);
+    const pages = frameworkPages();
+    expect(pages.map(({ props }) => props.page.path).toSorted()).toEqual(urls);
+    for (const { params, props } of pages) {
+      expect(props.page.imagePath).toBe(`/og/ai-framework/${params.slug}.png`);
+    }
+    const findings = frameworks.flatMap((p) => p.findings);
+    for (const kind of kinds) {
+      expect(
+        sectionCounts[`/ai-framework?category=${kind.toLowerCase()}`]
+      ).toBe(findings.filter((f) => findingKinds(f).includes(kind)).length);
+    }
+  });
+
+  it.each([
+    [runKey, "cyberstrikeai"],
+    ["SystemUpdate schtasks.exe", "cyberstrikeai"],
+    ["HKCU\\Environment HERMES_HOME reg.exe", "hermes-agent"],
+    ["model_providers.cairn.wire_api", "cairn"],
+    ["cs-mcp-transfer-", "cobalt-strike"],
+    ["/tmp/artex-shell-*.sock", "artex"],
+    ["X-OpenHack-Engagement", "openhack"],
+  ])("finds %s in both search indexes", (q, slug) => {
+    const url = `/ai-framework/${slug}`;
+    expect(searchLookupIndex(index, q).map((item) => item.h)).toContain(url);
+    expect(
+      filterDirectory(rows, { ...query, q }).map((row) => row.url)
+    ).toContain(url);
+  });
+
+  it("separates target startup artifacts from runtime lookups and deployment examples", () => {
+    const find = (slug: string, ...tokens: string[]) =>
+      frameworks
+        .find((p) => p.slug === slug)
+        ?.findings.find((f) =>
+          tokens.every((token) => f.indicators.includes(token))
+        );
+    expect(
+      find("cyberstrikeai", runKey, "SystemUpdate", "REG_SZ")
+    ).toMatchObject({
+      kind: "Registry",
+      registryAction: "Write",
+      scope: "Target",
+      platform: "Windows",
+    });
+    expect(
+      find("cyberstrikeai", "\\SystemUpdate", "schtasks.exe")
+    ).toMatchObject({
+      kind: "Persistence",
+      scope: "Target",
+      platform: "Windows",
+    });
+    expect(
+      find("hermes-agent", "HERMES_HOME", "reg.exe", "query")
+    ).toMatchObject({
+      kind: "Registry",
+      registryAction: "Read",
+      scope: "Runtime",
+      platform: "Windows",
+    });
+    expect(find("artex", "/etc/systemd/system/artex.service")).toMatchObject({
+      kind: "Persistence",
+      scope: "Controller",
+      basis: "Deployment example",
+    });
+  });
+
+  it("links each finding to its revision and pins supplemental GitHub code too", () => {
+    for (const profile of frameworks) {
+      const root = `https://github.com/${profile.repo}`;
+      expect(profile.upstream).toBe(`${root}/tree/${profile.revision}`);
+      for (const finding of profile.findings) {
+        const links = finding.sources.filter(
+          (url) => new URL(url).hostname === "github.com"
+        );
+        const anchor = `${profile.href}#${finding.id}`;
+        expect(finding.indicators, anchor).toContain(finding.match.text);
+        expect(finding.match.source, anchor).toMatch(/#L[1-9]\d*$/u);
+        expect(finding.match.source, anchor).toContain(
+          `${root}/blob/${profile.revision}/`
+        );
+        expect(
+          links.some((url) =>
+            url.startsWith(`${root}/blob/${profile.revision}/`)
+          ),
+          anchor
+        ).toBe(true);
+        for (const link of links) {
+          expect(link, anchor).toMatch(
+            /\/blob\/[a-f0-9]{40}\/.+#L[1-9]\d*(?:-L[1-9]\d*)?$/u
+          );
+        }
+      }
+    }
+  });
+});
+
+describe("Framework source validation", () => {
+  const finding = {
+    title: "Worker log",
+    kind: "Log",
+    scope: "Runtime",
+    platform: "Linux",
+    indicators: ["worker.log"],
+    match: { text: "worker.log", source: "src/log.go#L12" },
+    check: "Check the writing process.",
+    caveat: "Logs can rotate.",
+    sources: ["src/log.go#L12-L14"],
+  };
+  const profile = {
+    name: "Example",
+    slug: "example",
+    repo: "owner/example",
+    revision: "a".repeat(40),
+    summary: "Check the log.",
+    limits: "The path can change.",
+    findings: [finding],
+  };
+  const parse = (overrides: Record<string, unknown>) =>
+    parseFramework("example.yaml", dump({ ...profile, ...overrides }));
+
+  it("requires a project line reference even alongside external docs", () => {
+    const docs = "https://example.org/guide";
+    const sample = (source: string) =>
+      parse({ findings: [{ ...finding, sources: [source, docs] }] });
+    expect(sample("src/log.go#L12").findings[0].sources).toEqual([
+      `https://github.com/owner/example/blob/${profile.revision}/src/log.go#L12`,
+      docs,
+    ]);
+    for (const source of [
+      "https://example.org/other",
+      "src/log.go",
+      "src/log.go#L0",
+      "src/log.go#L8-L4",
+      "../log.go#L1",
+    ]) {
+      expect(() => sample(source), source).toThrow();
+    }
+  });
+
+  it("requires a registry operation only for Windows registry findings", () => {
+    const key = { ...finding, kind: "Registry", platform: "Windows" };
+    expect(() => parse({ findings: [key] })).toThrow();
+    expect(() =>
+      parse({
+        findings: [{ ...key, platform: "Linux", registryAction: "Read" }],
+      })
+    ).toThrow();
+    expect(() =>
+      parse({ findings: [{ ...finding, registryAction: "Read" }] })
+    ).toThrow();
+  });
+
+  it("keeps the exact source match inside its cited file and line range", () => {
+    const sample = (source: string, text = "worker.log") =>
+      parse({ findings: [{ ...finding, match: { text, source } }] });
+    expect(sample("src/log.go#L14").findings[0].match.text).toBe("worker.log");
+    expect(() => sample("src/log.go#L13", "server.log")).toThrow();
+    for (const source of [
+      "src/log.go#L11",
+      "src/log.go#L15",
+      "src/log.go#L12-L14",
+      "other.go#L12",
+    ]) {
+      expect(() => sample(source), source).toThrow();
+    }
+  });
+
+  it("rejects moving revisions, mismatched slugs and colliding finding links", () => {
+    expect(() => parse({ revision: "main" })).toThrow();
+    expect(() => parse({ slug: "other" })).toThrow();
+    expect(() =>
+      parse({ findings: [finding, { ...finding, title: "Worker-log!" }] })
+    ).toThrow();
+  });
+});

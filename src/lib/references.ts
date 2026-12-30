@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  AI_FRAMEWORK_PATH,
   CLOUD_PATH,
   CONTAINERS_PATH,
   KUBERNETES_PATH,
@@ -79,6 +80,16 @@ export const RESULT_KINDS = {
     locationLabel: "location",
     nav: "cloud",
     label: "Cloud",
+  },
+  "AI Framework": {
+    singular: "AI framework profile",
+    path: AI_FRAMEWORK_PATH,
+    browse: "Browse AI framework artifacts",
+    action: "Open AI framework profile",
+    unit: "finding",
+    locationLabel: "indicator",
+    nav: "ai-framework",
+    label: "AI Framework",
   },
   Collection: {
     singular: "Collection",

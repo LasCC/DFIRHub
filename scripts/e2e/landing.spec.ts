@@ -368,7 +368,7 @@ for (const width of [1440, 768, 393, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const cards = page.locator(".landing-cards a");
-    await expect(cards).toHaveCount(9);
+    await expect(cards).toHaveCount(10);
     const boxes = await cards.evaluateAll((links) =>
       links.map((link) => link.getBoundingClientRect().toJSON())
     );

@@ -29,6 +29,16 @@ const categories: Partial<Record<NavShortcut["key"], string[]>> = {
     "Network",
   ],
   cloud: ["Control plane", "User accounts", "Cloud storage", "Workloads"],
+  "ai-framework": [
+    "Persistence",
+    "Registry",
+    "Process",
+    "Command",
+    "Tool",
+    "File",
+    "Log",
+    "Network",
+  ],
   registry: ["Program execution", "User activity", "Devices", "Autoruns"],
   eventlogs: ["Security", "Sysmon", "PowerShell", "Remote access"],
 };

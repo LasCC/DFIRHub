@@ -10,6 +10,9 @@
 .catalog-page[data-section="/kubernetes"] {
   --catalog-color: var(--kubernetes);
 }
+.catalog-page[data-section="/ai-framework"] {
+  --catalog-color: var(--ai-framework);
+}
 .catalog-page[data-section="/cloud"] {
   --catalog-color: var(--cloud);
 }
