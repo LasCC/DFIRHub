@@ -14,7 +14,7 @@ paths:
   - path: ~/.config/blooddesk/config.ini
     note: The host can read pass_hash here for unattended access. The file is optional. If both XDG_CONFIG_HOME and HOME are empty, check .blooddesk in the working directory for settings and identity.
   - path: ~/.config/blooddesk/portal-token
-    note: Newer Wayland builds can save a private restore token if the desktop portal returns one. The v3.4.8 release lacks this code. Check XDG_CONFIG_HOME here too.
+    note: BloodDesk v3.4.9 added Wayland portal support. If the desktop portal returns a restore token, BloodDesk can save it here. Check XDG_CONFIG_HOME and keep the token private.
   - path: ~/Downloads/BloodDesk/
     note: Look for partial and completed files in the host account’s home. Without HOME the host uses Downloads/BloodDesk under its working directory.
   - path: ~/.local/bin/blooddesk-cli
@@ -74,7 +74,9 @@ sources:
     url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/.github/workflows/release.yml#L64-L116
   - label: Browser viewer language preference
     url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/web.blood#L693-L698
-  - label: Wayland token storage in the newer portal implementation
+  - label: BloodDesk v3.4.9 Wayland support
+    url: https://github.com/Dafenxz0/blooddesk/releases/tag/v3.4.9
+  - label: Wayland token storage
     url: https://github.com/Dafenxz0/blooddesk/blob/40a4ecc3d3f1a934cb81c8ed5bb394eac7181105/native/portal_wayland.c#L276-L317
   - label: When the portal returns a restore token
     url: https://github.com/Dafenxz0/blooddesk/blob/40a4ecc3d3f1a934cb81c8ed5bb394eac7181105/native/portal_wayland.c#L550-L564
