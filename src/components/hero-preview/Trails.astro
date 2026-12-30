@@ -1,0 +1,81 @@
+---
+import Connections from "./Connections.astro";
+import Constellation from "./Constellation.astro";
+import Details from "./Details.astro";
+import Dial from "./Dial.astro";
+const { name } = Astro.props;
+---
+
+<Details />
+{name === "Constellation" && <Constellation />}
+{name === "Horizon" && <Dial />}
+{name === "Clusters" && <Connections />}
+{name === "Wave" && (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 1000 166"
+    preserveAspectRatio="none"
+    fill="none"
+    class="waveform"
+  >
+    <defs>
+      <linearGradient id="spectrum">
+        <stop stop-color="#6ce8bc" stop-opacity="0" />
+        <stop offset=".19" stop-color="#d0afff" />
+        <stop offset=".33" stop-color="#8dd8ff" />
+        <stop offset=".5" stop-color="#ffbf90" />
+        <stop offset=".67" stop-color="#ffe4a0" />
+        <stop offset=".81" stop-color="#97f2e7" />
+        <stop offset="1" stop-color="#9fbbff" stop-opacity="0" />
+      </linearGradient>
+      <path
+        id="signal"
+        pathLength="1000"
+        d="M-40 100 C10 110 15 58 70 58 S150 129 210 129 S295 45 350 45 S445 110 500 110 S595 45 650 45 S730 129 790 129 S875 58 930 58 S990 110 1040 100"
+      />
+    </defs>
+    {Array.from({ length: 11 }, (_, i) => (
+      <use
+        href="#signal"
+        stroke="url(#spectrum)"
+        transform={`translate(${(i - 5) * 6} ${(i - 5) * 2.2})`}
+        opacity={0.55 - Math.abs(i - 5) * 0.07}
+        stroke-width="1.25"
+      />
+    ))}
+    <use
+      href="#signal"
+      class="pulse"
+      stroke="url(#spectrum)"
+      stroke-width="2.5"
+    />
+  </svg>
+)}
+<style>
+  .waveform {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .pulse {
+    stroke-dasharray: 95 905;
+    filter: drop-shadow(0 0 4px #fff9);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pulse {
+      animation: sweep 5s linear infinite paused;
+    }
+    :global(.arc[data-playing]) .pulse {
+      animation-play-state: running;
+    }
+    @keyframes sweep {
+      to {
+        stroke-dashoffset: -1000;
+      }
+    }
+  }
+</style>

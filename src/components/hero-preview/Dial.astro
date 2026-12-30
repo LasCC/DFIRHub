@@ -1,0 +1,87 @@
+---
+// Follow the luminous edge of the homepage shader, with a graduation every 1%.
+const ticks = Array.from({ length: 111 }, (_, i) => {
+  const x = (i - 55) * 10;
+  const y = 172 + 357 * (Math.hypot(1, x / 750) - 1);
+  const tilt = (Math.atan((0.476 * x) / Math.hypot(750, x)) * 180) / Math.PI;
+  return { x: 500 + x, y, tilt, major: (i - 55) % 5 === 0 };
+});
+---
+
+<svg
+  aria-hidden="true"
+  class="dial"
+  viewBox="0 0 1000 166"
+  fill="none"
+  preserveAspectRatio="none"
+>
+  <defs>
+    <linearGradient id="dial-fade">
+      <stop stop-color="currentColor" stop-opacity="0" />
+      <stop offset=".18" stop-color="currentColor" />
+      <stop offset=".82" stop-color="currentColor" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <g stroke="currentColor" stroke-linecap="round">
+    {ticks.map(({ x, y, tilt, major }, i) => (
+      <path
+        d={major ? "M0 0v12" : "M0 0v4"}
+        transform={`translate(${x} ${y}) rotate(${tilt})`}
+        stroke-width={major ? 1.8 : 1.4}
+        opacity={
+          (major ? 0.9 : 0.46) *
+          Math.min(i / 16, (ticks.length - i - 1) / 16, 1)
+        }
+      />
+    ))}
+  </g>
+  <path
+    d="M-50 214 Q500 38 1050 214"
+    stroke="url(#dial-fade)"
+    stroke-opacity=".48"
+    stroke-dasharray="1 6"
+    stroke-linecap="round"
+    stroke-width="2"
+  />
+  <path
+    class="scan"
+    pathLength="1000"
+    d="M-50 228 Q500 56 1050 228"
+    stroke="url(#dial-fade)"
+    stroke-width="2.5"
+  />
+</svg>
+
+<style>
+  .dial {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .scan {
+    stroke-dasharray: 64 1000;
+    stroke-dashoffset: -468;
+    filter: drop-shadow(0 0 5px var(--tint));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .scan {
+      animation: sweep-dial var(--cycle) ease-in-out infinite paused;
+    }
+    :global(.arc[data-playing]) .scan {
+      animation-play-state: running;
+    }
+    @keyframes sweep-dial {
+      from {
+        stroke-dashoffset: 64;
+      }
+      to {
+        stroke-dashoffset: -1000;
+      }
+    }
+  }
+</style>

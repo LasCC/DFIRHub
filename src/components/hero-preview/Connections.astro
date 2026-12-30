@@ -1,0 +1,63 @@
+---
+const cables = [
+  ["M110 113 C210 180 360 152 500 75", "#52f6bd"],
+  ["M200 18 C330 18 305 58 500 68", "#d9c2ff"],
+  ["M270 121 C375 121 360 80 500 75", "#82ccff"],
+  ["M720 63 C628 63 614 75 500 75", "#ffd9ac"],
+  ["M850 138 C612 172 630 79 500 75", "#6aebdd"],
+  ["M900 23 C702 -18 583 46 500 75", "#a9afff"],
+];
+---
+
+<svg
+  aria-hidden="true"
+  fill="none"
+  class="cables"
+  viewBox="0 0 1000 166"
+  preserveAspectRatio="none"
+>
+  {cables.map(([d, color], i) => (
+    <g stroke={color} stroke-linecap="round" style={{ "--order": i }}>
+      <path d={d} stroke-width="1.5" opacity=".42" />
+      <path class="signal" d={d} pathLength="100" stroke-width="3" />
+    </g>
+  ))}
+</svg>
+
+<style>
+  .cables {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    z-index: -1;
+    pointer-events: none;
+  }
+  :global(.light) .cables {
+    filter: saturate(1.7) brightness(0.66);
+  }
+  .signal {
+    stroke-dasharray: 6 100;
+    stroke-dashoffset: calc(-12 - 12 * var(--order));
+    filter: drop-shadow(0 0 4px #fff9);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal {
+      animation: transfer 3.9s ease-in-out calc(-1.43s * var(--order)) infinite
+        paused;
+    }
+    :global(.arc[data-playing]) .signal {
+      animation-play-state: running;
+    }
+    @keyframes transfer {
+      from {
+        stroke-dashoffset: 6;
+      }
+      76%,
+      to {
+        stroke-dashoffset: -100;
+      }
+    }
+  }
+</style>

@@ -1,0 +1,138 @@
+---
+// The small stars between the seven icon positions bend the two main paths.
+const stars = [
+  [24, 34],
+  [108, 61],
+  [156, 130],
+  [252, 85],
+  [276, -3],
+  [383, 17],
+  [408, 103],
+  [597, 74],
+  [619, -4],
+  [716, 62],
+  [849, 132],
+  [875, 34],
+  [971, 16],
+];
+---
+
+<svg
+  aria-hidden="true"
+  class="constellation"
+  viewBox="0 0 1000 166"
+  preserveAspectRatio="none"
+  fill="none"
+>
+  <defs>
+    <path
+      id="constellation-west"
+      pathLength="1000"
+      d="M60 131L108 61 190 32 252 85 325 113 408 103 500 55"
+    />
+    <path
+      id="constellation-east"
+      pathLength="1000"
+      d="M940 83L875 34 790 40 716 62 670 126 597 74 500 55"
+    />
+    <path
+      id="constellation-star"
+      d="M0 -7Q.8 -.8 6 0Q.8 .8 0 7Q-.8 .8 -6 0Q-.8 -.8 0 -7"
+    />
+  </defs>
+  <g stroke="currentColor">
+    <path
+      opacity=".18"
+      d="M24 34L108 61 156 130 60 131M156 130L252 85 276 -3 190 32
+        M276 -3L383 17 500 55 619 -4 716 62M383 17L325 113
+        M619 -4L597 74M670 126L849 132 940 83 971 16 875 34M849 132L790 40"
+    />
+    <g opacity=".54">
+      <use href="#constellation-west" />
+      <use href="#constellation-east" />
+    </g>
+    <g class="pulses" stroke-linecap="round" stroke-width="3">
+      <use href="#constellation-west" />
+      <use href="#constellation-east" />
+    </g>
+  </g>
+  <g fill="currentColor">
+    {stars.map(([x, y], i) => (
+      <g transform={`translate(${x} ${y})`}>
+        <circle r="2" />
+        {i % 3 === 1 && (
+          <use href="#constellation-star" style={`animation-delay:-${i}s`} />
+        )}
+      </g>
+    ))}
+    {Array.from({ length: 42 }, (_, i) => (
+      <circle
+        cx={(i * 127) % 1000}
+        cy={((i * 73 + i * i) % 180) - 25}
+        r={i % 3 ? 0.9 : 1.4}
+        opacity={i % 4 ? ".42" : ".8"}
+      />
+    ))}
+  </g>
+</svg>
+
+<style>
+  .constellation {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    overflow: visible;
+    pointer-events: none;
+    color: #f0f6ff;
+    stroke-width: clamp(1.15px, 2.75px - 0.16vw, 2.25px);
+  }
+  :global(.light) .constellation {
+    color: #514790;
+  }
+  use[href="#constellation-star"],
+  .pulses use {
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+  .pulses {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pulses {
+      display: block;
+      stroke-dasharray: 14 1000;
+    }
+    .pulses use {
+      animation: starlight-travel 9s linear infinite paused;
+    }
+    .pulses use:last-child {
+      animation-delay: -4.5s;
+    }
+    use[href="#constellation-star"] {
+      animation: starlight-twinkle 5.5s ease-in-out infinite paused;
+    }
+    :global(.arc[data-playing]) use {
+      animation-play-state: running;
+    }
+  }
+  @keyframes starlight-travel {
+    from {
+      stroke-dashoffset: 14;
+    }
+    28%,
+    to {
+      stroke-dashoffset: -1000;
+    }
+  }
+  @keyframes starlight-twinkle {
+    0%,
+    62%,
+    100% {
+      opacity: 0.18;
+    }
+    80% {
+      opacity: 1;
+    }
+  }
+</style>

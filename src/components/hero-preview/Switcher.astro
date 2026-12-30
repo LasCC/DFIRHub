@@ -1,0 +1,165 @@
+---
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+
+import { HOME_PATH } from "../../lib/routes";
+import { previewPath as link } from "./designs";
+
+interface Props {
+  names: string[];
+  index: number;
+}
+const { names, index } = Astro.props;
+const number = (i: number) => String(i + 1).padStart(2, "0");
+
+const previous = (index + names.length - 1) % names.length;
+const next = (index + 1) % names.length;
+---
+
+<nav class="switcher" aria-label="Hero previews">
+  <a
+    href={link(previous)}
+    rel="prev"
+    aria-label="Previous design"
+    title="Previous design (←)"
+  >
+    <ChevronLeft size={18} />
+  </a>
+  <label>
+    <span>
+      {number(index)} / {names.length}
+    </span>
+    {names[index]}
+    <ChevronDown size={14} />
+    <select aria-label="Choose a design" autocomplete="off">
+      {names.map((name, i) => (
+        <option value={link(i)} selected={index === i}>
+          {number(i)} · {name}
+        </option>
+      ))}
+    </select>
+  </label>
+  <a
+    href={link(next)}
+    rel="next"
+    aria-label="Next design"
+    title="Next design (→)"
+  >
+    <ChevronRight size={18} />
+  </a>
+  <a href={HOME_PATH} aria-label="Exit preview" title="Current homepage">
+    <X size={15} />
+  </a>
+</nav>
+<script>
+  import { navigate } from "astro:transitions/client";
+  document.addEventListener("astro:page-load", () => {
+    const nav = document.querySelector<HTMLElement>(".switcher");
+    if (!nav) return;
+
+    const picker = nav.querySelector("select");
+    picker?.addEventListener("change", () => navigate(picker.value));
+    const controller = new AbortController();
+    document.addEventListener("astro:before-swap", () => controller.abort(), {
+      once: true,
+    });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.defaultPrevented ||
+          event.altKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          document.querySelector("dialog[open], :popover-open") ||
+          (event.target instanceof Element &&
+            event.target.closest(
+              "input,textarea,select,button,[contenteditable]"
+            ))
+        )
+          return;
+        const direction =
+          event.key === "ArrowLeft"
+            ? "prev"
+            : event.key === "ArrowRight"
+              ? "next"
+              : null;
+        if (direction) {
+          event.preventDefault();
+          nav.querySelector<HTMLAnchorElement>(`[rel="${direction}"]`)?.click();
+        }
+      },
+      { signal: controller.signal }
+    );
+  });
+</script>
+<style>
+  .switcher {
+    position: fixed;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    background: #161619f5;
+    color: #fff;
+    color-scheme: dark;
+    box-shadow:
+      inset 0 1px 0 #ffffff17,
+      0 4px 20px #0003,
+      0 0 0 1px #ffffff30;
+    border-radius: 30px;
+    padding: 5px;
+  }
+  a,
+  label {
+    position: relative;
+    display: flex;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 24px;
+  }
+  label {
+    gap: 10px;
+    font-weight: 560;
+    font-size: 14px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  label span {
+    font: 11px var(--font-mono);
+    color: #ffac79;
+  }
+  a {
+    width: 36px;
+  }
+  a:last-child {
+    color: #b6b6bd;
+  }
+  a:hover,
+  label:hover {
+    background-color: #ffffff19;
+  }
+  select {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    width: 100%;
+    opacity: 0;
+  }
+  label:focus-within {
+    outline: 2px solid #ffac79;
+  }
+  :global(body:has(.switcher)) {
+    padding-bottom: 5rem;
+  }
+  /* The Astro toolbar captures clicks above its visible edge. */
+  :global(body:has(.switcher) astro-dev-toolbar) {
+    display: none !important;
+  }
+  :global(body:has(#home-search-results)) .switcher {
+    visibility: hidden;
+  }
+</style>

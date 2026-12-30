@@ -25,6 +25,19 @@ export default defineConfig({
   },
 
   integrations: [
+    {
+      name: "hero-preview",
+      hooks: {
+        "astro:config:setup": ({ command, injectRoute }) => {
+          if (command === "dev") {
+            injectRoute({
+              pattern: "/heroes/[...design]",
+              entrypoint: "./src/components/hero-preview/Preview.astro",
+            });
+          }
+        },
+      },
+    },
     applicationIcons(),
     eventLogRedirects(),
     react(),

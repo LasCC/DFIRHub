@@ -1,0 +1,71 @@
+---
+import Home from "../../pages/index.astro";
+import { designs } from "./designs";
+import Switcher from "./Switcher.astro";
+import Trails from "./Trails.astro";
+
+import "./preview.css";
+import "./Orbit.css";
+
+export function getStaticPaths() {
+  return designs.map((_, index) => ({
+    params: { design: index === 0 ? undefined : String(index + 1) },
+    props: { index },
+  }));
+}
+
+const { index } = Astro.props;
+const preview = designs[index];
+const { name, slots } = preview;
+// The carousel changes DOM order as it rotates. Style the slots so the
+// artwork, link and keyboard order move together, including after a wrap.
+const positions = slots
+  .map(
+    ([x, y, size, tilt], i) =>
+      `[data-arrangement="${name}"] .arc .marker:nth-of-type(${i + 1}) {
+    --column: ${x}cqw;
+    --row: ${y}cqh;
+    --size: ${size}cqw;
+    --tilt: ${tilt}deg;
+  }`
+  )
+  .join("\n");
+---
+
+<Home preview={preview}>
+  <Trails slot="track" name={name} />
+  <style is:inline set:html={positions}></style>
+  <Switcher names={designs.map((design) => design.name)} index={index} />
+</Home>
+
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const arc = document.querySelector<HTMLElement>(
+      ':is([data-arrangement="Dock"], [data-arrangement="Clusters"]) .arc'
+    );
+    if (!arc) return;
+
+    // Keep hit areas fixed while the artwork reacts to pointer proximity.
+    const reset = () => {
+      arc.style.removeProperty("--pointer-x");
+      arc.style.removeProperty("--pointer-y");
+      arc.removeAttribute("data-tracking");
+    };
+    arc.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "touch") return;
+      const rect = arc.getBoundingClientRect();
+      arc.style.setProperty(
+        "--pointer-x",
+        String((event.clientX - rect.x) / rect.width - 0.5)
+      );
+      arc.style.setProperty(
+        "--pointer-y",
+        String((event.clientY - rect.y) / rect.height - 0.5)
+      );
+      arc.dataset.tracking = "";
+    });
+    arc.addEventListener("pointerleave", reset);
+    arc.addEventListener("pointercancel", reset);
+    arc.addEventListener("keydown", reset);
+  });
+</script>

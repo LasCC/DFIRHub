@@ -9,14 +9,27 @@ import { SITE_NAME } from "../lib/site";
 
 import "../components/home/home.css";
 
+interface Props {
+  preview?: { name: string; spotlight?: boolean };
+}
+
 const { questions, topics } = getHomepageData();
+const { preview } = Astro.props;
 ---
 
 <Layout
-  title={SITE_NAME}
+  landing
+  noindex={Boolean(preview)}
+  title={preview?.name ?? SITE_NAME}
   description="Search Windows, Linux, container, Kubernetes and cloud forensic artifacts. Find evidence, check what it records and copy inspection commands."
 >
-  <main id="main-content" tabindex="-1" class="landing">
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="landing"
+    data-arrangement={preview?.name}
+    data-spotlight={preview?.spotlight ? "" : undefined}
+  >
     <InvestigationArt topics={topics}>
       <h1>
         Digital forensics,{" "}
@@ -30,6 +43,7 @@ const { questions, topics } = getHomepageData();
       <div class="lookup">
         <HomeSearch client:load />
       </div>
+      <slot name="track" slot="track" />
     </InvestigationArt>
 
     <div class="library mx-auto max-w-6xl">
@@ -37,6 +51,7 @@ const { questions, topics } = getHomepageData();
       <QuestionIndex questions={questions} />
     </div>
   </main>
+  <slot />
 </Layout>
 
 <script>

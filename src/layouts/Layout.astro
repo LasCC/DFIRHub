@@ -27,6 +27,7 @@ interface Props {
   imageAlt?: string;
   type?: "website" | "article";
   noindex?: boolean;
+  landing?: boolean;
   collection?: boolean;
   breadcrumbs?: { name: string; path: string; label?: string }[];
 }
@@ -72,6 +73,7 @@ const canonicalPath =
   stripHtmlExtension(Astro.url.pathname.replace(/\/index\.html$/, HOME_PATH)) ||
   HOME_PATH;
 const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
+const landing = Astro.props.landing ?? canonicalPath === HOME_PATH;
 const fullTitle =
   title === SITE_NAME
     ? "DFIRHub - Digital Forensics and Incident Response"
@@ -283,21 +285,18 @@ const fullTitle =
     <div
       class:list={[
         "relative isolate flex min-h-screen flex-col",
-        canonicalPath !== HOME_PATH && "workspace",
+        !landing && "workspace",
       ]}
     >
       <Header
         client:load
-        currentPath={canonicalPath}
+        currentPath={landing ? HOME_PATH : canonicalPath}
         sectionCounts={sectionCounts}
         breadcrumbs={Astro.props.breadcrumbs}
         collection={collection}
       />
       <slot />
-      <Footer
-        canonicalUrl={canonicalUrl}
-        compact={canonicalPath !== HOME_PATH}
-      />
+      <Footer canonicalUrl={canonicalUrl} compact={!landing} />
     </div>
 
     <script>

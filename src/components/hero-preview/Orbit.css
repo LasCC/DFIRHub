@@ -1,0 +1,130 @@
+/* One shared angle keeps the six links and their wakes in phase when paused. */
+@property --orbit-turn {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+/* The taller track otherwise carries the shader's horizon across the title. */
+[data-arrangement="Orbit"] evidence-field {
+  transform-origin: top;
+  scale: 1 0.82;
+}
+
+[data-arrangement="Orbit"] .arc {
+  --pitch: 0.32;
+  --radius: 41cqw;
+  --satellite: 9.5cqw;
+  --core: 12.5cqw;
+  width: min(100%, 53rem);
+  margin-inline: auto;
+  aspect-ratio: calc(1 / var(--pitch));
+}
+
+/* Project a circular gradient into the same plane as the orbiting artwork. */
+[data-arrangement="Orbit"] .arc::before,
+[data-arrangement="Orbit"] .arc::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-arrangement="Orbit"] .arc::before {
+  inset: 50% auto auto 50%;
+  width: calc(2 * var(--radius));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  scale: 1 var(--pitch);
+  background: repeating-conic-gradient(
+    from calc(var(--orbit-turn) + 30deg),
+    transparent,
+    color-mix(in srgb, var(--tint) 48%, transparent) 38deg,
+    color-mix(in srgb, var(--tint), white) 56deg,
+    transparent 60deg
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 5px),
+    #000 calc(100% - 2px),
+    transparent
+  );
+}
+[data-arrangement="Orbit"] .arc::after {
+  inset: 9%;
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--tint) 16%, transparent),
+    inset 0 0 16px color-mix(in srgb, var(--tint) 16%, transparent);
+}
+
+[data-arrangement="Orbit"] .arc .marker {
+  --x: 0px;
+  --y: 50cqh;
+  width: max(44px, var(--diameter));
+  --diameter: var(--core);
+}
+[data-arrangement="Orbit"] .arc .marker:not([data-topic="featured"]) {
+  /* Mirror the three right-hand phases (60°, -60°, 0°) around the file. */
+  --angle: calc(
+    var(--orbit-turn) + 90deg - var(--position) * var(--orbit-spacing, 30deg)
+  );
+  --depth: sin(var(--angle));
+  --x: calc(var(--radius) * cos(var(--angle)));
+  --y: calc(50cqh + 41cqh * var(--depth));
+  --diameter: calc(var(--satellite) * (1 + 0.19 * var(--depth)));
+}
+[data-arrangement="Orbit"] .arc .marker:is(:nth-of-type(2), :nth-of-type(6)) {
+  --orbit-spacing: 75deg;
+}
+[data-arrangement="Orbit"] .arc .marker:not([data-topic="featured"])::before {
+  content: "";
+  position: absolute;
+  width: clamp(3px, 0.55cqw, 5px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tint), white);
+  box-shadow: 0 0 7px 2px var(--tint);
+  --trail: calc(var(--angle) - 24deg);
+  translate: calc(var(--radius) * cos(var(--trail)) - var(--x))
+    calc(41cqh * (sin(var(--trail)) - var(--depth)));
+  pointer-events: none;
+}
+[data-arrangement="Orbit"] .arc .marker .art {
+  width: var(--diameter);
+  rotate: 0deg;
+  animation: none;
+}
+[data-arrangement="Orbit"] .arc .marker .topic-label {
+  bottom: calc(50% + var(--y) + 2.8cqw);
+}
+
+@media (max-width: 760px) {
+  [data-arrangement="Orbit"] .arc {
+    --pitch: 0.48;
+    --satellite: 12.5cqw;
+    --core: 18cqw;
+    width: calc(100% + 30px);
+    margin-inline: -15px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-arrangement="Orbit"] .arc .marker .art {
+    transition:
+      filter 220ms,
+      transform 240ms var(--ease-out);
+  }
+  [data-arrangement="Orbit"] .arc {
+    animation: orbit-revolution 36s linear infinite paused;
+  }
+  [data-arrangement="Orbit"] .arc[data-playing] {
+    animation-play-state: running;
+  }
+  @keyframes orbit-revolution {
+    to {
+      --orbit-turn: 1turn;
+    }
+  }
+}

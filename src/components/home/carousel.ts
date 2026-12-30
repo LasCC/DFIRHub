@@ -21,6 +21,8 @@ export function startCarousel(root: HTMLElement) {
   const controller = new AbortController();
   const { signal } = controller;
   const middle = Math.floor(markers.length / 2);
+  const preview = import.meta.env.DEV && root.closest("[data-arrangement]");
+  const spotlight = preview && preview.hasAttribute("data-spotlight");
   arc.style.setProperty("--cycle", `${ROTATE_MS}ms`);
   let current = markers[middle];
   let timer: number | undefined;
@@ -61,7 +63,16 @@ export function startCarousel(root: HTMLElement) {
     updateHint();
     const tint = marker.style.getPropertyValue("--tint");
     const secondary = marker.style.getPropertyValue("--secondary-tint");
-    const position = (markers.indexOf(marker) - middle) / markers.length;
+    const index = markers.indexOf(marker);
+    let position = (index - middle) / markers.length;
+    // Sample the visible slot on selection, including mobile and orbital
+    // positions. A rotating row's new middle is still sliding into place.
+    if (preview && (spotlight || index !== middle)) {
+      const track = arc.getBoundingClientRect();
+      const target = marker.getBoundingClientRect();
+      position =
+        (target.left + target.width / 2 - track.left) / track.width - 0.5;
+    }
     if (shader) {
       shader.highlight(
         tint,
@@ -77,6 +88,11 @@ export function startCarousel(root: HTMLElement) {
   };
 
   const rotate = () => {
+    // Let the spotlight travel between fixed targets on non-linear tracks.
+    if (spotlight) {
+      select(markers[(markers.indexOf(current) + 1) % markers.length]);
+      return;
+    }
     // Move the last link to the left edge so Tab and arrow keys follow the art.
     const last = markers.pop();
     if (!last) {
