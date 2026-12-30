@@ -1,0 +1,49 @@
+name: Roo Code task records
+slug: roo-tasks
+category: AI tools
+icon: history
+order: 875
+
+summary: Pair Roo Code’s task metadata with the UI and API records, including tasks stored outside the default VS Code profile.
+format: JSON
+keywords: Roo Code rooveterinaryinc.roo-cline VSCode extension history_item.json task_metadata.json ui_messages.json api_conversation_history.json customStoragePath
+
+paths:
+  - path: ~/.config/Code/User/globalStorage/rooveterinaryinc.roo-cline/tasks/<task-id>/
+    note: Check task_metadata.json and history_item.json alongside ui_messages.json and api_conversation_history.json. Preserve the common task ID.
+  - path: ~/.config/Code/User/settings.json
+    note: Check roo-cline.customStoragePath. Also check the extension’s default storage because it can fall back when a custom directory is unusable.
+
+fields:
+  - name: Task folder and history item
+    meaning: Compare the task folder with any retained history index. Missing index entries do not rule out files left in task directories.
+  - name: UI messages and API history
+    meaning: Identify approvals and cancellations in the UI data, then check what returned to the model. Verify edits independently with local file history.
+
+limit: Cline can use the same message filenames. Attribute records using the extension ID and storage configuration. A restored or copied task may predate the current installation.
+
+offline:
+  label: Identify which parts of a task survived
+  command: |-
+    find ./task -maxdepth 1 -type f \( -name '*messages.json' -o -name '*history.json' -o -name task_metadata.json -o -name history_item.json \) -printf '%f %s\n'
+  note: Copy one task folder as task. Size differences alone say little about the number of messages.
+
+live:
+  label: Locate retained task metadata
+  command: |-
+    find "${ROO_DIR:?set ROO_DIR}/tasks" -type f \( -name task_metadata.json -o -name history_item.json \) -printf '%T+ %s %P\n'
+  note: Set ROO_DIR to the resolved Roo Code storage root. Older tasks may have only message files.
+
+related: [cline-tasks, vscode-chat, continue-sessions]
+
+sources:
+  - label: Roo Code storage override and fallback
+    url: https://github.com/RooCodeInc/Roo-Code/blob/main/src/utils/storage.ts
+  - label: Roo Code task filenames
+    url: https://github.com/RooCodeInc/Roo-Code/blob/main/src/shared/globalFileNames.ts
+  - label: Roo Code extension manifest
+    url: https://github.com/RooCodeInc/Roo-Code/blob/main/src/package.json
+  - label: VS Code extension storage directories
+    url: https://github.com/microsoft/vscode/blob/main/src/vs/workbench/api/common/extHostStoragePaths.ts
+  - label: VS Code settings and default user data locations
+    url: https://code.visualstudio.com/docs/configure/settings

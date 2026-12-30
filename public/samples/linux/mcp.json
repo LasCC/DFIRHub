@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "example": {
+      "disabled": true,
+      "autoApprove": ["read_example"],
+      "disabledTools": ["write_example"]
+    }
+  }
+}

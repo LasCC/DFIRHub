@@ -1,0 +1,47 @@
+name: Windsurf and Devin MCP settings
+slug: devin-mcp
+category: AI tools
+icon: apps
+order: 870
+
+summary: Compare the servers available to Cascade, the editor and Devin Local before attributing a tool call to one of them.
+format: JSON configuration
+keywords: Codeium Windsurf Next Devin Desktop Cascade Cortex MCP mcpServers mcp_config.json hooks command args url XDG_CONFIG_HOME
+
+paths:
+  - path: ~/.codeium/windsurf/mcp_config.json
+    note: Stable editor discovery file. Check ~/.codeium/windsurf-next/mcp_config.json for the Next build. Confirm which client read the file.
+  - path: ~/.config/devin/mcp_config.json
+    note: User configuration for Devin and Cortex-managed Cascade connections. Check XDG_CONFIG_HOME and record the account that ran the client.
+  - path: /<repository>/.devin/mcp_config.json
+    note: Replace the repository placeholder with the verified checkout. Inspect mcp_config.local.json alongside it for overrides that may be absent from Git.
+
+fields:
+  - name: mcpServers
+    meaning: Compare names across scopes. The local project override can supersede a server of the same name in shared project and user files. Check organizational policy too.
+  - name: command and server URL
+    meaning: Distinguish a local process from a remote service. Check process records for a launch or the receiving service for a request. Arguments and headers can contain secrets.
+
+limit: Server definitions can remain disabled or unused. No file records every connection. Do not start a server or load the project into the editor to test its configuration.
+
+offline:
+  label: Count configured servers by transport clue
+  command: |-
+    jq -c '[(.mcpServers // {})[] | if .command then "command" elif (.url or .serverUrl) then "url" else "other" end] | group_by(.) | map({kind:.[0],count:length})' ./mcp_config.json
+  note: Use one valid JSON copy per scope. The query skips values such as URLs and arguments. A command may itself forward traffic.
+
+live:
+  label: Locate project configuration files
+  command: |-
+    find "${PROJECT_DIR:?set PROJECT_DIR}/.devin" -maxdepth 1 -type f -name 'mcp_config*.json' -printf '%T+ %s %f\n'
+  note: Set PROJECT_DIR to the project root and check user files separately. The live listing excludes settings outside this directory.
+
+related: [windsurf-cascade, opencode-logs, claude-hooks, kiro-mcp]
+
+sources:
+  - label: Cascade configuration and editor discovery paths
+    url: https://docs.devin.ai/windsurf/plugins/cascade/mcp
+  - label: Devin Local project, local and user settings
+    url: https://docs.devin.ai/desktop/devin-local/customizations
+  - label: Devin configuration precedence
+    url: https://docs.devin.ai/cli/reference/configuration/global-vs-local

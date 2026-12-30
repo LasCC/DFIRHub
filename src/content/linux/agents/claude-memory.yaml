@@ -1,0 +1,47 @@
+name: Claude Code project memory
+slug: claude-memory
+category: AI tools
+icon: history
+order: 891
+
+summary: Check which project notes Claude Code could reuse across sessions, including notes that survived transcript cleanup.
+format: Markdown and JSON
+keywords: Anthropic Claude Code auto memory CLAUDE.md MEMORY.md project instructions autoMemoryDirectory CLAUDE_CONFIG_DIR worktrees
+
+paths:
+  - path: ~/.claude/projects/<project>/memory/MEMORY.md
+    note: Auto memory index. Check sibling Markdown files for the notes it references. Resolve CLAUDE_CONFIG_DIR and any autoMemoryDirectory override.
+  - path: ~/.claude/CLAUDE.md
+    note: User instructions can apply across repositories. Compare the copy in the examined account with instructions inside the checkout.
+  - path: /<repository>/CLAUDE.md
+    note: Check the actual project root, .claude/CLAUDE.md and applicable parent or subdirectory instructions. Record the version present at the incident time.
+
+fields:
+  - name: Memory index and topic files
+    meaning: Check what the index referenced and when the topics changed. Only part of a long index may load at startup. The remaining files can be read later.
+  - name: Repository and worktree
+    meaning: Git worktrees of one repository can share the auto memory directory. Compare the transcript’s working directory with the branch and file history.
+
+limit: A user or an agent can edit these notes. Auto memory can survive transcript cleanup. Its presence does not identify the author, the session that used it or the source of a particular answer.
+
+offline:
+  label: Compare the index with its topic files
+  command: |-
+    find ./memory -type f -name '*.md' -printf '%T+ %s %P\n' | sort
+  note: Use a copy with preserved times. Sort order follows file modification times, which can reflect later edits.
+
+live:
+  label: Find default memory indexes
+  command: |-
+    find "${CLAUDE_DIR:?set CLAUDE_DIR}/projects" -type f -path '*/memory/MEMORY.md' -printf '%T+ %s %P\n'
+  note: Set CLAUDE_DIR to the account’s Claude Code configuration directory. Check custom memory locations separately.
+
+related: [claude-sessions, claude-hooks, git-reflogs]
+
+sources:
+  - label: Anthropic auto memory, shared worktrees and retention
+    url: https://code.claude.com/docs/en/memory
+  - label: Claude Code directory layout
+    url: https://code.claude.com/docs/en/claude-directory
+  - label: Claude Code session storage
+    url: https://code.claude.com/docs/en/sessions

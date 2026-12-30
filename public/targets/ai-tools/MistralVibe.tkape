@@ -1,0 +1,39 @@
+Description: Mistral Vibe CLI session metadata, messages, tool records and diagnostic log
+Author: DFIRHub
+Version: 1.0
+Id: fd532e13-5379-4a8e-9f2d-89277381f8e3
+RecreateDirectories: true
+Targets:
+  - Name: Vibe session metadata
+    Category: Apps
+    Path: C:\Users\%user%\.vibe\logs\session\
+    FileMask: 'meta.json'
+    Recursive: true
+    Comment: 'Check VIBE_HOME and session_logging.save_dir for overrides.'
+  - Name: Vibe tool calls
+    Category: Apps
+    Path: C:\Users\%user%\.vibe\logs\session\
+    FileMask: 'tool-calls.jsonl'
+    Recursive: true
+    Comment: 'Records keyed by session ID and tool call ID on builds with unified sessions.'
+  - Name: Vibe host effects
+    Category: Apps
+    Path: C:\Users\%user%\.vibe\logs\session\
+    FileMask: 'host-effects.jsonl'
+    Recursive: true
+    Comment: 'Host-authored rows in applicable target sessions.'
+  - Name: Vibe historical messages
+    Category: Apps
+    Path: C:\Users\%user%\.vibe\logs\session\
+    FileMask: 'messages.jsonl'
+    Recursive: true
+    Comment: 'Conversation records in older Vibe session folders. Imported copies can repeat messages.'
+  - Name: Vibe diagnostic log
+    Category: Apps
+    Path: C:\Users\%user%\.vibe\logs\
+    FileMask: 'vibe.log'
+    Comment: 'Log coverage depends on the configured level.'
+
+# Documentation
+# https://docs.mistral.ai/vibe/code/cli/configuration-reference
+# https://github.com/mistralai/mistral-vibe/blob/main/docs/adr/0006-local-sessions.md

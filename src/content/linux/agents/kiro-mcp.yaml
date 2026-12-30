@@ -1,0 +1,49 @@
+name: Kiro MCP permissions
+slug: kiro-mcp
+category: AI tools
+icon: apps
+order: 880
+
+summary: Check which Kiro servers and tools a workspace could use without another approval prompt.
+format: JSON and policy files
+keywords: AWS Kiro IDE CLI KIRO_HOME mcp.json mcpServers autoApprove disabledTools permissions agents
+
+paths:
+  - path: ~/.kiro/settings/mcp.json
+    note: Global server definitions. For the CLI, verify KIRO_HOME and which agent was active.
+  - path: /<repository>/.kiro/settings/mcp.json
+    note: Review the original checkout for overrides. Workspace settings can take precedence over user definitions.
+  - path: ~/.kiro/agents/
+    note: Check the selected custom agent for its own server definitions and tool permissions. Also inspect .kiro/agents/ inside the project.
+
+fields:
+  - name: disabled and disabledTools
+    meaning: Distinguish a disabled server from individual tools excluded on an enabled server. Check both scopes before interpreting a name.
+  - name: autoApprove
+    meaning: Check for specific tool names or a wildcard. Compare the effective permissions with retained session events and the receiving service’s logs.
+
+limit: Approval settings can change after the event. An allowed tool may never have been called, or the server may have failed to start. Arguments, headers and environment values can expose credentials.
+
+samples: [mcp.json]
+
+offline:
+  label: Summarize approval settings without server details
+  command: |-
+    jq -c '(.mcpServers // {})[] | {disabled,automatic:((.autoApprove // []) | length),all:((.autoApprove // []) | index("*") != null),excluded:((.disabledTools // []) | length)}' ./mcp.json
+  note: Use one copied file per scope. The counts describe that file only. A null disabled field means the key was absent or null.
+
+live:
+  label: Locate project and custom agent files
+  command: |-
+    find "${KIRO_DIR:?set KIRO_DIR}" -maxdepth 2 -type f \( -name mcp.json -o -path '*/agents/*.json' \) -printf '%T+ %s %P\n'
+  note: Set KIRO_DIR to one verified .kiro root. Check user and workspace directories separately without loading the definitions.
+
+related: [amazonq-mcp, devin-mcp, antigravity-config, amp-settings]
+
+sources:
+  - label: Kiro MCP settings and precedence
+    url: https://kiro.dev/docs/mcp/configuration/
+  - label: Kiro CLI configuration scopes
+    url: https://kiro.dev/docs/cli/chat/configuration/
+  - label: Kiro custom agent permissions
+    url: https://kiro.dev/docs/cli/custom-agents/configuration-reference/

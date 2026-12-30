@@ -1,0 +1,36 @@
+Description: Google Antigravity user hooks, MCP configuration and global rules
+Author: DFIRHub
+Version: 1.0
+Id: cf9951e1-6e32-458e-808e-e2a36a2575c6
+RecreateDirectories: true
+Targets:
+  - Name: Antigravity user hooks
+    Category: Apps
+    Path: C:\Users\%user%\.gemini\config\
+    FileMask: 'hooks.json'
+    Comment: 'Hook definitions can reference commands. Review as text only.'
+  - Name: Antigravity MCP servers
+    Category: Apps
+    Path: C:\Users\%user%\.gemini\config\
+    FileMask: 'mcp_config.json'
+    Comment: 'User-level server definitions may include private headers or environment values.'
+  - Name: Antigravity modular rules
+    Category: Apps
+    Path: C:\Users\%user%\.gemini\config\rules\
+    FileMask: '*.md'
+    Comment: 'Check which rules applied to the workspace. Project files under .agents are outside this selection.'
+  - Name: Antigravity global instructions
+    Category: Apps
+    Path: C:\Users\%user%\.gemini\
+    FileMask: 'GEMINI.md'
+    Comment: 'Other Google tools can share this file. Check the selected client and user account.'
+  - Name: Antigravity global agent instructions
+    Category: Apps
+    Path: C:\Users\%user%\.gemini\
+    FileMask: 'AGENTS.md'
+    Comment: 'User instructions can apply across workspaces.'
+
+# Documentation
+# https://antigravity.google/docs/customization-discovery/
+# https://antigravity.google/docs/rules/
+# https://antigravity.google/docs/hooks/

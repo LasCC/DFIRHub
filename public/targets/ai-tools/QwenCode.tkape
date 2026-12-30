@@ -1,0 +1,20 @@
+Description: Qwen Code session transcripts and runtime status for the default project directory
+Author: DFIRHub
+Version: 1.0
+Id: 61b942eb-7131-432d-8223-0c3f9a97eb59
+RecreateDirectories: true
+Targets:
+  - Name: Qwen Code chat records
+    Category: Apps
+    Path: C:\Users\%user%\.qwen\projects\*\chats\
+    FileMask: '*.jsonl'
+    Comment: 'One JSON Lines transcript per retained session in the default layout. Verify QWEN_RUNTIME_DIR and QWEN_HOME.'
+  - Name: Qwen Code runtime status
+    Category: Apps
+    Path: C:\Users\%user%\.qwen\projects\*\chats\
+    FileMask: '*.runtime.json'
+    Comment: 'Status sidecars can change independently of chat records. Match the filename to the session ID.'
+
+# Documentation
+# https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/config/storage.ts
+# https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/services/chatRecordingService.ts

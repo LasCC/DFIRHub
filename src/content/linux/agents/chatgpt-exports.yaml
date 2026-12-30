@@ -1,0 +1,49 @@
+name: ChatGPT conversation exports
+slug: chatgpt-exports
+category: AI tools
+icon: messaging
+order: 867
+
+summary: Identify conversation files in a ChatGPT account export and compare the download with the browser profile that saved it.
+format: ZIP and JSON
+keywords: OpenAI ChatGPT web account data archive download privacy portal conversations.json chat history export numbered
+
+paths:
+  - path: ~/Downloads/
+    note: Start with the browser’s recorded download destination. This is a common starting point for a saved ZIP. A user can move the file or choose another folder.
+  - path: ~/.config/google-chrome/<profile>/History
+    note: Check downloads and downloads_url_chains for the archive path and transfer status. Restrict access to download URLs, which can contain private links.
+  - path: ~/.config/mozilla/firefox/<profile>/places.sqlite
+    note: Check download transitions in the relevant Firefox profile. Older profiles may still use ~/.mozilla/firefox/.
+
+fields:
+  - name: conversations.json and numbered files
+    meaning: Inventory all conversation JSON members before counting conversations. Large exports can split data across files. Preserve the original ZIP and record its hash.
+  - name: Account scope and acquisition time
+    meaning: Record whose export was supplied, the workspace and when it was acquired. A browser download timestamp dates the transfer of the archive. It cannot date individual prompts.
+
+limit: Exports depend on account eligibility and what was retained. A downloaded or copied archive does not establish that the conversations took place on this host. Keep the contents restricted.
+
+offline:
+  label: List conversation members without extracting the ZIP
+  command: |-
+    unzip -Z1 ./export.zip | grep -E '(^|/)conversations[^/]*[.]json$'
+  note: Use an authorized working copy named export.zip. Inspect the member list for other naming conventions. Avoid opening attachments or following links.
+
+live:
+  label: Record metadata for a known archive
+  command: |-
+    stat --printf='%s bytes %y\n' -- "${EXPORT_FILE:?set EXPORT_FILE}"
+  note: Set EXPORT_FILE to the full path established from the download record. A modification time can change when a file is copied.
+
+related: [ai-web-visits, chromium-history, firefox-history, codex-sessions]
+
+sources:
+  - label: OpenAI account export scope and delivery
+    url: https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data
+  - label: OpenAI conversation JSON files and split exports
+    url: https://help.openai.com/en/articles/9106926-transfer-exported-conversations-between-chatgpt-accounts
+  - label: Chromium download history schema
+    url: https://github.com/chromium/chromium/blob/main/components/history/core/browser/download_database.cc
+  - label: Firefox profile files
+    url: https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data

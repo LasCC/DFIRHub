@@ -1,3 +1,5 @@
+import { createSlug } from "./slug";
+
 export const HOME_PATH = "/";
 export const DASHBOARD_PATH = "/dashboard";
 export const ARTIFACTS_PATH = "/artifacts";
@@ -20,7 +22,7 @@ export function artifactPath(slug: string): string {
 }
 
 export function categoryPath(category: string): string {
-  return `/category/${category.toLowerCase()}`;
+  return `/category/${createSlug(category)}`;
 }
 
 export function registryPath(slug: string): string {

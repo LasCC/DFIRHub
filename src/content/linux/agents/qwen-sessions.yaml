@@ -1,0 +1,45 @@
+name: Qwen Code session history
+slug: qwen-sessions
+category: AI tools
+icon: terminal
+order: 884
+
+summary: Reconstruct a Qwen Code conversation from record IDs and parent links, keeping runtime status separate from saved turns.
+format: JSON Lines and JSON
+keywords: Alibaba Qwen Code QWEN_RUNTIME_DIR QWEN_HOME CLI chats runtime.json uuid parentUuid chat_compression tool_result
+
+paths:
+  - path: ~/.qwen/projects/<project-id>/chats/<session-id>.jsonl
+    note: Check QWEN_RUNTIME_DIR and QWEN_HOME. Use the actual project ID and keep any related session files in the original tree.
+  - path: ~/.qwen/projects/<project-id>/chats/<session-id>.runtime.json
+    note: Look for a runtime status file with the same base name. It can change independently of the transcript and may no longer be present.
+
+fields:
+  - name: uuid, parentUuid and sessionId
+    meaning: Use parent links to follow a branch of the conversation. Record missing parents and check the source session before treating repeated messages as new input.
+  - name: type, subtype and timestamp
+    meaning: Separate user and assistant messages from tool results and system events. Chat compression can change the model context while leaving earlier records on disk.
+
+limit: A status file can outlive an interrupted process. Some runtime modes use another storage backend. Verify execution with host records and keep the messages and tool output restricted.
+
+samples: [qwen.jsonl]
+
+offline:
+  label: Extract record links and times
+  command: |-
+    jq -c '{sessionId,uuid,parentUuid,timestamp,type,subtype}' ./qwen.jsonl
+  note: Use a single session copy. Keep the original file order and compare indicated branches with the tool results.
+
+live:
+  label: Locate chats and runtime status files
+  command: |-
+    find "${PROJECTS_DIR:?set PROJECTS_DIR}" -type f \( -path '*/chats/*.jsonl' -o -path '*/chats/*.runtime.json' \) -printf '%T+ %s %P\n'
+  note: Set PROJECTS_DIR to the projects directory under the verified runtime root. Inventory files without opening Qwen Code.
+
+related: [gemini-sessions, grok-config, mistral-vibe]
+
+sources:
+  - label: Qwen Code runtime directories and sidecars
+    url: https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/config/storage.ts
+  - label: Qwen conversation records and parent links
+    url: https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/services/chatRecordingService.ts

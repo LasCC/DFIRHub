@@ -100,7 +100,7 @@ function buildLlmsText(): string {
     "",
     `> ${SITE_SUMMARY}`,
     "",
-    "Windows data comes from the open source KapeFiles, EvtxECmd maps and RECmd batch files by Eric Zimmerman and contributors, with DFIRHub notes on what each item proves.",
+    "Windows references combine DFIRHub collection targets and guidance with KapeFiles, EvtxECmd maps and RECmd batch files by Eric Zimmerman and contributors.",
     "",
     "## Tools and sections",
     "",

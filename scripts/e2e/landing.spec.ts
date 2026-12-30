@@ -16,6 +16,7 @@ test("the homepage opens a natural event query and Linux log questions on mobile
   await input.fill("Where are the Tomcat access logs on Linux?");
   await expect(first).toHaveAttribute("href", "/linux/tomcat-access");
   await first.click();
+  await expect(page).toHaveURL("/linux/tomcat-access");
   await expect(page.locator("main")).toContainText("localhost_access_log");
   await page.goto("/linux?category=web-and-application-logs");
   await page.locator("#linux-search").fill("Nginx request ID");

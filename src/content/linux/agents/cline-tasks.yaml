@@ -1,0 +1,53 @@
+name: Cline task history
+slug: cline-tasks
+category: AI tools
+icon: messaging
+order: 874
+
+summary: Compare what the Cline extension displayed with the conversation it retained for the model. Check the separate CLI directory for other sessions.
+format: Task JSON and session files
+keywords: Cline VS Code saoudrizwan.claude-dev api_conversation_history.json ui_messages.json CLINE_DATA_DIR CLINE_DIR CLI cline.log
+
+paths:
+  - path: ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/tasks/<task-id>/
+    note: For the VS Code extension, keep ui_messages.json and api_conversation_history.json from the same directory. Check the editor profile and extension ID first.
+  - path: ~/.cline/data/sessions/
+    note: Look for per-session directories in builds that use shared Cline storage. Check CLINE_DATA_DIR and CLINE_DIR for overrides.
+  - path: ~/.cline/data/logs/cline.log
+    note: Check CLINE_LOG_PATH if the CLI used a different file. Use log times to narrow the search for a particular session.
+
+fields:
+  - name: Task ID and message source
+    meaning: The UI can include status and approval messages absent from the model history. Compare each sequence in order. The counts need not agree.
+  - name: Tool request and result
+    meaning: Look for a corresponding response and host event before reporting an edit. A rejected operation can still appear in the task.
+
+limit: Chat and diagnostic files may contain source code or personal data. A remote extension host or a different editor can store the task elsewhere. Avoid unrelated provider and secret files.
+
+offline:
+  label: Count UI and API items separately
+  command: |-
+    jq -c 'if type=="array" then {file:input_filename,items:length} else {file:input_filename,format:type} end' ./ui_messages.json ./api_conversation_history.json
+  note: Run in a copied task directory. Check both file formats if the output reports a non-array value.
+
+live:
+  label: Find task records for a VS Code extension
+  command: |-
+    find "${EXTENSION_DIR:?set EXTENSION_DIR}/tasks" -type f \( -name ui_messages.json -o -name api_conversation_history.json \) -printf '%T+ %s %P\n'
+  note: Set EXTENSION_DIR to the verified extension storage root. Preserve the task directories when acquiring the files.
+
+related: [roo-tasks, vscode-chat, continue-sessions, cursor-transcripts]
+
+sources:
+  - label: Cline task filenames and extension storage
+    url: https://github.com/cline/cline/blob/main/apps/vscode/src/core/storage/disk.ts
+  - label: Cline shared session and log directories
+    url: https://docs.cline.bot/getting-started/config
+  - label: Cline storage overrides
+    url: https://github.com/cline/cline/blob/main/apps/vscode/src/shared/storage/storage-context.ts
+  - label: Cline extension identity
+    url: https://github.com/cline/cline/blob/main/apps/vscode/package.json
+  - label: VS Code extension storage directories
+    url: https://github.com/microsoft/vscode/blob/main/src/vs/workbench/api/common/extHostStoragePaths.ts
+  - label: VS Code settings and default user data locations
+    url: https://code.visualstudio.com/docs/configure/settings

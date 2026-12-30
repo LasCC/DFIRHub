@@ -1,0 +1,45 @@
+name: Cursor agent transcripts
+slug: cursor-transcripts
+category: AI tools
+icon: history
+order: 871
+
+summary: Find retained turns for a Cursor workspace and check which tool calls have independent evidence of a result.
+format: JSON Lines
+keywords: Cursor IDE CLI Agent composer chat history ~/.cursor projects agent-transcripts transcript_path hooks JSONL redacted tool arguments
+
+paths:
+  - path: ~/.cursor/projects/<workspace>/agent-transcripts/
+    note: Search beneath the workspace directory for JSONL files, including nested transcripts. Match the directory to the project before using the filename as an identifier.
+  - path: ~/.cursor/hooks.json
+    note: Check whether a user hook captured transcript_path or tool events. Compare with .cursor/hooks.json in the project and any managed policy.
+
+fields:
+  - name: Transcript file and turn order
+    meaning: Keep line order and any identifiers. Separate user text, model output and tool arguments. A command in quoted text can look like an instruction to a tool.
+  - name: Hook event and transcript_path
+    meaning: When retained, hook records can locate the file used for that conversation. Match a tool request to the corresponding host process or file event.
+
+limit: Cursor has documented transcripts with tool inputs but omitted or redacted outputs. A missing result cannot distinguish a failed operation from an omitted response. Keep source code and prompts restricted.
+
+offline:
+  label: Count records without printing their content
+  command: |-
+    jq -n 'reduce inputs as $row (0; . + 1)' ./transcript.jsonl
+  note: Run on one copied JSONL transcript. This counts complete JSON values. A turn can occupy several records.
+
+live:
+  label: Inventory transcripts across workspace folders
+  command: |-
+    find "${CURSOR_DIR:?set CURSOR_DIR}/projects" -type f -path '*/agent-transcripts/*.jsonl' -printf '%T+ %s %P\n'
+  note: Set CURSOR_DIR to the account’s .cursor directory. GNU find also matches nested files. Workspace names can reveal private project paths.
+
+related: [windsurf-cascade, vscode-chat, cline-tasks, audit-paths]
+
+sources:
+  - label: Cursor support on local workspace transcripts
+    url: https://forum.cursor.com/t/session-lost-some-speeches/168081
+  - label: Cursor staff on omitted tool output
+    url: https://forum.cursor.com/t/accessing-the-full-agent-transcript-in-cursor/157311
+  - label: Cursor hooks and transcript paths
+    url: https://cursor.com/docs/hooks

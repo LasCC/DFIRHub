@@ -12,11 +12,19 @@ const targets = loadAllTargets();
 const groups = groupCatalog(targets.map(catalogTarget), {
   Apps: [
     "anydesk",
-    "chatgpt",
+    "visualstudiocode",
     "protonvpn",
     "steam",
     "screenconnect",
     "telegram",
+  ],
+  "AI tools": [
+    "opencode",
+    "chatgpt",
+    "claudecode",
+    "windsurf",
+    "openaicodex",
+    "githubcopilot",
   ],
   Windows: ["eventlogs", "prefetch", "amcache", "srum", "mft", "jumplists"],
   Browsers: [
@@ -100,8 +108,8 @@ const evidenceGroups = [
     count={targets.length}
     title="Windows forensic artifacts"
   >
-    Find where Windows and apps store evidence and how to collect it with
-    PowerShell.
+    Find where Windows, AI tools and other apps store evidence and how to
+    collect it with PowerShell.
   </CatalogHeading>
   <Catalog
     id="artifacts"

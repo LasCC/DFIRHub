@@ -4,7 +4,7 @@ import { createSlug } from "@/lib/slug";
 
 // Keep the most useful shortcuts close. The parent link opens the full catalog.
 const categories: Partial<Record<NavShortcut["key"], string[]>> = {
-  artifacts: ["Apps", "Windows", "Browsers", "Antivirus"],
+  artifacts: ["Apps", "AI tools", "Windows", "Browsers", "Antivirus"],
   linux: [
     "Web and application logs",
     "Database logs",

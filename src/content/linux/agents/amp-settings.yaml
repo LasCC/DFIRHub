@@ -1,0 +1,43 @@
+name: Amp CLI workspace settings
+slug: amp-settings
+category: AI tools
+icon: apps
+order: 882
+
+summary: Determine which Amp settings came from the user profile and which a repository could supply when the CLI started.
+format: JSON or JSONC
+keywords: Sourcegraph Amp CLI settings.jsonc amp.mcpPermissions amp.mcpTrustedServers amp.dangerouslyAllowAll workspace .amp threads
+
+paths:
+  - path: ~/.config/amp/settings.json
+    note: Check settings.jsonc and any managed policy too. Preserve user settings separately because certain permissions cannot come from a workspace.
+  - path: /<repository>/.amp/settings.json
+    note: Check the nearest .amp/settings.json or settings.jsonc from the working directory up to the repository root. Nested workspaces can select a different file.
+
+fields:
+  - name: amp.mcpPermissions and amp.mcpTrustedServers
+    meaning: Review the user or managed configuration for these controls. A workspace copy of a restricted key may have no effect.
+  - name: Workspace and execution location
+    meaning: Match the recorded working directory to the nearest settings file. Verify where the thread ran before using local process records to investigate it.
+
+limit: Settings cannot establish that a thread ran locally. A remote runner can perform work initiated from this device. Restrict access to server definitions and keep credentials out of reports.
+
+offline:
+  label: Count recognized permission keys in strict JSON
+  command: |-
+    jq '[keys[] | select(.=="amp.mcpPermissions" or .=="amp.mcpTrustedServers" or .=="amp.dangerouslyAllowAll")] | length' ./settings.json
+  note: This counts selected keys, including ones set to false. Use a JSONC-aware reader for files with comments.
+
+live:
+  label: Check the user settings directory
+  command: |-
+    find "${AMP_DIR:?set AMP_DIR}" -maxdepth 1 -type f -name 'settings.json*' -printf '%T+ %s %f\n'
+  note: Set AMP_DIR to the examined account’s Amp configuration folder. Check the launch directory and its parents separately.
+
+related: [aider-history, kiro-mcp, devin-mcp]
+
+sources:
+  - label: Amp CLI settings, scope and restricted keys
+    url: https://ampcode.com/docs/cli/settings
+  - label: Amp threads and execution locations
+    url: https://ampcode.com/docs/threads

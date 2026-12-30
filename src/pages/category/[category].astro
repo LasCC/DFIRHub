@@ -6,6 +6,8 @@ import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import CatalogResults from "../../components/artifacts/CatalogResults.astro";
 import SearchInput from "../../components/artifacts/SearchInput.astro";
 import TargetRow from "../../components/artifacts/TargetRow.astro";
+import SourceIcon from "../../components/ui/SourceIcon.astro";
+import { AI_TOOLS } from "../../lib/aiTools";
 import { categoryImage } from "../../lib/categoryArtwork";
 import {
   getCategories,
@@ -16,18 +18,27 @@ import {
 import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../../lib/routes";
 import { truncateAtWord } from "../../lib/seo";
 import { KAPEFILES_REPO_URL } from "../../lib/site";
+import { createSlug } from "../../lib/slug";
 
 export function getStaticPaths() {
   return getCategories().map((category) => ({
-    params: { category: category.toLowerCase() },
+    params: { category: createSlug(category) },
     props: { category },
   }));
 }
 
 const { category } = Astro.props;
 const targets = getTargetsByCategory(category);
+if (category === AI_TOOLS) {
+  // Interleave DFIRHub targets and the ones from KapeFiles.
+  targets.sort((a, b) => a.name.localeCompare(b.name));
+}
 const counts = getCategoryCounts();
 const headings: Record<string, [string, string]> = {
+  [AI_TOOLS]: [
+    "AI tools on Windows",
+    "Find chat histories, agent sessions, model manifests and settings in Windows user profiles.",
+  ],
   Antivirus: [
     "Antivirus artifacts",
     "Find detection history, quarantine records, and scan logs.",
@@ -90,17 +101,29 @@ const seoDescription = truncateAtWord(
     title={heading}
   >
     {summary}
-    <a
-      slot="actions"
-      href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="catalog-source-link"
-      aria-label="KapeFiles (opens in new tab)"
-    >
-      <span>KapeFiles</span>
-      <ArrowUpRight aria-hidden="true" className="size-4" />
-    </a>
+    {category === AI_TOOLS ? (
+      <a
+        slot="actions"
+        href="/linux?category=ai-tools"
+        class="catalog-source-link shrink-0 whitespace-nowrap"
+        aria-label="Linux AI tools"
+      >
+        <SourceIcon source="linux" size={22} />
+        <span>Linux AI tools</span>
+      </a>
+    ) : (
+      <a
+        slot="actions"
+        href={`${KAPEFILES_REPO_URL}/tree/master/${TARGETS_FOLDER}/${category}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="catalog-source-link"
+        aria-label="KapeFiles (opens in new tab)"
+      >
+        <span>KapeFiles</span>
+        <ArrowUpRight aria-hidden="true" className="size-4" />
+      </a>
+    )}
   </CatalogHeading>
 
   <div data-list-search="target" class="catalog-browser">

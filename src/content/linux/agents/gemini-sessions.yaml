@@ -9,9 +9,11 @@ format: Session JSON Lines or legacy JSON
 keywords: Google Gemini CLI conversation chat history toolCalls messages jsonl sessions agent subagent projectHash
 
 paths:
-  - path: ~/.gemini/tmp/<project_hash>/chats/
-    note: Look under the relevant account. Check the project identifier against the recorded metadata. Preserve legacy JSON as well as newer JSON Lines files.
-  - path: ~/.gemini/tmp/<project_hash>/checkpoints/
+  - path: ~/.gemini/tmp/<project-id>/chats/
+    note: Check short project IDs and older hash directories. Preserve legacy JSON as well as newer JSON Lines files.
+  - path: ~/.gemini/projects.json
+    note: Current builds map project paths to short identifiers here. Compare the project root with session metadata before grouping records.
+  - path: ~/.gemini/tmp/<project-id>/checkpoints/
     note: When checkpointing was enabled, related state may include the proposed tool call and conversation before a file change.
 
 fields:
@@ -34,7 +36,7 @@ live:
     find "${CHATS_DIR:?set CHATS_DIR}" -type f \( -name '*.jsonl' -o -name '*.json' \) -printf '%T+ %s %f\n'
   note: Set CHATS_DIR to the selected project’s chats directory. GNU find includes nested files. Inspect content on a protected working copy.
 
-related: [gemini-checkpoints, claude-sessions, codex-sessions, git-reflogs]
+related: [gemini-checkpoints, antigravity-config, qwen-sessions, claude-sessions, codex-sessions, git-reflogs]
 
 sources:
   - label: Gemini CLI project session storage
@@ -43,3 +45,7 @@ sources:
     url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts
   - label: Session naming and JSON migration
     url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingService.ts
+  - label: Project registry and directory migration
+    url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/config/storage.ts
+  - label: Gemini CLI project path mapping
+    url: https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/config/projectRegistry.ts

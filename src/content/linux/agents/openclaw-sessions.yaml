@@ -1,0 +1,45 @@
+name: OpenClaw gateway sessions
+slug: openclaw-sessions
+category: AI tools
+icon: storage
+order: 886
+
+summary: Identify the gateway and agent that handled a conversation before comparing the active session database with older transcripts.
+format: SQLite, JSON and archived transcripts
+keywords: OpenClaw Clawdbot Moltbot gateway sessionKey agentId openclaw-agent.sqlite sessions.json JSONL migration
+
+paths:
+  - path: ~/.openclaw/agents/<agent-id>/agent/openclaw-agent.sqlite
+    note: On the gateway host, check the service account and effective state directory. Preserve the SQLite file with its matching -wal and -shm companions.
+  - path: ~/.openclaw/agents/<agent-id>/sessions/
+    note: Look for archived transcripts and earlier layouts, including sessions.json. Preserve them in place in the acquisition. Do not start a migration on the examined host.
+
+fields:
+  - name: Agent ID and session key
+    meaning: The routing key identifies a conversation within an agent. Compare the current session ID for that key with the transcript records and any older IDs.
+  - name: Last activity and transcript entries
+    meaning: Use the last activity field to find a time window. Compare individual messages and tool results with delivery records from the connected channel.
+
+limit: The gateway can run on a different host from the client. A migrated store and its older files can describe the same activity. A shared routing key cannot identify the person behind each message.
+
+offline:
+  label: Check the schema on a database copy
+  command: |-
+    sqlite3 -readonly ./openclaw-agent.sqlite "SELECT name FROM sqlite_schema WHERE type='table' AND (name LIKE '%session%' OR name LIKE '%transcript%') ORDER BY name;"
+  note: This lists candidate tables only. A different schema or an older file store may yield no matches.
+
+live:
+  label: Locate current and legacy session stores
+  command: |-
+    find "${AGENTS_DIR:?set AGENTS_DIR}" -type f \( -name 'openclaw-agent.sqlite*' -o -path '*/sessions/sessions.json' -o -path '*/sessions/*.jsonl' \) -printf '%T+ %s %P\n'
+  note: Set AGENTS_DIR to the verified agents directory on the gateway. Keep the agent names with the report. Rotated or compressed transcripts may have other suffixes.
+
+related: [goose-sessions, opencode-sessions, agent-tool-events]
+
+sources:
+  - label: OpenClaw session databases and archived transcripts
+    url: https://docs.openclaw.ai/reference/session-management-compaction/store
+  - label: OpenClaw routing keys and session lifecycle
+    url: https://docs.openclaw.ai/concepts/session
+  - label: SQLite write-ahead logs and consistent copies
+    url: https://www.sqlite.org/wal.html

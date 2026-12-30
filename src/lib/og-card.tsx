@@ -237,7 +237,7 @@ export function renderEvidenceCard(artifact: EvidenceArtifact) {
     RESULT_KINDS[artifact.catalog.kind].singular,
     artifact.name,
     artifact.category,
-    { category: artifact.icon }
+    { href: artifact.href, category: artifact.icon }
   );
 }
 

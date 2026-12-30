@@ -1,0 +1,43 @@
+name: LM Studio conversations
+slug: lm-studio
+category: AI tools
+icon: messaging
+order: 888
+
+summary: Locate saved LM Studio chats and compare the models they reference with the local model library.
+format: JSON conversations and model files
+keywords: LM Studio LMStudio local AI LLM conversations chat history models GGUF attachments import
+
+paths:
+  - path: ~/.lmstudio/conversations/
+    note: Preserve the folder hierarchy and associated files. A duplicated conversation can bring copies of its attachments with it.
+  - path: ~/.lmstudio/models/
+    note: Check the actual model directory. Users can select another folder or import weights they obtained outside the app.
+
+fields:
+  - name: Conversation file and folder
+    meaning: Record the relative path and hash. Compare similar files for a shared conversation prefix before treating them as separate sessions.
+  - name: Model reference and attachments
+    meaning: Check the JSON layout in that version. Where a model or file is named, compare the reference with the acquired file, including its size and hash.
+
+limit: LM Studio cautions that the JSON structure can change. Duplicated chats can repeat messages and attachments. A model file alone cannot prove a particular conversation ran locally.
+
+offline:
+  label: Check the shape of one copied conversation
+  command: |-
+    jq -c 'if type=="object" then {format:type,fields:length} else {format:type} end' ./conversation.json
+  note: Use a restricted copy of a single JSON file. This reports the top-level type and, for an object, the number of fields. It omits field values.
+
+live:
+  label: Locate conversation JSON files
+  command: |-
+    find "${CHATS_DIR:?set CHATS_DIR}" -type f -name '*.json' -printf '%T+ %s %P\n'
+  note: Set CHATS_DIR to the conversations directory. Relative names can reveal chat topics. Preserve the surrounding folders when files are in scope.
+
+related: [ollama-models, open-webui, msty-exports, chatgpt-exports]
+
+sources:
+  - label: LM Studio chat locations, duplication and JSON format
+    url: https://lmstudio.ai/docs/app/basics/chat
+  - label: LM Studio model directories and imports
+    url: https://lmstudio.ai/docs/app/advanced/import-model

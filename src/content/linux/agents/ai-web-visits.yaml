@@ -1,0 +1,62 @@
+name: ChatGPT and AI website visits
+slug: ai-web-visits
+category: AI tools
+icon: browsers
+order: 868
+
+summary: Check which AI service a browser profile visited and when, without including chat titles, search terms or conversation links in the timeline.
+format: Chromium or Firefox SQLite
+keywords: ChatGPT OpenAI Claude Anthropic Gemini Google Copilot Microsoft Perplexity Grok xAI DeepSeek Mistral Le Chat Vibe Qwen web browser visits chatgpt.com chat.openai.com claude.ai gemini.google.com copilot.microsoft.com perplexity.ai grok.com chat.deepseek.com chat.mistral.ai chat.qwen.ai
+
+paths:
+  - path: ~/.config/google-chrome/<profile>/History
+    note: Check Default and numbered profiles. Preserve the database and any matching journal, WAL and SHM files as a consistent set.
+  - path: ~/.config/chromium/<profile>/History
+    note: Check the user data directory for the actual browser build. A custom directory or sandbox can move it.
+  - path: ~/.config/mozilla/firefox/<profile>/places.sqlite
+    note: For Firefox, join moz_historyvisits.place_id to moz_places.id and use visit_date in microseconds since the Unix epoch. Check profiles.ini and older ~/.mozilla/firefox/ profiles.
+
+fields:
+  - name: visits.url and urls.id
+    meaning: Join each Chromium visit to its URL. Match the exact host so a lookalike domain or a URL in another site’s search query does not count.
+  - name: visit_time and transition
+    meaning: Convert Chromium microseconds since 1601 to UTC. Check redirects, repeat visits and synchronization before linking a navigation to local activity. A shared ChatGPT link may show someone else’s conversation.
+
+limit: A visit cannot establish who signed in, submitted a prompt or uploaded a file. Private browsing, deleted history and native clients can leave no matching visit. Check download records or authorized exports separately.
+
+offline:
+  label: Show matching HTTPS hosts and UTC visit times
+  command: |-
+    sqlite3 -readonly ./History "
+    WITH services(host) AS (VALUES ('chatgpt.com'),('chat.openai.com'),('claude.ai'),
+     ('gemini.google.com'),('copilot.microsoft.com'),('www.perplexity.ai'),('perplexity.ai'),
+     ('grok.com'),('chat.deepseek.com'),('chat.mistral.ai'),('chat.qwen.ai'))
+    SELECT datetime(v.visit_time/1000000-11644473600,'unixepoch'),s.host
+    FROM visits v JOIN urls u ON u.id=v.url JOIN services s
+    ON u.url LIKE 'https://' || s.host || '/%'
+    ORDER BY v.visit_time DESC LIMIT 100;"
+  note: Run on one copied Chromium History file. This shortlist matches standard HTTPS URLs for the named hosts. It excludes alternate ports, other subdomains and API clients.
+
+live:
+  label: Locate history files in a browser profile tree
+  command: |-
+    find "${PROFILE_DIR:?set PROFILE_DIR}" -maxdepth 2 -type f \( -name History -o -name places.sqlite \) -printf '%T+ %s %p\n'
+  note: Set PROFILE_DIR to one verified browser profile root. Paths can identify users. Use a snapshot for database analysis.
+
+related: [chatgpt-exports, chromium-history, firefox-history, claude-sessions, gemini-sessions]
+
+sources:
+  - label: Chromium profile locations
+    url: https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md
+  - label: Chromium visit records
+    url: https://github.com/chromium/chromium/blob/main/components/history/core/browser/visit_database.cc
+  - label: Chromium time origin
+    url: https://chromium.googlesource.com/chromium/src/+/main/base/time/time.h
+  - label: Mozilla Places tables
+    url: https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/places/nsPlacesTables.h
+  - label: OpenAI shared conversation links
+    url: https://help.openai.com/en/articles/7925741-sharing-conversations-and-scheduled-tasks-in-chatgpt
+  - label: Claude on the web
+    url: https://support.claude.com/en/articles/8114491-get-started-with-claude
+  - label: Google Gemini web app
+    url: https://support.google.com/gemini/answer/13275745

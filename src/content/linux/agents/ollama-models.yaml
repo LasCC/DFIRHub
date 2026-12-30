@@ -1,0 +1,47 @@
+name: Ollama model manifests
+slug: ollama-models
+category: AI tools
+icon: storage
+order: 887
+
+summary: Check which model tags the server could resolve locally and compare each manifest with its referenced files.
+format: JSON manifests and binary blobs
+keywords: Ollama LLM model library GGUF OLLAMA_MODELS manifests-v2 blobs digest layers inference local AI
+
+paths:
+  - path: /usr/share/ollama/.ollama/models/
+    note: Default Linux service location. Confirm the account and OLLAMA_MODELS setting. A manually started server may use ~/.ollama/models/ instead.
+  - path: /usr/share/ollama/.ollama/models/manifests/
+    note: Preserve the relative registry, namespace, model and tag path. Check manifests-v2/ in the same model root as well.
+  - path: /usr/share/ollama/.ollama/models/blobs/
+    note: Match layer digests to filenames. Scope collection before copying large weights. Several manifests can reference the same blob.
+
+fields:
+  - name: config.digest and layers[].digest
+    meaning: For a single manifest, compare the SHA-256 references with the corresponding files. Blob filenames use a dash where a digest uses a colon.
+  - name: mediaType and manifests
+    meaning: A manifest list can refer to several variants. Check which runner and platform were relevant before interpreting a missing layer.
+
+limit: A model can remain after a download, import or copy. Its presence does not establish that it was loaded or queried. Compare request logs with client activity to check for use.
+
+offline:
+  label: Summarize a manifest without loading a model
+  command: |-
+    jq -c '{mediaType,config:.config.digest,layers:[.layers[]? | {mediaType,digest,size}],variants:((.manifests // []) | length)}' ./manifest.json
+  note: Copy one tag file as manifest.json. If it contains variants, inspect the matching child manifest before comparing the blobs.
+
+live:
+  label: Inventory both manifest directories
+  command: |-
+    find "${MODELS_DIR:?set MODELS_DIR}" -type f \( -path '*/manifests/*' -o -path '*/manifests-v2/*' \) -printf '%T+ %s %P\n'
+  note: Set MODELS_DIR to the resolved model root. This lists manifest names without opening weights or contacting the server.
+
+related: [ollama-logs, ollama-debug-requests, lm-studio, open-webui]
+
+sources:
+  - label: Ollama model directories and environment override
+    url: https://docs.ollama.com/faq
+  - label: Ollama manifest trees and blob names
+    url: https://github.com/ollama/ollama/blob/main/manifest/paths.go
+  - label: Ollama manifest fields and variants
+    url: https://github.com/ollama/ollama/blob/main/manifest/manifest.go

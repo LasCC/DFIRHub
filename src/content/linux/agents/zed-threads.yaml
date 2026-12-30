@@ -1,0 +1,45 @@
+name: Zed agent threads
+slug: zed-threads
+category: AI tools
+icon: storage
+order: 878
+
+summary: Connect a saved Zed agent thread to its parent and project folders, then compare the thread update with changes in the checkout.
+format: SQLite
+keywords: Zed AI agent assistant conversations threads.db XDG_DATA_HOME FLATPAK_XDG_DATA_HOME folder_paths parent_id created_at updated_at
+
+paths:
+  - path: ~/.local/share/zed/threads/threads.db
+    note: Default native Linux data directory. Inspect XDG_DATA_HOME, the Flatpak data root and any custom data directory. Collect the database and matching WAL and SHM files together.
+  - path: ~/.local/share/zed/logs/
+    note: Check the matching data root for editor logs. Compare application errors with gaps in thread history before drawing conclusions.
+
+fields:
+  - name: id, parent_id and folder_paths
+    meaning: Use the parent link where available to separate child work from the original thread. A thread can refer to multiple project folders.
+  - name: created_at and updated_at
+    meaning: The migration in the referenced source backfills missing creation times from updated_at. Equal values on migrated rows may reflect that migration.
+
+limit: Zed’s native thread store need not include a complete history for external agents. Check the agent’s own storage too. Thread content and summaries may include private source code.
+
+offline:
+  label: List recent thread identifiers and update times
+  command: |-
+    sqlite3 -readonly ./threads.db 'SELECT id,updated_at FROM threads ORDER BY updated_at DESC LIMIT 50;'
+  note: Use a consistent copy. Check the installed schema and time offsets before ordering records from different builds.
+
+live:
+  label: Check for thread database sidecars
+  command: |-
+    find "${ZED_DIR:?set ZED_DIR}/threads" -maxdepth 1 -type f -name 'threads.db*' -printf '%T+ %s %f\n'
+  note: Set ZED_DIR to the verified Zed data root. A live listing cannot guarantee a consistent database snapshot.
+
+related: [opencode-sessions, goose-sessions, git-reflogs]
+
+sources:
+  - label: Zed agent database schema and migrations
+    url: https://github.com/zed-industries/zed/blob/main/crates/agent/src/db.rs
+  - label: Zed platform data and log directories
+    url: https://github.com/zed-industries/zed/blob/main/crates/paths/src/paths.rs
+  - label: SQLite write-ahead logs and consistent copies
+    url: https://www.sqlite.org/wal.html

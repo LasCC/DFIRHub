@@ -9,9 +9,9 @@ format: JSON and a separate Git repository
 keywords: Gemini CLI shadow Git repository file edit tool call checkpoints restore pre-change snapshot AI history
 
 paths:
-  - path: ~/.gemini/tmp/<project_hash>/checkpoints/
-    note: Check for checkpoint JSON in the project’s temporary directory. Treat file names and saved conversations as private.
-  - path: ~/.gemini/history/<project_hash>/
+  - path: ~/.gemini/tmp/<project-id>/checkpoints/
+    note: Check ~/.gemini/projects.json for the short project ID and look for older hash directories. Treat checkpoint names and saved conversations as private.
+  - path: ~/.gemini/history/<project-id>/
     note: Collect the separate Git snapshot repository, including objects and references. Check the project and user account before correlating it with a checkout.
 
 fields:

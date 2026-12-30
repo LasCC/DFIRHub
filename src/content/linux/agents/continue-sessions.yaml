@@ -1,0 +1,45 @@
+name: Continue chat history
+slug: continue-sessions
+category: AI tools
+icon: messaging
+order: 876
+
+summary: Match a Continue history item to its saved conversation and workspace, then check how the extension counted messages.
+format: JSON index and session files
+keywords: Continue.dev continue VS Code JetBrains sessions.json CONTINUE_GLOBAL_DIR sessionId dateCreated chatModelTitle messageCount
+
+paths:
+  - path: ~/.continue/sessions/sessions.json
+    note: The index contains metadata for saved conversations. Check CONTINUE_GLOBAL_DIR for a different root.
+  - path: ~/.continue/sessions/<session-id>.json
+    note: Compare the identifier and workspaceDirectory in the full file with the index. Keep the history array restricted.
+
+fields:
+  - name: sessionId and dateCreated
+    meaning: The writer adds a millisecond timestamp as a string when it creates the index entry. A later update can change the title and counts without resetting that time.
+  - name: messageCount and history
+    meaning: In the referenced implementation, messageCount counts assistant entries. Compare it with the role sequence before interpreting a mismatch with the total number of history items.
+
+limit: The session file and index are separate writes. An interrupted update can leave them out of sync. The recorded workspace alone cannot identify who authored an edit.
+
+samples: [sessions.json]
+
+offline:
+  label: Read index metadata without titles or paths
+  command: |-
+    jq -c '.[] | {sessionId,dateCreated,messageCount}' ./sessions.json
+  note: Use an index with an array of metadata records. Preserve the original timestamp string for comparison.
+
+live:
+  label: Inventory session JSON files
+  command: |-
+    find "${SESSIONS_DIR:?set SESSIONS_DIR}" -maxdepth 1 -type f -name '*.json' ! -name sessions.json -printf '%T+ %s %f\n'
+  note: Set SESSIONS_DIR to the verified Continue sessions folder. Compare the filenames with the index on a working copy.
+
+related: [cline-tasks, roo-tasks, vscode-chat, aider-history]
+
+sources:
+  - label: Continue path resolution
+    url: https://github.com/continuedev/continue/blob/main/core/util/paths.ts
+  - label: Continue history writer and message counts
+    url: https://github.com/continuedev/continue/blob/main/core/util/history.ts

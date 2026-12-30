@@ -1,0 +1,43 @@
+name: Grok Build configuration
+slug: grok-config
+category: AI tools
+icon: terminal
+order: 883
+
+summary: Check which Grok Build settings a repository could supply and which depend on the user profile or launch environment.
+format: TOML and exported Markdown
+keywords: xAI Grok Build CLI TUI GROK_HOME config.toml mcp_servers plugins permission sandbox sessions export transcript
+
+paths:
+  - path: ~/.grok/config.toml
+    note: Check GROK_HOME if the default profile is empty. Record the model and sandbox settings, then check whether launch flags or environment variables overrode them.
+  - path: /<repository>/.grok/config.toml
+    note: For the terminal client, check the project’s mcp_servers, plugins and permission sections. Compare with the revision present when the session began.
+
+fields:
+  - name: User and project tables
+    meaning: A matching key in a project file can sit outside the sections Grok accepts at that scope. Verify the effective configuration for the client and build.
+  - name: Session export and rewind
+    meaning: Compare any acquired Markdown export with the repository timeline. A rewind can remove later turns from a conversation while leaving their file changes in place.
+
+limit: An exported transcript may reflect compaction or later edits. The configured default model and permissions do not prove which model answered or which command ran. Keep the rest of the profile private.
+
+offline:
+  label: List recognized top-level tables only
+  command: |-
+    python3 -c 'import tomllib; d=tomllib.load(open("./config.toml","rb")); print(sorted(d.keys() & {"mcp_servers","plugins","permission","sandbox"}))'
+  note: Use Python 3.11 or later on a copied TOML file. The query checks for keys and omits their values. Scope still matters.
+
+live:
+  label: Locate the account configuration
+  command: |-
+    find "${GROK_DIR:?set GROK_DIR}" -maxdepth 1 -type f -name config.toml -printf '%T+ %s %f\n'
+  note: Set GROK_DIR to the verified Grok home. Avoid opening a session to check history because the client can update its state.
+
+related: [amp-settings, qwen-sessions, mistral-vibe, ai-web-visits]
+
+sources:
+  - label: Grok Build home, project scope and environment
+    url: https://docs.grok.com/build/settings/reference
+  - label: Grok Build session export, rewind and compaction
+    url: https://docs.grok.com/build/features/sessions

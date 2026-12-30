@@ -1,3 +1,4 @@
+import { aiToolInsights } from "./aiToolInsights";
 import { getResolvedEntries, loadAllTargets } from "./kapefiles";
 import type { KapeTarget } from "./kapefiles";
 import { loadAllModules } from "./kapeModules";
@@ -27,6 +28,7 @@ const REMOTE_ACCESS_LOGS =
   "Remote access sessions: when they started and ended, the remote ID or IP address that connected, and files transferred during the session.";
 
 const INSIGHTS: Record<string, ArtifactInsight> = {
+  ...aiToolInsights,
   "1password": {
     parserModules: [],
     proves:
@@ -74,12 +76,6 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     parserModules: [],
     proves:
       "Files fetched with certutil -urlcache, a common living-off-the-land download technique, with the source URL and time.",
-  },
-  chatgpt: {
-    parserModules: [],
-    proves:
-      "ChatGPT Desktop use: cached conversations, prompts and settings stored by the app for each user.",
-    tip: "Conversation data sits in LevelDB and IndexedDB folders. Parse them with a LevelDB reader.",
   },
   chrome: BROWSER_CHROMIUM,
   chromium: BROWSER_CHROMIUM,
@@ -287,11 +283,6 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves: REMOTE_ACCESS_LOGS,
   },
   vivaldi: BROWSER_CHROMIUM,
-  windowscopilotrecall: {
-    parserModules: [],
-    proves:
-      "Periodic screenshots of user activity with the text recognised on screen and the application in focus.",
-  },
   windowsfirewall: {
     parserModules: [],
     proves:

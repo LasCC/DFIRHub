@@ -70,6 +70,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `cylance.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/splunk-soar-connectors/cylance/HEAD/logo_cylance.svg>) |
 | `db-browser-for-sqlite.png` | [sqlitebrowser.org](<https://sqlitebrowser.org/images/sqlitebrowser.svg>) |
 | `dc.png` | [dcplusplus.sourceforge.io](<https://dcplusplus.sourceforge.io/img/navLogo.png>) |
+| `devin.png` | [devin.ai](<https://devin.ai/apple-icon.png>) |
 | `directoryopus.png` | [gpsoft.com.au](<https://www.gpsoft.com.au/favicon.ico>) |
 | `discord.png` | [discord.com](<https://discord.com/branding>) (Discord-Symbol-Blurple.svg) |
 | `doublecommander.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/doublecmd/doublecmd/master/pixmaps/mainicon/dc_128.svg>) |
@@ -111,11 +112,13 @@ Sources include vendor websites, official store listings and public icon collect
 | `githubcopilot.png` | [github.gallerycdn.vsassets.io](<https://github.gallerycdn.vsassets.io/extensions/github/copilot/1.388.0/1761326434179/Microsoft.VisualStudio.Services.Icons.Default>) |
 | `glpiagent.png` | [glpi-project.org](<https://www.glpi-project.org/wp-content/uploads/2025/10/cropped-glpi-logo-ig-192x192.png>) |
 | `goodsync.png` | [goodsync.com](<https://www.goodsync.com/gsp/img/gs_logo_black.svg>) |
+| `googleantigravity.png` | [antigravity.google](<https://antigravity.google/assets/image/antigravity-logo.png>) |
 | `googledrive_metadata.png` | [ssl.gstatic.com](<https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_96dp.png>) |
 | `googleearth.png` | [gstatic.com](<https://www.gstatic.com/earth/01-favicon.ico>) |
 | `goose.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/aaif-goose/goose/main/ui/desktop/src/images/icon-512.png>) |
 | `gorelormm.png` | [gorelo.io](<https://www.gorelo.io/favicon.svg>) |
 | `gotomypc.png` | [apps.apple.com](<https://apps.apple.com/us/app/gotomypc-remote-access/id1238134847>) |
+| `grokbuild.png` | [grok.com](<https://grok.com/grok-marketing-site/favicon.svg>) |
 | `hancomoffice.png` | [apps.apple.com](<https://apps.apple.com/us/app/hancom-office-cloud/id1611732182>) |
 | `heidisql.png` | [heidisql.com](<https://www.heidisql.com/favicon.ico>) |
 | `hexchat.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/hexchat/hexchat/master/data/icons/hexchat.svg>) |
@@ -143,6 +146,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `kiro.png` | [kiro.dev](<https://kiro.dev/icon.svg?fe599162bb293ea0>) |
 | `kopia.png` | [kopia.io](<https://kopia.io/favicons/apple-touch-icon.png>) |
 | `level.png` | [level.io](<https://level.io/favicon.svg>) |
+| `lmstudio.png` | [lmstudio.ai](<https://lmstudio.ai/assets/marketing/lmstudio-app-logo.webp>) |
 | `localxpose.png` | [localxpose.io](<https://localxpose.io/favicon.ico>) |
 | `logmein.png` | [apps.apple.com](<https://apps.apple.com/us/app/logmein-pro-central/id479229407>) |
 | `macriumreflect.png` | [community.chocolatey.org](<https://community.chocolatey.org/content/packageimages/reflect-free.8.0.7783.png>) |
@@ -154,6 +158,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `megasync.png` | [mega.io](<https://mega.io/wp-content/uploads/logo-mega-300x300.png>) |
 | `meshagent.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/Ylianst/MeshCentral/master/public/images/details/meshagent64.png>) |
 | `microsoftazurecopy.png` | [cdn.jsdelivr.net](<https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@de115ff0e16d124c2099b8f95bd08bb92b6e4918/icons/azcopy10.png>) |
+| `microsoftcopilot.png` | [res.cdn.office.net](<https://res.cdn.office.net/officehub/images/content/images/unauth-copilotcom/copilot-mobile-logo-static-286643fc8c.png>) |
 | `microsoftofficebackstage.png` | [res-1.cdn.office.net](<https://res-1.cdn.office.net/files/fabric-cdn-prod_20230815.002/assets/brand-icons/product/svg/office_48x1.svg>) |
 | `microsoftonenote.png` | [res.cdn.office.net](<https://res.cdn.office.net/files/fabric-cdn-prod_20251117.001/assets/brand-icons/product/png/onenote_48x3.png>) |
 | `microsoftsafetyscanner.png` | [upload.wikimedia.org](<https://upload.wikimedia.org/wikipedia/en/0/00/Windowsmrticon.png>) |
@@ -162,6 +167,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `microsofttodo.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/microsoft-to-do.png>) |
 | `midnightcommander.png` | [midnight-commander.org](<https://midnight-commander.org/img/mc-logo.png>) |
 | `mirc.png` | [cdn.jsdelivr.net](<https://cdn.jsdelivr.net/gh/brunoyb/chocolatey-packages@c2a636653b158d2cb375c1b2db7d4f19cdcb78ff/mirc/icon.png>) |
+| `mistralvibe.png` | [mistralai.gallerycdn.vsassets.io](<https://mistralai.gallerycdn.vsassets.io/extensions/mistralai/mistral-vibe-code/1.30.962/1798618664982/Microsoft.VisualStudio.Services.Icons.Default>) |
 | `mobaxterm.png` | [mobaxterm.mobatek.net](<https://mobaxterm.mobatek.net/img/moba/xterm_logo.png>) |
 | `mongodblogs.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/mongodb.png>) |
 | `monitic.png` | [monitic.com](<https://monitic.com/icon.png?icon.0yv1z15w_mx2t.png>) |
@@ -184,13 +190,16 @@ Sources include vendor websites, official store listings and public icon collect
 | `notion.png` | [notion.com](<https://www.notion.com/front-static/shared/logos/block-sticker-v3.svg>) |
 | `nvda.png` | [nvaccess.org](<https://www.nvaccess.org/wp-content/themes/nvaccess2017/img/favicon.png>) |
 | `nzbget.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/nzbget.png>) |
+| `ollama.png` | [ollama.com](<https://ollama.com/public/android-chrome-icon-512x512.png>) |
 | `onecommander.png` | [onecommander.com](<https://onecommander.com/images/apple-touch-icon-114x114.png>) |
 | `onedrive_metadata.png` | [res.cdn.office.net](<https://res.cdn.office.net/files/fabric-cdn-prod_20251117.001/assets/brand-icons/product/png/onedrive_48x3.png>) |
 | `openaicodex.png` | [unpkg.com](<https://unpkg.com/@lobehub/icons-static-png@2.13.0/light/codex-color.png>) |
 | `openclaw.png` | [openclaw.ai](<https://openclaw.ai/favicon.svg>) |
 | `opencode.png` | [opencode.ai](<https://opencode.ai/apple-touch-icon-v3.png>) |
 | `opensshclient.png` | [cdn.jsdelivr.net](<https://cdn.jsdelivr.net/gh/selfhst/icons/png/openssh.png>) |
+| `opentelemetry.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/cncf/artwork/main/projects/opentelemetry/icon/color/opentelemetry-icon-color.png>) |
 | `openvpnclient.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/openvpn.png>) |
+| `openwebui.png` | [docs.openwebui.com](<https://docs.openwebui.com/assets/files/open-webui-icon-657a2bbf61c9a2b8b10810036cfb6950.png>) |
 | `opera.png` | [cdn-production-opera-website.operacdn.com](<https://cdn-production-opera-website.operacdn.com/staticfiles/assets/images/favicon/opera/android-chrome-256x256.0b7ebdef4384.png>) |
 | `outlookpstost.png` | [res.cdn.office.net](<https://res.cdn.office.net/files/fabric-cdn-prod_20251117.001/assets/brand-icons/product/png/outlook_48x3.png>) |
 | `paloalto.png` | [apps.apple.com](<https://apps.apple.com/us/app/globalprotect/id1400555706>) |
@@ -210,6 +219,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `qliksense.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/qlik2.png>) |
 | `qqbrowser.png` | [apps.apple.com](<https://apps.apple.com/cn/app/id370139302>) |
 | `quickassist.png` | [store-images.s-microsoft.com](<https://store-images.s-microsoft.com/image/apps.1142.14602976482056734.bde04ee2-1e99-43aa-a02f-c77f4659c63d.595610be-fa47-4a55-bbb3-73431a0064fa>) |
+| `qwencode.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/QwenLM/qwen-code/main/packages/vscode-ide-companion/assets/icon.png>) |
 | `radmin.png` | [radmin.com](<https://www.radmin.com/favicon.svg>) |
 | `rcloneconf.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/rclone.png>) |
 | `rdcman.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/chocolatey-community/chocolatey-packages/master/icons/rdcman.png>) |
@@ -308,3 +318,14 @@ Sources include vendor websites, official store listings and public icon collect
 | `zohoassist.png` | [zohowebstatic.com](<https://www.zohowebstatic.com/sites/zweb/images/productlogos/assist.svg>) |
 | `zoom.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/zoom.png>) |
 | `zscaler.png` | [zscaler.com](<https://www.zscaler.com/favicons/apple-touch-icon.png>) |
+
+## AI tools category
+
+Linux and Windows share the [robot icon](../public/categories/ai-tools.webp). The built-in ImageGen tool generated it from the Apps, Terminal, Browsers and Server illustrations in `public/categories/`. The 384 px WebP retains transparency for light and dark themes.
+
+<details>
+<summary>ImageGen prompt</summary>
+
+Create one transparent square icon for AI tools in the style of the reference set. Center a friendly robot head tilted 8° counterclockwise, with a rounded violet enamel shell, lavender rim highlights, a deep navy visor, two bright mint pill eyes, small ear tabs and a short ball antenna. Match the crisp vector gradients and chunky bevels of the references. Fill 92% of the canvas and keep the silhouette clear at 16px. No body, text, badge, backdrop or cast shadow.
+
+</details>

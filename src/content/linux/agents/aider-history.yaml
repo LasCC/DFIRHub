@@ -1,0 +1,47 @@
+name: Aider repository history
+slug: aider-history
+category: AI tools
+icon: terminal
+order: 877
+
+summary: Look in the repository root for Aider’s conversation and input files before relying on a search of the user’s home directory.
+format: Markdown and input history
+keywords: Aider AI pair programming git .aider.chat.history.md .aider.input.history --chat-history-file --input-history-file .aider.conf.yml
+
+paths:
+  - path: /<repository>/.aider.chat.history.md
+    note: Replace the placeholder with the examined Git root. The default outside a repository is relative to the working directory. Check --chat-history-file for an override.
+  - path: /<repository>/.aider.input.history
+    note: Look beside the chat file unless --input-history-file points elsewhere. This file may include commands and sensitive input.
+  - path: ~/.aider.conf.yml
+    note: Compare user settings with configuration in the repository and launch directory. Check the history and Git options without disclosing API keys.
+
+fields:
+  - name: Input and chat history
+    meaning: Use an input entry to find the corresponding exchange. Input recall and conversation history serve different purposes and can cover different periods.
+  - name: Repository state
+    meaning: Compare claimed changes against the diff, commit objects and reflog. Check whether automatic commits were enabled and whether uncommitted changes already existed.
+
+limit: A pasted instruction can mention a command that never ran. History files can move, be edited or remain outside version control. A clone alone may lack both histories.
+
+offline:
+  label: Measure retained history files
+  command: |-
+    wc -lc -- ./.aider.chat.history.md ./.aider.input.history
+  note: Use a copy of the project root. Line and byte counts help compare copies but cannot count turns.
+
+live:
+  label: Locate the default history and settings files
+  command: |-
+    find "${PROJECT_DIR:?set PROJECT_DIR}" -maxdepth 1 -type f -name '.aider.*' -printf '%T+ %s %f\n'
+  note: Set PROJECT_DIR to the Git root or the working directory used outside Git. Check customized paths separately.
+
+related: [git-reflogs, git-hooks, continue-sessions, amp-settings]
+
+sources:
+  - label: Aider history file defaults in the argument parser
+    url: https://github.com/Aider-AI/aider/blob/main/aider/args.py
+  - label: Aider history and Git options
+    url: https://aider.chat/docs/config/options.html
+  - label: Aider configuration search order
+    url: https://aider.chat/docs/config/aider_conf.html

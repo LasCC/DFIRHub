@@ -1,0 +1,28 @@
+Description: Ollama server logs and local model manifests without the model weights
+Author: DFIRHub
+Version: 1.0
+Id: 23a7e856-c859-497d-9b0b-ea1bc1b04d5a
+RecreateDirectories: true
+Targets:
+  - Name: Ollama server logs
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\Ollama\
+    FileMask: 'server*.log'
+    Comment: 'Current server.log and numbered rotations. Check the log interval before attributing a request.'
+  - Name: Ollama model manifests
+    Category: Apps
+    Path: C:\Users\%user%\.ollama\models\manifests\
+    FileMask: '*'
+    Recursive: true
+    Comment: 'Model names and tags in the default local store. Check OLLAMA_MODELS for another root.'
+  - Name: Ollama v2 model manifests
+    Category: Apps
+    Path: C:\Users\%user%\.ollama\models\manifests-v2\
+    FileMask: '*'
+    Recursive: true
+    Comment: 'Additional manifest layout on builds with v2 support. Excludes the blobs directory.'
+
+# Documentation
+# https://docs.ollama.com/troubleshooting
+# https://docs.ollama.com/faq
+# https://github.com/ollama/ollama/blob/main/manifest/paths.go

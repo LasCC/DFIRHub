@@ -1,0 +1,49 @@
+name: Claude Code hooks and MCP servers
+slug: claude-hooks
+category: AI tools
+icon: terminal
+order: 892
+
+summary: Check whether a command could have come from a Claude Code hook or a configured MCP server, then look for the matching process.
+format: JSON settings
+keywords: Anthropic Claude Code hooks PreToolUse PostToolUse tool_use_id MCP permissions .mcp.json CLAUDE_CONFIG_DIR managed settings
+
+paths:
+  - path: ~/.claude/settings.json
+    note: Check user hooks and permissions. Review managed settings and the settings supplied at launch before deciding which rules applied.
+  - path: /<repository>/.claude/settings.json
+    note: Compare the committed settings with .claude/settings.local.json in the same project. An untracked override may be absent from a later clone.
+  - path: ~/.claude.json
+    note: Can contain user and local MCP definitions and account state. Restrict access. Check project-scoped .mcp.json in the checkout too.
+
+fields:
+  - name: Hook event, matcher and handler
+    meaning: Check whether the event and matcher applied to the tool. A PreToolUse hook can block execution. A PostToolUse hook can run its own command after success.
+  - name: tool_use_id and session_id
+    meaning: If the hook saved its input, match the tool identifier to the transcript. Compare the parent process, event time and child command with Linux Audit.
+
+limit: Configuration shows what was possible at the time of collection. It can change between runs. Handler commands, environment variables and server definitions can contain secrets. Never run collected hooks.
+
+samples: [claude-settings.json]
+
+offline:
+  label: Count hook groups by event
+  command: |-
+    jq -c '(.hooks // {}) | to_entries[] | {event:.key,groups:(.value | length)}' ./claude-settings.json
+  note: Save a working copy of one settings file as claude-settings.json. Each group can contain several handlers. The count excludes plugins and other scopes.
+
+live:
+  label: Locate project overrides without opening them
+  command: |-
+    find "${PROJECT_DIR:?set PROJECT_DIR}" -maxdepth 2 -type f \( -name .mcp.json -o -path '*/.claude/settings*.json' \) -printf '%T+ %s %P\n'
+  note: Set PROJECT_DIR to the verified project root. Compare the files with repository history and the settings active during the session.
+
+related: [claude-sessions, claude-memory, agent-tool-events, devin-mcp, linux-audit]
+
+sources:
+  - label: Claude Code settings scopes
+    url: https://code.claude.com/docs/en/settings
+  - label: Anthropic hook timing and payloads
+    url: https://code.claude.com/docs/en/hooks
+  - label: Claude Code MCP configuration scopes
+    url: https://code.claude.com/docs/en/mcp

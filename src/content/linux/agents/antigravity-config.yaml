@@ -1,0 +1,47 @@
+name: Google Antigravity hooks and rules
+slug: antigravity-config
+category: AI tools
+icon: apps
+order: 906
+
+summary: Identify project instructions and executable customizations that were available to Antigravity when it opened a workspace.
+format: Markdown and JSON
+keywords: Google Antigravity IDE Gemini AGENTS.md GEMINI.md .agents hooks.json mcp_config.json rules plugins PreToolUse
+
+paths:
+  - path: ~/.gemini/config/hooks.json
+    note: User hook definitions. Check ~/.gemini/config/mcp_config.json separately for servers and preserve any applicable policy.
+  - path: ~/.gemini/config/rules/
+    note: Compare rule files with the user’s GEMINI.md or AGENTS.md under ~/.gemini/ and ~/.gemini/config/. Record the exact paths.
+  - path: /<repository>/.agents/
+    note: Check hooks.json, mcp_config.json and rules/ in the checkout. Verify discovery and trust settings for the client and version in use.
+
+fields:
+  - name: Hook event and matcher
+    meaning: Check when a handler could run and which tool names match. Correlate any configured command with a process tree from the same interval.
+  - name: Rule scope
+    meaning: Distinguish always-active instruction files from modular rules that apply only under certain conditions. Check the original workspace and parent directories.
+
+limit: Gemini CLI and other agents can share instruction names with Antigravity. A file on its own cannot identify the client that loaded it. Trust decisions and managed policy may prevent execution.
+
+offline:
+  label: Locate the selected customizations
+  command: |-
+    find ./config -maxdepth 2 -type f \( -name hooks.json -o -name mcp_config.json -o -name '*.md' \) -printf '%T+ %s %P\n'
+  note: Use a copy of the user configuration directory. Some plugins can supply additional customizations outside this sample.
+
+live:
+  label: Check workspace customization files
+  command: |-
+    find "${PROJECT_DIR:?set PROJECT_DIR}/.agents" -maxdepth 2 -type f -printf '%T+ %s %P\n'
+  note: Set PROJECT_DIR to the original repository root. Read only file metadata and keep the workspace closed in the IDE.
+
+related: [gemini-sessions, gemini-checkpoints, claude-hooks, kiro-mcp]
+
+sources:
+  - label: Google Antigravity customization paths and trust
+    url: https://antigravity.google/docs/customization-discovery/
+  - label: Antigravity rule discovery
+    url: https://antigravity.google/docs/rules/
+  - label: Antigravity hook events and matchers
+    url: https://antigravity.google/docs/hooks/

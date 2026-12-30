@@ -22,6 +22,7 @@ import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
+import { aiTools } from "../../lib/aiTools";
 import { referenceImage } from "../../lib/applicationIcons";
 import { getArtifactEvidence } from "../../lib/artifactEvidence";
 import {
@@ -34,6 +35,7 @@ import {
   registryForTarget,
   findRelatedArtifacts,
 } from "../../lib/collectionLinks";
+import { catalogEntries } from "../../lib/evidence";
 import { artifactPages } from "../../lib/families/kape";
 import { isPerUserEntry, toScriptEntry } from "../../lib/kapeEntries";
 import {
@@ -45,6 +47,7 @@ import {
   getTargetBySlug,
   getTargetsByCategory,
   isLegacyProfile,
+  LOCAL_TARGETS,
   targetSourcePath,
 } from "../../lib/kapefiles";
 import { artifactCaption } from "../../lib/ogCaptions";
@@ -63,7 +66,7 @@ import {
   registryPath,
 } from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
-import { KAPEFILES_REPO_URL } from "../../lib/site";
+import { KAPEFILES_REPO_URL, SITE_URL } from "../../lib/site";
 
 export const getStaticPaths = artifactPages;
 type Props = ReturnType<typeof getStaticPaths>[number]["props"];
@@ -127,7 +130,15 @@ const facts = [
   { label: "Location", values: evidence.locations, Icon: FolderOpen },
 ].filter(({ values }) => values.length > 0);
 const categoryHref = categoryPath(target.category);
-const sourceUrl = `${KAPEFILES_REPO_URL}/blob/master/${targetSourcePath(target)}`;
+const local = target.sourceFolder === LOCAL_TARGETS;
+const sourcePath = targetSourcePath(target);
+const sourceHref = local
+  ? sourcePath.slice("public".length)
+  : `${KAPEFILES_REPO_URL}/blob/master/${sourcePath}`;
+const tool = aiTools.get(target.slug);
+const linuxLinks = tool
+  ? catalogEntries("linux").filter(({ slug }) => tool.linux.includes(slug))
+  : [];
 const insight = getArtifactInsight(target.slug);
 const relatedArtifacts = insight?.related
   ? insight.related.flatMap((slug) => getTargetBySlug(slug) ?? [])
@@ -179,7 +190,7 @@ const socialImageAlt = `${target.isCompound ? "Artifact collection" : "Windows a
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows forensic artifact for incident response",
-  source: sourceUrl,
+  source: new URL(sourceHref, SITE_URL).href,
   description: seoDescription,
   headline: `${target.name} - Windows Forensic Artifact`,
   keywords: [
@@ -204,6 +215,7 @@ const jsonLd = buildArticleJsonLd(page, {
     title: target.name,
     kind: searchKind,
     category: target.category,
+    aliases: target.keywords,
     paths: pathCount,
     ...targetLocations(target),
   }}
@@ -496,6 +508,12 @@ const jsonLd = buildArticleJsonLd(page, {
     slot="related"
     groups={[
       {
+        id: "linux-tools-heading",
+        title: "On Linux",
+        links: linuxLinks.map(({ href, name }) => ({ href, label: name })),
+        all: { href: "/linux?category=ai-tools", label: "All Linux AI tools" },
+      },
+      {
         id: "investigate-with-heading",
         title: "Investigate with",
         links: relatedArtifacts.map((related) => ({
@@ -553,8 +571,10 @@ const jsonLd = buildArticleJsonLd(page, {
     byline={`v${target.version} by ${target.author}`}
     sources={[
       {
-        href: sourceUrl,
-        label: `KapeFiles/${target.category}/${target.sourceFile}`,
+        href: sourceHref,
+        label: local
+          ? `DFIRHub/${target.sourceFile}`
+          : `KapeFiles/${sourcePath.slice("Targets/".length)}`,
       },
     ]}
   />

@@ -1,3 +1,4 @@
+import { windowsToolByLinux } from "./aiTools";
 import { artifactIllustration, categoryImage } from "./categoryArtwork";
 // Only exact catalog IDs can resolve a local asset. See docs/application-icons.md
 // for the source of each file. Several targets can describe one product.
@@ -54,6 +55,7 @@ const products = new Set([
   "cybereason",
   "cylance",
   "dc",
+  "devin",
   "directoryopus",
   "discord",
   "doublecommander",
@@ -92,11 +94,13 @@ const products = new Set([
   "gigatribe",
   "githubcopilot",
   "glpiagent",
+  "googleantigravity",
   "googledrive_metadata",
   "googleearth",
   "goose",
   "gorelormm",
   "gotomypc",
+  "grokbuild",
   "hancomoffice",
   "heidisql",
   "hexchat",
@@ -123,6 +127,7 @@ const products = new Set([
   "kiro",
   "kopia",
   "level",
+  "lmstudio",
   "localxpose",
   "logmein",
   "macriumreflect",
@@ -134,6 +139,7 @@ const products = new Set([
   "megasync",
   "meshagent",
   "microsoftazurecopy",
+  "microsoftcopilot",
   "microsoftofficebackstage",
   "microsoftonenote",
   "microsoftsafetyscanner",
@@ -142,6 +148,7 @@ const products = new Set([
   "microsofttodo",
   "midnightcommander",
   "mirc",
+  "mistralvibe",
   "mobaxterm",
   "mongodblogs",
   "monitic",
@@ -164,6 +171,7 @@ const products = new Set([
   "notion",
   "nvda",
   "nzbget",
+  "ollama",
   "onecommander",
   "onedrive_metadata",
   "openaicodex",
@@ -189,6 +197,7 @@ const products = new Set([
   "qliksense",
   "qqbrowser",
   "quickassist",
+  "qwencode",
   "radmin",
   "rcloneconf",
   "rdcman",
@@ -328,6 +337,13 @@ const aliases = new Map([
   ["windefenddetectionhist", "windowsdefender"],
 ]);
 
+// A Linux guide can share a Windows product mark or have its own.
+const linux = new Map([
+  ...windowsToolByLinux,
+  ["agent-tool-events", "opentelemetry"],
+  ["open-webui", "openwebui"],
+]);
+
 const registry = new Map([
   ["4k-video-downloader", "4kvideodownloader"],
   ["7-zip", "7-zip"],
@@ -426,6 +442,9 @@ export function applicationIconForPath(href: string, size: IconSize = "small") {
   }
   if (source === "artifact" && !eventId) {
     return applicationIcon(slug, size);
+  }
+  if (source === "linux" && !eventId) {
+    return image(linux.get(slug), size);
   }
   if (source === "registry" && !eventId) {
     return image(registry.get(slug), size);

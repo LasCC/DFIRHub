@@ -39,6 +39,7 @@ export function catalogTarget(target: KapeTarget) {
   const preview = collection?.examples ?? shortenWindowsPath(location);
   const keywords = [
     row.description,
+    target.keywords,
     collection?.search,
     collection && [location, otherPaths].join(" "),
   ]

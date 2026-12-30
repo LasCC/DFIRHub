@@ -1,0 +1,43 @@
+name: OpenCode server logs
+slug: opencode-logs
+category: AI tools
+icon: logs
+order: 866
+
+summary: Separate OpenCode processes that wrote to the same log and match a server run to the session database on that host.
+format: Application log and JSONC
+keywords: OpenCode log opencode.log role=server run ID diagnostics opencode.json opencode.jsonc XDG_CONFIG_HOME OPENCODE_CONFIG MCP
+
+paths:
+  - path: ~/.local/share/opencode/log/opencode.log
+    note: Check the server’s data directory for the active log and retained rotations. Record the host and account before comparing timestamps.
+  - path: ~/.config/opencode/opencode.jsonc
+    note: Check opencode.json as well. Project files, managed policy and OPENCODE_CONFIG can change which providers and tools were available.
+
+fields:
+  - name: role and run
+    meaning: On builds with structured log prefixes, group lines by run and separate the server from other processes. Several requests may share a run.
+  - name: Session and request identifiers
+    meaning: Use an identifier from the relevant time window to locate the matching thread. Check which server handled the request before assigning it to the local workspace.
+
+limit: Rotation and log level affect coverage. Diagnostic archives can contain names, paths and private request data even after redaction. A server startup does not show that a model answered.
+
+offline:
+  label: Count server log lines by run
+  command: |-
+    grep -F 'role=server' ./opencode.log | grep -Eo 'run=[[:alnum:]_-]+' | sort | uniq -c
+  note: Use logs with role and run markers. The count measures matching text and can include repeated markers. Verify the structured prefix privately.
+
+live:
+  label: Locate retained logs
+  command: |-
+    find "${LOG_DIR:?set LOG_DIR}" -maxdepth 1 -type f -name '*.log*' -printf '%T+ %s %f\n'
+  note: Set LOG_DIR to the examined server’s log directory. Preserve relevant rotations before comparing runs.
+
+related: [opencode-sessions, agent-tool-events, devin-mcp]
+
+sources:
+  - label: OpenCode log paths, run filters and redaction limits
+    url: https://opencode.ai/docs/troubleshooting/
+  - label: OpenCode configuration files and precedence
+    url: https://opencode.ai/docs/config/

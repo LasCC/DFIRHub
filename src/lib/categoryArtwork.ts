@@ -2,6 +2,7 @@ import { createSlug } from "./slug";
 
 // Color and file share an identifier throughout the catalog and its detail pages.
 const artwork = new Map([
+  ["ai-tools", "registry"],
   ["antivirus", "converter"],
   ["apps", "artifacts"],
   ["browsers", "registry"],
@@ -63,7 +64,6 @@ const aliases = new Map([
   ["processes-and-connections", "task-list"],
   ["security-logs", "security"],
   ["development-tools", "terminal"],
-  ["ai-tools", "apps"],
   ["files-and-browsing", "browsers"],
   ["third-party-applications", "apps"],
   ["volume-shadow-copies", "timeline"],
@@ -80,6 +80,9 @@ function illustration(category: string) {
 }
 export function categoryImage(category: string) {
   const name = illustration(category);
+  if (name === "ai-tools") {
+    return "/categories/ai-tools.webp";
+  }
   return artwork.has(name) ? `/categories/${name}.svg` : undefined;
 }
 export function categoryTint(category: string) {
@@ -101,7 +104,8 @@ const tasks: Record<string, string[]> = {
   ],
   "remote-access": ["opsbridgeagent", "trustconnect", "remoteadmin"],
   "threat-hunting": ["remcos", "networkscanner", "impacketsmbexec"],
-  terminal: ["sshtunnelcommandartifacts", "aicodingagents"],
+  terminal: ["sshtunnelcommandartifacts"],
+  "ai-tools": ["aicodingagents"],
   browsers: ["webbrowsers"],
   storage: [
     "browsercache",

@@ -55,6 +55,7 @@ export function buildHomeSearchIndex(): HomeSearchItem[] {
       n: target.name,
       t: [
         target.category,
+        ...(target.keywords ? [target.keywords] : []),
         target.description ?? "",
         ...target.referencedTargets,
         ...(aliases.get(artifactPath(target.slug)) ?? []).map(

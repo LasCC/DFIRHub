@@ -36,7 +36,7 @@ live:
     find "${CODEX_DIR:?set CODEX_DIR}/sessions" -type f -name 'rollout-*.jsonl' -printf '%T+ %s %f\n'
   note: Set CODEX_DIR to the verified Codex home of the examined account. Use GNU find. The inventory excludes external telemetry and any files stored elsewhere.
 
-related: [agent-tool-events, claude-sessions, git-reflogs, linux-audit]
+related: [codex-history, agent-tool-events, claude-sessions, git-reflogs, linux-audit]
 
 sources:
   - label: OpenAI Codex rollout layout and file naming

@@ -3,6 +3,7 @@ import path from "node:path";
 
 import * as yaml from "js-yaml";
 
+import { AI_TOOLS, aiTools } from "./aiTools";
 import type { KapeTargetEntry } from "./kapeEntries";
 import {
   collectLeafTargets,
@@ -17,6 +18,7 @@ import {
 } from "./kapeSource";
 
 export const TARGETS_FOLDER = "Targets";
+export const LOCAL_TARGETS = "public/targets/ai-tools";
 const VERSION_LINE_PATTERN =
   /^Version:[ \t]*["']?(?<value>[^"'\r\n]+?)["']?[ \t]*$/mu;
 const DEFAULT_TARGET_VERSION = "1.0";
@@ -35,6 +37,8 @@ export interface KapeTarget {
   category: string;
   slug: string;
   sourceFile: string;
+  sourceFolder?: string;
+  keywords?: string;
   isCompound: boolean;
   entries: KapeTargetEntry[];
   referencedTargets: string[];
@@ -98,7 +102,8 @@ function createSlug(fileName: string): string {
 }
 
 export function targetSourcePath(target: KapeTarget): string {
-  return `${TARGETS_FOLDER}/${target.category}/${target.sourceFile}`;
+  const folder = target.sourceFolder ?? `${TARGETS_FOLDER}/${target.category}`;
+  return `${folder}/${target.sourceFile}`;
 }
 
 function canonicalOrderKey(target: KapeTarget): string {
@@ -271,7 +276,30 @@ export function loadAllTargets(): KapeTarget[] {
     }
   }
 
+  // Resolve upstream names before applying editorial categories. Neither
+  // regrouping nor local definitions should change an existing target URL.
   assignUniqueSlugs(targets);
+  for (const file of fs.readdirSync(LOCAL_TARGETS).toSorted()) {
+    if (!file.endsWith(TARGET_FILE_EXTENSION)) {
+      continue;
+    }
+    const target = parseKapeFile(LOCAL_TARGETS, file, AI_TOOLS);
+    if (!target || targets.some(({ slug }) => slug === target.slug)) {
+      throw new Error(`Invalid or duplicate DFIRHub target: ${file}`);
+    }
+    targets.push({ ...target, sourceFolder: LOCAL_TARGETS });
+  }
+  for (const target of targets) {
+    const tool = aiTools.get(target.slug);
+    if (tool) {
+      target.sourceFolder ??= `${TARGETS_FOLDER}/${target.category}`;
+      target.category = AI_TOOLS;
+      target.name = tool.name;
+      target.keywords = ["Windows", target.kapeName, tool.keywords]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
   targetCache = targets;
   return targets;
 }

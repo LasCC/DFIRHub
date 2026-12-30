@@ -1,0 +1,45 @@
+name: Msty Studio conversation exports
+slug: msty-exports
+category: AI tools
+icon: messaging
+order: 893
+
+summary: Check whether an Msty export contains a full conversation, a single branch or a copy with attached files.
+format: ZIP, JSON or Markdown
+keywords: Msty Studio .mstyconv split branch attachments conversation export ZIP import
+
+paths:
+  - path: ~/Downloads/
+    note: Start with the recorded save destination. A user can choose any folder. Look for .mstyconv packages and corresponding JSON or Markdown exports.
+  - path: ~/.config/google-chrome/<profile>/History
+    note: For browser downloads, check the downloads table for the final path and transfer status. The desktop app can save a file without a Chrome download record.
+
+fields:
+  - name: Conversation and split
+    meaning: Msty Studio can export one active branch or all branches of a split. Record the scope before using the message order as a timeline.
+  - name: Embedded files and attachments
+    meaning: A .mstyconv ZIP can hold separate attachments. JSON exports can embed file data. Preserve the package intact and avoid opening the attachments.
+
+limit: An export can come from another device or account. A Markdown copy can omit branches and metadata. No file in Downloads means little if the save location is unknown.
+
+offline:
+  label: Read the archive totals
+  command: |-
+    unzip -Z -t ./conversation.mstyconv
+  note: Use a working copy of a ZIP export. The entry and byte counts describe the archive, including directories and attachments. They cannot establish a message count.
+
+live:
+  label: Locate exported packages
+  command: |-
+    find "${EXPORT_DIR:?set EXPORT_DIR}" -maxdepth 2 -type f -iname '*.mstyconv' -printf '%T+ %s %P\n'
+  note: Set EXPORT_DIR to the verified save directory. Filenames can contain private conversation titles.
+
+related: [lm-studio, chatgpt-exports, chromium-history, ollama-models]
+
+sources:
+  - label: Msty Studio 3 conversation and branch exports
+    url: https://docs.msty.ai/studio/v3/conversations/export-import
+  - label: Msty Studio 2 ZIP layout and embedded files
+    url: https://docs.msty.ai/studio/v2/conversations/export-import
+  - label: Chromium download history schema
+    url: https://github.com/chromium/chromium/blob/main/components/history/core/browser/download_database.cc

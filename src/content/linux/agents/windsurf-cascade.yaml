@@ -1,0 +1,51 @@
+name: Windsurf Cascade history
+slug: windsurf-cascade
+category: AI tools
+icon: history
+order: 869
+
+summary: Locate Cascade data for the examined account and compare its timestamps with changes in the original repository and any separate worktrees.
+format: Session files and Markdown
+keywords: Codeium Windsurf IDE Cascade Devin Desktop conversations history memories global rules workflows .windsurf worktrees
+
+paths:
+  - path: ~/.codeium/windsurf/cascade/
+    note: The vendor identifies this directory as Cascade chat history. Preserve it before troubleshooting. Clearing the directory can remove the history.
+  - path: ~/.codeium/windsurf/global_workflows/
+    note: Compare the user’s workflow instructions with project files under .windsurf/workflows/ or .devin/workflows/. A project workflow can take precedence over a global one.
+  - path: ~/.windsurf/worktrees/<repo_name>/
+    note: Cascade can create a separate working tree here. Check the original checkout and Git metadata before deciding where an edit landed.
+  - path: /<workspace>/.windsurf/rules/
+    note: Check the project and its subdirectories for workspace rules. The Cascade plugin also supports global_rules.md. Record the client and version before applying its discovery rules.
+
+fields:
+  - name: File identity and modification time
+    meaning: Record relative names, sizes and hashes for one snapshot. A session file can change many times. Its modification time gives no reliable start time.
+  - name: Workflow name and worktree
+    meaning: Match the named workflow to the version present at the incident time. Check the worktree’s branch, Git changes and process records for the actions it describes.
+  - name: Rule origin
+    meaning: Users can write rules, and Cascade can generate memories from a conversation. A saved instruction alone cannot identify its author or prove it influenced a particular reply.
+
+limit: Session files can be opaque. File counts cannot tell you how many prompts ran, and a workflow on disk cannot prove anyone invoked it. Keep chat history private.
+
+offline:
+  label: Fingerprint the copied history
+  command: |-
+    find ./cascade -type f -exec sha256sum -- {} +
+  note: Use a stable copy. Keep the report with the acquired directory so the names still identify the source files.
+
+live:
+  label: Check Cascade file sizes and times
+  command: |-
+    find "${WINDSURF_DIR:?set WINDSURF_DIR}/cascade" -type f -printf '%T+ %s %P\n'
+  note: Set WINDSURF_DIR to the examined account’s Windsurf data directory. This reads metadata without starting the editor.
+
+related: [devin-mcp, cursor-transcripts, git-reflogs, audit-paths]
+
+sources:
+  - label: Devin Desktop troubleshooting and the Cascade history directory
+    url: https://docs.devin.ai/desktop/troubleshooting/windsurf-common-issues
+  - label: Legacy Cascade workflows and worktree locations
+    url: https://docs.devin.ai/desktop/cascade
+  - label: Cascade plugin memories and workspace rules
+    url: https://docs.devin.ai/windsurf/plugins/cascade/memories

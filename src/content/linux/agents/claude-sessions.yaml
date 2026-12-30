@@ -13,6 +13,10 @@ paths:
     note: Default local layout. Resolve the project from the working directory or a recorded transcript_path. The directory name can be customized.
   - path: ~/.claude/projects/<project>/<session-id>/subagents/
     note: Look for separate agent transcripts. Check any retained hook records for agent identifiers and the path actually used.
+  - path: ~/.claude/projects/<project>/<session-id>/tool-results/
+    note: Large tool outputs can reside outside the transcript. Check the project directory for orphaned and superseded transcript versions before treating a gap as a deletion.
+  - path: ~/.claude/file-history/<session-id>/
+    note: Compare retained pre-edit snapshots with the current files. Checkpoint cleanup can remove earlier copies. Avoid restoring anything on the examined host.
   - path: ~/.claude/settings.json
     note: Check the retention setting and the account’s effective configuration directory. CLAUDE_CONFIG_DIR can move the tree.
 
@@ -33,14 +37,16 @@ offline:
 live:
   label: Inventory stored transcripts
   command: |-
-    find "${CLAUDE_DIR:?set CLAUDE_DIR}/projects" -type f -name '*.jsonl' -printf '%T+ %s %p\n'
+    find "${CLAUDE_DIR:?set CLAUDE_DIR}/projects" -type f -name '*.jsonl*' -printf '%T+ %s %p\n'
   note: Set CLAUDE_DIR to the examined account’s verified configuration directory. Use GNU find. Paths can disclose project names, and modification time may reflect later activity.
 
-related: [agent-tool-events, codex-sessions, gemini-sessions, gitlab-mcp, audit-paths]
+related: [claude-memory, claude-hooks, agent-tool-events, codex-sessions, gemini-sessions, gitlab-mcp, audit-paths]
 
 sources:
   - label: Claude Code transcript storage and retention
     url: https://code.claude.com/docs/en/sessions
+  - label: Anthropic transcript variants, tool results and file snapshots
+    url: https://code.claude.com/docs/en/claude-directory
   - label: Hook metadata and subagent transcript paths
     url: https://code.claude.com/docs/en/hooks
   - label: Session persistence options

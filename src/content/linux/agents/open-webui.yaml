@@ -1,0 +1,49 @@
+name: Open WebUI chat database
+slug: open-webui
+category: AI tools
+icon: server
+order: 889
+
+summary: Identify stored Open WebUI chats and their owning accounts on the server, then check whether referenced uploads survived.
+format: SQLite or external database
+keywords: Open WebUI OpenWebUI Docker webui.db DATA_DIR DATABASE_URL PostgreSQL chat user_id archived uploads Ollama local LLM
+
+paths:
+  - path: /app/backend/data/webui.db
+    note: Default SQLite file inside the container. Resolve the volume or bind mount on the host. Preserve a consistent snapshot with matching -wal and -shm files.
+  - path: /app/backend/data/uploads/
+    note: Check the deployment’s storage backend. A database copy can contain file references without the associated uploaded bytes.
+  - path: /app/backend/data/vector_db/
+    note: Check whether the deployment used local vector storage. Preserve the configured store separately if retrieval of uploaded documents is relevant.
+
+fields:
+  - name: chat.id and user_id
+    meaning: Link each conversation to its owning application account. Compare account activity with sign-in logs and requests at the reverse proxy.
+  - name: created_at, updated_at and archived
+    meaning: Use the time fields to locate candidate chats. Archived chats can remain in the database even when hidden in the main list. An update can reflect a later edit.
+
+limit: A configured external database can leave a stale or absent webui.db. An account ID cannot identify the operator or show where inference happened. Restrict access to uploaded documents and chat content.
+
+offline:
+  label: Count chats by archive state
+  command: |-
+    sqlite3 -readonly ./webui.db 'SELECT archived,count(*),min(created_at),max(updated_at) FROM chat GROUP BY archived;'
+  note: Use a consistent SQLite copy. Verify the table and timestamp units in that build. The query returns raw times and leaves messages and account IDs out.
+
+live:
+  label: Locate the SQLite set in a mounted data volume
+  command: |-
+    find "${DATA_DIR:?set DATA_DIR}" -maxdepth 1 -type f -name 'webui.db*' -printf '%T+ %s %f\n'
+  note: Set DATA_DIR to the verified volume root. Check the deployment configuration privately for a different database backend.
+
+related: [lm-studio, ollama-models, ollama-logs, containers/docker-mounts]
+
+sources:
+  - label: Open WebUI database location, sidecars and uploads
+    url: https://docs.openwebui.com/tutorials/maintenance/database/
+  - label: Open WebUI chat table and archive flag
+    url: https://github.com/open-webui/open-webui/blob/main/backend/open_webui/models/chats.py
+  - label: Open WebUI database configuration
+    url: https://github.com/open-webui/open-webui/blob/main/backend/open_webui/env.py
+  - label: SQLite write-ahead logs and consistent copies
+    url: https://www.sqlite.org/wal.html

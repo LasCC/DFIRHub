@@ -1,0 +1,15 @@
+Description: Grok Build terminal client configuration in the default user home
+Author: DFIRHub
+Version: 1.0
+Id: 41cddd5b-6b8a-4013-a6ca-c7ba39600cc4
+RecreateDirectories: true
+Targets:
+  - Name: Grok Build settings
+    Category: Apps
+    Path: C:\Users\%user%\.grok\
+    FileMask: 'config.toml'
+    Comment: 'Check GROK_HOME for an alternate profile. This target excludes login files, project settings and session transcripts.'
+
+# Documentation
+# https://docs.grok.com/build/settings/reference
+# https://docs.grok.com/build/features/sessions

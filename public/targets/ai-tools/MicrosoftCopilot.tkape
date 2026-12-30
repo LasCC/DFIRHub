@@ -1,0 +1,16 @@
+Description: Microsoft Copilot consumer app package identity, version and executable declarations on the default Windows package volume
+Author: DFIRHub
+Version: 1.0
+Id: cd5f4510-08db-4fe1-8b37-3ee44b94b6e3
+RecreateDirectories: true
+Targets:
+  - Name: Microsoft Copilot package manifest
+    Category: Apps
+    Path: C:\Program Files\WindowsApps\Microsoft.Copilot_*\
+    FileMask: 'AppxManifest.xml'
+    Comment: 'Check the package identity and user registration separately. This manifest contains no conversation history.'
+
+# Documentation
+# https://learn.microsoft.com/en-us/windows/client-management/manage-windows-copilot
+# https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes
+# https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/modern-inbox-store-apps-troubleshooting-guidance

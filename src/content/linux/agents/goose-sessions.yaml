@@ -1,0 +1,47 @@
+name: Goose session records
+slug: goose-sessions
+category: AI tools
+icon: storage
+order: 879
+
+summary: Identify Goose sessions by working directory and check for older records that were imported into SQLite.
+format: SQLite and legacy JSON Lines
+keywords: Block Goose CLI desktop agent sessions.db session id working_dir history.txt logs JSONL import
+
+paths:
+  - path: ~/.local/share/goose/sessions/sessions.db
+    note: Goose documents SQLite session storage from version 1.10.0. Preserve any -wal and -shm companions with the main file.
+  - path: ~/.local/share/goose/sessions/
+    note: Earlier versions wrote JSONL files here. Compare retained files with the database to avoid counting the same session twice after an upgrade.
+  - path: ~/.local/state/goose/logs/
+    note: System logs can help date an error or restart. The separate ~/.config/goose/history.txt may contain private input.
+
+fields:
+  - name: id and working_dir
+    meaning: Use the working directory to narrow the search to a project, then compare the session ID with retained logs.
+  - name: Description and command history
+    meaning: Descriptions can summarize a task. Check the session and process evidence for the actual operations. History text alone cannot establish execution.
+
+limit: Imports can bring older sessions onto a new installation. A database modification time can reflect migration or cleanup. Keep descriptions, chat and command text restricted.
+
+offline:
+  label: Count sessions per working directory without printing paths
+  command: |-
+    sqlite3 -readonly ./sessions.db 'SELECT count(*) AS sessions FROM sessions GROUP BY working_dir ORDER BY sessions DESC;'
+  note: Each output row represents one directory value. Check the relevant path privately when correlating the counts with a case.
+
+live:
+  label: Locate legacy sessions and the SQLite store
+  command: |-
+    find "${SESSIONS_DIR:?set SESSIONS_DIR}" -maxdepth 1 -type f \( -name 'sessions.db*' -o -name '*.jsonl' \) -printf '%T+ %s %f\n'
+  note: Set SESSIONS_DIR to the verified Goose sessions directory. Avoid starting Goose, which can migrate older records.
+
+related: [zed-threads, openclaw-sessions, opencode-sessions]
+
+sources:
+  - label: Goose logging and legacy session migration
+    url: https://goose-docs.ai/docs/guides/logs/
+  - label: Goose session store and working directory queries
+    url: https://goose-docs.ai/docs/guides/managing-goose-sessions/
+  - label: SQLite write-ahead logs and consistent copies
+    url: https://www.sqlite.org/wal.html

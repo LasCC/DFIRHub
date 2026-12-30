@@ -1,0 +1,16 @@
+Description: LM Studio saved conversation JSON in the default user directory
+Author: DFIRHub
+Version: 1.0
+Id: e8a7d74d-45e2-4c3e-b3ba-f96a78db08a8
+RecreateDirectories: true
+Targets:
+  - Name: LM Studio conversation files
+    Category: Apps
+    Path: C:\Users\%user%\.lmstudio\conversations\
+    FileMask: '*.json'
+    Recursive: true
+    Comment: 'Includes nested chat folders. This selection can miss attachments and excludes model weights.'
+
+# Documentation
+# https://lmstudio.ai/docs/app/basics/chat
+# https://lmstudio.ai/docs/app/advanced/import-model

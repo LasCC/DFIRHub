@@ -11,11 +11,17 @@ import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
+import { AI_TOOLS, aiTools, windowsToolByLinux } from "../../lib/aiTools";
 import type { ReferenceQuery } from "../../lib/commandText";
 import { relatedLinks } from "../../lib/evidence";
 import { evidencePages } from "../../lib/families/evidence";
 import { RESULT_KINDS } from "../../lib/references";
-import { filteredListPath, PROVIDER_QUERY_PARAM } from "../../lib/routes";
+import {
+  artifactPath,
+  categoryPath,
+  filteredListPath,
+  PROVIDER_QUERY_PARAM,
+} from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
 import { createSlug } from "../../lib/slug";
 
@@ -67,6 +73,8 @@ const queries = (["offline", "live"] as const).flatMap<ReferenceQuery>(
   }
 );
 const related = relatedLinks(artifact);
+const windowsSlug = kind === "Linux" && windowsToolByLinux.get(artifact.slug);
+const windowsTool = windowsSlug && aiTools.get(windowsSlug);
 const locationLabel = kind === "Linux" ? "Path" : "Location";
 const locationNames = {
   api: "API",
@@ -213,6 +221,15 @@ const help = provider
         id: "investigate-with-heading",
         title: "Investigate with",
         links: related,
+      },
+      {
+        id: "windows-tools-heading",
+        title: "On Windows",
+        links:
+          windowsSlug && windowsTool
+            ? [{ href: artifactPath(windowsSlug), label: windowsTool.name }]
+            : [],
+        all: { href: categoryPath(AI_TOOLS), label: "All Windows AI tools" },
       },
     ]}
   />

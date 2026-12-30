@@ -1,0 +1,45 @@
+name: Amazon Q Developer servers and logs
+slug: amazonq-mcp
+category: AI tools
+icon: logs
+order: 881
+
+summary: Compare Amazon Q’s global and project server settings with the CLI logs that record MCP startup and errors.
+format: JSON and application logs
+keywords: AWS Amazon Q Developer IDE CLI MCP configuration qlog qchat.log chat.log XDG_RUNTIME_DIR default.json useLegacyMcpJson
+
+paths:
+  - path: ~/.aws/amazonq/default.json
+    note: Check the IDE’s global configuration, including useLegacyMcpJson. A legacy ~/.aws/amazonq/mcp.json can also supply definitions.
+  - path: /<repository>/.amazonq/default.json
+    note: Check the local configuration and older .amazonq/mcp.json in the original workspace. Compare scope and server names with the global files.
+  - path: /tmp/qlog/
+    note: For the CLI on Linux or WSL, first check qlog/ under XDG_RUNTIME_DIR and TMPDIR for the examined account. The fallback can disappear at cleanup or reboot.
+
+fields:
+  - name: useLegacyMcpJson
+    meaning: Check whether the IDE also read older MCP files. CLI and IDE installations can use the same definitions.
+  - name: qchat.log and chat.log
+    meaning: Look for server lifecycle events and errors in qchat.log. Compare with wrapper and networking diagnostics in chat.log, preserving timestamps and the log level.
+
+limit: The CLI logs cover their own process. They cannot establish that an IDE used a particular definition. Review only the relevant interval because debug logs can contain private request data.
+
+offline:
+  label: Check the legacy configuration flag
+  command: |-
+    jq -c '{present:has("useLegacyMcpJson"),useLegacyMcpJson}' ./default.json
+  note: Use the copied global configuration. If the key is absent, check the installed client’s default before excluding legacy files.
+
+live:
+  label: Inventory CLI logs for one account
+  command: |-
+    find "${QLOG_DIR:?set QLOG_DIR}" -maxdepth 1 -type f -name '*chat.log*' -printf '%T+ %s %f\n'
+  note: Set QLOG_DIR to the verified runtime log folder. Check the owner before attributing files in a shared temporary directory.
+
+related: [kiro-mcp, devin-mcp, claude-hooks]
+
+sources:
+  - label: AWS global, local and legacy MCP files
+    url: https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/mcp-ide.html
+  - label: Amazon Q log destinations and content
+    url: https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/troubleshooting-q-logs.html

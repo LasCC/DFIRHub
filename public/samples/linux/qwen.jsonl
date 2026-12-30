@@ -1,0 +1,3 @@
+{"sessionId":"example","uuid":"turn-1","parentUuid":null,"timestamp":"2026-01-01T00:00:00Z","type":"user"}
+{"sessionId":"example","uuid":"turn-2","parentUuid":"turn-1","timestamp":"2026-01-01T00:00:01Z","type":"assistant"}
+{"sessionId":"example","uuid":"turn-3","parentUuid":"turn-2","timestamp":"2026-01-01T00:00:02Z","type":"tool_result"}

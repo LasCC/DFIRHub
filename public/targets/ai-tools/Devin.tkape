@@ -1,0 +1,20 @@
+Description: Devin Local user configuration and Cascade MCP server definitions
+Author: DFIRHub
+Version: 1.0
+Id: 12c9f77e-0ff4-4c4a-80bb-260e5d7110cf
+RecreateDirectories: true
+Targets:
+  - Name: Devin MCP server settings
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Roaming\devin\
+    FileMask: 'mcp_config.json'
+    Comment: 'Check separately from the discovery file in .codeium under the user profile.'
+  - Name: Devin user settings
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Roaming\devin\
+    FileMask: 'config.json'
+    Comment: 'User-level settings and hook configuration. Project settings under .devin are outside this selection.'
+
+# Documentation
+# https://docs.devin.ai/desktop/devin-local/customizations
+# https://docs.devin.ai/windsurf/plugins/cascade/mcp

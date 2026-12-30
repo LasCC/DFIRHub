@@ -1,0 +1,47 @@
+name: GitHub Copilot CLI sessions
+slug: copilot-cli
+category: AI tools
+icon: terminal
+order: 872
+
+summary: Use a Copilot CLI session ID to connect its event log with the workspace, plan and checkpoints retained on disk.
+format: JSON Lines, YAML and SQLite
+keywords: GitHub Copilot CLI terminal session history COPILOT_HOME events.jsonl workspace.yaml plan.md session-store.db chronicle
+
+paths:
+  - path: ~/.copilot/session-state/<session-id>/events.jsonl
+    note: Check COPILOT_HOME for a different root. Preserve the session directory with the event log so references to plans and checkpoints still resolve.
+  - path: ~/.copilot/session-state/<session-id>/workspace.yaml
+    note: Check the recorded workspace against the repository and branch in use. Inspect plan.md and checkpoints/ in the same directory if present.
+  - path: ~/.copilot/session-store.db
+    note: Cross-session SQLite store. Preserve any matching -wal and -shm files before analysis. Check the per-session event log for detail.
+
+fields:
+  - name: Session ID and event type
+    meaning: Read the retained events in file order. Match any tool start and completion by call identifier. A retry can create several events for a single task.
+  - name: Plan and checkpoint
+    meaning: Check whether an item came from a plan, an earlier summary or a tool response. Verify any claimed file changes against the checkout.
+
+limit: A resumable session can span several runs. A checkpoint can summarize earlier work and omit details. VS Code has separate chat storage, and a remote agent may write its files on another host.
+
+offline:
+  label: Count event types without disclosing event bodies
+  command: |-
+    jq -r '.type | strings' ./events.jsonl | sort | uniq -c
+  note: Use one session file with a top-level type field. Inspect the schema if there are no results. Event counts alone cannot establish successful actions.
+
+live:
+  label: Inventory retained session files
+  command: |-
+    find "${COPILOT_DIR:?set COPILOT_DIR}/session-state" -type f \( -name events.jsonl -o -name workspace.yaml -o -name plan.md \) -printf '%T+ %s %P\n'
+  note: Set COPILOT_DIR to the verified configuration root. Preserve session IDs when comparing the three files.
+
+related: [vscode-chat, codex-sessions, agent-tool-events, git-reflogs]
+
+sources:
+  - label: GitHub Copilot CLI configuration directory
+    url: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference
+  - label: GitHub CLI session files and checkpoints
+    url: https://docs.github.com/en/copilot/how-tos/copilot-cli/cli-best-practices
+  - label: GitHub Copilot CLI home overrides
+    url: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/configure-copilot-cli

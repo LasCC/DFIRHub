@@ -1,0 +1,51 @@
+name: OpenCode session database
+slug: opencode-sessions
+category: AI tools
+icon: storage
+order: 865
+
+summary: Link an OpenCode session to its project and message parts. Check the table names first because the schema changed between releases.
+format: SQLite
+keywords: OpenCode CLI desktop agent history opencode.db OPENCODE_DB XDG_DATA_HOME session_v2 session_message session_part call_id tool result WAL
+
+paths:
+  - path: ~/.local/share/opencode/opencode.db
+    note: Default release database on the server that ran the session. Check XDG_DATA_HOME, OPENCODE_DB and the release channel. Preserve the database and matching -wal and -shm files together.
+  - path: ~/.local/share/opencode/log/opencode.log
+    note: Compare the server run and session identifiers with the database. A desktop client can point at a different machine.
+
+fields:
+  - name: session_v2.id and project_id
+    meaning: Check directory, parent_id and fork_session_id before merging timelines. A fork can carry earlier messages into a second session.
+  - name: session_message and session_part
+    meaning: Join session_id to the session, then message_id to the message. Order messages by seq and parts by ordinal. Use call_id and the recorded result to check a tool request.
+  - name: session, message and part
+    meaning: Earlier builds used these names and stored much of the message detail in JSON. Confirm the schema on the collected copy before using a version-specific query.
+
+limit: The database can also hold provider credentials. Keep access restricted and exclude unrelated tables from exports. A saved tool request alone cannot establish that a command completed.
+
+offline:
+  label: Identify the session tables present
+  command: |-
+    sqlite3 -readonly ./opencode.db "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('session','message','part','session_v2','session_message','session_part') ORDER BY name;"
+  note: Use a consistent working copy. More than one generation of tables can exist after an upgrade. Check which contain records for the time in question.
+
+live:
+  label: Locate database files and sidecars
+  command: |-
+    find "${DATA_DIR:?set DATA_DIR}" -maxdepth 1 -type f -name 'opencode*.db*' -printf '%T+ %s %f\n'
+  note: Set DATA_DIR to the verified OpenCode data directory on the server. Check custom database names separately. This lists file metadata without opening the store.
+
+related: [opencode-logs, claude-sessions, codex-sessions, linux-audit]
+
+sources:
+  - label: OpenCode database location and sensitive contents
+    url: https://opencode.ai/docs/cli/providers/
+  - label: OpenCode server logs and diagnostics
+    url: https://opencode.ai/docs/troubleshooting/
+  - label: OpenCode v2 session tables
+    url: https://github.com/anomalyco/opencode/blob/dev/packages/core/src/database/schema.gen.ts
+  - label: OpenCode 1.3 session and message schema
+    url: https://github.com/anomalyco/opencode/blob/v1.3.0/packages/opencode/src/session/session.sql.ts
+  - label: SQLite write-ahead logs and consistent copies
+    url: https://www.sqlite.org/wal.html

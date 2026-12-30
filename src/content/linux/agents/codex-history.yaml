@@ -1,0 +1,49 @@
+name: OpenAI Codex message history
+slug: codex-history
+category: AI tools
+icon: history
+order: 896
+
+summary: Use a Codex history timestamp and session ID to locate the corresponding rollout without displaying the user’s message.
+format: JSON Lines and TOML
+keywords: OpenAI Codex CLI ChatGPT prompt history history.jsonl CODEX_HOME history.persistence history.max_bytes session_id ts archived_sessions
+
+paths:
+  - path: ~/.codex/history.jsonl
+    note: Check the examined account’s CODEX_HOME. This message history can span many sessions. Prevent other users from reading the file or the analyst’s output.
+  - path: ~/.codex/config.toml
+    note: Check history.persistence and history.max_bytes. The effective settings can disable writes or trim older entries.
+  - path: ~/.codex/archived_sessions/
+    note: Check for archived rollouts if a session is missing under sessions/. Compare the recorded identifiers with the session metadata.
+
+fields:
+  - name: session_id and ts
+    meaning: The message history writer stores ts as Unix seconds. Group by session_id and compare the UTC times with the matching rollout. Several inputs can share one second.
+  - name: text
+    meaning: This can include pasted code or private instructions. Use the rollout to check what the agent returned and whether it issued a tool call.
+
+limit: An input history entry cannot establish that the model answered or that a suggested command ran. Trimming and disabled history can leave gaps even when rollouts survive.
+
+samples: [history.jsonl]
+
+offline:
+  label: Project history entries onto a UTC timeline
+  command: |-
+    jq -c 'select(.ts | type=="number") | {session_id,utc:(.ts | todateiso8601)}' ./history.jsonl
+  note: Use the history file, which has a different schema from rollout files. The query leaves out text and skips rows without numeric timestamps.
+
+live:
+  label: Check the history and index files
+  command: |-
+    find "${CODEX_DIR:?set CODEX_DIR}" -maxdepth 1 -type f \( -name history.jsonl -o -name session_index.jsonl \) -printf '%T+ %s %f\n'
+  note: Set CODEX_DIR to the account’s Codex home. File size and last modification time alone cannot establish the number or timing of prompts.
+
+related: [codex-sessions, chatgpt-exports, copilot-cli, agent-tool-events]
+
+sources:
+  - label: Codex message history writer and timestamp units
+    url: https://github.com/openai/codex/blob/main/codex-rs/message-history/src/lib.rs
+  - label: OpenAI history and size controls
+    url: https://developers.openai.com/codex/config-reference/
+  - label: Codex rollout storage and archives
+    url: https://github.com/openai/codex/blob/main/codex-rs/rollout/src/recorder.rs

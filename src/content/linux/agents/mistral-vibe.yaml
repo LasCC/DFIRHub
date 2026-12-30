@@ -1,0 +1,45 @@
+name: Mistral Vibe session logs
+slug: mistral-vibe
+category: AI tools
+icon: terminal
+order: 885
+
+summary: Find retained Vibe sessions and distinguish older message logs from tool records that the app server keeps for newer sessions.
+format: JSON, JSON Lines and TOML
+keywords: Mistral AI Vibe CLI Le Chat VIBE_HOME session_logging save_dir meta.json messages.jsonl tool-calls.jsonl host-effects.jsonl
+
+paths:
+  - path: ~/.vibe/logs/session/
+    note: Default session logging directory. Check for per-session subdirectories, preserved earlier formats and imports. Confirm the location for the installed build.
+  - path: ~/.vibe/config.toml
+    note: Check VIBE_HOME and the session_logging settings, including save_dir. Identify the configuration active when the session ran.
+  - path: ~/.vibe/logs/vibe.log
+    note: Check application errors around missing or incomplete writes. The log level controls what survives.
+
+fields:
+  - name: meta.json and messages.jsonl
+    meaning: Look for the pair in historical Vibe 2.x folders. An import can reproduce the conversation under a new ID without replaying the recorded tools.
+  - name: session_id and tool_call_id
+    meaning: In the unified session layout, compare tool-calls.jsonl with the session metadata. Check whether a fork retained calls from the source session.
+
+limit: Files differ by runtime and version. A rewind can leave tool records that no longer appear in the visible conversation. Verify any file restoration or process execution independently.
+
+offline:
+  label: Check the files present per session
+  command: |-
+    find ./session -type f \( -name meta.json -o -name messages.jsonl -o -name tool-calls.jsonl -o -name host-effects.jsonl \) -printf '%P %s\n'
+  note: Use a copy of the resolved session store. Keep relative paths to distinguish imports and forks.
+
+live:
+  label: Check the application log and retained metadata
+  command: |-
+    find "${LOG_DIR:?set LOG_DIR}" -type f \( -name vibe.log -o -name meta.json \) -printf '%T+ %s %P\n'
+  note: Set LOG_DIR to the verified Vibe log directory. Check a custom save_dir separately.
+
+related: [qwen-sessions, grok-config, codex-sessions]
+
+sources:
+  - label: Mistral Vibe session logging and VIBE_HOME
+    url: https://docs.mistral.ai/vibe/code/cli/configuration-reference
+  - label: Vibe local session storage, forks and imports
+    url: https://github.com/mistralai/mistral-vibe/blob/main/docs/adr/0006-local-sessions.md

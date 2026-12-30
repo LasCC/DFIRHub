@@ -53,6 +53,7 @@ export function buildDirectory(): Reference[] {
     kind: target.isCompound ? "Collection" : "Artifact",
     name: target.name,
     category: target.category,
+    keywords: target.keywords && `${target.keywords} ${target.description}`,
     ...(target.isCompound
       ? { location: target.referencedTargets.map(referenceName).join(", ") }
       : targetLocations(target)),

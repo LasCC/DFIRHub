@@ -1,0 +1,49 @@
+name: VS Code and Copilot Chat sessions
+slug: vscode-chat
+category: AI tools
+icon: messaging
+order: 873
+
+summary: Map VS Code chat files to a workspace and check for conversations started in an empty window.
+format: JSON or JSON Lines
+keywords: Visual Studio Code Microsoft GitHub Copilot Chat workspaceStorage chatSessions emptyWindowChatSessions workspace.json chatEditingSessions VSCode
+
+paths:
+  - path: ~/.config/Code/User/workspaceStorage/<id>/chatSessions/
+    note: Look next to workspace.json to identify the folder or workspace. Check the actual user data directory, especially for portable builds and alternate editions.
+  - path: ~/.config/Code/User/globalStorage/emptyWindowChatSessions/
+    note: Search here for chats started without an open folder. Keep these records separate from workspace-scoped sessions.
+  - path: ~/.config/Code/User/workspaceStorage/<id>/chatEditingSessions/
+    note: Look for retained edit state and file content associated with the chat. Compare it with the file present on disk.
+
+fields:
+  - name: Workspace ID and resource
+    meaning: Match the storage directory to the workspace metadata. A remote URI can point to a different machine from the one holding the chat.
+  - name: Session ID and file format
+    meaning: Preserve JSON and JSONL files for the same ID. Some versions store updates as a log, so a line count can include edits to existing state.
+
+limit: VS Code supports multiple chat agents. A file in chatSessions cannot identify the model provider by itself. A proposed edit can be rejected or undone. Check extension and repository evidence.
+
+offline:
+  label: Find chat and edit records for one workspace
+  command: |-
+    find ./workspace -type f \( -name workspace.json -o -path '*/chatSessions/*' -o -path '*/chatEditingSessions/*' \) -printf '%T+ %s %P\n'
+  note: Copy the selected workspace storage directory as workspace. Keep the original directory ID in the acquisition notes.
+
+live:
+  label: Locate workspace and empty-window chats
+  command: |-
+    find "${USER_DIR:?set USER_DIR}" -type f \( -path '*/chatSessions/*' -o -path '*/emptyWindowChatSessions/*' \) -printf '%T+ %s %P\n'
+  note: Set USER_DIR to the verified VS Code User directory. Look at the CLI home separately for terminal sessions.
+
+related: [copilot-cli, cline-tasks, roo-tasks, cursor-transcripts]
+
+sources:
+  - label: VS Code chat storage and file formats
+    url: https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/common/model/chatSessionStore.ts
+  - label: VS Code editing sessions
+    url: https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/chatEditing/chatEditingSessionStorage.ts
+  - label: VS Code settings and default user data locations
+    url: https://code.visualstudio.com/docs/configure/settings
+  - label: VS Code agent and session types
+    url: https://code.visualstudio.com/docs/agents/concepts/sessions
