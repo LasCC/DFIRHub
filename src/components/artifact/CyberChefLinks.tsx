@@ -19,7 +19,12 @@ export const CyberChefLinks = ({ target }: CyberChefLinksProps) => {
     <Panel
       headingId="cyberchef-heading"
       subtitle={`${applicableRecipes.length} ${applicableRecipes.length === 1 ? "recipe" : "recipes"} for this artifact`}
-      title="Decode with CyberChef"
+      title={
+        <>
+          <img width="23" height="23" src="/sources/cyberchef.svg" alt="" />
+          Decode with CyberChef
+        </>
+      }
     >
       <ul
         aria-label="Available CyberChef recipes"

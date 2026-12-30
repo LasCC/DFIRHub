@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="cloth" x2=".28" y2="1">
+      <stop stop-color="#fff"/><stop offset=".45" stop-color="#f0f8ff"/><stop offset=".8" stop-color="#bbcee4"/><stop offset="1" stop-color="#7789a9"/>
+    </linearGradient>
+    <radialGradient id="fold" cx=".35" cy=".2" r=".78">
+      <stop stop-color="#fff"/><stop offset=".6" stop-color="#f5fbff"/><stop offset="1" stop-color="#bccce2"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".4" y2="1">
+      <stop stop-color="#fff"/><stop offset=".65" stop-color="#b6cee6"/><stop offset="1" stop-color="#7488ac"/>
+    </linearGradient>
+    <linearGradient id="band" x2=".16" y2="1">
+      <stop stop-color="#46556c"/><stop offset=".46" stop-color="#202938"/><stop offset="1" stop-color="#111725"/>
+    </linearGradient>
+    <linearGradient id="mint" x1=".2" x2=".4" y2="1">
+      <stop stop-color="#e2fff7"/><stop offset="1" stop-color="#47ffc6"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-8 64 64)">
+    <path d="M27 86V74C-2 68 0 23 37 25C47 1 82 1 92 25C127 22 132 66 101 74V86Z" fill="url(#cloth)" stroke="url(#edge)" stroke-width="3"/>
+    <path d="M29 70C4 65 4 25 37 26Q30 46 45 58C37 31 51 24 65 27L92 28Q119 25 118 51Q116 66 98 70L93 84H34Z" fill="url(#fold)"/>
+    <ellipse cx="64" cy="38" rx="30" ry="29" fill="url(#fold)"/>
+    <path d="M49 81Q49 70 42 61M79 81Q79 70 86 61" stroke="#90a5c5" stroke-width="5" opacity=".58"/>
+    <rect x="25" y="78" width="78" height="41" rx="10" fill="#546481"/>
+    <rect x="25" y="74" width="78" height="41" rx="10" fill="url(#band)" stroke="url(#edge)" stroke-width="2.5"/>
+    <path d="M30 84Q32 78 39 78H92" stroke="white" stroke-opacity=".28" stroke-width="2"/>
+    <g stroke="url(#mint)" stroke-width="6">
+      <rect x="45" y="84" width="15" height="21" rx="7.5"/>
+      <path d="M72 89L80 84V105M73 105H87"/>
+    </g>
+  </g>
+</svg>

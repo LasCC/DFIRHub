@@ -1,4 +1,6 @@
 ---
+import { ChevronRight } from "lucide-react";
+
 import type { EventField } from "../../lib/eventFields";
 import CopyIcon from "../copy/CopyIcon.astro";
 
@@ -16,78 +18,213 @@ const MAX_INLINE_LENGTH = 72;
 const longSample = field.sample.length > MAX_INLINE_LENGTH;
 ---
 
-<li data-evidence-row class="space-y-1 px-4 py-2.5 text-[13px]">
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+<li data-evidence-row>
+  <div class="field-line">
     <button
       type="button"
-      class="inline-flex min-h-7 min-w-0 items-center gap-2 rounded-sm font-mono text-[13px] text-left font-medium text-(--eventlogs)"
       aria-label={`Copy field name: ${field.name}`}
       title="Copy field name"
       data-copy={field.name}
       data-copy-label="Field name"
       data-copy-kind="field"
     >
-      {field.name}
+      <span>{field.name}</span>
       <CopyIcon />
     </button>
-    {field.sample && !longSample && (
-      <span
-        class="inline-flex max-w-full items-baseline gap-1.5 text-xs text-muted-foreground"
-        data-pagefind-ignore
-      >
-        <span class="shrink-0">Example</span>
-        <code
-          class="min-w-0 wrap-anywhere rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
-          title={field.sample}
-        >
-          {field.sample}
-        </code>
+    {longSample ? (
+      <details class="field-example" data-pagefind-ignore>
+        <summary>
+          <ChevronRight size={14} aria-hidden="true" />
+          Example value
+        </summary>
+        <pre
+          tabindex="0"
+          class="scrollbar-thin"
+        ><code>{field.sample}</code></pre>
+      </details>
+    ) : field.sample ? (
+      <code class="field-value" data-pagefind-ignore>
+        <span class="sr-only">Example value </span>
+        {field.sample}
+      </code>
+    ) : (
+      <span class="field-absent" data-pagefind-ignore>
+        <span class="sr-only">No example value</span>
+        <span aria-hidden="true">—</span>
       </span>
     )}
   </div>
-  {field.meaning && (
-    <p class="leading-relaxed text-muted-foreground">{field.meaning}</p>
-  )}
-  {longSample && (
-    <details class="mt-1 text-sm" data-pagefind-ignore>
-      <summary class="cursor-pointer text-xs text-primary hover:underline">
-        Example value
-      </summary>
-      <pre
-        tabindex="0"
-        class="scrollbar-thin mt-2 max-h-56 overflow-y-auto rounded-lg bg-(--editor) p-3 text-(--editor-foreground) font-mono text-xs leading-5 whitespace-pre-wrap wrap-anywhere"
-      ><code>{field.sample}</code></pre>
-    </details>
-  )}
+  {field.meaning && <p>{field.meaning}</p>}
   {field.values.length > 0 && (
     <details
-      class="group mt-1"
+      class="field-lookup"
       open={primary && field.values.length <= MAX_INLINE_VALUES}
     >
-      <summary class="cursor-pointer text-xs text-primary select-none hover:underline">
-        {field.values.length} known values
+      <summary>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span>
+          <span data-value-count>{field.values.length}</span> known{" "}
+          {field.values.length === 1 ? "value" : "values"}
+        </span>
       </summary>
-      <dl class="mt-2 grid grid-cols-[minmax(4rem,auto)_1fr] gap-x-4 gap-y-1">
+      <dl>
         {field.values.map(([code, label]) => (
-          <>
-            <dt class="font-mono text-xs leading-5 text-foreground tabular-nums">
-              {code}
-            </dt>
-            <dd class="text-muted-foreground">{label}</dd>
-          </>
+          <div>
+            <dt>{code}</dt>
+            <dd>{label}</dd>
+          </div>
         ))}
       </dl>
     </details>
   )}
 </li>
 
+<script>
+  // Only a deliberate expansion should move the list. Filtering also opens
+  // disclosures, but starts at the first matching field.
+  document.addEventListener("astro:page-load", () => {
+    const list = document.querySelector<HTMLElement>(
+      ".event-fields .evidence-rows"
+    );
+    list?.addEventListener("click", ({ target }) => {
+      if (!(target instanceof Element)) return;
+      const summary = target.closest("summary");
+      const details = summary?.closest("details");
+      if (!summary || !details || details.open) return;
+      requestAnimationFrame(() => {
+        if (!details.open) return;
+        const bottom = Math.min(
+          details.getBoundingClientRect().bottom,
+          summary.getBoundingClientRect().bottom + 96
+        );
+        const shift = bottom - list.getBoundingClientRect().bottom;
+        if (shift > 0) list.scrollTop += shift;
+      });
+    });
+  });
+</script>
+
 <style>
+  li {
+    padding: 0.5rem 1rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+  }
+  .field-line {
+    display: grid;
+    grid-template-columns: var(--field-columns);
+    gap: 1.25rem;
+    align-items: baseline;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.33rem 0.375rem;
+    margin-left: -0.375rem;
+    min-width: 0;
+    min-height: 2rem;
+    border-radius: var(--radius-inner);
+    text-align: left;
+    color: var(--eventlogs);
+    font: 520 0.825rem/1.5 var(--font-mono);
+  }
   button :global(.copy-icon) {
     color: var(--muted-foreground);
     opacity: 0.7;
-    transition: opacity 0.16s;
+  }
+  button:is(:hover, :focus-visible, [data-copied]) {
+    background: color-mix(in srgb, var(--eventlogs) 9%, transparent);
   }
   button:is(:hover, :focus-visible, [data-copied]) :global(.copy-icon) {
     opacity: 1;
+    color: var(--eventlogs);
+  }
+  .field-value,
+  dt {
+    font: 450 0.8125rem/1.55 var(--font-mono);
+    color: var(--foreground);
+  }
+  .field-value {
+    white-space: pre-wrap;
+  }
+  p {
+    margin: 0.1rem 0 0.375rem;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.275rem;
+    width: fit-content;
+    min-height: 1.75rem;
+    padding-inline: 0.25rem 0.4rem;
+    margin-left: -0.25rem;
+    border-radius: var(--radius-inner);
+    cursor: pointer;
+    font-weight: 520;
+    font-size: 0.8rem;
+    color: var(--eventlogs);
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover {
+    background: var(--muted);
+  }
+  details[open] > summary :global(svg) {
+    transform: rotate(90deg);
+  }
+  .field-example[open] {
+    grid-column: 1 / -1;
+    margin-top: -1.25rem;
+  }
+  pre,
+  dl {
+    background: var(--sunken);
+    margin-block: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+  pre {
+    padding: 0.7rem;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 12rem;
+    overflow-y: auto;
+  }
+  dl > div:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(5.25rem, 22%) minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  dl > div:not([hidden]) ~ div {
+    border-top: 1px solid var(--hairline);
+  }
+  @container event-fields (max-width: 28rem) {
+    li {
+      padding: 0.6rem 0.875rem;
+    }
+    .field-line {
+      display: block;
+    }
+    .field-absent {
+      display: none;
+    }
+    .field-value {
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+    .field-example[open] {
+      margin-top: 0;
+    }
+    button {
+      width: calc(100% + 0.75rem);
+    }
   }
 </style>

@@ -1,4 +1,4 @@
-import { quotePowerShell } from "./commandText";
+import { quoteBashSingle, quotePowerShell } from "./commandText";
 import type { EntryGroup } from "./kapeEntries";
 import { stripTrailingBackslashes, USER_PROFILE_VARIABLE } from "./kapeEntries";
 import { isLockedOnLiveSystem } from "./lockedFiles";
@@ -107,10 +107,6 @@ function prepareEntries(target: ScriptTarget, source: string) {
     }
   }
   return { profiles, nonUserEntries };
-}
-
-function quoteBashSingle(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 function lockedEntryWarning(

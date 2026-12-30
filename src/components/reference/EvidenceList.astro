@@ -49,6 +49,7 @@ const copies = noun === "key paths" ? [...new Set(values)] : values;
   {values.length >= 3 && (
     <EvidenceFilter label={label.filter} controls={listId} noun={noun} />
   )}
+  <slot name="columns" />
   <div class="scroll-frame" data-evidence-frame>
     <ul
       id={listId}

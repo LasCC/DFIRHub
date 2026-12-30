@@ -281,6 +281,150 @@ for (const [path, noun, term, expected] of [
   });
 }
 
+test("desktop branding is centered and query methods align with the editor", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1680, height: 940 });
+  await page.goto("/linux/ai-web-visits");
+  const brand = page.locator(".workspace-rail .rail-brand");
+  await expect(brand).toHaveText("DFIRHub");
+  expect(
+    await brand.locator("a").evaluate((link) => {
+      const rect = link.getBoundingClientRect();
+      const rail = link.closest(".rail-brand")?.getBoundingClientRect();
+      return (
+        rail &&
+        Math.abs(rect.left + rect.width / 2 - rail.left - rail.width / 2) < 1
+      );
+    })
+  ).toBe(true);
+  const panel = page.locator(".query-formats");
+  expect(
+    await panel.evaluate((formats) => {
+      const track = getComputedStyle(formats, "::before");
+      const editor = formats
+        .querySelector(".query-editor")
+        ?.getBoundingClientRect();
+      const tabs = formats.querySelectorAll(":scope > label");
+      return (
+        track.marginLeft === "0px" &&
+        track.marginRight === "0px" &&
+        editor?.left === tabs[0].getBoundingClientRect().left &&
+        editor.right === tabs[1].getBoundingClientRect().right
+      );
+    })
+  ).toBe(true);
+  await panel.getByRole("radio", { name: "Live" }).click();
+  await panel.getByRole("button", { name: "Chromium" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue("~/.config/chromium");
+  await expect(panel.locator("pre:visible")).toContainText(
+    "find ~/.config/chromium -maxdepth"
+  );
+});
+
+test("Linux Live previews, copies and restores a log path independently of Offline", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/linux/request-ids");
+  const panel = page.locator(".query-formats");
+  const copy = panel.getByRole("button", { name: "Copy command to clipboard" });
+  const code = panel.locator("pre:visible code");
+  const offline = await code.textContent();
+  const live = panel.getByRole("radio", { name: "Live" });
+  await live.click();
+  const original = await code.textContent();
+  const input = panel.getByRole("textbox", { name: /Access log/u });
+  await panel.getByRole("button", { name: "Use example" }).click();
+  await expect(input).toHaveValue("/var/log/nginx/access.log");
+  await input.fill("/case/O'Brien <logs>/$1");
+  const changed = original?.replace(
+    `"\${ACCESS_LOG:?set ACCESS_LOG}"`,
+    () => "'/case/O'\\''Brien <logs>/$1'"
+  );
+  expect(await code.textContent()).toBe(changed);
+  await expect(code.locator("logs")).toHaveCount(0);
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(changed);
+  await panel.getByRole("radio", { name: "Offline" }).click();
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(offline);
+  await live.click();
+  expect(await code.textContent()).toBe(changed);
+  await panel.getByRole("button", { name: "Clear access log" }).click();
+  expect(await code.textContent()).toBe(original);
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(original);
+});
+
+test("Linux Live validates separate arguments and keeps unset variables guarded", async ({
+  page,
+}) => {
+  await page.goto("/linux/postgres-sessions");
+  const panel = page.locator(".query-formats");
+  await panel.getByRole("radio", { name: "Live" }).click();
+  const copy = panel.getByRole("button", { name: "Copy command to clipboard" });
+  await panel.locator('[name="PGSOCKET"]').fill("/run/postgresql");
+  const port = panel.locator('[name="PGPORT"]');
+  await port.fill("99999");
+  await expect(copy).toBeDisabled();
+  await expect(port).toHaveAttribute("aria-invalid", "true");
+  await port.fill("5432");
+  await copy.click();
+  await expect
+    .poll(() => clipboard(page))
+    .toContain(
+      `-h '/run/postgresql' -p '5432' -d "\${PGDATABASE:?set PGDATABASE}"`
+    );
+  await page.goto("/linux/cron");
+  await expect(page.locator(".live-inputs")).toHaveCount(0);
+});
+
+test("event 20003 keeps field names and status definitions in one scroll area", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1680, height: 940 });
+  await page.goto("/eventlogs/system/20003");
+  const current = page
+    .getByRole("navigation", { name: "On this page" })
+    .locator('[aria-current="location"]');
+  await expect(current).toHaveText("Event fields");
+  const frame = page.locator(".event-fields [data-evidence-frame]");
+  const list = page.locator("#fields-heading-list");
+  await expect(list).not.toContainText("7045");
+  await expect(frame).toHaveAttribute("data-below", "");
+  await list.press("End");
+  await expect(frame).toHaveAttribute("data-above", "");
+  await list.locator("summary").click();
+  await expect(
+    list.getByText("Installation Successful", { exact: true })
+  ).toBeInViewport();
+  const filter = page.getByRole("searchbox", {
+    name: "Filter fields and values",
+  });
+  await filter.fill("0x00000002");
+  await expect(list.locator("summary")).toHaveText("1 of 13 known values");
+  await expect(list.locator("dd:visible")).toHaveText("File Not Found");
+  await page
+    .getByRole("button", { name: "Copy matching field names to clipboard" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe("AddServiceStatus");
+  await filter.clear();
+  await expect(list.locator("dd:visible")).toHaveCount(13);
+  await expect(
+    page.locator(".event-sample [data-evidence-frame]").first()
+  ).toHaveAttribute("data-below", "");
+});
+
+test("the CyberChef panel renders its icon", async ({ page }) => {
+  await page.goto("/artifact/kapetriage");
+  const icon = page.locator("#cyberchef-heading img");
+  await expect(icon).toHaveAttribute("src", "/sources/cyberchef.svg");
+  await expect
+    .poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 test("all event fields scroll beneath the filter on mobile", async ({
   page,
 }) => {

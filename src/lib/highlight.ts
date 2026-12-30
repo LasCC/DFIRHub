@@ -1,4 +1,5 @@
 import { codeToHtml } from "shiki";
+import type { DecorationItem } from "shiki";
 
 import { codePalette } from "./highlightPalette";
 import { SHIKI_THEMES, shikiLanguage } from "./highlightShared";
@@ -20,11 +21,13 @@ export const tokenStyles = Array.from(
 export function highlightCodeToHtml(
   code: string,
   language: string,
-  scrollableParent = false
+  scrollableParent = false,
+  decorations?: DecorationItem[]
 ): Promise<string> {
   const lang = shikiLanguage(language);
   return codeToHtml(code, {
     defaultColor: false,
+    decorations,
     lang,
     themes: SHIKI_THEMES,
     tabindex: scrollableParent ? false : 0,

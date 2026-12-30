@@ -1,0 +1,259 @@
+---
+import { FileText, FolderOpen, X } from "lucide-react";
+
+interface Props {
+  names: string[];
+}
+
+const labels = new Map([
+  ["ACCESS_LOG", ["Access log", "/var/log/nginx/access.log"]],
+  ["PROFILE_DIR", ["Browser profile folder", "~/.config/google-chrome"]],
+  ["FROM", ["Start time", "2026-01-15 09:00:00 UTC"]],
+  ["PID", ["Process ID", "1234"]],
+  ["BOOT_ID", ["Boot ID", "Boot identifier"]],
+  ["ACCOUNT", ["Local account", "Username"]],
+  ["UNIT", ["Service unit", "example.service"]],
+  ["JAIL", ["Jail name", "sshd"]],
+  ["CONN_UID", ["Zeek connection ID", "Connection UID"]],
+  ["PGPORT", ["Port", "5432"]],
+  ["PGDATABASE", ["Database", "postgres"]],
+  ["PGSOCKET", ["Socket folder", "/var/run/postgresql"]],
+]);
+const profiles = [
+  ["Chrome", "~/.config/google-chrome"],
+  ["Chromium", "~/.config/chromium"],
+  ["Firefox", "~/.config/mozilla/firefox"],
+];
+const file = /(?:_FILE|_LOG|SOCKET|FILE_PATH|EXE)$/u;
+const numeric = new Set(["PGPORT", "PID"]);
+---
+
+<div class="live-inputs" data-pagefind-ignore hidden>
+  {Astro.props.names.map((name) => {
+    const isFile = file.test(name) && name !== "PGSOCKET";
+    const Icon = isFile ? FileText : FolderOpen;
+    const [label, hint] =
+      labels.get(name) ??
+      (isFile
+        ? ["File path", "/path/to/file"]
+        : ["Folder path", "/path/to/folder"]);
+    const id = `query-${name}`;
+    return (
+      <div class="live-field">
+        <div class="field-header">
+          <label for={id}>
+            {label} <code>{name}</code>
+          </label>
+          {name === "PROFILE_DIR" && (
+            <div class="presets">
+              {profiles.map(([browser, path]) => (
+                <button
+                  type="button"
+                  class="focus-ring"
+                  data-preset={path}
+                  title={path}
+                >
+                  {browser}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div class="detail-search">
+          {hint.includes("/") && <Icon size={15} aria-hidden="true" />}
+          <input
+            id={id}
+            name={name}
+            type="text"
+            inputmode={numeric.has(name) ? "numeric" : "text"}
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder={hint}
+            aria-describedby={`${id}-error`}
+          />
+          {name === "ACCESS_LOG" && (
+            <button type="button" class="focus-ring example" data-preset={hint}>
+              Use example
+            </button>
+          )}
+          <button
+            type="button"
+            class="clear-paths"
+            aria-label={`Clear ${label.toLowerCase()}`}
+            title="Restore Bash variable"
+            data-clear
+            hidden
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+        <p id={`${id}-error`} role="alert"></p>
+      </div>
+    );
+  })}
+</div>
+
+<script>
+  import { argumentError, fillArgument } from "../../lib/liveQuery";
+
+  function bindInputs(root: HTMLElement) {
+    const result = root.closest(".query-result");
+    const code = result?.querySelector("pre code");
+    const copy = result?.querySelector<HTMLButtonElement>("[data-copy]");
+    if (!copy || !code) return;
+
+    for (const input of root.querySelectorAll("input")) {
+      const field = input.closest(".live-field");
+      const clear = field?.querySelector<HTMLButtonElement>("[data-clear]");
+      const error = field?.querySelector("p");
+      if (!field || !clear || !error) continue;
+      const slots = [
+        ...code.querySelectorAll<HTMLElement>(
+          `[data-argument="${input.name}"]`
+        ),
+      ].map((slot) => ({
+        slot,
+        original: slot.textContent,
+        tokens: [...slot.childNodes],
+      }));
+      const update = () => {
+        const value = input.value;
+        const message = argumentError(input.name, value);
+        clear.hidden = !value;
+        input.setCustomValidity(message);
+        input.setAttribute("aria-invalid", String(Boolean(message)));
+        error.textContent = message;
+        for (const { slot, original, tokens } of slots) {
+          if (value && !message) {
+            slot.textContent = fillArgument(original, value);
+            slot.classList.add("tok-string");
+          } else {
+            slot.replaceChildren(...tokens);
+            slot.classList.remove("tok-string");
+          }
+        }
+        delete copy.dataset.copied;
+        copy.disabled = Boolean(root.querySelector(":invalid"));
+        copy.dataset.copy = code.textContent;
+      };
+      input.addEventListener("input", update);
+      field.querySelectorAll("button").forEach((button) => {
+        button.addEventListener("click", () => {
+          input.value = button.dataset.preset ?? "";
+          update();
+          input.focus({ preventScroll: true });
+        });
+      });
+      if (input.value) update();
+    }
+    root.hidden = false;
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    document.querySelectorAll<HTMLElement>(".live-inputs").forEach(bindInputs);
+  });
+</script>
+
+<style>
+  .live-inputs:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 var(--query-inset) var(--query-inset);
+    gap: 0.7rem;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+  }
+  .live-field {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+  .live-field:has([name="PGPORT"]) {
+    flex: 0.5 1 7rem;
+  }
+  .field-header,
+  label,
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .field-header {
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+  }
+  label {
+    color: var(--foreground);
+    font-weight: 530;
+  }
+  label code {
+    color: var(--muted-foreground);
+    font: 400 0.72rem var(--font-mono);
+  }
+  .detail-search {
+    min-height: 2.4rem;
+    padding-right: 0.3rem;
+  }
+  input {
+    font-family: var(--font-mono);
+  }
+  .clear-paths {
+    position: static;
+    flex: none;
+    height: 2rem;
+  }
+  button[data-preset] {
+    padding: 0.2rem 0.45rem;
+    white-space: nowrap;
+    border-radius: var(--radius-inner);
+    font-weight: 500;
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  button[data-preset]:hover {
+    background: var(--control);
+  }
+  input:not(:placeholder-shown) + .example {
+    display: none;
+  }
+  p:not(:empty) {
+    margin-top: 0.3rem;
+    color: var(--destructive);
+  }
+  @container reference (max-width: 24rem) {
+    .live-field:has([name="PGSOCKET"]) {
+      flex-basis: 100%;
+    }
+    .live-field:has([name="PGDATABASE"]) {
+      flex-basis: 9rem;
+    }
+    .detail-search input {
+      font-size: 1rem;
+    }
+    input::placeholder {
+      font-size: 0.77rem;
+    }
+    .detail-search:has(.example) {
+      position: relative;
+    }
+    .example {
+      position: absolute;
+      bottom: calc(100% + 0.3rem);
+      right: 0;
+    }
+    .live-field:has(.example) .field-header {
+      min-height: 1.75rem;
+    }
+  }
+  @media (pointer: coarse) {
+    button[data-preset] {
+      min-height: 2rem;
+    }
+  }
+  @media print {
+    .live-inputs:not([hidden]) {
+      display: none;
+    }
+  }
+</style>

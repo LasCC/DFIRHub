@@ -1,4 +1,5 @@
 interface EventFieldInfo {
+  eventId?: number;
   /** One or two short sentences: what the field holds and why an analyst cares. */
   meaning: string;
   /** Optional code -> meaning table, e.g. LogonType "10" -> "RemoteInteractive: RDP or Remote Assistance". */
@@ -1323,6 +1324,7 @@ const SYSMON_FIELDS: Record<string, EventFieldInfo> = {
 
 const SYSTEM_FIELDS: Record<string, EventFieldInfo> = {
   ServiceName: {
+    eventId: 7045,
     meaning: "Display name of the new service in 7045.",
   },
   ImagePath: {
@@ -1725,11 +1727,14 @@ function lookup(index: FieldIndex, name: string): EventFieldInfo | undefined {
 /** channelSlug is e.g. "security", "sysmon", "system", "powershell", "windows-powershell", "terminalservices-localsessionmanager". */
 export function describeEventField(
   name: string,
-  channelSlug: string
+  channelSlug: string,
+  eventId?: number
 ): EventFieldInfo | undefined {
   const channelIndex = CHANNEL_INDEXES.get(channelSlug);
-  return (
+  const info =
     (channelIndex ? lookup(channelIndex, name) : undefined) ??
-    lookup(GENERIC_INDEX, name)
-  );
+    lookup(GENERIC_INDEX, name);
+  return info?.eventId === undefined || info.eventId === eventId
+    ? info
+    : undefined;
 }

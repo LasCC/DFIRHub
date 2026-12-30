@@ -30,11 +30,7 @@ function getHighlighter(): Promise<HighlighterCore> {
   return highlighterPromise;
 }
 
-/** Highlights code in the browser. Unknown languages render as plain text. */
-export async function highlightOnClient(
-  code: string,
-  language: string
-): Promise<string> {
+export async function highlighterFor(language: string) {
   const highlighter = await getHighlighter();
   const grammar = shikiLanguage(language);
   const loadLanguage = LANGUAGES[grammar];
@@ -42,6 +38,15 @@ export async function highlightOnClient(
   if (loadLanguage && !highlighter.getLoadedLanguages().includes(lang)) {
     await highlighter.loadLanguage(loadLanguage());
   }
+  return { highlighter, lang };
+}
+
+/** Highlights code in the browser. Unknown languages render as plain text. */
+export async function highlightOnClient(
+  code: string,
+  language: string
+): Promise<string> {
+  const { highlighter, lang } = await highlighterFor(language);
   return highlighter.codeToHtml(code, {
     defaultColor: false,
     lang,

@@ -74,7 +74,7 @@ const NO_VALUE_SAMPLES = new Set([
 ]);
 const rawEventFields = getEventFields(event, insight);
 const describeField = (field: (typeof rawEventFields)[number]) => {
-  const info = describeEventField(field.name, event.channelSlug);
+  const info = describeEventField(field.name, event.channelSlug, event.eventId);
   return {
     ...field,
     meaning: info?.meaning,
@@ -217,6 +217,34 @@ const jsonLd = buildArticleJsonLd(page, {
     {notes.length === 1 && additionalNotes.length > 0 && (
       <p class="detail-note">{additionalNotes[0]}</p>
     )}
+    {fieldCount > 0 && (
+      <EvidenceList
+        headingId="fields-heading"
+        noun="field names"
+        values={eventFields.map(({ name }) => name)}
+        hint={{
+          label: "About event fields",
+          text: "Examples come from a sample event. Select a field name to copy it for a query. Some fields vary by event version.",
+        }}
+        class="event-fields"
+      >
+        <Fragment slot="title">
+          <Braces size={16} aria-hidden="true" />Event fields
+        </Fragment>
+        <div
+          slot="columns"
+          class="field-columns"
+          aria-hidden="true"
+          data-pagefind-ignore
+        >
+          <span>Field name</span>
+          <span>Example value</span>
+        </div>
+        {eventFields.map((field) => (
+          <EventFieldRow field={field} primary={field.isKey} />
+        ))}
+      </EvidenceList>
+    )}
   </Fragment>
 
   {notes.length > 1 && (
@@ -228,26 +256,6 @@ const jsonLd = buildArticleJsonLd(page, {
         ))}
       </ul>
     </Panel>
-  )}
-
-  {fieldCount > 0 && (
-    <EvidenceList
-      headingId="fields-heading"
-      noun="field names"
-      values={eventFields.map(({ name }) => name)}
-      hint={{
-        label: "About event fields",
-        text: "Examples come from a sample event. Select a field name to copy it for a query. Some fields vary by event version.",
-      }}
-      class={!insight ? "-order-2" : undefined}
-    >
-      <Fragment slot="title">
-        <Braces size={16} aria-hidden="true" />Event fields
-      </Fragment>
-      {eventFields.map((field) => (
-        <EventFieldRow field={field} primary={field.isKey} />
-      ))}
-    </EvidenceList>
   )}
 
   {event.maps
@@ -288,14 +296,15 @@ const jsonLd = buildArticleJsonLd(page, {
             <Copy size={13} aria-hidden="true" />Copy XML
           </CopyButton>
         </Fragment>
-        <div
-          data-pagefind-ignore
-          class="event-xml scrollbar-thin"
-          role="region"
-          aria-label={`Sample event XML from ${map.provider}`}
-          tabindex="0"
-        >
-          <CodeBlock code={map.sampleXml} language="xml" scrollableParent />
+        <div class="scroll-frame" data-evidence-frame data-pagefind-ignore>
+          <div
+            class="event-xml scroll-viewport"
+            role="region"
+            aria-label={`Sample event XML from ${map.provider}`}
+            tabindex="0"
+          >
+            <CodeBlock code={map.sampleXml} language="xml" scrollableParent />
+          </div>
         </div>
       </Panel>
     ))}
@@ -422,9 +431,42 @@ const jsonLd = buildArticleJsonLd(page, {
 </DetailPage>
 
 <style>
+  :global(.event-fields .panel-card) {
+    container: event-fields / inline-size;
+    --field-columns: clamp(10.5rem, 34%, 17rem) minmax(0, 1fr);
+  }
+  .field-columns {
+    display: grid;
+    grid-template-columns: var(--field-columns);
+    gap: 1.25rem;
+    padding: 0.5rem 1rem;
+    color: var(--muted-foreground);
+    font-size: 0.79rem;
+    font-weight: 550;
+    background: var(--table-heading);
+    border-bottom: 1px solid var(--border);
+  }
+  :global(.event-fields:has(.evidence-filter p:not([hidden]))) .field-columns {
+    display: none;
+  }
+  @container event-fields (max-width: 28rem) {
+    .field-columns {
+      display: none;
+    }
+  }
+  @media screen {
+    :global(.reference-detail .event-fields .evidence-rows) {
+      max-height: min(18rem, 44dvh);
+    }
+    :global(
+      .reference-detail .event-fields .evidence-rows:has(> li:nth-child(8))
+    ) {
+      max-height: min(26rem, 50dvh);
+    }
+  }
   .event-xml {
     overflow: auto;
-    max-height: 24rem;
+    max-height: min(24rem, 50dvh);
     background: var(--editor);
   }
   .event-xml:focus-visible {

@@ -85,9 +85,11 @@ const locationNames = {
 };
 const help = provider
   ? "Run jq on a working copy of the export. Use the sample filenames shown in the query and check the input format before interpreting the results."
-  : artifact.live
-    ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
-    : "Run this query against a working copy of the exported audit log.";
+  : kind === "Linux"
+    ? "Run offline queries on a working copy. For live queries, enter verified values here or leave fields empty to use Bash variables. Enable pipefail to catch errors."
+    : artifact.live
+      ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
+      : "Run this query against a working copy of the exported audit log.";
 ---
 
 <DetailPage
@@ -176,6 +178,7 @@ const help = provider
   <QueryPanel
     slot="tool"
     title={provider ? "jq query" : "Shell query"}
+    editableLive={kind === "Linux"}
     queries={queries}
     help={help}
   >

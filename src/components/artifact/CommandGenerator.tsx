@@ -18,7 +18,6 @@ import { Panel } from "../ui/Panel";
 
 const DEFAULT_SOURCE = "C:";
 const MAX_SSR_ENTRIES = 64;
-const MAX_HIGHLIGHT_CHARS = 24_000;
 const subscribeToNothing = () => () => null;
 const clientReady = () => true;
 const COMMAND_FORMATS = ["powershell", "batch", "wsl"] as const;
@@ -220,17 +219,7 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
         aria-labelledby={`format-${format}`}
         role="tabpanel"
       >
-        {/* Rendering thousands of highlighted tokens on each keystroke
-            blocks the source and destination controls on large collections. */}
-        {currentCommand.length > MAX_HIGHLIGHT_CHARS ? (
-          <div className="shiki-wrapper">
-            {/* Match Shiki's keyboard scrolling for an unhighlighted script. */}
-            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-            <pre tabIndex={0}>
-              <code>{currentCommand}</code>
-            </pre>
-          </div>
-        ) : currentCommand ? (
+        {currentCommand ? (
           <CodeBlock code={currentCommand} language={activeTab.language} />
         ) : ready ? (
           <output className="block p-4 text-muted-foreground text-sm">

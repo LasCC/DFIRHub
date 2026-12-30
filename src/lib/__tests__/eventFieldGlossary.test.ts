@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { describeEventField } from "../eventFieldGlossary";
 
 describe("describeEventField", () => {
+  it("only describes the System service display name on event 7045", () => {
+    expect(
+      describeEventField("ServiceName", "system", 7045)?.meaning
+    ).toContain("Display name");
+    expect(describeEventField("ServiceName", "system", 20_003)).toBeUndefined();
+  });
+
   it("prefers the channel override over the generic entry", () => {
     const sysmon = describeEventField("ProcessId", "sysmon");
     const security = describeEventField("ProcessId", "security");

@@ -42,10 +42,15 @@
   align-items: center;
 }
 .rail-brand {
+  position: relative;
   flex: none;
-  justify-content: space-between;
+  justify-content: center;
   min-height: 70px;
   padding-inline: 8px;
+}
+.rail-brand .chrome-action {
+  position: absolute;
+  inset-inline-end: 0;
 }
 .brand-link {
   gap: 10px;
@@ -60,17 +65,8 @@
   filter: drop-shadow(0 2px 2px #0002);
 }
 .rail-brand .brand-link {
-  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.035em;
-}
-.rail-brand .brand-link small {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 460;
-  letter-spacing: normal;
 }
 .rail-links h2:not(.sr-only) {
   font-size: 12px;

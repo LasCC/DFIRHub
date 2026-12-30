@@ -46,11 +46,11 @@ interface HeaderProps {
   collection: boolean;
 }
 
-function Brand({ workspace = false }: { workspace?: boolean }) {
+function Brand() {
   return (
     <a aria-label="DFIRHub home" className="brand-link" href={HOME_PATH}>
       <img alt="" height="32" src="/favicon.svg" width="32" />
-      <span>DFIRHub{workspace && <small>Forensics workspace</small>}</span>
+      <span>DFIRHub</span>
     </a>
   );
 }
@@ -343,7 +343,7 @@ function Drawer(props: NavigationProps & { onNavigate: () => void }) {
       ref={dialog}
     >
       <div className="rail-brand">
-        <Brand workspace />
+        <Brand />
         <button
           aria-label="Close navigation menu"
           className="chrome-action"
@@ -405,7 +405,7 @@ export function Header(props: HeaderProps) {
       {!landing && (
         <aside className="workspace-rail">
           <div className="rail-brand">
-            <Brand workspace />
+            <Brand />
           </div>
           <Navigation {...nav} />
         </aside>

@@ -41,6 +41,43 @@ const { label, controls, noun } = Astro.props;
 </div>
 
 <script>
+  function bindDisclosure(details: HTMLDetailsElement) {
+    const sample = details.querySelector("code")?.textContent.toLowerCase();
+    const count = details.querySelector("[data-value-count]");
+    const definitions = [
+      ...details.querySelectorAll<HTMLElement>("dl > div"),
+    ].map((element) => ({
+      element,
+      text: [...element.children]
+        .map((cell) => cell.textContent)
+        .join(" ")
+        .toLowerCase(),
+    }));
+    let open = details.open;
+
+    return (term: string, active: boolean) => {
+      if (!active) open = details.open;
+      const hits = new Set(
+        term ? definitions.filter(({ text }) => text.includes(term)) : []
+      );
+      if (count) {
+        // A field-name match alone leaves its full dictionary available.
+        for (const definition of definitions) {
+          const hidden = hits.size > 0 && !hits.has(definition);
+          if (definition.element.hidden !== hidden)
+            definition.element.hidden = hidden;
+        }
+        count.textContent =
+          hits.size && hits.size < definitions.length
+            ? `${hits.size} of ${definitions.length}`
+            : String(definitions.length);
+      }
+      const matched = hits.size > 0 || Boolean(term && sample?.includes(term));
+      details.open = open || matched;
+      return matched;
+    };
+  }
+
   function bindFilter(filter: HTMLElement) {
     const panel = filter.closest(".panel");
     const list = panel?.querySelector("[data-evidence-frame] ul");
@@ -69,35 +106,39 @@ const { label, controls, noun } = Astro.props;
     const rows = [
       ...list.querySelectorAll<HTMLElement>("[data-evidence-row]"),
     ].map((element) => {
-      // Include collapsed examples, but don't match the screen-reader copy prompt.
-      const content = element.cloneNode(true) as HTMLElement;
-      content.querySelector(".sr-only")?.remove();
+      // Index the disclosures separately. Avoid cloning large lookup tables or
+      // matching their counts, control labels and screen-reader prompts.
+      const text = [...element.children].flatMap((child) => {
+        if (child instanceof HTMLDetailsElement) return [];
+        const content = child.cloneNode(true) as HTMLElement;
+        content
+          .querySelectorAll(".sr-only, details")
+          .forEach((el) => el.remove());
+        return content.textContent.toLowerCase();
+      });
       return {
         element,
-        text: content.textContent.toLowerCase(),
+        text: text.join(" "),
+        disclosures: [...element.querySelectorAll("details")].map(
+          bindDisclosure
+        ),
         value: element.querySelector<HTMLElement>("[data-copy]")?.dataset.copy,
       };
     });
-    const samples = [...list.querySelectorAll("details")].map((details) => ({
-      details,
-      text: details.textContent.toLowerCase(),
-      open: details.open,
-    }));
     let active = false;
 
     const update = () => {
       const term = input.value.toLowerCase().trim();
-      const matches = rows.filter(({ element, text }) => {
-        element.hidden = !text.includes(term);
-        return !element.hidden;
+      const matches = rows.filter(({ element, text, disclosures, value }) => {
+        let matched = text.includes(term);
+        // An exact field name such as Status can also occur in its definitions.
+        const query = value?.toLowerCase() === term ? "" : term;
+        for (const reveal of disclosures) {
+          if (reveal(query, active)) matched = true;
+        }
+        element.hidden = !matched;
+        return matched;
       });
-
-      // Reveal a matching example or value, then restore the analyst's view.
-      for (const sample of samples) {
-        if (!active) sample.open = sample.details.open;
-        sample.details.open =
-          sample.open || Boolean(term && sample.text.includes(term));
-      }
 
       list.scrollTop = 0;
       active = Boolean(term);

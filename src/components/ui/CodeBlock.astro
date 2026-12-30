@@ -1,4 +1,6 @@
 ---
+import type { DecorationItem } from "shiki";
+
 // Build-time twin of CodeBlock.tsx for code that is known when the page is
 // built. It ships highlighted HTML and no JavaScript.
 import { highlightCodeToHtml } from "../../lib/highlight";
@@ -6,9 +8,15 @@ import type { CodeBlockProps } from "../../lib/highlightShared";
 
 interface Props extends CodeBlockProps {
   scrollableParent?: boolean;
+  decorations?: DecorationItem[];
 }
-const { code, language, scrollableParent } = Astro.props;
-const html = await highlightCodeToHtml(code, language, scrollableParent);
+const { code, language, scrollableParent, decorations } = Astro.props;
+const html = await highlightCodeToHtml(
+  code,
+  language,
+  scrollableParent,
+  decorations
+);
 ---
 
 <div class="shiki-wrapper" set:html={html} />
