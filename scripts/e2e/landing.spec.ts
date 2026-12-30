@@ -98,6 +98,42 @@ test("the featured icons update examples without replacing the search query", as
   await expect(page).toHaveURL("/kubernetes/api-audit");
 });
 
+test("the AI Framework hero icon links to the directory and suggests real profiles", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+  const robot = arc.getByRole("link", { name: "AI Framework" });
+  await expect(robot).toHaveAttribute("href", "/ai-framework");
+  await expect
+    .poll(() =>
+      robot
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+  await robot.focus();
+  await expectLargerIcon(page, "ai-framework");
+  const examples = page.getByRole("navigation", {
+    name: "Examples for AI Framework",
+  });
+  await expect(examples.getByRole("link")).toHaveText([
+    "CyberStrikeAI",
+    "PentAGI",
+    "RedAmon",
+    "OpenHack",
+  ]);
+  await expect(page.locator("#home-search")).toHaveAttribute(
+    "placeholder",
+    /CyberStrikeAI/u
+  );
+  await robot.press("Enter");
+  await expect(page).toHaveURL("/ai-framework");
+  await expect(
+    page.getByRole("link", { name: /Browse \d+ target hunts/u })
+  ).toBeVisible();
+});
+
 for (const renderer of ["default", "CSS fallback"]) {
   test(`the ${renderer} glow follows the focused icon with reduced motion`, async ({
     page,
@@ -221,7 +257,7 @@ test.describe("mobile carousel", () => {
     const arc = page.locator(".arc");
     const active = page.locator("[data-examples]:visible");
     await expect(arc).toHaveAttribute("data-playing", "");
-    await expect(arc.locator(".art")).toHaveCount(7);
+    await expect(arc.locator(".art")).toHaveCount(8);
     await expectLargerIcon(page, "featured");
     // Let selection transitions finish naturally while rejecting endless motion.
     expect(
@@ -346,7 +382,7 @@ for (const width of [1440, 768, 393, 320]) {
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON())
       );
-    expect(icons).toHaveLength(7);
+    expect(icons).toHaveLength(8);
     const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
     for (const icon of icons) {

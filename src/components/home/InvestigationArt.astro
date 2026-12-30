@@ -11,7 +11,8 @@ interface Props {
 }
 
 const { topics } = Astro.props;
-const middle = Math.floor(topics.length / 2);
+const center = (topics.length - 1) / 2;
+const middle = Math.round(center);
 ---
 
 <artifact-carousel
@@ -38,7 +39,7 @@ const middle = Math.floor(topics.length / 2);
             href={href}
             style={{
               "--order": i,
-              "--position": i - middle,
+              "--position": i - center,
               "--tint": tint,
               "--secondary-tint": secondaryTint,
             }}
@@ -131,7 +132,8 @@ const middle = Math.floor(topics.length / 2);
     isolation: isolate;
   }
   .marker {
-    --distance: abs(var(--position));
+    /* Normalize to the original three steps from the peak to either end. */
+    --distance: calc(abs(var(--position)) * 6 / (var(--count) - 1));
     --x: calc(100cqw / var(--count) * var(--position));
     --y: calc(4cqh * var(--distance) * var(--distance));
     position: absolute;
