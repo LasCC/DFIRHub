@@ -83,11 +83,11 @@ const VIDEO_LABELS = new Map([
   ["ZCj7cbWwUOs", "KAPE, EZ Tools and beyond"],
   ["_DqTBYeQ8yA", "AmCache investigation"],
   ["f4RAtR_3zcs", "Prefetch Deep Dive"],
-  ["g1zYCvzhBS4", "Quick Win files · LNK files, part 1"],
+  ["g1zYCvzhBS4", "LNK files, part 1 (Quick Win files)"],
   ["iTchBtRr6TA", "(Am)Cache rules everything around me"],
   ["l6-83WU95Sw", "Windows 8 SRUM forensics"],
   ["myzG11BP3Sk", "RDP event log forensics"],
-  ["prEghfj3bPI", "Quick Win files · Prefetch, part 1"],
+  ["prEghfj3bPI", "Prefetch, part 1 (Quick Win files)"],
   ["qjeA1a5n0LQ", "Event log forensic goodness"],
   ["xW5UwDztkX4", "NTFS forensics and the Master File Table"],
 ]);

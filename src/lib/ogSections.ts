@@ -123,7 +123,7 @@ const images = new Map(
     path,
     {
       image: `/og/pages/${sectionSlug(path)}.png`,
-      imageAlt: `DFIRHub · ${heading} · ${caption}`,
+      imageAlt: `${heading} on DFIRHub (${caption})`,
     },
   ])
 );

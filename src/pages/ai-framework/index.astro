@@ -33,6 +33,16 @@ const title = "AI Framework";
 const description =
   "Look up registry values, startup entries, process arguments and files in public AI framework repositories. Follow each finding to the source lines.";
 const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
+
+// Keep the full finding titles in search and in the evidence export.
+const compactLabels = new Map([
+  ["container-account-changes-during-startup", "Container accounts"],
+  ["original-session-and-resumed-runs", "Resumed sessions"],
+  ["tool-arguments-and-conditional-outcomes", "Tool arguments and results"],
+  ["browser-header-on-repeated-requests", "Browser User-Agent"],
+  ["user-and-group-changes-during-container-startup", "User and group IDs"],
+  ["proxy-settings-in-shell-startup-files", "Shell proxy settings"],
+]);
 ---
 
 <CatalogPage
@@ -134,7 +144,7 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
     </form>
     <div class="framework-status">
       <span role="status" aria-live="polite">
-        {frameworks.length} frameworks · {total} findings
+        {total} findings in {frameworks.length} frameworks
       </span>
       <FilterPicker
         name="operation"
@@ -148,10 +158,10 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
         <option value="delete">Includes deletion</option>
       </FilterPicker>
     </div>
-    <div class="framework-cards" id="framework-results">
+    <div class="catalog-grid framework-cards" id="framework-results">
       {frameworks.map((p) => (
         <section
-          class="framework-profile catalog-card"
+          class="framework-profile catalog-group catalog-card"
           style={`--tint:${frameworkTints.get(p.slug)}`}
           data-profile={[p.name, p.repo, p.slug].join(" ")}
           aria-labelledby={p.slug}
@@ -231,19 +241,19 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
                   alt={f.kind}
                   title={f.kind}
                 />
-                <span class="shortcut">{f.shortcut}</span>
-                {f.shortcut && (
-                  <span class="entry-count" aria-hidden="true">
-                    {f.indicators.length}{" "}
-                    {f.indicators.length === 1 ? "indicator" : "indicators"}
-                  </span>
-                )}
+                <span class="shortcut" title={f.title}>
+                  {f.shortcut ?? compactLabels.get(f.id) ?? f.title}
+                </span>
+                <span class="entry-count" aria-hidden="true">
+                  {f.indicators.length}{" "}
+                  {f.indicators.length === 1 ? "indicator" : "indicators"}
+                </span>
                 <span class="result">
                   <strong>{f.title}</strong>
                   <small>
-                    {findingKinds(f).join(" · ")}
-                    {f.registryAction && " · " + f.registryAction} ·{" "}
-                    {f.platform} · {scopes[f.scope]}
+                    <span>{findingKinds(f).join(", ")}</span>{" "}
+                    {f.registryAction && <span>{f.registryAction}</span>}{" "}
+                    <span>{f.platform}</span> <span>{scopes[f.scope]}</span>
                   </small>
                 </span>
                 <code>{f.indicators[0]}</code>

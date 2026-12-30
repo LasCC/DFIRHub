@@ -6,7 +6,7 @@ import type { Framework } from "../../src/lib/frameworks";
 
 const directory = "/ai-framework";
 
-test("Registry filters distinguish lookups, writes and cleanup across hive spellings", async ({
+test("Registry filters match hive spellings and exclude writes from read and deletion results", async ({
   page,
 }) => {
   await page.goto(directory + "?category=registry&operation=write");
@@ -22,17 +22,18 @@ test("Registry filters distinguish lookups, writes and cleanup across hive spell
   await expect(results).toHaveCount(1);
   await expect(results).toHaveAttribute("data-operation", "write");
   await expect(results).toContainText("SystemUpdate");
-  await search.fill(String.raw`HKCU:\Environment`);
+  await search.fill(
+    String.raw`HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`
+  );
+  await expect(results).toHaveCount(1);
   await operation.selectOption("read");
-  await expect(results).toHaveCount(1);
-  await expect(results).toContainText("Desktop home lookup");
+  await expect(results).toHaveCount(0);
   await operation.selectOption("delete");
-  await expect(results).toHaveCount(1);
-  await expect(results).toContainText("User environment cleanup");
+  await expect(results).toHaveCount(0);
   await evidence.selectOption("command");
   await expect(operation).toBeHidden();
   await expect(page).not.toHaveURL(/operation=/u);
-  await expect(results).toContainText("Desktop home lookup");
+  await expect(results).toContainText("SystemUpdate");
 });
 
 test("A single startup finding appears under command, persistence and Registry with a direct source match", async ({
@@ -91,7 +92,7 @@ test("AI Framework exports the profiles, findings and pinned sources behind the 
       .evaluateAll((rows) => rows.map((row) => row.getAttribute("href")))
   ).toEqual(anchors);
   await expect(directoryView.getByRole("status")).toHaveText(
-    `${profiles.length} frameworks · ${anchors.length} findings`
+    `${anchors.length} findings in ${profiles.length} frameworks`
   );
 });
 
@@ -190,7 +191,7 @@ test("AI Framework mobile search preserves target scope and copies the original 
   await expect(hit).toBeVisible();
   await scope.selectOption("controller");
   await expect(directoryView.getByRole("status")).toHaveText(
-    "0 frameworks · 0 findings"
+    "0 findings in 0 frameworks"
   );
   await directoryView.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(directory);
@@ -301,4 +302,98 @@ test("Clearing the framework search keeps active filters and reset restores the 
   await expect(filter).toHaveValue("log");
   await expect(panel.getByRole("searchbox")).toHaveValue("");
   await expect(page.locator(".framework-finding:visible")).toHaveCount(1);
+});
+
+test("List rows and location results fit their content on a wide screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2286, height: 1240 });
+  await page.goto(directory);
+  const catalog = page.locator("[data-frameworks]");
+  const cards = catalog.locator(".framework-profile:visible");
+  const location = catalog.getByLabel("Evidence location");
+  const checkRows = async () => {
+    const gaps = await cards.evaluateAll((rows) =>
+      rows.map((row) => {
+        const bounds = row.getBoundingClientRect();
+        const content = [...row.children].map((el) =>
+          el.getBoundingClientRect()
+        );
+        return bounds.bottom - Math.max(...content.map((box) => box.bottom));
+      })
+    );
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(Math.max(...gaps)).toBeLessThan(16);
+  };
+  await catalog.getByRole("button", { name: "List view" }).click();
+  await expect(catalog.locator(".framework-cells").first()).toBeVisible();
+  await checkRows();
+  const checkLocation = async (scope: string) => {
+    await location.selectOption(scope);
+    await expect(
+      catalog.locator("a[data-kind]:visible").first()
+    ).toHaveAttribute("data-scope", scope);
+    await checkRows();
+  };
+  await checkLocation("target");
+  await checkLocation("runtime");
+  await checkLocation("controller");
+  await catalog.getByRole("button", { name: "Clear filters" }).click();
+  await checkRows();
+  await catalog.getByRole("button", { name: "Grid view" }).click();
+  await checkLocation("target");
+});
+
+test("The framework grid fills the last row and stacks shortcuts on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2100, height: 1100 });
+  await page.goto(directory);
+  const grid = page.locator("#framework-results");
+  const measure = () =>
+    grid.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      const cards = [...element.querySelectorAll(".framework-profile")].map(
+        (card) => {
+          const box = card.getBoundingClientRect();
+          const links = [...card.querySelectorAll("a[data-kind]")]
+            .map((link) => link.getBoundingClientRect())
+            .filter((rect) => rect.width && rect.height);
+          return {
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            width: box.width,
+            count: links.length,
+            columns: new Set(links.map((link) => link.left)).size,
+          };
+        }
+      );
+      return { left, right, cards };
+    });
+
+  const wide = await measure();
+  const rows = [...Map.groupBy(wide.cards, (card) => card.top).values()];
+  expect(rows.length).toBeGreaterThan(1);
+  for (const row of rows) {
+    const last = row === rows.at(-1);
+    expect(row).toHaveLength(last ? 2 : 4);
+    expect(row[0].left).toBeCloseTo(wide.left, 0);
+    expect(row.at(-1)?.right).toBeCloseTo(wide.right, 0);
+    for (const card of row) {
+      expect(card.width).toBeCloseTo(row[0].width, 0);
+      expect(card.count).toBe(last ? 6 : 3);
+      expect(card.columns).toBe(last ? 2 : 1);
+    }
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  const mobile = await measure();
+  expect(mobile.cards).toHaveLength(wide.cards.length);
+  for (const card of mobile.cards) {
+    expect(card.left).toBeCloseTo(mobile.left, 0);
+    expect(card.right).toBeCloseTo(mobile.right, 0);
+    expect(card.count).toBe(3);
+    expect(card.columns).toBe(1);
+  }
 });

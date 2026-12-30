@@ -39,7 +39,7 @@ export const getStaticPaths = frameworkPages;
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { profile, page } = Astro.props;
 const { name, summary, limits, repo, revision, findings, upstream } = profile;
-const title = name + " forensic artifacts · AI Framework";
+const title = name + " forensic artifacts (AI Framework)";
 const types = [...new Set(findings.flatMap(findingKinds))];
 const platforms = new Set(findings.map((f) => f.platform));
 const indicators = new Set(findings.flatMap((f) => f.indicators));
@@ -62,14 +62,14 @@ const shortLocation = {
 const references = [
   ...(platforms.has("Windows")
     ? [
-        ["/eventlogs/sysmon/1", "Sysmon 1 · Process creation"],
-        ["/eventlogs/security/4688", "Security 4688 · New process"],
+        ["/eventlogs/sysmon/1", "Process creation (Sysmon 1)"],
+        ["/eventlogs/security/4688", "New process (Security 4688)"],
         ...(operations.includes("write")
           ? [
-              ["/eventlogs/sysmon/13", "Sysmon 13 · Registry value set"],
+              ["/eventlogs/sysmon/13", "Registry value set (Sysmon 13)"],
               [
                 "/eventlogs/security/4657",
-                "Security 4657 · Registry value modified",
+                "Registry value modified (Security 4657)",
               ],
             ]
           : []),
@@ -77,7 +77,7 @@ const references = [
           ? [
               [
                 "/eventlogs/sysmon/12",
-                "Sysmon 12 · Registry object created or deleted",
+                "Registry object created or deleted (Sysmon 12)",
               ],
             ]
           : []),
@@ -85,7 +85,7 @@ const references = [
           ? [
               [
                 "/eventlogs/security/4698",
-                "Security 4698 · Scheduled task created",
+                "Scheduled task created (Security 4698)",
               ],
               ["/registry/scheduled-tasks-taskcache", "Task Scheduler cache"],
             ]
@@ -216,8 +216,9 @@ function label(href: string) {
               <span>
                 <strong>{f.title}</strong>
                 <small>
-                  {f.registryAction ?? f.kind} <span>·</span> {f.platform}{" "}
-                  <span>·</span> {shortLocation[f.scope]}
+                  <span>{f.registryAction ?? f.kind}</span>{" "}
+                  <span>{f.platform}</span>{" "}
+                  <span>{shortLocation[f.scope]}</span>
                 </small>
               </span>
               <ChevronRight size={15} aria-hidden="true" />
@@ -246,9 +247,9 @@ function label(href: string) {
                 {f.title}
               </h2>
               <p>
-                {f.registryAction && f.registryAction + " · "}
-                {scopes[f.scope]} · {f.platform}
-                {f.basis === "Deployment example" && " · Deployment example"}
+                {f.registryAction && <span>{f.registryAction}</span>}{" "}
+                <span>{scopes[f.scope]}</span> <span>{f.platform}</span>{" "}
+                {f.basis === "Deployment example" && <span>{f.basis}</span>}
               </p>
             </div>
             <button

@@ -63,9 +63,8 @@
   color: var(--catalog-color);
   font-weight: 560;
 }
-.catalog-scope:not(:empty)::after {
-  content: " · ";
-  color: var(--muted-foreground);
+.catalog-scope:not(:empty) {
+  margin-inline-end: 0.6rem;
 }
 .catalog-scope:not([data-scenario]) {
   display: none;

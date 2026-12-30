@@ -569,7 +569,7 @@ export function ReferenceTable({
                                     <span>
                                       {name}
                                       <small>
-                                        {label} · {category}
+                                        {label} in {category}
                                       </small>
                                     </span>
                                   </a>

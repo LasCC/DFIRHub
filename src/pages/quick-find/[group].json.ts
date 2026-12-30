@@ -89,7 +89,7 @@ const picks: Record<SearchHitKind, string[]> = {
     "cyberstrikeai",
     "cairn",
     "cobalt-strike",
-    "hermes-agent",
+    "openhack",
     "redamon",
     "hexstrike-ai",
     "pentagi",
@@ -113,7 +113,7 @@ function summary(row: Reference): SearchSummary {
     url: row.url,
     title:
       row.kind === "EventLog"
-        ? row.name.replace(/^(?<id>\d+) · /u, "Event ID $<id>: ")
+        ? row.name.replace(/^(?<id>\d+) /u, "Event ID $<id>: ")
         : row.name,
     kind: row.kind,
     category: row.category,

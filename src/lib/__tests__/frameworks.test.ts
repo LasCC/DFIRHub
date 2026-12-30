@@ -64,7 +64,7 @@ describe("AI framework references", () => {
         "samugit83/redamon",
       ])
     );
-    for (const removed of ["opencode", "openclaw", "codex"]) {
+    for (const removed of ["opencode", "openclaw", "codex", "hermes-agent"]) {
       expect(frameworks.some((p) => p.slug === removed)).toBe(false);
       expect(referenceIcon("/ai-framework/" + removed)).toBeUndefined();
     }
@@ -91,7 +91,7 @@ describe("AI framework references", () => {
   it.each([
     [runKey, "cyberstrikeai"],
     ["SystemUpdate schtasks.exe", "cyberstrikeai"],
-    ["HKCU\\Environment HERMES_HOME reg.exe", "hermes-agent"],
+    ["RedAmon-JsRecon/1.0", "redamon"],
     ["model_providers.cairn.wire_api", "cairn"],
     ["cs-mcp-transfer-", "cobalt-strike"],
     ["/tmp/artex-shell-*.sock", "artex"],
@@ -104,7 +104,7 @@ describe("AI framework references", () => {
     ).toContain(url);
   });
 
-  it("separates target startup artifacts from runtime lookups and deployment examples", () => {
+  it("separates target startup artifacts from runtime files and deployment examples", () => {
     const find = (slug: string, ...tokens: string[]) =>
       frameworks
         .find((p) => p.slug === slug)
@@ -126,13 +126,10 @@ describe("AI framework references", () => {
       scope: "Target",
       platform: "Windows",
     });
-    expect(
-      find("hermes-agent", "HERMES_HOME", "reg.exe", "query")
-    ).toMatchObject({
-      kind: "Registry",
-      registryAction: "Read",
+    expect(find("openhack", "~/.local/bin/openhack")).toMatchObject({
+      kind: "File",
       scope: "Runtime",
-      platform: "Windows",
+      platform: "Cross-platform",
     });
     expect(find("artex", "/etc/systemd/system/artex.service")).toMatchObject({
       kind: "Persistence",

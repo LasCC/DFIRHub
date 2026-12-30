@@ -52,13 +52,13 @@ test("the keyboard selects targets and built-in pipelines", async ({
     "Sysmon",
     "Windows audit",
     "Windows log sources",
-    "ECS · Windows",
-    "ECS · Elastic Defend",
-    "ECS · Windows (legacy)",
-    "ECS · Zeek Beats",
-    "ECS · Zeek Corelight",
-    "ECS · Kubernetes",
-    "ECS · macOS ESF",
+    "ECS Windows",
+    "ECS Elastic Defend",
+    "ECS Windows (legacy)",
+    "ECS Zeek Beats",
+    "ECS Zeek Corelight",
+    "ECS Kubernetes",
+    "ECS macOS ESF",
   ]);
   await expect(
     menu.getByRole("menuitemradio", { checked: true })

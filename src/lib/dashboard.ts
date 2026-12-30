@@ -75,7 +75,7 @@ export function buildDirectory(): Reference[] {
   const events = loadEventLogEvents().map<Reference>((event) => ({
     url: eventLogPath(event.slug),
     kind: "EventLog",
-    name: `${event.eventId} · ${event.title}`,
+    name: `${event.eventId} ${event.title}`,
     category: event.channelLabel,
     artworkCategory: event.category,
     location: event.logFile,

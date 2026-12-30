@@ -31,6 +31,11 @@ function setup(root: HTMLElement) {
     return;
   }
   const controls = [input, category, platform, scope, operation];
+  const registryActions = new Set(
+    [...root.querySelectorAll<HTMLElement>("[data-operation]")].map(
+      (row) => row.dataset.operation
+    )
+  );
   const layouts = [
     ...root.querySelectorAll<HTMLButtonElement>("[data-layout]"),
   ];
@@ -66,7 +71,12 @@ function setup(root: HTMLElement) {
       (row) => {
         const indicators = row.dataset.indicators?.split("\n") ?? [];
         const haystack = normalize(
-          [section.dataset.profile, row.textContent, ...indicators].join(" ")
+          [
+            section.dataset.profile,
+            row.querySelector(".shortcut")?.textContent,
+            row.querySelector(".result")?.textContent,
+            ...indicators,
+          ].join(" ")
         );
         return { row, indicators, haystack, code: row.querySelector("code") };
       }
@@ -83,7 +93,10 @@ function setup(root: HTMLElement) {
     root.toggleAttribute("data-filtering", filtered);
     clear.classList.toggle("hidden", !input.value);
     reset.hidden = !filtered;
-    operationField.hidden = category.value !== "registry";
+    // Keep an active filter from a saved URL visible so it can be cleared.
+    operationField.hidden =
+      category.value !== "registry" ||
+      (registryActions.size < 2 && !operation.value);
     let count = 0;
     let total = 0;
     for (const { section, counter, matches } of profiles) {
@@ -128,7 +141,7 @@ function setup(root: HTMLElement) {
       total += visible;
     }
     empty.hidden = total > 0;
-    status.textContent = `${count} framework${count === 1 ? "" : "s"} · ${total} finding${total === 1 ? "" : "s"}`;
+    status.textContent = `${total} finding${total === 1 ? "" : "s"} in ${count} framework${count === 1 ? "" : "s"}`;
     window.dispatchEvent(new Event(CATALOG_CATEGORY_CHANGE));
   };
   const change = () => {

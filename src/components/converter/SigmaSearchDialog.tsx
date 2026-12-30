@@ -130,9 +130,6 @@ const RuleItem = ({
           <Severity level={entry.level} />
           {source && (
             <span className="truncate" title={source}>
-              <span aria-hidden="true" className="mr-2">
-                ·
-              </span>
               <HighlightedText query={query} text={source} />
             </span>
           )}
@@ -141,9 +138,6 @@ const RuleItem = ({
               className="shrink-0 font-mono font-normal"
               title={techniques.join(", ")}
             >
-              <span aria-hidden="true" className="mr-2">
-                ·
-              </span>
               {match ? (
                 <mark className="bg-transparent text-console-accent">
                   {match}
@@ -303,14 +297,11 @@ export const SigmaSearchDialog = ({
   const activeRule =
     entries.find((entry) => entry.id === activeId) ?? entries[0];
   const noResults = index && !entries.length;
-  const count =
-    total > entries.length
-      ? `Top ${entries.length} of ${total.toLocaleString()} rules`
-      : `${total} ${total === 1 ? "rule" : "rules"}`;
+  const count = `${total.toLocaleString()} ${total === 1 ? "rule" : "rules"}`;
   const heading = index
-    ? hasQuery
-      ? count
-      : `Newest rules · ${total.toLocaleString()}`
+    ? total > entries.length
+      ? `${hasQuery ? "Top" : "Newest"} ${entries.length} of ${count}`
+      : count
     : "SigmaHQ";
 
   return (

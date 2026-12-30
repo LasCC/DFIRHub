@@ -239,7 +239,7 @@ function LibrarySection({
                 <a
                   key={path}
                   href={path}
-                  title={`${name} · ${description}`}
+                  title={`${name} (${description})`}
                   onClick={onNavigate}
                   aria-current={
                     current?.path === path

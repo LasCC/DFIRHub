@@ -6,7 +6,6 @@ export const frameworkTints = new Map([
   ["cobalt-strike", "#34baa1"],
   ["cyberstrikeai", "#9955ed"],
   ["decepticon", "#8d94c1"],
-  ["hermes-agent", "#e7b26e"],
   ["hexstrike-ai", "#dd5068"],
   ["openhack", "#38b995"],
   ["pentagi", "#7399ff"],

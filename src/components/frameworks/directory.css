@@ -52,11 +52,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.framework-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem;
-}
 .framework-profile {
   min-width: 0;
   container: project / inline-size;
@@ -99,14 +94,36 @@
 .framework-cells {
   display: none;
 }
+/* A wide card has room for three more findings alongside its shortcuts. */
+@container project (min-width: 41rem) {
+  .framework-directory[data-view="grid"]:not([data-filtering]) {
+    .framework-matches {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .framework-match:nth-child(-n + 3 of :not([data-shortcut])) {
+      display: flex;
+    }
+  }
+}
+.framework-directory:is([data-filtering], [data-view="list"]) {
+  .framework-cards {
+    display: flex;
+    flex-flow: column nowrap;
+  }
+  .framework-profile {
+    display: block;
+    flex: none;
+  }
+}
 .framework-directory[data-view="list"]:not([data-filtering]) {
   .framework-cards {
-    grid-template-columns: 1fr;
     gap: 0.45rem;
   }
   .framework-profile {
     display: grid;
     grid-template-columns: minmax(14rem, 22%) 1fr;
+    grid-template-rows: auto;
     align-items: center;
     padding-bottom: 0;
     .category-title {
@@ -152,9 +169,6 @@
   .shortcut {
     display: none;
   }
-  .framework-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .category-title {
     min-height: 3.35rem;
   }
@@ -179,7 +193,9 @@
       border-top: 1px solid var(--hairline);
     }
     small {
-      display: block;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.125rem 0.75rem;
       color: var(--muted-foreground);
       font-size: 0.78rem;
       margin-top: 0.18rem;
@@ -202,12 +218,6 @@
   padding: 2rem 1rem;
   text-align: center;
   color: var(--muted-foreground);
-}
-@container catalog (min-width: 94rem) {
-  .framework-directory[data-view="grid"]:not([data-filtering])
-    .framework-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 @container catalog (width < 58rem) {
   .framework-filters {

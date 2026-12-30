@@ -331,12 +331,11 @@ The red section icon and PentestGPT illustration come from ImageGen. The evidenc
 | `cobalt-strike.png` | [Cobalt Strike MCP](<https://avatars.githubusercontent.com/u/84079569?v=4>) |
 | `cyberstrikeai.png` | [CyberStrikeAI](<https://raw.githubusercontent.com/starscow/CyberStrikeAI/6edc70f3fc6ece3678009b58c1900de02832690d/plugins/browser-extension/cyberstrikeai-browser-extension/icons/icon128.png>) |
 | `decepticon.png` | [Decepticon](<https://raw.githubusercontent.com/BitterSecurity/Decepticon/a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829/clients/desktop/src-tauri/icons/128x128@2x.png>) |
-| `hermes-agent.png` | [Hermes Agent](<https://raw.githubusercontent.com/NousResearch/hermes-agent/19c95cd1609cc481c08bfbc1dd07d36a1ab568ce/apps/docs/public/img/apple-touch-icon.png>) |
 | `hexstrike-ai.png` | [HexStrike AI](<https://raw.githubusercontent.com/0x4m4/hexstrike-ai/d689933ff579d839c676c82b231f8e98326c5f04/assets/hexstrike-logo.png>) |
 | `openhack.png` | [OpenHack](<https://openhack.com/apple-touch-icon.png>) |
 | `pentagi.png` | [PentAGI](<https://raw.githubusercontent.com/vxcontrol/pentagi/bfe9bf15a5748c71d265cad6c1ef8eab293ce98b/frontend/public/favicon/web-app-manifest-192x192.png>) |
 | `pentest-swarm.png` | [Pentest Swarm AI](<https://raw.githubusercontent.com/Armur-Ai/Pentest-Swarm-AI/39b7a918a13d98678037732db5d8bae79e28bdf8/website/static/img/logo.svg>) |
-| `pentestgpt.png` | PentestGPT · ImageGen illustration |
+| `pentestgpt.png` | PentestGPT illustration by ImageGen |
 | `redamon.png` | [RedAmon](<https://raw.githubusercontent.com/samugit83/redamon/00d4005daa25dbf332bf800aa110eee29b5caf48/webapp/public/favicon.png>) |
 | `shannon.png` | [Shannon](<https://raw.githubusercontent.com/KeygraphHQ/shannon/d557fb80c5380bba4a099f001d990a0ff7bd044f/plugins/shannon/assets/icon.png>) |
 | `strix.png` | [Strix](<https://strix.ai/apple-touch-icon.png>) |

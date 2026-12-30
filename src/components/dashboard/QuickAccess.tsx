@@ -112,7 +112,7 @@ function Editor({
                   <optgroup label="Saved references">
                     {saved.map((item) => (
                       <option value={item.href} key={item.href}>
-                        {item.name} · {item.caption}
+                        {item.name} in {item.caption}
                       </option>
                     ))}
                   </optgroup>
