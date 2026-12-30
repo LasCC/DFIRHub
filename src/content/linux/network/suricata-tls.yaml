@@ -29,6 +29,7 @@ offline:
     jq -c 'select(.event_type=="tls") | [.tls.ja3.hash,.tls.ja4]' ./eve.json | sort | uniq -c | sort -rn | sed -n '1,30p'
   note: Use EVE JSON with TLS records. The null pair counts records where neither field was available. Review those before interpreting frequency.
 
+livePaths: { EVE_LOG: /var/log/suricata/eve.json }
 live:
   label: Check which fields are populated
   command: |-

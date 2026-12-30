@@ -30,6 +30,7 @@ offline:
     find ./workspace -type f \( -name workspace.json -o -path '*/chatSessions/*' -o -path '*/chatEditingSessions/*' \) -printf '%T+ %s %P\n'
   note: Copy the selected workspace storage directory as workspace. Keep the original directory ID in the acquisition notes.
 
+livePaths: { USER_DIR: ~/.config/Code/User }
 live:
   label: Locate workspace and empty-window chats
   command: |-

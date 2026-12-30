@@ -34,6 +34,7 @@ offline:
     awk '$9 ~ /^[45][0-9][0-9]$/ {print NR, $4, $5, $9}' ./apache-access.txt | tail -n 40
   note: Use common or combined format with three-part request lines. A virtual host prefix shifts these columns. The sample includes a 403 and a 404. Compare the Apache error sample to see which request left a diagnostic.
 
+livePaths: { APACHE_CONF: /etc/apache2 }
 live:
   label: Identify Apache access log settings
   command: |-

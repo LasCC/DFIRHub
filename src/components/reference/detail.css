@@ -800,15 +800,47 @@
 .detail-tool .panel-card {
   border-top: 0;
 }
-.reference-detail .detail-evidence .panel-header .panel-action {
+.reference-detail .detail-evidence .panel-header .panel-action,
+.reference-detail .panel-action-primary {
   background: var(--primary);
   border-color: transparent;
   color: var(--primary-foreground);
   font-weight: 620;
 }
-.reference-detail .detail-evidence .panel-header .panel-action:hover {
+.reference-detail .detail-evidence .panel-header .panel-action:hover,
+.reference-detail .panel-action-primary:hover {
   background-color: color-mix(in srgb, var(--primary) 88%, var(--foreground));
   border-color: transparent;
+}
+.command-toolbar {
+  container: command / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.44rem 0.55rem 0.44rem 0.85rem;
+  background: color-mix(in srgb, var(--overlay) 2%, var(--editor));
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+.command-toolbar .command-copy {
+  flex: none;
+  min-width: 9.125rem;
+}
+@container command (max-width: 24rem) {
+  .command-copy .command-label {
+    display: none;
+  }
+  .command-toolbar .command-copy {
+    min-width: 4.75rem;
+  }
+}
+@media print {
+  .command-toolbar .command-copy {
+    display: none;
+  }
 }
 .detail-tool .panel-title > svg {
   color: var(--console-accent);

@@ -32,6 +32,7 @@ offline:
     grep -nE '^--[[:alnum:]]+-[AHZ]--[[:space:]]*$' ./modsec_audit.log | tail -n 60
   note: Use a native serial log or one concurrent transaction file. This prints section markers only. Check the format before interpreting a missing trailer.
 
+livePaths: { MODSEC_CONF: /etc/modsecurity }
 live:
   label: Check audit storage and engine mode
   command: |-

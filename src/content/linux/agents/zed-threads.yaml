@@ -28,6 +28,7 @@ offline:
     sqlite3 -readonly ./threads.db 'SELECT id,updated_at FROM threads ORDER BY updated_at DESC LIMIT 50;'
   note: Use a consistent copy. Check the installed schema and time offsets before ordering records from different builds.
 
+livePaths: { ZED_DIR: ~/.local/share/zed }
 live:
   label: Check for thread database sidecars
   command: |-

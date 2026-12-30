@@ -32,6 +32,7 @@ offline:
     awk '$5 ~ /^[0-9]+$/ {print NR, $1, $5, $6}' ./envoy-access.log | tail -n 40
   note: Use the default Envoy text format with a three-part quoted request. Check for a custom format or runtime prefix before assigning columns.
 
+livePaths: { ENVOY_CONF: /etc/envoy }
 live:
   label: Locate local access logger declarations
   command: |-

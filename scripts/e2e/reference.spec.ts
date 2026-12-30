@@ -281,7 +281,7 @@ for (const [path, noun, term, expected] of [
   });
 }
 
-test("desktop branding is centered and query methods align with the editor", async ({
+test("desktop branding sits at the left and query methods align with the editor", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1680, height: 940 });
@@ -291,11 +291,12 @@ test("desktop branding is centered and query methods align with the editor", asy
   expect(
     await brand.locator("a").evaluate((link) => {
       const rect = link.getBoundingClientRect();
-      const rail = link.closest(".rail-brand")?.getBoundingClientRect();
-      return (
-        rail &&
-        Math.abs(rect.left + rect.width / 2 - rail.left - rail.width / 2) < 1
-      );
+      const rail = link.closest(".rail-brand");
+      if (!rail) {
+        return false;
+      }
+      const gap = rect.left - rail.getBoundingClientRect().left;
+      return gap >= 0 && gap < 16;
     })
   ).toBe(true);
   const panel = page.locator(".query-formats");
@@ -315,6 +316,12 @@ test("desktop branding is centered and query methods align with the editor", asy
     })
   ).toBe(true);
   await panel.getByRole("radio", { name: "Live" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue(
+    "~/.config/google-chrome"
+  );
+  await expect(
+    panel.getByRole("button", { name: "Chrome", exact: true })
+  ).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Chromium" }).click();
   await expect(panel.getByRole("textbox")).toHaveValue("~/.config/chromium");
   await expect(panel.locator("pre:visible")).toContainText(
@@ -335,11 +342,15 @@ test("Linux Live previews, copies and restores a log path independently of Offli
   await live.click();
   const original = await code.textContent();
   const input = panel.getByRole("textbox", { name: /Access log/u });
-  await panel.getByRole("button", { name: "Use example" }).click();
+  await expect(code).toContainText(
+    "tail -n 1000 -- '/var/log/nginx/access.log'"
+  );
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(original);
   await expect(input).toHaveValue("/var/log/nginx/access.log");
   await input.fill("/case/O'Brien <logs>/$1");
   const changed = original?.replace(
-    `"\${ACCESS_LOG:?set ACCESS_LOG}"`,
+    "'/var/log/nginx/access.log'",
     () => "'/case/O'\\''Brien <logs>/$1'"
   );
   expect(await code.textContent()).toBe(changed);
@@ -352,9 +363,67 @@ test("Linux Live previews, copies and restores a log path independently of Offli
   await live.click();
   expect(await code.textContent()).toBe(changed);
   await panel.getByRole("button", { name: "Clear access log" }).click();
+  await expect(code).toContainText(`"\${ACCESS_LOG:?set ACCESS_LOG}"`);
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(await code.textContent());
+  await panel
+    .getByRole("button", { name: "Restore default access log" })
+    .click();
   expect(await code.textContent()).toBe(original);
   await copy.click();
   await expect.poll(() => clipboard(page)).toBe(original);
+});
+
+test("OpenCode uses the log folder and keeps Copy on the active code block", async ({
+  page,
+}) => {
+  await page.goto("/linux/opencode-logs");
+  const panel = page.locator(".query-formats");
+  await panel.getByRole("radio", { name: "Live" }).click();
+  await expect(panel.getByRole("textbox")).toHaveValue(
+    "~/.local/share/opencode/log"
+  );
+  const editor = panel.locator(".query-editor:visible");
+  const code = editor.locator("pre code");
+  await expect(code).toContainText(
+    "find ~/.local/share/opencode/log -maxdepth"
+  );
+  const copy = editor
+    .locator(".command-toolbar")
+    .getByRole("button", { name: "Copy command to clipboard" });
+  await copy.click();
+  await expect.poll(() => clipboard(page)).toBe(await code.textContent());
+});
+
+test("event queries share the accented code toolbar across methods", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/eventlogs/system/7001");
+  const panel = page.locator(".query-formats");
+  const checkMethod = async (name: string) => {
+    await panel.getByRole("radio", { name, exact: true }).click();
+    const editor = panel.locator(".query-editor:visible");
+    const toolbar = editor.locator(".command-toolbar");
+    const copy = toolbar.getByRole("button", {
+      name: "Copy command to clipboard",
+    });
+    await expect(
+      toolbar.getByRole("checkbox", { name: "Wrap query lines" })
+    ).toBeVisible();
+    await expect(copy).toHaveClass(/panel-action-primary/u);
+    await copy.click();
+    await expect
+      .poll(() => clipboard(page))
+      .toBe(await editor.locator("pre code").textContent());
+    expect(
+      await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)
+    ).toBe(true);
+  };
+  await checkMethod("Live");
+  await checkMethod("Offline");
+  await checkMethod("wevtutil");
+  await checkMethod("Event Viewer");
 });
 
 test("Linux Live validates separate arguments and keeps unset variables guarded", async ({

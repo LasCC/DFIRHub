@@ -29,6 +29,7 @@ offline:
     jq -r '.rcode_name // "no recorded code"' ./dns.log | sort | uniq -c | sort -rn
   note: Use Zeek JSON lines. Include missing codes in the totals and review retransmissions before counting distinct questions.
 
+livePaths: { DNS_LOG: /opt/zeek/logs/current/dns.log }
 live:
   label: Check recent DNS metadata
   command: |-

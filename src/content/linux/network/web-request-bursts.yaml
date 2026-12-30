@@ -36,6 +36,7 @@ offline:
       LC_ALL=C sort | uniq -c | sort -rn | sed -n '1,20p'
   note: Use one uncompressed common or combined log with a three-part request line. Each output row counts requests for one address, second and offset. Check rejected lines separately. The sample uses reserved addresses.
 
+livePaths: { ACCESS_LOG: /var/log/nginx/access.log }
 live:
   label: Summarize recent response classes
   command: |-

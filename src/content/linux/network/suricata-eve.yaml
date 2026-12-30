@@ -28,6 +28,7 @@ offline:
     jq -c --arg id "${FLOW_ID:?set FLOW_ID}" 'select((.flow_id|tostring)==$id) | [.timestamp,.event_type,.tx_id,.alert.signature_id,.alert.rev,.alert.action]' ./eve.json
   note: Set FLOW_ID to an exact decimal identifier from a copied JSON line. Use a parser that preserves integer precision and check the raw identifier.
 
+livePaths: { EVE_LOG: /var/log/suricata/eve.json }
 live:
   label: Count recent event types
   command: |-

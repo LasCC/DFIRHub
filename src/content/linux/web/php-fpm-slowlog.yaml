@@ -32,6 +32,7 @@ offline:
     grep -nEo '\[pool [^]]+\] pid [0-9]+|^script_filename = |^\+\+\+ dump failed' ./php-fpm-slowlog.txt
   note: Inspect the stack privately at these line numbers. Check for incomplete traces. The sample shows a database call inside a report script.
 
+livePaths: { POOL_DIR: /etc/php/8.4/fpm/pool.d }
 live:
   label: Check the trace threshold and destination
   command: |-

@@ -30,6 +30,7 @@ offline:
     jq -c 'select(.type=="session_meta") | {timestamp,id:.payload.id,start:.payload.timestamp}' ./rollout.jsonl
   note: Use a restricted copy of a single JSON Lines file. Match the ID against other retained records. This projection leaves out the working directory and instructions.
 
+livePaths: { CODEX_DIR: ~/.codex }
 live:
   label: Inventory local rollout files
   command: |-

@@ -30,6 +30,7 @@ offline:
     awk '$4 ~ /^[A-Z_]+\/[0-9]+$/ {n[$6 " " $4]++} END {for(k in n) print n[k],k}' ./access.log | sort -rn
   note: Use the native Squid format. Skip this field layout for Common, Combined or customized logs. Review unparsed records separately.
 
+livePaths: { SQUID_LOG: /var/log/squid/access.log }
 live:
   label: Check recent tunnel outcomes
   command: |-

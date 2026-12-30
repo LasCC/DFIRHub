@@ -30,6 +30,7 @@ offline:
     jq -r '.type | strings' ./events.jsonl | sort | uniq -c
   note: Use one session file with a top-level type field. Inspect the schema if there are no results. Event counts alone cannot establish successful actions.
 
+livePaths: { COPILOT_DIR: ~/.copilot }
 live:
   label: Inventory retained session files
   command: |-

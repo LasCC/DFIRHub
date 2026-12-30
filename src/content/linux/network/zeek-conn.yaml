@@ -28,6 +28,7 @@ offline:
     jq -c '[.ts,.uid,."id.orig_h",."id.resp_h",."id.resp_p",.proto,.conn_state,.missed_bytes]' ./conn.log
   note: Use Zeek JSON lines. For TSV, retain the header and read columns by name with zeek-cut.
 
+livePaths: { CONN_LOG: /opt/zeek/logs/current/conn.log }
 live:
   label: Summarize recent connection states
   command: |-

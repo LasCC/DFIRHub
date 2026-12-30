@@ -30,6 +30,7 @@ offline:
     find ./work -type f -name SESSIONS.ser -exec sha256sum -- {} +
   note: Adjust the basename to match the configuration. Treat session data as sensitive and never deserialize an untrusted file in a running JVM.
 
+livePaths: { CATALINA_BASE: /var/lib/tomcat10 }
 live:
   label: Check for saved state before a restart
   command: |-

@@ -30,6 +30,7 @@ offline:
     sqlite3 -readonly ./opencode.db "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('session','message','part','session_v2','session_message','session_part') ORDER BY name;"
   note: Use a consistent working copy. More than one generation of tables can exist after an upgrade. Check which contain records for the time in question.
 
+livePaths: { DATA_DIR: ~/.local/share/opencode }
 live:
   label: Locate database files and sidecars
   command: |-

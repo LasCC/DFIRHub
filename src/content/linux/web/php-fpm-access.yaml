@@ -34,6 +34,7 @@ offline:
     awk '$8 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $8}' ./php-fpm-access.txt | tail -n 40
   note: The default FPM format quotes the method and URI without a protocol field. Check custom formats first. The sample lacks the worker PID, so compare times with the slow log cautiously.
 
+livePaths: { POOL_DIR: /etc/php/8.4/fpm/pool.d }
 live:
   label: Locate pool access settings
   command: |-

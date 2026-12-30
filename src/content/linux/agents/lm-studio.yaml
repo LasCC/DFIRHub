@@ -28,6 +28,7 @@ offline:
     jq -c 'if type=="object" then {format:type,fields:length} else {format:type} end' ./conversation.json
   note: Use a restricted copy of a single JSON file. This reports the top-level type and, for an object, the number of fields. It omits field values.
 
+livePaths: { CHATS_DIR: ~/.lmstudio/conversations }
 live:
   label: Locate conversation JSON files
   command: |-

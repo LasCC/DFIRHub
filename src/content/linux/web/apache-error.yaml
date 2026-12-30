@@ -33,6 +33,7 @@ offline:
     grep -Eo 'AH[0-9]{5}:' ./apache-error.txt | sort | uniq -c | sort -rn | sed -n '1,25p'
   note: Use an uncompressed text log. Some modules omit diagnostic codes. The sample matches the denied request in the Apache access example.
 
+livePaths: { APACHE_CONF: /etc/apache2 }
 live:
   label: Locate the error log and severity settings
   command: |-

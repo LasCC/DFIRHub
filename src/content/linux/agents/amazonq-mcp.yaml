@@ -30,6 +30,7 @@ offline:
     jq -c '{present:has("useLegacyMcpJson"),useLegacyMcpJson}' ./default.json
   note: Use the copied global configuration. If the key is absent, check the installed client’s default before excluding legacy files.
 
+livePaths: { QLOG_DIR: /tmp/qlog }
 live:
   label: Inventory CLI logs for one account
   command: |-

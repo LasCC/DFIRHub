@@ -30,6 +30,7 @@ offline:
     find ./session -type f \( -name meta.json -o -name messages.jsonl -o -name tool-calls.jsonl -o -name host-effects.jsonl \) -printf '%P %s\n'
   note: Use a copy of the resolved session store. Keep relative paths to distinguish imports and forks.
 
+livePaths: { LOG_DIR: ~/.vibe/logs }
 live:
   label: Check the application log and retained metadata
   command: |-

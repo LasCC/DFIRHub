@@ -41,6 +41,7 @@ offline:
     ' ./api.jsonl ./queries.jsonl
   note: Use small copies. This loads all three files into memory. The lab’s Nginx format puts req_id before req_len. API records have status and SQL records have sql. Check unmatched lines and missing IDs separately. The sample includes two proxy-only requests.
 
+livePaths: { ACCESS_LOG: /var/log/nginx/access.log }
 live:
   label: Count requests with a logged ID
   command: |-

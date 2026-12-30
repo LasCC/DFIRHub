@@ -30,6 +30,7 @@ offline:
     jq -c 'if type=="array" then {file:input_filename,items:length} else {file:input_filename,format:type} end' ./ui_messages.json ./api_conversation_history.json
   note: Run in a copied task directory. Check both file formats if the output reports a non-array value.
 
+livePaths: { EXTENSION_DIR: ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev }
 live:
   label: Find task records for a VS Code extension
   command: |-

@@ -275,6 +275,11 @@ function catalogFilter(
   const empty = find(root, "[data-empty]");
   const broader = empty.querySelector<HTMLAnchorElement>("[data-empty-link]");
   const status = find(results, "[data-status]");
+  const heading = root
+    .closest(".catalog-page")
+    ?.querySelector(".catalog-heading");
+  const total = heading?.querySelector(".catalog-total");
+  const context = heading?.querySelector(".catalog-scope");
   const views = root.querySelectorAll<HTMLButtonElement>("[data-view]");
   const panel = root.querySelector<HTMLElement>(
     ".catalog-categories .catalog-options"
@@ -380,6 +385,14 @@ function catalogFilter(
     )) {
       link.href = query ? searchListPath(link.pathname, query) : link.pathname;
     }
+    if (total) {
+      total.textContent = String(filtering ? matches.length : rows.length);
+    }
+    if (context) {
+      context.toggleAttribute("data-scenario", Boolean(scenario));
+      context.textContent =
+        scenario?.label ?? (category && !provider ? (categoryLabel ?? "") : "");
+    }
     status.textContent = filtering
       ? `${matches.length} of ${rows.length} ${root.dataset.noun}`
       : `${rows.length} ${root.dataset.noun}`;
@@ -396,13 +409,16 @@ async function restoreScroll(
   signal: AbortSignal
 ) {
   viewport.scrollTop = top;
-  // WebKit can clamp the position while fallback fonts make the rows shorter.
+  // WebKit can clamp the position before the Astro swap and table layout
+  // settle, even if the fonts are already cached.
   const restored = viewport.scrollTop;
   if (restored < top) {
     await document.fonts.ready;
-    if (!signal.aborted && viewport.scrollTop === restored) {
-      viewport.scrollTop = top;
-    }
+    requestAnimationFrame(() => {
+      if (!signal.aborted && viewport.scrollTop === restored) {
+        viewport.scrollTop = top;
+      }
+    });
   }
 }
 

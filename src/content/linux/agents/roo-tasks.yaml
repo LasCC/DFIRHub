@@ -28,6 +28,7 @@ offline:
     find ./task -maxdepth 1 -type f \( -name '*messages.json' -o -name '*history.json' -o -name task_metadata.json -o -name history_item.json \) -printf '%f %s\n'
   note: Copy one task folder as task. Size differences alone say little about the number of messages.
 
+livePaths: { ROO_DIR: ~/.config/Code/User/globalStorage/rooveterinaryinc.roo-cline }
 live:
   label: Locate retained task metadata
   command: |-

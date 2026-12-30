@@ -32,6 +32,7 @@ offline:
     jq -c 'select(.ts | type=="number") | {session_id,utc:(.ts | todateiso8601)}' ./history.jsonl
   note: Use the history file, which has a different schema from rollout files. The query leaves out text and skips rows without numeric timestamps.
 
+livePaths: { CODEX_DIR: ~/.codex }
 live:
   label: Check the history and index files
   command: |-

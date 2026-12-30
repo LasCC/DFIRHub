@@ -5,6 +5,7 @@ import { z } from "astro/zod";
 import { load } from "js-yaml";
 
 import { categoryImage } from "./categoryArtwork";
+import { argumentError, liveArguments } from "./liveQuery";
 import { RESULT_KINDS } from "./references";
 
 export const catalogs = [
@@ -97,14 +98,34 @@ const artifactSchema = z.strictObject({
     .min(2),
 });
 
+// Only prefill concrete paths chosen for this command. An evidence location
+// can be a glob, a config file or a different input from the one Bash needs.
+const livePaths = z.record(text, text.regex(/^~?\/[^*?<>[\]{}$\r\n]+$/u));
 const linuxSchema = artifactSchema
   .extend({
     live: query,
+    livePaths: livePaths.optional(),
     keywords: text.default(""),
     paths: z
       .array(z.strictObject({ path: text.regex(/^~?\//u), note: text }))
       .min(1),
   })
+  .refine(
+    ({ live, livePaths: paths }) => {
+      if (!paths) {
+        return true;
+      }
+      const args = liveArguments(live.command);
+      return Object.entries(paths).every(
+        ([name, value]) =>
+          args.some((arg) => arg.name === name) && !argumentError(name, value)
+      );
+    },
+    {
+      path: ["livePaths"],
+      message: "Expected valid paths for editable Live arguments",
+    }
+  )
   .transform(({ paths, ...artifact }) => ({
     ...artifact,
     locations: paths.map(({ path: locator, note }) => ({
@@ -140,6 +161,7 @@ const schemas = {
 };
 
 export type EvidenceArtifact = z.infer<typeof runtimeSchema> & {
+  livePaths?: z.infer<typeof livePaths>;
   sourceFile: string;
   catalog: Catalog;
   provider?: ReturnType<typeof cloudProvider>;

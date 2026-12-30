@@ -28,6 +28,7 @@ offline:
     sqlite3 -readonly ./openclaw-agent.sqlite "SELECT name FROM sqlite_schema WHERE type='table' AND (name LIKE '%session%' OR name LIKE '%transcript%') ORDER BY name;"
   note: This lists candidate tables only. A different schema or an older file store may yield no matches.
 
+livePaths: { AGENTS_DIR: ~/.openclaw/agents }
 live:
   label: Locate current and legacy session stores
   command: |-

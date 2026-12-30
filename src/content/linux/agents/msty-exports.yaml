@@ -28,6 +28,7 @@ offline:
     unzip -Z -t ./conversation.mstyconv
   note: Use a working copy of a ZIP export. The entry and byte counts describe the archive, including directories and attachments. They cannot establish a message count.
 
+livePaths: { EXPORT_DIR: ~/Downloads }
 live:
   label: Locate exported packages
   command: |-

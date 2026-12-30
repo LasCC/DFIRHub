@@ -34,6 +34,7 @@ offline:
     jq -c '{line:input_line_number,type,timestamp,sessionId}' ./transcript.jsonl
   note: Run on one restricted copy. Check missing fields against that version’s layout. A line with no type may be metadata. Avoid loading the transcript into an agent.
 
+livePaths: { CLAUDE_DIR: ~/.claude }
 live:
   label: Inventory stored transcripts
   command: |-

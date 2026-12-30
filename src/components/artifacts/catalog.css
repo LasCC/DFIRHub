@@ -54,6 +54,18 @@
   text-wrap: pretty;
 }
 
+.catalog-scope {
+  color: var(--catalog-color);
+  font-weight: 560;
+}
+.catalog-scope:not(:empty)::after {
+  content: " · ";
+  color: var(--muted-foreground);
+}
+.catalog-scope:not([data-scenario]) {
+  display: none;
+}
+
 .catalog-emblem {
   width: 3.125rem;
   flex: none;
@@ -465,34 +477,6 @@ button.catalog-picker {
   white-space: nowrap;
 }
 
-/* Shared columns keep the sort controls and full-width row links aligned. */
-.catalog-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.375rem 0.75rem;
-  font-size: 0.8125rem;
-  margin: 0.2rem 0 0.7rem;
-  color: var(--muted-foreground);
-}
-
-.catalog-status [data-result-label] {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.catalog-status h2 {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  overflow-wrap: anywhere;
-  color: var(--foreground);
-  font-size: 0.9rem;
-  font-weight: 560;
-}
-
 .catalog-source-link {
   display: inline-flex;
   align-items: center;
@@ -506,18 +490,8 @@ button.catalog-picker {
 .catalog-source-link:hover {
   color: var(--foreground);
 }
-.catalog-status [data-status] {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-.catalog-status h2::before {
-  content: "";
-  width: 0.2rem;
-  height: 1rem;
-  background: var(--catalog-color);
-  border-radius: 2px;
-  flex: none;
-}
+
+/* Shared columns keep the sort controls and full-width row links aligned. */
 .catalog-table {
   --columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr) 5rem 1rem;
   overflow: clip;
@@ -853,13 +827,6 @@ button.catalog-picker {
   .catalog-browser {
     --control-height: 2.75rem;
   }
-  .catalog-status {
-    font-size: 0.875rem;
-    margin-bottom: 0.875rem;
-  }
-  .catalog-status h2 {
-    font-size: 1rem;
-  }
   .catalog-table .catalog-link {
     padding-block: 0.4375rem;
     min-height: 3.25rem;
@@ -1095,6 +1062,10 @@ button.catalog-picker {
   .catalog-heading p {
     font-size: 0.8125rem;
   }
+  /* The compact picker only shows an icon. Keep its selection in the heading. */
+  .catalog-scope:not([data-scenario]) {
+    display: inline;
+  }
   [data-catalog-toolbar] {
     gap: 0.5rem;
   }
@@ -1116,9 +1087,6 @@ button.catalog-picker {
   }
   .catalog-search input:placeholder-shown {
     padding-right: 0.5rem;
-  }
-  .catalog-status {
-    line-height: 1.35;
   }
 }
 

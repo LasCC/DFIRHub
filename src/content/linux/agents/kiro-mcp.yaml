@@ -32,6 +32,7 @@ offline:
     jq -c '(.mcpServers // {})[] | {disabled,automatic:((.autoApprove // []) | length),all:((.autoApprove // []) | index("*") != null),excluded:((.disabledTools // []) | length)}' ./mcp.json
   note: Use one copied file per scope. The counts describe that file only. A null disabled field means the key was absent or null.
 
+livePaths: { KIRO_DIR: ~/.kiro }
 live:
   label: Locate project and custom agent files
   command: |-

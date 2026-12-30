@@ -28,6 +28,7 @@ offline:
     jq -c 'select(.c=="NETWORK" or .c=="ACCESS") | [.t["$date"],.s,.c,.id,.ctx]' ./mongod.log
   note: Use structured JSON lines. Review matching attr fields privately. Command documents can expose application data.
 
+livePaths: { MONGO_LOG: /var/log/mongodb/mongod.log }
 live:
   label: Count recent message IDs
   command: |-

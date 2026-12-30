@@ -28,6 +28,7 @@ offline:
     python3 -c 'import tomllib; d=tomllib.load(open("./config.toml","rb")); print(sorted(d.keys() & {"mcp_servers","plugins","permission","sandbox"}))'
   note: Use Python 3.11 or later on a copied TOML file. The query checks for keys and omits their values. Scope still matters.
 
+livePaths: { GROK_DIR: ~/.grok }
 live:
   label: Locate the account configuration
   command: |-

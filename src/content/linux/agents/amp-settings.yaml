@@ -28,6 +28,7 @@ offline:
     jq '[keys[] | select(.=="amp.mcpPermissions" or .=="amp.mcpTrustedServers" or .=="amp.dangerouslyAllowAll")] | length' ./settings.json
   note: This counts selected keys, including ones set to false. Use a JSONC-aware reader for files with comments.
 
+livePaths: { AMP_DIR: ~/.config/amp }
 live:
   label: Check the user settings directory
   command: |-

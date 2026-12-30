@@ -30,6 +30,7 @@ offline:
     sqlite3 -readonly ./webui.db 'SELECT archived,count(*),min(created_at),max(updated_at) FROM chat GROUP BY archived;'
   note: Use a consistent SQLite copy. Verify the table and timestamp units in that build. The query returns raw times and leaves messages and account IDs out.
 
+livePaths: { DATA_DIR: /app/backend/data }
 live:
   label: Locate the SQLite set in a mounted data volume
   command: |-

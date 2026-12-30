@@ -30,6 +30,7 @@ offline:
     grep -inEo '^[[:space:]]*(RewriteRule|RewriteCond|Redirect|RedirectMatch|SetHandler|AddHandler)[[:space:]]' ./.htaccess
   note: This lists line numbers and directive names. Review arguments and surrounding conditions in the protected copy.
 
+livePaths: { DOCROOT: /var/www/html }
 live:
   label: Inventory override files under a site
   command: |-

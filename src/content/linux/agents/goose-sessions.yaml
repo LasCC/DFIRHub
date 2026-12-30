@@ -30,6 +30,7 @@ offline:
     sqlite3 -readonly ./sessions.db 'SELECT count(*) AS sessions FROM sessions GROUP BY working_dir ORDER BY sessions DESC;'
   note: Each output row represents one directory value. Check the relevant path privately when correlating the counts with a case.
 
+livePaths: { SESSIONS_DIR: ~/.local/share/goose/sessions }
 live:
   label: Locate legacy sessions and the SQLite store
   command: |-

@@ -28,6 +28,7 @@ offline:
     grep -F 'role=server' ./opencode.log | grep -Eo 'run=[[:alnum:]_-]+' | sort | uniq -c
   note: Use logs with role and run markers. The count measures matching text and can include repeated markers. Verify the structured prefix privately.
 
+livePaths: { LOG_DIR: ~/.local/share/opencode/log }
 live:
   label: Locate retained logs
   command: |-

@@ -31,6 +31,7 @@ offline:
     find ./work -type f -path '*/org/apache/jsp/*' \( -name '*.java' -o -name '*.class' \) -exec sha256sum -- {} +
   note: Use the copied work tree and adjust the path for a custom package. Inspect the files as data without loading the classes.
 
+livePaths: { CATALINA_BASE: /var/lib/tomcat10 }
 live:
   label: Check the instance work tree
   command: |-

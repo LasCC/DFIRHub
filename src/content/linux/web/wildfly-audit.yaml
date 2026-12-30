@@ -32,6 +32,7 @@ offline:
     grep -nEo '"(success|booting|r/o)"[[:space:]]*:[[:space:]]*(true|false)' ./audit-log.log
   note: Use these line numbers to inspect the enclosing management records privately. Records can span lines and begin with a timestamp outside the JSON. Operations may include sensitive values.
 
+livePaths: { JBOSS_HOME: /opt/wildfly }
 live:
   label: Locate standalone audit files
   command: |-

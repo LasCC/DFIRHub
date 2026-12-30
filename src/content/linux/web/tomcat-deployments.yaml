@@ -32,6 +32,7 @@ offline:
     find ./webapps -maxdepth 1 -type f -name '*.war' -exec sha256sum -- {} +
   note: Run against the copied appBase. Compare hashes with the release inventory and preserve the expanded tree separately. Do not start the application.
 
+livePaths: { APP_BASE: /var/lib/tomcat10/webapps }
 live:
   label: List the configured application base
   command: |-

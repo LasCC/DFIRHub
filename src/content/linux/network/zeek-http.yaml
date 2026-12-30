@@ -28,6 +28,7 @@ offline:
     jq -c '[.ts,.uid,.trans_depth,.method,.status_code,.response_body_len]' ./http.log
   note: Use Zeek JSON output. The query leaves URIs and authorization data out of the report.
 
+livePaths: { HTTP_LOG: /opt/zeek/logs/current/http.log }
 live:
   label: Follow a connection UID
   command: |-

@@ -28,6 +28,7 @@ offline:
     jq -c '[.ts,.uid,.version,.cipher,.established,.resumed]' ./ssl.log
   note: Use Zeek JSON lines. Missing fields are kept as null. Check the original server name only where appropriate.
 
+livePaths: { TLS_LOG: /opt/zeek/logs/current/ssl.log }
 live:
   label: Check TLS records for a connection
   command: |-

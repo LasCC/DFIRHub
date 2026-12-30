@@ -32,6 +32,7 @@ offline:
     awk '$9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./jetty.request.log | tail -n 40
   note: Use one uncompressed file with a three-part request line. Confirm the configured format and remove any logging prefix on a working copy.
 
+livePaths: { JETTY_BASE: /opt/jetty-base }
 live:
   label: Find dated request logs
   command: |-

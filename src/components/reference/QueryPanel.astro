@@ -13,7 +13,7 @@ interface Props {
   queries: ReferenceQuery[];
   example?: string;
   help: string;
-  editableLive?: boolean;
+  liveInputs?: Record<string, string>;
 }
 
 const { title, queries, help, example } = Astro.props;
@@ -30,7 +30,7 @@ const labels: Record<string, string> = {
 
 <Panel
   headingId="query-heading"
-  class={example ? "query-panel" : "query-panel compact-query"}
+  class="query-panel"
   hint={{ label: "About query methods", text: help }}
 >
   <Fragment slot="title">
@@ -45,7 +45,7 @@ const labels: Record<string, string> = {
   >
     {queries.map((query, index) => {
       const inputs =
-        Astro.props.editableLive && query.id === "live"
+        Astro.props.liveInputs && query.id === "live"
           ? liveArguments(query.code)
           : [];
       return (
@@ -68,21 +68,36 @@ const labels: Record<string, string> = {
             {inputs.length > 0 && (
               <LiveQueryInputs
                 names={[...new Set(inputs.map((input) => input.name))]}
+                defaults={Astro.props.liveInputs}
               />
             )}
             <div class="query-editor">
-              <div class="query-label">
+              <div class="command-toolbar">
                 <p>{query.label}</p>
-                <label class="wrap-query">
-                  <input
-                    type="checkbox"
-                    checked
-                    class="query-toggle"
-                    aria-label="Wrap query lines"
-                  />
-                  <WrapText size={14} aria-hidden="true" />
-                  Wrap
-                </label>
+                <div class="query-actions" data-pagefind-ignore>
+                  <label class="wrap-query" title="Wrap query lines">
+                    <input
+                      type="checkbox"
+                      checked
+                      class="query-toggle"
+                      aria-label="Wrap query lines"
+                    />
+                    <WrapText size={14} aria-hidden="true" />
+                    <span>Wrap</span>
+                  </label>
+                  <CopyButton
+                    class="panel-action-primary command-copy"
+                    label="Command"
+                    format={query.id}
+                    text={query.code}
+                    variant="action"
+                  >
+                    <Copy size={13} aria-hidden="true" />Copy<span class="command-label">
+                      {" "}
+                      command
+                    </span>
+                  </CopyButton>
+                </div>
               </div>
               <CodeBlock
                 code={query.code}
@@ -94,24 +109,11 @@ const labels: Record<string, string> = {
                   properties: { "data-argument": name },
                 }))}
               />
-              <div class="query-actions" data-pagefind-ignore>
-                {example && query.id !== "verify" && (
-                  <span class="query-target">
-                    Example <code>{example}</code>
-                  </span>
-                )}
-                <CopyButton
-                  label="Command"
-                  format={query.id}
-                  text={query.code}
-                  variant="action"
-                >
-                  <Copy size={13} aria-hidden="true" />Copy<span class="command-label">
-                    {" "}
-                    command
-                  </span>
-                </CopyButton>
-              </div>
+              {example && query.id !== "verify" && (
+                <div class="query-target" data-pagefind-ignore>
+                  Example <code>{example}</code>
+                </div>
+              )}
             </div>
             {query.note && <p class="panel-footer">{query.note}</p>}
           </div>
@@ -123,9 +125,6 @@ const labels: Record<string, string> = {
 </Panel>
 
 <style>
-  .query-panel {
-    position: relative;
-  }
   /* Keep the native radio group. The first grid row is the track and
      the selected method's example occupies the full row underneath. */
   .query-panel .query-formats {
@@ -193,20 +192,6 @@ const labels: Record<string, string> = {
     margin: 0 var(--query-inset) var(--query-inset);
     overflow: clip;
   }
-  .query-label,
-  .wrap-query {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .query-label {
-    padding: 0.44rem 0.55rem 0.44rem 0.85rem;
-    background: color-mix(in srgb, var(--overlay) 2%, var(--editor));
-    border-bottom: 1px solid var(--border);
-    color: var(--muted-foreground);
-    font-size: 0.84rem;
-    font-weight: 500;
-  }
   .query-toggle {
     position: absolute;
     inset: 0;
@@ -215,15 +200,32 @@ const labels: Record<string, string> = {
     opacity: 0;
     cursor: pointer;
   }
+  .command-toolbar p {
+    text-wrap: balance;
+  }
+  .query-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: none;
+  }
   .wrap-query {
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
     flex: none;
     white-space: nowrap;
-    margin-left: auto;
     border-radius: 7px;
     font-size: 0.8125rem;
     padding: 0.3rem 0.5rem;
     cursor: pointer;
+  }
+  @container command (max-width: 22rem) {
+    .wrap-query span {
+      display: none;
+    }
   }
   .wrap-query:has(:checked) {
     color: var(--foreground);
@@ -252,15 +254,6 @@ const labels: Record<string, string> = {
       min-height: 2.25rem;
     }
   }
-  .query-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.45rem;
-    padding: 0.5rem 0.55rem 0.5rem 0.85rem;
-    border-top: 1px solid var(--hairline);
-  }
   .query-target {
     display: flex;
     flex-wrap: wrap;
@@ -268,50 +261,22 @@ const labels: Record<string, string> = {
     gap: 0.4rem;
     font-size: 0.79rem;
     color: var(--muted-foreground);
-    margin-right: auto;
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--hairline);
   }
   .query-target code {
     color: var(--foreground);
     overflow-wrap: anywhere;
     font-size: 0.8rem;
   }
-  .query-actions :global(.copy-action) {
-    min-width: 9.125rem;
-  }
-  /* Keep the log file within reach on laptop screens. Panels without a
-     file pattern have room for the action beside the heading. */
-  .compact-query :global(.panel-header) {
-    padding-right: 10.5rem;
-  }
-  .compact-query .query-actions {
-    position: absolute;
-    top: 0.625rem;
-    right: 0.75rem;
-    padding: 0;
-    border: 0;
-  }
-  @container reference (max-width: 24rem) {
-    .compact-query :global(.panel-header) {
-      padding-right: 6rem;
-    }
-    .compact-query .command-label {
-      display: none;
-    }
-    .compact-query .query-actions :global(.copy-action) {
-      min-width: 4.65rem;
-    }
-  }
   label:not(:has(:checked)) + .query-result {
     display: none;
   }
   @media print {
-    .compact-query :global(.panel-header) {
-      padding-right: 1rem;
-    }
     label:not(:has(:checked)) + .query-result {
       display: block;
     }
-    .query-result :global(.copy-action) {
+    .wrap-query {
       display: none;
     }
   }

@@ -30,6 +30,7 @@ offline:
     jq -c '.[] | {sessionId,dateCreated,messageCount}' ./sessions.json
   note: Use an index with an array of metadata records. Preserve the original timestamp string for comparison.
 
+livePaths: { SESSIONS_DIR: ~/.continue/sessions }
 live:
   label: Inventory session JSON files
   command: |-

@@ -27,10 +27,21 @@ const OUTPUT_DETAILS = {
   powershell: {
     label: "PowerShell",
     language: "powershell",
+    filename: "collect.ps1",
     generate: generatePowerShell,
   },
-  batch: { label: "Batch", language: "batch", generate: generateBatch },
-  wsl: { label: "WSL", language: "bash", generate: generateWsl },
+  batch: {
+    label: "Batch",
+    language: "batch",
+    filename: "collect.bat",
+    generate: generateBatch,
+  },
+  wsl: {
+    label: "WSL",
+    language: "bash",
+    filename: "collect.sh",
+    generate: generateWsl,
+  },
 } as const;
 
 interface CommandGeneratorProps {
@@ -62,7 +73,10 @@ const FormatHint = ({ format }: { format: CommandFormat }) => {
       return (
         <span>
           Save as .sh and run with{" "}
-          <code className="text-primary">sudo bash script.sh</code> from WSL.
+          <code className="text-primary">
+            sudo bash {OUTPUT_DETAILS.wsl.filename}
+          </code>{" "}
+          from WSL.
         </span>
       );
     }
@@ -112,22 +126,6 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
 
   return (
     <Panel
-      actions={
-        <button
-          aria-label={isCopied ? "Copied to clipboard" : "Copy command"}
-          className="panel-action focus-ring"
-          disabled={!currentCommand}
-          onClick={handleCopy}
-          type="button"
-        >
-          {isCopied ? (
-            <Check size={13} aria-hidden="true" />
-          ) : (
-            <Copy size={13} aria-hidden="true" />
-          )}
-          {isCopied ? "Copied" : "Copy"}
-        </button>
-      }
       footer={<FormatHint format={format} />}
       headingId="commands-heading"
       hint={{
@@ -219,6 +217,30 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
         aria-labelledby={`format-${format}`}
         role="tabpanel"
       >
+        <div className="command-toolbar">
+          <span className="font-mono">{activeTab.filename}</span>
+          <button
+            aria-label={isCopied ? "Copied to clipboard" : "Copy command"}
+            className="panel-action panel-action-primary command-copy focus-ring"
+            disabled={!currentCommand}
+            onClick={handleCopy}
+            type="button"
+          >
+            {isCopied ? (
+              <>
+                <Check size={13} aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy size={13} aria-hidden="true" />
+                <span>
+                  Copy<span className="command-label"> command</span>
+                </span>
+              </>
+            )}
+          </button>
+        </div>
         {currentCommand ? (
           <CodeBlock code={currentCommand} language={activeTab.language} />
         ) : ready ? (

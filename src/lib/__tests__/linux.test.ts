@@ -64,6 +64,34 @@ describe("Linux YAML", () => {
     expect(firefox?.live?.command).toMatch(/\ndone$/u);
   });
 
+  it("only preloads concrete paths for variables in the Live command", () => {
+    const record = linuxArtifacts.find(({ slug }) => slug === "opencode-logs");
+    if (!record) {
+      throw new Error("Missing OpenCode logs");
+    }
+    expect(record.livePaths).toEqual({
+      LOG_DIR: "~/.local/share/opencode/log",
+    });
+    expect(
+      linuxArtifacts.find(({ slug }) => slug === "opencode-sessions")?.livePaths
+    ).toEqual({ DATA_DIR: "~/.local/share/opencode" });
+    expect(
+      linuxArtifacts.find(({ slug }) => slug === "process-status")?.livePaths
+    ).toBeUndefined();
+    const data = load(readFileSync(record.sourceFile, "utf-8")) as object;
+    for (const livePaths of [
+      { LOG_DIR: "/var/log/*.log" },
+      { LOG_DIR: "/<project>/logs" },
+      { OTHER_DIR: "/var/log" },
+    ]) {
+      expect(() =>
+        parseLinuxArtifacts({
+          "agents/opencode-logs.yaml": dump({ ...data, livePaths }),
+        })
+      ).toThrow(/livePaths/u);
+    }
+  });
+
   it("reports the file and field for invalid content", () => {
     const invalid = dump({
       ...example,

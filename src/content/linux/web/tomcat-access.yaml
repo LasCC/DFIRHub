@@ -33,6 +33,7 @@ offline:
     awk '$9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./tomcat-access.txt | tail -n 40
   note: Use the common pattern with three-part request lines. Review URLs privately because they can contain tokens. Compare the sample's first two responses with the Catalina deployment example.
 
+livePaths: { CATALINA_BASE: /var/lib/tomcat10 }
 live:
   label: Find access logs for one instance
   command: |-

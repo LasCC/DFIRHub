@@ -32,6 +32,7 @@ offline:
     grep -inEo 'PHP (Fatal error|Parse error|Warning|Notice)|child [0-9]+ exited|failed to open error_log' ./php-error.log
   note: Use the corresponding daemon or application log. Check nearby timestamps and pool names before linking an error to an access record.
 
+livePaths: { FPM_CONF: /etc/php/8.4/fpm }
 live:
   label: Check FPM error routing
   command: |-

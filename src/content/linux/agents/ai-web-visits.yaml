@@ -37,6 +37,7 @@ offline:
     ORDER BY v.visit_time DESC LIMIT 100;"
   note: Run on one copied Chromium History file. This shortlist matches standard HTTPS URLs for the named hosts. It excludes alternate ports, other subdomains and API clients.
 
+livePaths: { PROFILE_DIR: ~/.config/google-chrome }
 live:
   label: Locate history files in a browser profile tree
   command: |-

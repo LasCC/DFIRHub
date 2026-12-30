@@ -82,16 +82,19 @@ const locationLabel =
   class:list={[!items && "hidden"]}
   aria-labelledby={titleId}
 >
-  <div class="catalog-status">
-    <h2 id={titleId}>
-      <span id={`${prefix}filtered-label`} data-result-label>
-        {label}
-      </span>
-    </h2>
-    <span id={`${prefix}filter-status`} data-status aria-live="polite">
-      {status}
+  <h2 id={titleId} class="sr-only">
+    <span id={`${prefix}filtered-label`} data-result-label>
+      {label}
     </span>
-  </div>
+  </h2>
+  <span
+    id={`${prefix}filter-status`}
+    class="sr-only"
+    data-status
+    aria-live="polite"
+  >
+    {status}
+  </span>
   <div class="catalog-table scroll-frame">
     {variant !== "collections" && (
       <template data-path-toggle>

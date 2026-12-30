@@ -30,6 +30,7 @@ offline:
     jq -c '{mediaType,config:.config.digest,layers:[.layers[]? | {mediaType,digest,size}],variants:((.manifests // []) | length)}' ./manifest.json
   note: Copy one tag file as manifest.json. If it contains variants, inspect the matching child manifest before comparing the blobs.
 
+livePaths: { MODELS_DIR: /usr/share/ollama/.ollama/models }
 live:
   label: Inventory both manifest directories
   command: |-

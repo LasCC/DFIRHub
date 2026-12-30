@@ -1,5 +1,47 @@
 import { expect, test } from "@playwright/test";
 
+test("the Apps table follows search directly and keeps its accessible result count", async ({
+  page,
+}) => {
+  await page.goto("/category/apps");
+  const browser = page.locator("[data-catalog]");
+  const count = page.locator(".catalog-title .catalog-total");
+  const links = browser.locator("[data-catalog-rows] [data-artifact-link]");
+  await expect(links.first()).toBeVisible();
+  const all = await links.count();
+  await expect(count).toHaveText(String(all));
+  const toolbar = await browser.locator("[data-catalog-toolbar]").boundingBox();
+  const table = await browser.locator(".catalog-table").boundingBox();
+  expect(table?.y).toBeCloseTo((toolbar?.y ?? 0) + (toolbar?.height ?? 0), 0);
+  const input = browser.getByRole("searchbox");
+  await input.fill("1Password");
+  await expect(links).toHaveCount(1);
+  await expect(count).toHaveText("1");
+  await expect(browser.locator("[aria-live=polite][data-status]")).toHaveText(
+    `1 of ${all} artifacts`
+  );
+  await expect(browser.locator(".scroll-viewport")).toHaveAccessibleName(
+    /1Password/u
+  );
+  await input.clear();
+  await expect(count).toHaveText(String(all));
+});
+
+test("catalog headings identify scenario links and compact category filters", async ({
+  page,
+}) => {
+  const scope = page.locator(".catalog-heading .catalog-scope");
+  await page.goto("/artifacts?scenario=execution");
+  await expect(scope).toHaveText("Program Execution");
+  await expect(scope).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/linux?category=ai-tools");
+  await expect(scope).toHaveText("AI tools");
+  await expect(scope).toBeVisible();
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(scope).toBeEmpty();
+});
+
 test("typing while the catalog loads keeps the query and the provider", async ({
   page,
 }) => {

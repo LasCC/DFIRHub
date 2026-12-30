@@ -28,6 +28,7 @@ offline:
     jq -n 'reduce inputs as $row (0; . + 1)' ./transcript.jsonl
   note: Run on one copied JSONL transcript. This counts complete JSON values. A turn can occupy several records.
 
+livePaths: { CURSOR_DIR: ~/.cursor }
 live:
   label: Inventory transcripts across workspace folders
   command: |-

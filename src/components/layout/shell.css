@@ -42,15 +42,10 @@
   align-items: center;
 }
 .rail-brand {
-  position: relative;
   flex: none;
-  justify-content: center;
+  justify-content: space-between;
   min-height: 70px;
   padding-inline: 8px;
-}
-.rail-brand .chrome-action {
-  position: absolute;
-  inset-inline-end: 0;
 }
 .brand-link {
   gap: 10px;
@@ -478,6 +473,7 @@ img.nav-glyph {
     display: none;
   }
   [data-rail] .workspace-rail .rail-brand {
+    justify-content: center;
     padding: 0;
   }
   [data-rail] .workspace-rail .rail-list {

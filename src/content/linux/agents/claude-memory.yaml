@@ -30,6 +30,7 @@ offline:
     find ./memory -type f -name '*.md' -printf '%T+ %s %P\n' | sort
   note: Use a copy with preserved times. Sort order follows file modification times, which can reflect later edits.
 
+livePaths: { CLAUDE_DIR: ~/.claude }
 live:
   label: Find default memory indexes
   command: |-

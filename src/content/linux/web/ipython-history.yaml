@@ -30,6 +30,7 @@ offline:
     sqlite3 -readonly ./history.sqlite 'SELECT s.session, s.start, s.end, count(h.line) FROM sessions AS s LEFT JOIN history AS h ON h.session=s.session GROUP BY s.session ORDER BY s.session DESC LIMIT 25;'
   note: Use a consistent working copy. Review matching input text only where authorized because cells can contain tokens or private data.
 
+livePaths: { IPYTHONDIR: ~/.ipython }
 live:
   label: Find history databases and sidecars
   command: |-

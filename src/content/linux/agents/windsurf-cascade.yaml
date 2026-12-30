@@ -34,6 +34,7 @@ offline:
     find ./cascade -type f -exec sha256sum -- {} +
   note: Use a stable copy. Keep the report with the acquired directory so the names still identify the source files.
 
+livePaths: { WINDSURF_DIR: ~/.codeium/windsurf }
 live:
   label: Check Cascade file sizes and times
   command: |-

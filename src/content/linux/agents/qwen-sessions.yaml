@@ -30,6 +30,7 @@ offline:
     jq -c '{sessionId,uuid,parentUuid,timestamp,type,subtype}' ./qwen.jsonl
   note: Use a single session copy. Keep the original file order and compare indicated branches with the tool results.
 
+livePaths: { PROJECTS_DIR: ~/.qwen/projects }
 live:
   label: Locate chats and runtime status files
   command: |-

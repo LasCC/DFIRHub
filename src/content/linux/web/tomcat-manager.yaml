@@ -32,6 +32,7 @@ offline:
     awk '$7 ~ /^\/(host-)?manager([\/?;]|$)/ && $9 ~ /^[0-9][0-9][0-9]$/ {print NR, $4, $5, $9}' ./tomcat-manager.txt
   note: Use the common Tomcat pattern and standard context names. Session IDs can appear in URLs. The sample shows a visit to Manager. It contains no deployment request.
 
+livePaths: { CATALINA_BASE: /var/lib/tomcat10 }
 live:
   label: Locate management application logs
   command: |-
