@@ -129,6 +129,10 @@ function setup(root: HTMLElement) {
     }
     const fallback = filter();
     select(requested ?? fallback, !!requested);
+    if (requested) {
+      requested.title.focus({ preventScroll: true });
+      root.scrollIntoView({ block: "start" });
+    }
   };
   root.querySelector("[data-clear]")?.addEventListener("click", () => {
     search.value = "";

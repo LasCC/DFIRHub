@@ -2,34 +2,57 @@ slug: strix
 name: Strix
 repo: usestrix/strix
 revision: 0477eb6ddb73f99919953f5784063da18a910fef
-summary: Match STRIX_AGENT_ID from a sandbox shell to tool_calls in run.json. If only web logs survive, use the request path and response to distinguish a Git repository check from a later transfer.
-limits: The startup files and browser trust changes below belong to the supplied sandbox. The reviewed source gives no basis for assuming the same changes or a Windows Registry modification on the remote host.
+summary: Find the sandbox container from its ghcr.io/usestrix/strix-sandbox image, strix-run-id labels and NET_ADMIN/NET_RAW flags, then match STRIX_AGENT_ID processes to .state session databases and approval history on the controller. If only web logs survive, use the Git probe path and hardcoded browser User-Agents to narrow traffic.
+limits: The container startup files, browser trust changes, proxy settings and Docker flags described below belong to the supplied sandbox or its Docker host. The reviewed source gives no basis for assuming the same changes or a Windows Registry modification on the remote host.
 findings:
   - title: Git repository checks in web logs
-    shortcut: Git request headers
     kind: Network
     scope: Target
     platform: Cross-platform
     indicators: ['git/2.43.0', '/info/refs?service=git-upload-pack', x-git-upload-pack-advertisement]
-    check: In reverse proxy logs, look for a GET ending in the Git reference query with the git/2.43.0 User-Agent. Check the HTTP status, response content type and any subsequent transfer in Git server logs. Strix can classify a URL as a repository after a 401.
+    check: In reverse proxy logs, look for a GET ending in /info/refs?service=git-upload-pack with the git/2.43.0 User-Agent. Strix sends this probe only for an HTTP(S) target with at least two path segments, no query or fragment, and a path not ending in .git. Check the status and the Content-Type header; Strix treats a 401, or a response whose Content-Type contains x-git-upload-pack-advertisement, as a repository.
     caveat: Routine Git traffic shares both strings. One reference request establishes neither a successful clone nor Strix attribution.
     match: { text: 'git/2.43.0', source: strix/interface/utils.py#L1130 }
     sources:
       - strix/interface/utils.py#L1127-L1135
       - strix/interface/utils.py#L1169-L1179
 
-  - title: Browser header on repeated requests
+  - title: Replay request default User-Agent
     kind: Network
     scope: Target
     platform: Cross-platform
-    indicators: [Chrome/125.0.0.0, Linux x86_64, User-Agent, repeat_request]
-    check: Group repeated requests by application session, path and method. The Caido request builder can supply a Linux Chrome 125 User-Agent when no User-Agent was supplied. Compare the times with repeat_request calls in the run history if available.
-    caveat: The original request can already carry a User-Agent. This fallback string is common and cannot identify the software that sent a request.
+    indicators:
+      - 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
+      - 'Chrome/125.0.0.0'
+    check: When repeat_request rebuilds a captured request and its header map has no User-Agent key, build_raw_request adds the Linux Chrome 125 User-Agent above. Look for that exact string on repeated requests and correlate the time with repeat_request calls in agent history or the Caido project.
+    caveat: The fallback is used only when the original captured request had no User-Agent. Chrome 125 on Linux is common and does not identify Strix; a single request cannot prove attribution.
     match: { text: 'Chrome/125.0.0.0', source: strix/tools/proxy/caido_api.py#L195 }
     sources:
       - strix/tools/proxy/caido_api.py#L190-L196
       - strix/tools/proxy/caido_api.py#L461-L486
-      - strix/report/state.py#L1113-L1124
+
+  - title: Agent browser defaults and screenshot directory
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'AGENT_BROWSER_USER_AGENT'
+      - 'AGENT_BROWSER_ARGS'
+      - 'AGENT_BROWSER_SCREENSHOT_DIR'
+      - '/etc/profile.d/agent-browser.sh'
+      - '/workspace/.agent-browser-screenshots'
+      - '--disable-blink-features=AutomationControlled'
+      - '--no-first-run'
+      - '--no-default-browser-check'
+      - 'Chrome/131.0.0.0'
+      - 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    check: Inspect the sandbox environment, /etc/profile.d/agent-browser.sh and Chromium process arguments for the AGENT_BROWSER_* defaults. The configured User-Agent is the Chrome 131 string above, the launch args include --disable-blink-features=AutomationControlled --no-first-run --no-default-browser-check --lang=en-US, and screenshots go to /workspace/.agent-browser-screenshots. Files under that screenshot directory persist until container teardown; the User-Agent can also appear in target, proxy or WAF logs.
+    caveat: The profile script sets each variable only when it is unset, so an existing environment value overrides it. The Chrome 131 User-Agent and Chromium flags are not unique to Strix.
+    match: { text: 'AGENT_BROWSER_USER_AGENT', source: containers/Dockerfile#L125 }
+    sources:
+      - containers/Dockerfile#L124-L141
+      - containers/docker-entrypoint.sh#L132
 
   - title: Agent IDs on shell processes
     shortcut: Shell process IDs
@@ -37,77 +60,211 @@ findings:
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [STRIX_AGENT_ID, exec_command, sh, bash, zsh, dash, ash, ksh]
-    check: Look for STRIX_AGENT_ID in captured process environments or the worker’s live /proc records. Restrict collection to the tag where possible. Compare the tag and shell start time with agent_id and started_at in run.json for exec_command calls, which default to Bash.
-    caveat: Only supported shells with a valid agent ID receive the tag. A process can inherit it, so several matching processes may come from one command.
+    indicators:
+      - 'STRIX_AGENT_ID'
+      - 'exec env STRIX_AGENT_ID='
+      - '/proc/[0-9]*/environ'
+    check: Look for STRIX_AGENT_ID in captured process environments or the worker live /proc records. The exec_command wrapper rewrites commands as exec env STRIX_AGENT_ID=<id> <shell> -lc '<cmd>' (or -c when login is false), defaulting the shell to bash when omitted. The cleanup script matches the tag as a whole NUL-separated /proc/<pid>/environ entry via /proc/[0-9]*/environ, sends SIGTERM, waits 2 seconds, then sends SIGKILL to survivors. When STRIX_RUN_RECORD_TIMINGS is enabled, compare the tag and shell start time with agent_id and started_at in run.json for exec_command calls.
+    caveat: Only shells whose basename is sh, bash, zsh, dash, ash or ksh and whose agent ID matches [A-Za-z0-9_-]{1,64} receive the tag. Child processes inherit it, so several matching processes may come from one command.
     match: { text: 'STRIX_AGENT_ID', source: strix/core/agent_processes.py#L14 }
     sources:
       - strix/core/agent_processes.py#L14-L26
       - strix/core/agent_processes.py#L42-L53
+      - strix/core/agent_processes.py#L56-L76
       - strix/agents/factory.py#L524-L547
-      - strix/report/state.py#L1113-L1124
+      - strix/report/state.py#L1110-L1124
 
-  - title: User and group changes during container startup
+  - title: Sandbox container image, labels and Docker flags
+    shortcut: Container labels
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'strix-run-id'
+      - 'strix-run-type'
+      - 'ghcr.io/usestrix/strix-sandbox:1.4.2'
+      - 'STRIX_IMAGE'
+      - 'STRIX_RUN_ID'
+      - 'STRIX_RUN_TYPE'
+      - 'STRIX_DOCKER_SANDBOX_NETWORK'
+      - 'STRIX_DOCKER_SANDBOX_DEVICES'
+      - 'host.docker.internal'
+      - 'host-gateway'
+      - 'NET_ADMIN'
+      - 'NET_RAW'
+    check: On the Docker host, inspect container image, labels, command, capabilities and extra hosts. Strix labels the sandbox strix-run-id from STRIX_RUN_ID and strix-run-type from STRIX_RUN_TYPE when set, uses default image ghcr.io/usestrix/strix-sandbox:1.4.2 unless STRIX_IMAGE overrides it, runs tail -f /dev/null as the keep-alive command, adds NET_ADMIN and NET_RAW, maps host.docker.internal to host-gateway in ExtraHosts, and enables init. STRIX_DOCKER_SANDBOX_NETWORK joins a named network and removes published ports; STRIX_DOCKER_SANDBOX_DEVICES maps listed host devices with rwm access.
+    caveat: Labels appear only when STRIX_RUN_ID is set. The image tag, network, devices and resource limits are host configuration, and NET_ADMIN, NET_RAW or host.docker.internal can also be used by unrelated containers; confirm the image or labels before attributing.
+    match: { text: 'strix-run-id', source: strix/runtime/docker_client.py#L149 }
+    sources:
+      - strix/runtime/docker_client.py#L56-L68
+      - strix/runtime/docker_client.py#L71-L95
+      - strix/runtime/docker_client.py#L142-L152
+      - strix/runtime/docker_client.py#L244-L254
+      - strix/runtime/docker_client.py#L280-L299
+      - strix/config/settings.py#L224-L233
+
+  - title: Proxy fallback processes after a failed Caido bootstrap
     kind: Process
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [STRIX_HOST_UID, STRIX_HOST_GID, pentester, /etc/passwd, /etc/group, setpriv, '--reuid', '--regid']
-    check: Check for changes to the pentester account in the container’s passwd and group files near startup. Compare the changed IDs with the host mapping and the setpriv arguments. Look for corresponding ownership changes on /workspace and /home/pentester.
-    caveat: The entrypoint takes this path when the configured UID is nonzero and differs from the current UID. Resolve the file namespace before treating this as a change to the host account.
-    match: { text: 'STRIX_HOST_UID', source: containers/docker-entrypoint.sh#L4 }
+    indicators:
+      - 'pkill -x caido-cli'
+      - 'mitmdump -q --listen-host 127.0.0.1 -p'
+      - '--proxy-type http --allow 127.0.0.1'
+      - 'ncat -l 127.0.0.1'
+      - '--sh-exec'
+      - '/dev/tcp/127.0.0.1/'
+      - 'Caido bootstrap failed; sandbox traffic now uses a pass-through proxy'
+    check: After a Caido bootstrap failure, the controller runs a bash fallback in the sandbox that waits for /etc/profile.d/proxy.sh, runs sudo pkill -x caido-cli, waits for port 48080 to close, and starts a pass-through listener on 127.0.0.1:48080. It prefers mitmdump -q --listen-host 127.0.0.1 -p 48080 --ignore-hosts '.*', otherwise starts ncat -l 127.0.0.1 48080 -k --proxy-type http --allow 127.0.0.1; with an upstream it starts ncat ... --sh-exec "ncat <host> <port>". The controller records Caido bootstrap failed; sandbox traffic now uses a pass-through proxy in strix.log.
+    caveat: This path runs only when Caido startup or guest bootstrap fails; traffic then bypasses Caido and proxy tools may lack the exchanges. mitmdump, ncat and pkill -x caido-cli can appear in containers for other reasons.
+    match: { text: 'pkill -x caido-cli', source: strix/runtime/caido_bootstrap.py#L126 }
     sources:
-      - containers/docker-entrypoint.sh#L4-L18
-
-  - title: Proxy settings in shell startup files
-    kind: Persistence
-    scope: Runtime
-    platform: Container
-    indicators: [/etc/profile.d/proxy.sh, '~/.bashrc', '~/.zshrc', /etc/environment, /etc/wgetrc, '127.0.0.1:48080']
-    check: Inspect the container’s writable layer for references to proxy.sh in the user’s Bash and Zsh startup files. Compare proxy addresses in that file, /etc/environment and /etc/wgetrc with the sandbox listener.
-    caveat: This startup hook restores proxy settings for later shells in the container. It does not start a host service, and a sandbox with the proxy disabled skips this setup.
-    match: { text: '/etc/profile.d/proxy.sh', source: containers/docker-entrypoint.sh#L117 }
-    sources:
-      - containers/docker-entrypoint.sh#L20-L25
-      - containers/docker-entrypoint.sh#L86-L120
+      - strix/runtime/caido_bootstrap.py#L122-L132
+      - strix/runtime/caido_bootstrap.py#L149-L167
+      - strix/runtime/session_manager.py#L310-L329
 
   - title: Caido startup and browser trust
     kind: Tool
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [caido-cli, /tmp/caido_startup.log, certutil, /home/pentester/.pki/nssdb, Testing Root CA, /app/certs/ca.crt]
-    check: Match the Caido PID in the container output to its process start and inspect the startup log for failures. Compare the certificate fingerprint in the pentester account’s NSS database with the public certificate in the image.
-    caveat: A certificate nickname is reusable. The startup log cannot establish which HTTP requests passed through the proxy.
+    indicators:
+      - '/tmp/caido_startup.log'
+      - 'caido-cli --listen 0.0.0.0:48080'
+      - '--allow-guests'
+      - '--no-logging'
+      - '/app/certs/ca.p12'
+      - '/app/certs/ca.crt'
+      - '/home/pentester/.pki/nssdb'
+      - 'Testing Root CA'
+      - 'STRIX_CAIDO_ALLOWED_DOMAINS'
+    check: Inspect the container process table for caido-cli --listen 0.0.0.0:48080 --allow-guests --no-logging --no-open --import-ca-cert /app/certs/ca.p12 and read /tmp/caido_startup.log for failures. Check the pentester NSS database at /home/pentester/.pki/nssdb for the Testing Root CA nickname and compare its certificate fingerprint with /app/certs/ca.crt; the image also installs that CA as /usr/local/share/ca-certificates/ca.crt. STRIX_CAIDO_ALLOWED_DOMAINS adds --ui-domain values, and STRIX_DISABLE_PROXY=1 skips the whole Caido block.
+    caveat: A certificate nickname is reusable and the CA is generated at image build time, so no fixed fingerprint identifies Strix. The startup log does not show which HTTP requests passed through the proxy.
     match: { text: '/tmp/caido_startup.log', source: containers/docker-entrypoint.sh#L25 }
     sources:
       - containers/docker-entrypoint.sh#L24-L25
-      - containers/docker-entrypoint.sh#L45-L63
-      - containers/docker-entrypoint.sh#L124-L130
+      - containers/docker-entrypoint.sh#L38-L51
+      - containers/docker-entrypoint.sh#L58-L67
+      - containers/docker-entrypoint.sh#L124-L128
+      - containers/Dockerfile#L75-L94
 
-  - title: Run timeline and tool durations
+  - title: Proxy settings in shell startup files
+    kind: Persistence
+    scope: Runtime
+    platform: Container
+    indicators:
+      - '/etc/profile.d/proxy.sh'
+      - '. /etc/profile.d/proxy.sh'
+      - '/etc/environment'
+      - '/etc/wgetrc'
+      - '/home/pentester/.bashrc'
+      - '/home/pentester/.zshrc'
+      - 'http_proxy=http://127.0.0.1:48080'
+      - 'REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt'
+      - 'STRIX_DISABLE_PROXY'
+    check: In the container writable layer, inspect /etc/profile.d/proxy.sh, /etc/environment and /etc/wgetrc, and look for . /etc/profile.d/proxy.sh appended to /home/pentester/.bashrc and /home/pentester/.zshrc. The proxy files point HTTP(S) and ALL_PROXY at http://127.0.0.1:48080, set NO_PROXY=localhost,127.0.0.1, and point REQUESTS_CA_BUNDLE and SSL_CERT_FILE at /etc/ssl/certs/ca-certificates.crt; /etc/wgetrc sets use_proxy=yes. The session manager also passes http_proxy, https_proxy, ALL_PROXY and NO_PROXY in the container environment. STRIX_DISABLE_PROXY=1 skips this block.
+    caveat: These files belong to the supplied container and are recreated on each start; they do not modify the remote host. A proxy-disabled sandbox skips them, and non-login processes that ignore shell profile files may not use them.
+    match: { text: '/etc/profile.d/proxy.sh', source: containers/docker-entrypoint.sh#L117 }
+    sources:
+      - containers/docker-entrypoint.sh#L20-L25
+      - containers/docker-entrypoint.sh#L86-L120
+      - strix/runtime/session_manager.py#L71-L79
+
+  - title: User and group changes during container startup
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'STRIX_HOST_UID'
+      - 'STRIX_HOST_GID'
+      - '--reuid'
+      - '--regid'
+      - '--init-groups'
+      - 'pentester'
+      - '/etc/passwd'
+      - '/etc/group'
+      - '/home/pentester'
+      - '/app/certs'
+    check: On Linux hosts, the session manager passes STRIX_HOST_UID and STRIX_HOST_GID into the container. When the UID is nonzero and differs from the container user UID, the entrypoint uses sudo to rewrite the pentester line in /etc/passwd and /etc/group, recursively chowns /home/pentester and /app/certs, chowns /workspace, and then execs setpriv --reuid <uid> --regid <gid> --init-groups. Look for these changes near container start and check ownership of /workspace and /home/pentester.
+    caveat: The path is skipped when STRIX_HOST_UID is unset, 0, or equals the container UID, and the session manager only injects these variables on Linux. Resolve the file namespace before treating this as a change to the host account.
+    match: { text: 'STRIX_HOST_UID', source: containers/docker-entrypoint.sh#L4 }
+    sources:
+      - containers/docker-entrypoint.sh#L4-L18
+      - strix/runtime/session_manager.py#L59-L68
+
+  - title: Operator config files and approval history
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - 'approval-history'
+      - '.strix/approval-history'
+      - '.strix/resume-mounts'
+      - '.strix/cli-config.json'
+      - '.strix/mcp-servers.json'
+      - '.strix/subscription-auth.json'
+      - '.strix/platform-auth.json'
+      - '.strix/cli-identity.json'
+    check: On the controller or operator machine, inspect ~/.strix. approval-history/<32-hex>.jsonl appends records with agent_id, timestamp, summary and content for resolved or blocked action approvals in the TUI; summary carries the command, patch, MCP arguments or HTTP method, URL and body under review, marking long bodies as truncated. resume-mounts/<64-hex>.json stores host paths approved for a run. cli-config.json holds saved environment settings, subscription-auth.json and platform-auth.json hold login tokens, mcp-servers.json lists configured MCP servers, and cli-identity.json holds client_instance_id and device_name.
+    caveat: These files appear only after the corresponding login, config save, local-source run or interactive TUI approval; approval history covers only action-approval events, not every command. Presence shows Strix use on the controller, not activity against a target.
+    match: { text: 'approval-history', source: strix/interface/tui/approval_history.py#L17 }
+    sources:
+      - strix/interface/tui/approval_history.py#L15-L36
+      - strix/core/action_approvals.py#L279-L303
+      - strix/interface/tui/runtime.py#L290-L321
+      - strix/interface/mount_approvals.py#L17-L22
+      - strix/interface/scan_setup.py#L371-L373
+      - strix/config/loader.py#L27
+      - strix/config/codex.py#L60
+      - strix/interface/platform_cli.py#L34
+      - strix/interface/platform_identity.py#L14
+      - strix/tools/mcp/loader.py#L30-L35
+
+  - title: Run record, log and optional timings
     kind: Log
     scope: Controller
     platform: Cross-platform
-    indicators: [strix_runs, run.json, strix.log, tool_calls, started_at, agent_id, duration_ms, scan_id]
-    check: Under strix_runs in the launch directory, collect run.json and strix.log from the same run. Compare each tool name, start time, duration and agent ID with the scan and agent columns in the log. Establish the logging timezone before comparing with web requests.
-    caveat: The tool timing record omits arguments and results. The log appends across runs with the same scan ID, while run.json changes as the scan progresses.
+    indicators:
+      - 'strix_runs'
+      - 'run.json'
+      - 'strix.log'
+      - 'STRIX_RUN_RECORD_TIMINGS'
+      - 'tool_calls'
+      - 'llm_requests'
+      - 'scan_id'
+      - 'agent_id'
+    check: Under strix_runs/<run_name>, collect run.json and strix.log. Log lines carry timestamp, level, scan_id, agent_id, logger name and message, and the log is opened in append mode. run.json holds UTC ISO start_time and end_time, status, targets_info and instruction; its tool_calls and llm_requests arrays are populated only when STRIX_RUN_RECORD_TIMINGS is enabled (default false). When present, compare tool or model names, started_at, duration_ms and agent_id with the scan_id and agent_id columns and with web request times.
+    caveat: The log timestamp is local time with no offset, while run.json timestamps use UTC, so establish the host clock before correlating. The log appends across runs with the same scan ID, run.json changes as the scan progresses, and timing entries omit arguments and results.
     match: { text: 'strix_runs', source: strix/core/paths.py#L8 }
     sources:
       - strix/core/paths.py#L8-L23
       - strix/core/paths.py#L35-L40
-      - strix/report/state.py#L1113-L1124
+      - strix/report/state.py#L233-L243
+      - strix/report/state.py#L1086-L1107
+      - strix/report/state.py#L1110-L1124
       - strix/telemetry/logging.py#L39-L47
-      - strix/telemetry/logging.py#L163-L187
+      - strix/telemetry/logging.py#L161-L188
+      - strix/config/settings.py#L236-L240
+      - strix/config/models.py#L784-L788
+      - strix/core/runner.py#L544-L549
+      - strix/interface/scan_setup.py#L347-L370
 
   - title: Agent snapshots and SQLite sessions
     shortcut: Session database
     kind: File
     scope: Controller
     platform: Cross-platform
-    indicators: [.state/agents.json, .state/agents.db, 'Resume: restored coordinator']
-    check: Preserve the hidden .state directory with any SQLite journal or WAL files. Match agent IDs from the JSON snapshot to session IDs in agents.db. Check strix.log for coordinator restoration before placing resumed activity on the timeline.
-    caveat: Strix can list a run as resumable from the presence of agents.json alone. Restoring it also requires the session database and a valid root agent.
+    indicators:
+      - '.state/agents.json'
+      - '.state/agents.db'
+      - '.state/notes.json'
+      - '.state/test_objects.json'
+      - 'Resume: restored coordinator'
+    check: Preserve the hidden .state directory with any SQLite journal or WAL files. Match agent IDs from the agents.json snapshot to session IDs in agents.db, and check strix.log for coordinator restoration before placing resumed activity on the timeline. The same directory holds notes.json, todos.json, coverage.json, threat_models.json and test_objects.json; test_objects.csv is written beside the run report.
+    caveat: Strix can list a run as resumable from the presence of agents.json alone. Restoring also requires agents.db and a root agent entry in the snapshot. The SQLite database can have journal or WAL side files.
     match: { text: 'Resume: restored coordinator', source: strix/core/runner.py#L459 }
     sources:
       - strix/core/paths.py#L8-L19
@@ -116,14 +273,24 @@ findings:
       - strix/core/runner.py#L420-L430
       - strix/core/runner.py#L450-L461
       - strix/core/sessions.py#L43-L45
+      - strix/tools/notes/tools.py#L55-L57
+      - strix/tools/todo/tools.py#L43
+      - strix/tools/coverage/tools.py#L77
+      - strix/tools/threat_model/tools.py#L216
+      - strix/tools/test_objects/tools.py#L56-L58
+      - strix/tools/test_objects/tools.py#L87-L91
 
   - title: Full output behind a truncated result
     kind: File
     scope: Runtime
     platform: Container
-    indicators: [/workspace/.tool-output, full output saved to, failed to spill tool output to sandbox workspace]
-    check: For a shortened tool result, look for the file path in its truncation notice. Collect the matching text file under /workspace/.tool-output before the sandbox disappears and compare its opening and closing lines to the retained preview.
-    caveat: A failed write leaves a shortened result without a recovery path. The full file can contain sensitive data that the preview omitted.
+    indicators:
+      - '/workspace/.tool-output'
+      - 'full output saved to'
+      - 'read it with exec_command'
+      - 'failed to spill tool output to sandbox workspace'
+    check: For a shortened tool result, look for the notice text full output saved to and a path under /workspace/.tool-output/<32-hex>.txt. Collect that text file before the sandbox is destroyed and compare its opening and closing lines with the retained preview.
+    caveat: A failed spill write leaves only the plain shortened result and logs failed to spill tool output to sandbox workspace; the file path notice is absent in that case. A spilled file can contain sensitive output omitted from the preview.
     match: { text: '/workspace/.tool-output', source: strix/tools/output_store.py#L28 }
     sources:
       - strix/tools/output_store.py#L22-L31

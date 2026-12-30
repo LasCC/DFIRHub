@@ -2,8 +2,8 @@ slug: decepticon
 name: Decepticon
 repo: BitterSecurity/Decepticon
 revision: a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829
-summary: Identify the running image and the host directory mounted at /workspace. Follow the engagement from its schedule and container labels to events.jsonl, then use sandbox logs to check which commands finished.
-limits: The source Compose stack runs Quantum under the langgraph service name. The v2.2.2 release uses Python. Check the deployed version before combining records. The launcher's workload registry is an in-memory map. These records establish no Windows Registry change or remote startup entry.
+summary: Identify the running image and host directory mounted at /workspace. Follow the engagement from its schedules, workload labels, approval and quarantine JSONL, and events.jsonl into sandbox logs, then verify recordings and the evidence chain-of-custody manifest.
+limits: The source Compose stack runs Quantum under the langgraph service name. The v2.2.2 release uses Python. Check the deployed version before combining records. The launcher's workload registry is an in-memory map. HITL and quarantine ledgers are opt-in, managed OpenShell sandbox state lives under /tmp inside the sandbox, and the desktop app is early access. These records establish no Windows Registry change or remote startup entry.
 findings:
   - title: User service for the container supervisor
     shortcut: Supervisor service
@@ -53,20 +53,22 @@ findings:
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: ['decepticon-ops-labels-*.json', docker-compose.yml, --profile, --no-recreate, --wait-timeout, decepticon.run, decepticon.engagement, decepticon.workload]
-    check: Look for a Compose process descended from infracontrol with a temporary labels file. Compare the workload, engagement and run values on the resulting containers. Group by run before counting starts within an engagement.
-    caveat: The launcher schedules the override file for removal. A missing file is expected after the operation. Container creation and start events give stronger evidence than a command line.
+    indicators: ['decepticon-ops-labels-*.json', decepticon.engagement, decepticon.run, decepticon.workload, 'label=decepticon.engagement=', DECEPTICON_COMPOSE_PROJECT]
+    check: Look for a Compose process descended from infracontrol with a temporary -f override named decepticon-ops-labels-*.json and profile flags for up -d --no-build --no-recreate --wait --wait-timeout. Compare the decepticon.workload, decepticon.engagement and decepticon.run labels on the resulting containers, or the label filters used during teardown. Resolve DECEPTICON_COMPOSE_PROJECT or the default decepticon[-stack] project before grouping starts.
+    caveat: The launcher schedules the override file for removal, so a missing file is expected after the operation. Labels apply only to services activated by that profile. Container create and start events give stronger evidence than a command line.
     match: { text: 'decepticon-ops-labels-*.json', source: clients/launcher/internal/infracontrol/docker_compose_backend.go#L247 }
     sources:
       - clients/launcher/internal/infracontrol/docker_compose_backend.go#L48-L55
       - clients/launcher/internal/infracontrol/docker_compose_backend.go#L233-L251
       - clients/launcher/internal/infracontrol/docker_compose_backend.go#L304-L320
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L362-L373
+      - clients/launcher/internal/infracontrol/paths.go#L128-L164
 
   - title: Start and stop outcomes
     kind: Log
     scope: Runtime
     platform: macOS
-    indicators: [opscontrol.out.log, opscontrol.err.log, opscontrol start ok, opscontrol start failed, opscontrol stop ok, opscontrol stop failed, engagement, workload]
+    indicators: [opscontrol.out.log, opscontrol.err.log, 'opscontrol start ok', 'opscontrol start failed', 'opscontrol stop ok', 'opscontrol stop failed']
     check: Read StandardOutPath and StandardErrorPath in the plist to locate both streams for this stack. Correlate the engagement, workload and outcome messages with engine events. Check the recorded state on a successful start.
     caveat: HTTP 202 can precede a failure or describe an existing workload. A supervisor restart clears its in-memory state. Preserve the logs and container metadata independently.
     match: { text: 'opscontrol start failed', source: clients/launcher/internal/infracontrol/server.go#L121 }
@@ -83,7 +85,7 @@ findings:
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [decepticon-quantum-server, ghcr.io/bittersecurity/decepticon-quantum-agent, decepticon-langgraph, langgraph dev, DECEPTICON_ENGAGEMENT_WORKSPACE, '$DECEPTICON_HOME/workspace/<slug>', /workspace, DECEPTICON_STACK_NAME]
+    indicators: [decepticon-quantum-server, 'ghcr.io/bittersecurity/decepticon-quantum-agent', decepticon-langgraph, 'langgraph dev', DECEPTICON_ENGAGEMENT_WORKSPACE, '$DECEPTICON_HOME/workspace/<slug>']
     check: Preserve the image digest, running executable and bind mounts for the langgraph service. Look for decepticon-quantum-server in a source build or langgraph dev in the v2.2.2 release. Map /workspace back to its host source before collecting session logs.
     caveat: The launcher normally mounts a single engagement directory. A direct Compose deployment can expose the whole workspace tree. The service name and port alone cannot distinguish the two runtimes.
     match: { text: 'decepticon-quantum-server', source: docker-compose.yml#L630 }
@@ -95,12 +97,11 @@ findings:
       - docker-compose.yml#L740-L743
 
   - title: Recurring engagement schedules
-    shortcut: Scheduled engagements
     kind: Persistence
     scope: Controller
     platform: Cross-platform
-    indicators: [decepticon_schedule, cron_id, assistant_id, thread_id, workspace_path, next_run_date, campaign, reassess, 'schedule: created cron']
-    check: In LangGraph cron metadata, look for decepticon_schedule. Match the cron ID to the Python client's creation log and compare the engagement and workspace with server run history. The campaign mode uses one thread across runs. Reassess creates a fresh thread on each tick.
+    indicators: [decepticon_schedule, campaign, reassess, 'schedule: created cron']
+    check: In LangGraph cron metadata, look for the decepticon_schedule tag. Its value carries mode, engagement and workspace_path. Match the cron ID to the Python client's creation log and compare the engagement and workspace with server run history. The campaign mode uses one thread across runs. Reassess creates a fresh thread on each tick.
     caveat: The server owns the schedule, so a host crontab can be empty. A next_run_date shows intent. The default overlap policy can reject a scheduled run if another is still active.
     match: { text: 'decepticon_schedule', source: packages/decepticon/decepticon/runtime/engagement_schedule.py#L27 }
     sources:
@@ -130,8 +131,8 @@ findings:
     kind: Log
     scope: Runtime
     platform: Container
-    indicators: [events.jsonl, DECEPTICON_WORKSPACE_PATH, workspace_path, tool.call, tool.result, finding.created, agent, payload, output_chars, '***REDACTED***']
-    check: Read events.jsonl in the engagement workspace. Order events by ts in Unix seconds and compare the agent and tool name across calls and results. Look for status and output_chars, then check the sandbox log for the actual command and output.
+    indicators: [events.jsonl, 'engagements/<id>/events.jsonl', DECEPTICON_WORKSPACE_PATH, tool.call, tool.result, finding.created, output_chars, '***REDACTED***']
+    check: Read events.jsonl at the engagement workspace root, or engagements/<id>/events.jsonl where the CLI transcript export expects it. Order events by ts in Unix seconds and compare the agent and tool name across calls and results. Look for status and output_chars, then check the sandbox log for the actual command and output.
     caveat: The writer summarizes string arguments by length and masks sensitive fields. The call and result summaries omit the call ID, so concurrent calls to the same tool can be ambiguous. A logging failure can leave gaps while work continues.
     match: { text: 'events.jsonl', source: runtime/quantum-agent/src/event_log.rs#L82 }
     sources:
@@ -142,6 +143,8 @@ findings:
       - runtime/quantum-agent/src/event_log.rs#L397-L413
       - runtime/quantum-agent/src/event_log.rs#L501-L516
       - runtime/quantum-agent/src/event_log.rs#L571-L590
+      - packages/decepticon/decepticon/runtime/event_log.py#L150-L160
+      - packages/decepticon/decepticon/cli/export_transcript.py#L60-L61
       - packages/decepticon/decepticon/runtime/event_log.py#L247-L261
       - packages/decepticon/decepticon/middleware/event_logging.py#L409-L444
       - packages/decepticon/decepticon/middleware/event_logging.py#L516-L558
@@ -152,9 +155,9 @@ findings:
     also: [Command]
     scope: Runtime
     platform: Container
-    indicators: [dcptn_, 'dcptn_<workspace-key>_<session>', tmux, -L, pipe-pane, '.sessions/<session>.log', '[DCPTN:', decepticon_sandbox.kernel.tmux]
-    check: In the Python sandbox daemon's process tree, compare the tmux -L socket name with the workspace and session. A subdirectory of /workspace adds a dcptn_ prefix and workspace key to the tmux name. Look under .sessions for a log named after the shorter session name. Preserve it even if the session has ended.
-    caveat: The initializer sets up pipe-pane logging only for a new session in a subdirectory of /workspace. Setup can fail. The same short log name can recur under different engagements.
+    indicators: [dcptn_, 'dcptn_<workspace-key>_<session>', pipe-pane, '.sessions/<session>.log', '[DCPTN:', '__DECEPTICON_ENV_SYNC_', decepticon_sandbox.kernel.tmux]
+    check: In the Python sandbox daemon process tree, compare the tmux -L socket name with the workspace and session. A subdirectory of /workspace adds a dcptn_ prefix and workspace key to the tmux name. Look under .sessions for a log named after the shorter session name. When a new session starts with allowlisted DECEPTICON_* or proxy variables, initialization sends an export line followed by a __DECEPTICON_ENV_SYNC_<hex>__ marker and sets PS1 to [DCPTN:<exit>:<pwd>]. Look for the marker in tmux send-keys process arguments, audit logs or captured pane output.
+    caveat: The initializer sets up pipe-pane logging only for a new session in a subdirectory of /workspace, and setup can fail. The env sync marker is sent once at session creation and only when allowlisted environment variables exist. The same short log name can recur under different engagements.
     match: { text: 'dcptn_', source: packages/decepticon/decepticon_sandbox/kernel/core.py#L195 }
     sources:
       - packages/decepticon/decepticon_sandbox/kernel/core.py#L171-L203
@@ -162,6 +165,8 @@ findings:
       - packages/decepticon/decepticon_sandbox/kernel/core.py#L415-L420
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L35-L43
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L341-L353
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L420-L447
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L536-L549
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L551-L578
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L606-L616
 
@@ -171,7 +176,7 @@ findings:
     scope: Runtime
     platform: Container
     indicators: ['[DCPTN_COMPLETE exit=', '[DCPTN_STATUS incomplete]', '@dcptn_completion', __dcptn_generation, pane_pid, 'Command completed: exit=', '[cwd:']
-    check: Compare the completion marker in a Python sandbox tool result with the exit status and working directory in the daemon log. If pane state survives, check the command generation and original shell PID. The daemon sanitizes the command's first 50 characters before logging that excerpt.
+    check: Compare the completion marker in a Python sandbox tool result with the exit status and working directory in the daemon log. If pane state survives, check the command generation and original shell PID. The daemon logs an excerpt of the first 50 command characters with control characters escaped.
     caveat: A rendered prompt can resemble a completion marker. The daemon checks the pane state separately. The incomplete marker can accompany an input acknowledgement or an idle status check, so it cannot establish a failed command.
     match: { text: '[DCPTN_COMPLETE exit=', source: packages/decepticon/decepticon_sandbox/kernel/tmux.py#L292 }
     sources:
@@ -181,6 +186,28 @@ findings:
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L666-L679
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L789-L802
       - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L1118-L1122
+
+  - title: Managed sandbox daemon and OpenShell names
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: ['/tmp/decepticon-session/daemon.log', '/tmp/decepticon-session/daemon.pid', '/tmp/decepticon-session/startup.lock', '/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start.py', '/usr/local/bin/decepticon-sandbox-web', DECEPTICON_MANAGED_SESSION, DECEPTICON_OPEN_WEB_SESSION, SANDBOX_DAEMON_PORT, SANDBOX_TOKEN, dcpt-, dcptw-, /workspace/plan/roe.json]
+    check: In an OpenShell-managed sandbox, inspect /tmp/decepticon-session for daemon.log, daemon.pid with pid and start identity, and startup.lock. The runtime starts the daemon with /usr/bin/python3 -I on the fixed managed_start.py path, serves the sandbox API on 127.0.0.1:9999 with DECEPTICON_MANAGED_SESSION=1 and SANDBOX_DAEMON_PORT, and restores /workspace/plan/roe.json from approved bytes. OpenShell sandbox names are dcpt- plus 14 hash characters; public web sandboxes use dcptw- plus 13 and a fixed /usr/local/bin/decepticon-sandbox-web binary with DECEPTICON_OPEN_WEB_SESSION=1.
+    caveat: The /tmp state lives inside the sandbox and disappears with it. This managed path applies to OpenShell workloads; the direct Compose sandbox runs python3 -m decepticon_sandbox.server from the image entrypoint. Sandbox names derive from workspace and policy hashes and can be recreated for the same inputs.
+    match: { text: '/tmp/decepticon-session/daemon.log', source: packages/decepticon/decepticon_sandbox/server/session_client.py#L21 }
+    sources:
+      - packages/decepticon/decepticon_sandbox/server/session_client.py#L16-L36
+      - packages/decepticon/decepticon_sandbox/server/session_client.py#L55-L67
+      - packages/decepticon/decepticon_sandbox/server/managed_start.py#L21-L23
+      - packages/decepticon/decepticon_sandbox/server/managed_start.py#L126-L163
+      - packages/decepticon/decepticon_sandbox/server/managed_start.py#L211-L225
+      - runtime/quantum-agent/src/sandbox/daemon.rs#L16-L19
+      - runtime/quantum-agent/src/sandbox/daemon.rs#L146-L158
+      - runtime/quantum-agent/src/sandbox/daemon.rs#L185-L225
+      - runtime/quantum-agent/src/sandbox/public_web.rs#L16
+      - runtime/quantum-agent/src/sandbox/public_web.rs#L18-L26
+      - runtime/quantum-agent/src/sandbox/public_web.rs#L166-L192
+      - runtime/quantum-agent/src/sandbox/roe.rs#L718-L724
 
   - title: Transcript replay and engagement identity
     kind: Log
@@ -217,6 +244,26 @@ findings:
       - runtime/quantum-agent/src/evidence.rs#L525-L553
       - runtime/quantum-agent/src/evidence.rs#L562-L599
 
+  - title: Evidence chain-of-custody manifest
+    shortcut: Evidence chain manifest
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: ['evidence/chain-of-custody.jsonl', chain-of-custody.jsonl, seal_evidence, verify_evidence, prev_hash, sealed_at, chain_errors, DECEPTICON_AUDIT_HMAC_KEY]
+    check: Read evidence/chain-of-custody.jsonl in the engagement workspace. Each JSON line seals one file under evidence/ with path, sha256, size, sealed_at, prev_hash, hash and optional hmac. The chain starts at 64 zero hex digits; recompute the canonical JSON hash to test links and compare digests and sizes with files on disk. In the Python path DECEPTICON_AUDIT_HMAC_KEY binds hmac values to an operator-held key. The seal_evidence tool returns status sealed; verify_evidence reports ok, drift, missing and chain_errors.
+    caveat: Sealing walks only files present under evidence/ at call time; later files stay unsealed until another seal and repeated seals append duplicate records. Without a configured HMAC key the hmac field is empty and anyone able to rewrite the manifest can recompute the hash chain. The Rust implementation takes a key argument rather than reading DECEPTICON_AUDIT_HMAC_KEY itself.
+    match: { text: 'chain-of-custody.jsonl', source: packages/decepticon/decepticon/tools/evidence/tools.py#L34 }
+    sources:
+      - packages/decepticon/decepticon/tools/evidence/tools.py#L34-L35
+      - packages/decepticon/decepticon/tools/evidence/tools.py#L55-L57
+      - packages/decepticon/decepticon/tools/evidence/tools.py#L133-L188
+      - packages/decepticon/decepticon/tools/evidence/tools.py#L191-L256
+      - packages/decepticon/decepticon/tools/evidence/_chain.py#L1-L34
+      - runtime/quantum-agent/src/evidence.rs#L18-L21
+      - runtime/quantum-agent/src/evidence.rs#L87-L130
+      - runtime/quantum-agent/src/evidence.rs#L303-L374
+      - runtime/quantum-agent/src/evidence_chain.rs#L7-L8
+
   - title: Saved HTTP exchanges and finding links
     kind: Network
     scope: Runtime
@@ -232,3 +279,73 @@ findings:
       - runtime/quantum-agent/src/evidence.rs#L1045-L1063
       - runtime/quantum-agent/src/evidence.rs#L1102-L1129
       - runtime/quantum-agent/src/evidence.rs#L1132-L1152
+
+  - title: HITL approval request and decision files
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [approval_request, approval_decision, approval_audit, requests.jsonl, decisions.jsonl, 'HITL gate denied tool call', DECEPTICON_HITL__ENABLED, DECEPTICON_TRUSTED_STATE_ROOT]
+    check: When HITL is enabled, look for approvals/requests.jsonl and approvals/decisions.jsonl in the engagement workspace, or under $DECEPTICON_TRUSTED_STATE_ROOT/<engagement>/approvals when trusted state is configured. Requests record kind approval_request or approval_audit, request_id, agent_name, tool_name, redacted tool_args_redacted, matched_rule and created_at; decisions use approval_decision with action allow, deny or redirect. Denials surface in tool results as HITL gate denied tool call.
+    caveat: HITL is opt-in via DECEPTICON_HITL__ENABLED; without it these files are absent. Only calls matching configured rules write records. The workspace approvals/ fallback is agent-writable; trusted state keeps approvals outside the sandbox and mounts them only into langgraph. Redaction masks secrets but command and path text can remain.
+    match: { text: 'approval_request', source: packages/decepticon/decepticon/middleware/hitl.py#L125 }
+    sources:
+      - packages/decepticon/decepticon/middleware/hitl.py#L121-L143
+      - packages/decepticon/decepticon/middleware/hitl.py#L197-L209
+      - packages/decepticon/decepticon/middleware/hitl.py#L413-L439
+      - packages/decepticon/decepticon/middleware/hitl.py#L511-L548
+      - packages/decepticon/decepticon/agents/middleware_slots.py#L473-L500
+      - runtime/quantum-agent/src/hitl.rs#L302-L310
+      - runtime/quantum-agent/src/hitl.rs#L424-L439
+      - runtime/quantum-agent/src/hitl.rs#L475-L486
+      - packages/decepticon-core/decepticon_core/utils/trusted_state.py#L89-L111
+      - docker-compose.yml#L740-L748
+
+  - title: Untrusted output quarantine ledger
+    kind: Log
+    scope: Runtime
+    platform: Container
+    indicators: [DECEPTICON_QUARANTINE_LEDGER, untrusted-quarantine.jsonl, body_sha256_prefix, body_chars, match_count, UNTRUSTED_TOOL_OUTPUT, UNTRUSTED_OUTPUT_POLICY]
+    check: Find the JSONL ledger named by DECEPTICON_QUARANTINE_LEDGER; the source comment uses /workspace/audit/untrusted-quarantine.jsonl while docs show a quarantine.jsonl example, so resolve the configured path. High-risk entries include ts, engagement, tool, risk, categories, match_count, matches excerpts, body_sha256_prefix and body_chars. Model-visible wrapped results carry UNTRUSTED_TOOL_OUTPUT tags and policy text includes UNTRUSTED_OUTPUT_POLICY.
+    caveat: The ledger exists only when DECEPTICON_QUARANTINE_LEDGER is set and only records outputs classified high risk from wrapped tools. Python catches append errors with a warning and Rust ignores them, so entries can be missing; despite a docstring saying the full body is stored, records contain metadata and match excerpts only, not the complete output.
+    match: { text: 'body_sha256_prefix', source: packages/decepticon/decepticon/middleware/untrusted_output.py#L291 }
+    sources:
+      - packages/decepticon/decepticon/middleware/untrusted_output.py#L24-L28
+      - packages/decepticon/decepticon/middleware/untrusted_output.py#L101-L120
+      - packages/decepticon/decepticon/middleware/untrusted_output.py#L263-L302
+      - runtime/quantum-agent/src/untrusted_output.rs#L55-L66
+      - runtime/quantum-agent/src/untrusted_output.rs#L68-L107
+      - packages/decepticon/decepticon/agents/middleware_slots.py#L132-L146
+      - docker-compose.yml#L711
+
+  - title: Desktop container labels and private mounts
+    kind: Process
+    scope: Runtime
+    platform: Container
+    indicators: [io.decepticon.desktop., owned-terminal-v1, owned-model-relay-v1, '.desktop-terminal-*.yml', '.desktop-compose-*.yml', '.desktop-browser-*.yml', '/run/decepticon/browser.sock', '/run/decepticon/browser.json', '/run/decepticon/browser-runs', /run/decepticon-desktop-policy, DECEPTICON_DESKTOP_POLICY_DIR, 'decepticon-desktop-agent:sha-']
+    check: Inspect sandbox and litellm container labels for io.decepticon.desktop.workspace, engagement, run, nonce and capability. The sandbox capability is owned-terminal-v1 while litellm uses owned-model-relay-v1; workspace, engagement, run and nonce values are hex host identifiers. Look in DECEPTICON_HOME for temporary .desktop-terminal-*.yml, .desktop-compose-*.yml and .desktop-browser-*.yml overrides. Desktop mode also mounts browser.json, browser.sock and browser-runs at /run/decepticon/, plus a read-only /run/decepticon-desktop-policy named by DECEPTICON_DESKTOP_POLICY_DIR; an optional agent image is pinned as decepticon-desktop-agent:sha-<40hex>.
+    caveat: The desktop app is early access in this revision, so these artefacts appear only when the desktop launcher runs those flows. Labels identify a host-owned terminal or model relay, not proof of agent actions. Browser descriptors expire within 60 seconds and temp compose files are transient.
+    match: { text: 'io.decepticon.desktop.', source: clients/launcher/cmd/desktop_terminal.go#L60 }
+    sources:
+      - clients/launcher/cmd/desktop_terminal.go#L27-L46
+      - clients/launcher/cmd/desktop_terminal.go#L48-L81
+      - clients/launcher/cmd/desktop_terminal.go#L110-L136
+      - clients/launcher/cmd/desktop_runtime.go#L169-L185
+      - clients/launcher/cmd/desktop_browser.go#L27-L79
+      - clients/launcher/cmd/desktop_browser.go#L88-L149
+      - clients/launcher/cmd/desktop_settings_policy.go#L56-L67
+
+  - title: C2 workload containers and operator config
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['ghcr.io/bittersecurity/decepticon-c2-sliver', 'ghcr.io/bittersecurity/decepticon-c2-havoc', decepticon-c2-sliver, decepticon-c2-havoc, 'decepticon.workload=c2-havoc', 'decepticon.dynamic=true', '/workspace/.sliver-configs/decepticon.cfg', sliver_data, havoc-profiles, '[c2-sliver]', '[c2-havoc]', 'teamserver server --profile']
+    check: Look for containers or images ghcr.io/bittersecurity/decepticon-c2-sliver and decepticon-c2-havoc, usually joined to sandbox-net. Sliver's entrypoint writes /workspace/.sliver-configs/decepticon.cfg inside its container and runs sliver-server daemon. Havoc labels its container decepticon.workload=c2-havoc and decepticon.dynamic=true, stores /opt/havoc/profiles/havoc.yaotl in a volume and runs /opt/havoc/teamserver server --profile. Match log prefixes [c2-sliver] and [c2-havoc].
+    caveat: Both services are profile-gated and normally start only when an agent invokes ops_start or Compose runs the profile; an idle install shows no containers. The Sliver service has no decepticon labels in the base Compose file and mounts only sliver_data at /home/sliver/.sliver, so its /workspace/.sliver-configs/decepticon.cfg stays in the container unless an overlay adds the workspace mount. Named volume names take the Compose project prefix.
+    match: { text: 'ghcr.io/bittersecurity/decepticon-c2-sliver', source: docker-compose.yml#L869 }
+    sources:
+      - docker-compose.yml#L859-L885
+      - docker-compose.havoc.yml#L1-L39
+      - containers/c2-sliver-entrypoint.sh#L9-L10
+      - containers/c2-sliver-entrypoint.sh#L24-L45
+      - containers/c2-havoc-entrypoint.sh#L4-L56
