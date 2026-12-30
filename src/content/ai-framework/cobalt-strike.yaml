@@ -6,6 +6,7 @@ summary: Match a saved MCP submission receipt to its team server task and Beacon
 limits: The public repository implements the MCP bridge. It supplies no fixed Beacon filename, Registry value or persistence mechanism to expect on a target. Beacon activity alone cannot establish that an AI client submitted a task.
 findings:
   - title: Bridge process and configuration path
+    shortcut: MCP bridge
     kind: Process
     also: [Command]
     scope: Runtime
@@ -66,6 +67,7 @@ findings:
       - src/cs_server_mcp/artifact_upload.py#L134-L149
 
   - title: Original arguments on a submission receipt
+    shortcut: Command receipts
     kind: Tool
     also: [Command]
     scope: Controller
@@ -96,6 +98,7 @@ findings:
       - src/cs_server_mcp/agent_text.py#L124-L139
 
   - title: Beacon process and session identifiers
+    shortcut: Beacon sessions
     kind: Process
     scope: Controller
     platform: Cross-platform

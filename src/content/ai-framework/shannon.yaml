@@ -6,6 +6,7 @@ summary: Match the Docker worker’s workflow ID to the saved session and the co
 limits: This review covers the public CLI and worker. The workspace and Temporal volume preserve run history. The reviewed launch code gives no fixed target startup entry or Windows Registry value.
 findings:
   - title: Browser requests in access logs
+    shortcut: Browser requests
     kind: Network
     scope: Target
     platform: Cross-platform
@@ -19,6 +20,7 @@ findings:
       - apps/worker/src/ai/playwright-config-writer.ts#L79-L89
 
   - title: Worker process and workflow labels
+    shortcut: Worker identity
     kind: Process
     also: [Command]
     scope: Runtime
@@ -78,6 +80,7 @@ findings:
       - apps/worker/src/audit/trace.ts#L104-L123
 
   - title: Temporal history and retention
+    shortcut: Workflow history
     kind: Log
     scope: Controller
     platform: Container

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { dump } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
@@ -6,8 +8,10 @@ import {
   initialQuery,
 } from "../../components/dashboard/directory";
 import { searchLookupIndex } from "../../components/search/lookupIndex";
+import { referenceIcon } from "../applicationIcons";
 import { buildDirectory } from "../dashboard";
 import { frameworkPages } from "../families/framework";
+import { evidenceIcon } from "../frameworkArtwork";
 import { findingKinds, frameworks, kinds, parseFramework } from "../frameworks";
 import { buildHomeSearchIndex } from "../homeSearch";
 import { NAV_ITEMS } from "../navigation";
@@ -47,6 +51,40 @@ describe("AI framework references", () => {
       expect(
         sectionCounts[`/ai-framework?category=${kind.toLowerCase()}`]
       ).toBe(findings.filter((f) => findingKinds(f).includes(kind)).length);
+    }
+  });
+
+  it("uses distinct local artwork, three shortcuts per project and the security framework repositories", () => {
+    const repos = frameworks.map((p) => p.repo);
+    expect(repos).toEqual(
+      expect.arrayContaining([
+        "openhackai/OpenHack",
+        "BitterSecurity/Decepticon",
+        "vxcontrol/pentagi",
+        "samugit83/redamon",
+      ])
+    );
+    for (const removed of ["opencode", "openclaw", "codex"]) {
+      expect(frameworks.some((p) => p.slug === removed)).toBe(false);
+      expect(referenceIcon("/ai-framework/" + removed)).toBeUndefined();
+    }
+    const icons = [
+      ...kinds.map(evidenceIcon),
+      ...frameworks.map((p) => referenceIcon(p.href)),
+    ];
+    for (const kind of kinds) {
+      expect(
+        referenceIcon("/ai-framework?category=" + kind.toLowerCase(), kind)
+      ).toBe(evidenceIcon(kind));
+    }
+    expect(new Set(icons).size).toBe(icons.length);
+    for (const icon of icons) {
+      expect(existsSync("public" + icon), icon).toBe(true);
+    }
+    for (const p of frameworks) {
+      const links = p.findings.filter((f) => f.shortcut);
+      expect(links, p.slug).toHaveLength(3);
+      expect(new Set(links.map((f) => f.shortcut)).size).toBe(3);
     }
   });
 

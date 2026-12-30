@@ -2,10 +2,11 @@ slug: decepticon
 name: Decepticon
 repo: BitterSecurity/Decepticon
 revision: a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829
-summary: Check for the older opscontrol name when looking for Decepticon’s infracontrol daemon. The unit name, socket and container labels can link a login session to a workload.
-limits: These artifacts describe the launcher and its local container backend. The workload registry here is an in-memory map. It supplies no evidence of a Windows Registry change or of persistence on a remote system.
+summary: Identify the running image and the host directory mounted at /workspace. Follow the engagement from its schedule and container labels to events.jsonl, then use sandbox logs to check which commands finished.
+limits: The source Compose stack runs Quantum under the langgraph service name. The v2.2.2 release uses Python. Check the deployed version before combining records. The launcher's workload registry is an in-memory map. These records establish no Windows Registry change or remote startup entry.
 findings:
   - title: User service for the container supervisor
+    shortcut: Supervisor service
     kind: Persistence
     also: [Command]
     scope: Runtime
@@ -38,12 +39,14 @@ findings:
     kind: File
     scope: Runtime
     platform: Cross-platform
-    indicators: ['$DECEPTICON_HOME/run/ops.sock', '$DECEPTICON_HOME/run/opscontrol.pid', /var/run/decepticon-ops.sock]
-    check: On a Unix host, resolve the run directory and match the PID file to the process holding the socket. Compare the host path with the socket bind mount inside the container. Named stacks insert a dot and stack name before the file extension.
+    indicators: ['$DECEPTICON_HOME/run/ops.sock', '$DECEPTICON_HOME/run/opscontrol.pid', /var/run/decepticon-ops.sock, DECEPTICON_OPSCONTROL_RUN_DIR, DECEPTICON_STACK_NAME]
+    check: On a Unix host, look for an absolute DECEPTICON_OPSCONTROL_RUN_DIR override before checking the default run directory. Match the PID file to the process holding the socket. Compare the host path with the socket mount inside the container. Named stacks insert a dot and stack name before the file extension.
     caveat: Stale PID files and reused PIDs can point to unrelated processes. The socket paths on the host and in the container differ.
     match: { text: '/var/run/decepticon-ops.sock', source: clients/launcher/internal/infracontrol/paths.go#L95 }
     sources:
-      - clients/launcher/internal/infracontrol/paths.go#L63-L104
+      - clients/launcher/internal/infracontrol/paths.go#L21-L35
+      - clients/launcher/internal/infracontrol/paths.go#L53-L67
+      - clients/launcher/internal/infracontrol/paths.go#L77-L104
 
   - title: Workload override and Compose process
     kind: Process
@@ -65,11 +68,167 @@ findings:
     platform: macOS
     indicators: [opscontrol.out.log, opscontrol.err.log, opscontrol start ok, opscontrol start failed, opscontrol stop ok, opscontrol stop failed, engagement, workload]
     check: Read StandardOutPath and StandardErrorPath in the plist to locate both streams for this stack. Correlate the engagement, workload and outcome messages with engine events. Check the recorded state on a successful start.
-    caveat: The server tracks workload state in memory. A restart can erase that view. Preserve existing log files and container metadata independently.
+    caveat: HTTP 202 can precede a failure or describe an existing workload. A supervisor restart clears its in-memory state. Preserve the logs and container metadata independently.
     match: { text: 'opscontrol start failed', source: clients/launcher/internal/infracontrol/server.go#L121 }
     sources:
       - clients/launcher/internal/infracontrol/launchd.go#L153-L158
       - clients/launcher/internal/infracontrol/launchd.go#L193-L199
-      - clients/launcher/internal/infracontrol/server.go#L120-L134
-      - clients/launcher/internal/infracontrol/server.go#L195-L211
+      - clients/launcher/internal/infracontrol/server.go#L97-L108
+      - clients/launcher/internal/infracontrol/server.go#L115-L140
+      - clients/launcher/internal/infracontrol/server.go#L184-L215
       - clients/launcher/internal/infracontrol/registry.go#L8-L33
+
+  - title: Runtime image and host workspace
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [decepticon-quantum-server, ghcr.io/bittersecurity/decepticon-quantum-agent, decepticon-langgraph, langgraph dev, DECEPTICON_ENGAGEMENT_WORKSPACE, '$DECEPTICON_HOME/workspace/<slug>', /workspace, DECEPTICON_STACK_NAME]
+    check: Preserve the image digest, running executable and bind mounts for the langgraph service. Look for decepticon-quantum-server in a source build or langgraph dev in the v2.2.2 release. Map /workspace back to its host source before collecting session logs.
+    caveat: The launcher normally mounts a single engagement directory. A direct Compose deployment can expose the whole workspace tree. The service name and port alone cannot distinguish the two runtimes.
+    match: { text: 'decepticon-quantum-server', source: docker-compose.yml#L630 }
+    sources:
+      - README.md#L68
+      - docker-compose.yml#L473-L478
+      - docker-compose.yml#L601-L619
+      - docker-compose.yml#L630
+      - docker-compose.yml#L740-L743
+
+  - title: Recurring engagement schedules
+    shortcut: Scheduled engagements
+    kind: Persistence
+    scope: Controller
+    platform: Cross-platform
+    indicators: [decepticon_schedule, cron_id, assistant_id, thread_id, workspace_path, next_run_date, campaign, reassess, 'schedule: created cron']
+    check: In LangGraph cron metadata, look for decepticon_schedule. Match the cron ID to the Python client's creation log and compare the engagement and workspace with server run history. The campaign mode uses one thread across runs. Reassess creates a fresh thread on each tick.
+    caveat: The server owns the schedule, so a host crontab can be empty. A next_run_date shows intent. The default overlap policy can reject a scheduled run if another is still active.
+    match: { text: 'decepticon_schedule', source: packages/decepticon/decepticon/runtime/engagement_schedule.py#L27 }
+    sources:
+      - packages/decepticon/decepticon/runtime/engagement_schedule.py#L1-L15
+      - packages/decepticon/decepticon/runtime/engagement_schedule.py#L26-L27
+      - packages/decepticon/decepticon/runtime/engagement_schedule.py#L63-L83
+      - packages/decepticon/decepticon/runtime/engagement_schedule.py#L97-L128
+
+  - title: Automatic resumption of paused threads
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [time-window-resumer, decepticon-time-window-resume, --watch, --interval, unless-stopped, decepticon.time_window, resume_at, resumed_at, 'time window: resumed thread']
+    check: Check the Quantum resumer's effective restart policy and logs. Match the thread ID and resume_at in a time-window interruption to the resumed_at value on the next run and the resumer's success message. The watcher normally sleeps 30 seconds between passes.
+    caveat: A late run can follow an automatic resume without a new operator session. The container health check looks for the watcher in the process command line. It cannot confirm that any run resumed.
+    match: { text: 'decepticon-time-window-resume', source: docker-compose.yml#L783 }
+    sources:
+      - docker-compose.yml#L779-L801
+      - runtime/quantum-agent/src/bin/time_window_resume.rs#L13-L27
+      - runtime/quantum-agent/src/bin/time_window_resume.rs#L46-L68
+      - runtime/quantum-agent/src/bin/time_window_resume.rs#L89-L123
+      - runtime/quantum-agent/src/bin/time_window_resume.rs#L142-L165
+      - runtime/quantum-agent/src/bin/time_window_resume.rs#L208-L213
+
+  - title: Tool requests and result summaries
+    kind: Log
+    scope: Runtime
+    platform: Container
+    indicators: [events.jsonl, DECEPTICON_WORKSPACE_PATH, workspace_path, tool.call, tool.result, finding.created, agent, payload, output_chars, '***REDACTED***']
+    check: Read events.jsonl in the engagement workspace. Order events by ts in Unix seconds and compare the agent and tool name across calls and results. Look for status and output_chars, then check the sandbox log for the actual command and output.
+    caveat: The writer summarizes string arguments by length and masks sensitive fields. The call and result summaries omit the call ID, so concurrent calls to the same tool can be ambiguous. A logging failure can leave gaps while work continues.
+    match: { text: 'events.jsonl', source: runtime/quantum-agent/src/event_log.rs#L82 }
+    sources:
+      - runtime/quantum-agent/src/event_log.rs#L64-L83
+      - runtime/quantum-agent/src/event_log.rs#L96-L110
+      - runtime/quantum-agent/src/event_log.rs#L131-L141
+      - runtime/quantum-agent/src/event_log.rs#L357-L364
+      - runtime/quantum-agent/src/event_log.rs#L397-L413
+      - runtime/quantum-agent/src/event_log.rs#L501-L516
+      - runtime/quantum-agent/src/event_log.rs#L571-L590
+      - packages/decepticon/decepticon/runtime/event_log.py#L247-L261
+      - packages/decepticon/decepticon/middleware/event_logging.py#L409-L444
+      - packages/decepticon/decepticon/middleware/event_logging.py#L516-L558
+
+  - title: Sandbox tmux names and session logs
+    shortcut: Terminal session logs
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [dcptn_, 'dcptn_<workspace-key>_<session>', tmux, -L, pipe-pane, '.sessions/<session>.log', '[DCPTN:', decepticon_sandbox.kernel.tmux]
+    check: In the Python sandbox daemon's process tree, compare the tmux -L socket name with the workspace and session. A subdirectory of /workspace adds a dcptn_ prefix and workspace key to the tmux name. Look under .sessions for a log named after the shorter session name. Preserve it even if the session has ended.
+    caveat: The initializer sets up pipe-pane logging only for a new session in a subdirectory of /workspace. Setup can fail. The same short log name can recur under different engagements.
+    match: { text: 'dcptn_', source: packages/decepticon/decepticon_sandbox/kernel/core.py#L195 }
+    sources:
+      - packages/decepticon/decepticon_sandbox/kernel/core.py#L171-L203
+      - packages/decepticon/decepticon_sandbox/kernel/core.py#L210-L222
+      - packages/decepticon/decepticon_sandbox/kernel/core.py#L415-L420
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L35-L43
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L341-L353
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L551-L578
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L606-L616
+
+  - title: Shell command completion and exit status
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['[DCPTN_COMPLETE exit=', '[DCPTN_STATUS incomplete]', '@dcptn_completion', __dcptn_generation, pane_pid, 'Command completed: exit=', '[cwd:']
+    check: Compare the completion marker in a Python sandbox tool result with the exit status and working directory in the daemon log. If pane state survives, check the command generation and original shell PID. The daemon sanitizes the command's first 50 characters before logging that excerpt.
+    caveat: A rendered prompt can resemble a completion marker. The daemon checks the pane state separately. The incomplete marker can accompany an input acknowledgement or an idle status check, so it cannot establish a failed command.
+    match: { text: '[DCPTN_COMPLETE exit=', source: packages/decepticon/decepticon_sandbox/kernel/tmux.py#L292 }
+    sources:
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L278-L292
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L536-L545
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L620-L658
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L666-L679
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L789-L802
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L1118-L1122
+
+  - title: Transcript replay and engagement identity
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [decepticon logs, decepticon_transcript, /threads/search, '/threads/<id>/runs?limit=1', '/threads/<id>/state', engagement_name, plan_revision, workflow_snapshot, '[tool_result]']
+    check: Match launcher requests in API access logs to retained thread state. Compare the newest run's kwargs.input.engagement_name with values.engagement_name in that state. Preserve the raw messages alongside the replay because the launcher reduces structured tool results to a placeholder.
+    caveat: Shared plan files can give a thread an earlier engagement's name. The launcher prefers the run input when available. An explicit thread ID skips the search request, and fetching a transcript can occur long after the recorded commands.
+    match: { text: 'decepticon_transcript', source: clients/launcher/internal/engagement/transcript.go#L6 }
+    sources:
+      - clients/launcher/internal/engagement/transcript.go#L3-L6
+      - clients/launcher/internal/engagement/transcript.go#L24-L31
+      - clients/launcher/internal/engagement/transcript.go#L38-L73
+      - clients/launcher/internal/engagement/transcript.go#L78-L104
+      - clients/launcher/internal/engagement/transcript.go#L138-L146
+      - clients/launcher/internal/engagement/transcript.go#L169-L196
+      - clients/launcher/internal/engagement/transcript.go#L218-L244
+
+  - title: Recorded terminal output and synthetic timestamps
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: [export_session_asciicast, 'evidence/recordings/<session>.cast', '.cast.manifest.json', '.tmux-logs/<session>.log', '.log.events', source_log, timing_quality, measured, synthetic-fallback]
+    check: Read the Quantum recording manifest and preserve source_log and its .events companion if available. Compare the number of segments with the timing entries. The exporter uses offsets from the first recorded timestamp when enough entries exist. The cast header timestamp records the export time.
+    caveat: Missing or short timing data can produce synthetic or synthetic-fallback offsets spaced half a second apart. Those intervals cannot establish typing speed, automation or the original command times.
+    match: { text: 'synthetic-fallback', source: runtime/quantum-agent/src/evidence.rs#L534 }
+    sources:
+      - runtime/quantum-agent/src/evidence.rs#L24
+      - runtime/quantum-agent/src/evidence.rs#L233-L245
+      - runtime/quantum-agent/src/evidence.rs#L392-L432
+      - runtime/quantum-agent/src/evidence.rs#L462-L476
+      - runtime/quantum-agent/src/evidence.rs#L496-L514
+      - runtime/quantum-agent/src/evidence.rs#L525-L553
+      - runtime/quantum-agent/src/evidence.rs#L562-L599
+
+  - title: Saved HTTP exchanges and finding links
+    kind: Network
+    scope: Runtime
+    platform: Container
+    indicators: [capture_http_exchange, 'evidence/exchanges/<id>.json', findings/evidence-links.json, exchange_id, finding_id, response_status, captured_at, request_sha256, response_sha256]
+    check: Match the exchange file's id to the finding links. Compare its method, host, URL and response status with independently collected proxy or web logs. The Quantum tool stores request and response headers and bodies, so restrict access to the original files.
+    caveat: The caller supplies the request and response fields. The writer sets captured_at when it builds the record. A stored exchange alone cannot establish that the server received the request at that time.
+    match: { text: 'capture_http_exchange', source: runtime/quantum-agent/src/evidence.rs#L251 }
+    sources:
+      - runtime/quantum-agent/src/evidence.rs#L249-L256
+      - runtime/quantum-agent/src/evidence.rs#L878-L891
+      - runtime/quantum-agent/src/evidence.rs#L975-L981
+      - runtime/quantum-agent/src/evidence.rs#L1045-L1063
+      - runtime/quantum-agent/src/evidence.rs#L1102-L1129
+      - runtime/quantum-agent/src/evidence.rs#L1132-L1152

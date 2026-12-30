@@ -10,11 +10,11 @@ test("Registry filters distinguish lookups, writes and cleanup across hive spell
   page,
 }) => {
   await page.goto(directory + "?category=registry&operation=write");
-  const matrix = page.locator("[data-frameworks]");
-  const search = matrix.getByRole("searchbox");
-  const operation = matrix.getByLabel("Registry operation");
-  const evidence = matrix.getByLabel("Evidence type");
-  const results = matrix.locator("a[data-kind]:visible");
+  const directoryView = page.locator("[data-frameworks]");
+  const search = directoryView.getByRole("searchbox");
+  const operation = directoryView.getByLabel("Registry operation");
+  const evidence = directoryView.getByLabel("Evidence type");
+  const results = directoryView.locator("a[data-kind]:visible");
   await expect(operation).toHaveValue("write");
   await search.fill(
     String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
@@ -39,12 +39,12 @@ test("A single startup finding appears under command, persistence and Registry w
   page,
 }) => {
   await page.goto(directory + "?category=command&q=SystemUpdate+reg.exe");
-  const matrix = page.locator("[data-frameworks]");
-  const results = matrix.locator("a[data-kind]:visible");
+  const directoryView = page.locator("[data-frameworks]");
+  const results = directoryView.locator("a[data-kind]:visible");
   await expect(results).toHaveCount(1);
   const href = await results.getAttribute("href");
   const checkCategory = async (category: string) => {
-    await matrix.getByLabel("Evidence type").selectOption(category);
+    await directoryView.getByLabel("Evidence type").selectOption(category);
     await expect(results).toHaveCount(1);
     await expect(results).toHaveAttribute("href", String(href));
   };
@@ -52,25 +52,26 @@ test("A single startup finding appears under command, persistence and Registry w
   await checkCategory("registry");
   await results.click();
   const link = page.locator(".framework-finding:has(:target) .source-match a");
-  await expect(link).toHaveText(
+  await expect(link).toHaveAttribute(
+    "title",
     String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
   );
   await expect(link).toHaveAttribute("href", /\/blob\/[0-9a-f]{40}\/.*#L\d+$/u);
 });
 
-test("AI Framework exports the profiles, findings and pinned sources behind the matrix", async ({
+test("AI Framework exports the profiles, findings and pinned sources behind the directory", async ({
   page,
 }) => {
   await page.goto(directory);
-  const matrix = page.locator("[data-frameworks]");
+  const directoryView = page.locator("[data-frameworks]");
   const request = page.waitForEvent("download");
-  await matrix.getByRole("link", { name: /All findings/u }).click();
+  await page.getByRole("link", { name: /All findings/u }).click();
   const download = await request;
   expect(download.suggestedFilename()).toBe("ai-framework-evidence.json");
   const profiles: Omit<Framework, "sourceFile">[] = JSON.parse(
     await readFile(await download.path(), "utf-8")
   );
-  const links = await matrix
+  const links = await directoryView
     .locator("h2 a")
     .evaluateAll((anchors) =>
       anchors.map((anchor) => anchor.getAttribute("href"))
@@ -85,11 +86,11 @@ test("AI Framework exports the profiles, findings and pinned sources behind the 
     })
   );
   expect(
-    await matrix
+    await directoryView
       .locator("a[data-kind]")
       .evaluateAll((rows) => rows.map((row) => row.getAttribute("href")))
   ).toEqual(anchors);
-  await expect(matrix.getByRole("status")).toHaveText(
+  await expect(directoryView.getByRole("status")).toHaveText(
     `${profiles.length} frameworks · ${anchors.length} findings`
   );
 });
@@ -98,17 +99,22 @@ test("AI Framework counts open the matching tool records and their exact section
   page,
 }) => {
   await page.goto(directory);
-  const matrix = page.locator("[data-frameworks]");
-  const count = matrix.getByRole("link", { name: /^Cairn, Tool,/u });
+  const directoryView = page.locator("[data-frameworks]");
+  await directoryView.getByRole("button", { name: "List view" }).click();
+  const count = directoryView.getByRole("link", { name: /^Cairn, Tool,/u });
   const total = Number(await count.getAttribute("data-count"));
   expect(total).toBeGreaterThan(0);
   await count.click();
-  await expect(matrix.getByLabel("Evidence type")).toHaveValue("tool");
-  await expect(matrix.getByRole("searchbox")).toHaveValue("oritera/Cairn");
-  const results = matrix.locator("a[data-kind]:visible");
+  await expect(directoryView.getByLabel("Evidence type")).toHaveValue("tool");
+  await expect(directoryView.getByRole("searchbox")).toHaveValue(
+    "oritera/Cairn"
+  );
+  const results = directoryView.locator("a[data-kind]:visible");
   await expect(results).toHaveCount(total);
   await expect(
-    matrix.locator('a[data-kind="tool"][href^="/ai-framework/cairn#"]:visible')
+    directoryView.locator(
+      'a[data-kind="tool"][href^="/ai-framework/cairn#"]:visible'
+    )
   ).toHaveCount(total);
   const finding = results.last();
   const title = await finding.locator("strong").textContent();
@@ -140,16 +146,20 @@ test("AI Framework mobile search preserves target scope and copies the original 
     });
   });
   await page.goto(directory + "?category=registry");
-  const matrix = page.locator("[data-frameworks]");
-  const query = matrix.getByRole("searchbox");
-  const platform = matrix.getByLabel("Platform");
-  const scope = matrix.getByLabel("Evidence location");
+  const directoryView = page.locator("[data-frameworks]");
+  const query = directoryView.getByRole("searchbox");
+  const platform = directoryView.getByLabel("Platform");
+  const scope = directoryView.getByLabel("Evidence location");
   const path = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
-  await expect(matrix.getByLabel("Evidence type")).toHaveValue("registry");
+  await expect(directoryView.getByLabel("Evidence type")).toHaveValue(
+    "registry"
+  );
   await query.fill(path);
   await platform.selectOption("windows");
   await scope.selectOption("target");
-  const hit = matrix.locator('a[href^="/ai-framework/cyberstrikeai#"]:visible');
+  const hit = directoryView.locator(
+    'a[href^="/ai-framework/cyberstrikeai#"]:visible'
+  );
   await expect(hit.locator("code")).toHaveText(path);
   await page.reload();
   await expect(query).toHaveValue(path);
@@ -179,13 +189,116 @@ test("AI Framework mobile search preserves target scope and copies the original 
   await platform.selectOption("windows");
   await expect(hit).toBeVisible();
   await scope.selectOption("controller");
-  await expect(matrix.getByRole("status")).toHaveText(
+  await expect(directoryView.getByRole("status")).toHaveText(
     "0 frameworks · 0 findings"
   );
-  await matrix.getByRole("button", { name: "Clear filters" }).click();
+  await directoryView.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(directory);
   await expect(query).toBeFocused();
   await expect(
-    matrix.getByRole("link", { name: /^CyberStrikeAI, Registry,/u })
+    directoryView.getByRole("link", {
+      name: /^SystemUpdate Run key|Registry SystemUpdate Run key/u,
+    })
   ).toBeVisible();
+});
+
+test("A project card opens a single record with its exact matching indicator and verification notes", async ({
+  page,
+}) => {
+  await page.goto(directory);
+  const catalog = page.locator("[data-frameworks]");
+  const project = catalog
+    .locator(".framework-profile")
+    .filter({ has: page.getByRole("heading", { name: /^RedAmon/u }) });
+  await expect(project.locator("a[data-kind]:visible")).toHaveCount(3);
+  const shortcut = project.getByRole("link", { name: /Recurring scans/u });
+  const href = await shortcut.getAttribute("href");
+  await shortcut.click();
+  await expect(page).toHaveURL(String(href));
+  const reader = page.locator(".framework-finding:visible");
+  await expect(reader).toHaveCount(1);
+  await expect(
+    reader.getByRole("heading", { name: /Recurring scans/u })
+  ).toBeVisible();
+  const line = reader.locator(".source-match a");
+  await expect(line).toHaveAttribute(
+    "href",
+    /^https:\/\/github\.com\/samugit83\/redamon\/blob\/[0-9a-f]{40}\/.*#L\d+$/u
+  );
+  const term = await line.getAttribute("title");
+  await expect(
+    reader.locator(".indicator-row:has(.source-match) code")
+  ).toHaveText(String(term));
+  await expect(reader.locator(".note-limit")).toBeHidden();
+  await reader.getByText("How to verify", { exact: true }).click();
+  await expect(reader.locator(".note-limit")).toBeVisible();
+  await reader.locator("summary").filter({ hasText: "Sources" }).click();
+  await expect(reader.locator("a[data-citation]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Next finding" }).click();
+  await expect(
+    reader.getByRole("heading", { name: /Queue delay/u })
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    reader.getByRole("heading", { name: /Queue delay/u })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Previous finding" }).click();
+  await expect(page).toHaveURL(String(href));
+});
+
+test("Mobile project search preserves the filtered list when returning from a record", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto(directory + "/cairn");
+  const search = page.getByRole("searchbox", { name: "Search findings" });
+  await search.fill("PI_CODING_AGENT_DIR");
+  const options = page.locator(".finding-option:visible");
+  await expect(options).toHaveCount(1);
+  await options.click();
+  await expect(page.locator(".framework-finding:visible")).toHaveCount(1);
+  await expect(page.locator("[data-hit]:visible")).toHaveText(
+    "PI_CODING_AGENT_DIR"
+  );
+  await page.getByRole("button", { name: "All findings" }).click();
+  await expect(search).toHaveValue("PI_CODING_AGENT_DIR");
+  await expect(options).toHaveCount(1);
+  await search.fill("missing_test_path_123456");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("");
+  await expect(options).toHaveCount(10);
+});
+
+test("Clearing the framework search keeps active filters and reset restores the project grid", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(directory + "?category=network&q=RedAmon");
+  const catalog = page.locator("[data-frameworks]");
+  const input = catalog.getByRole("searchbox");
+  const type = catalog.getByLabel("Evidence type");
+  await expect(input).toHaveValue("RedAmon");
+  await catalog.getByRole("button", { name: "Clear search" }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(type).toHaveValue("network");
+  await expect(page).toHaveURL(directory + "?category=network");
+  await catalog.getByRole("button", { name: "Clear filters" }).click();
+  await expect(
+    catalog.getByRole("button", { name: "Grid view" })
+  ).toHaveAttribute("aria-pressed", "true");
+  const project = catalog.locator('a[href="/ai-framework/artex"] img');
+  await expect(project).toHaveAttribute("src", /^\/apps\/artex\./u);
+  await expect
+    .poll(() => project.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await project.click();
+  const panel = page.locator(".finding-browser");
+  const filter = panel.getByLabel("Filter evidence");
+  await filter.selectOption("log");
+  await panel.getByRole("searchbox").fill("exploration_id");
+  await panel.getByRole("button", { name: "Clear search" }).click();
+  await expect(filter).toHaveValue("log");
+  await expect(panel.getByRole("searchbox")).toHaveValue("");
+  await expect(page.locator(".framework-finding:visible")).toHaveCount(1);
 });

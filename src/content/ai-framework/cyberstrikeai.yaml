@@ -6,6 +6,7 @@ summary: Compare the executable named by a startup entry with the image that wro
 limits: The optional Go beacon implements these actions as separate tasks. Its source establishes what a build can do. A deployment of CyberStrikeAI alone cannot establish that a beacon ran or changed a host.
 findings:
   - title: SystemUpdate in the user Run key
+    shortcut: SystemUpdate Run key
     kind: Registry
     registryAction: Write
     also: [Command, Persistence]
@@ -29,6 +30,7 @@ findings:
       - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
 
   - title: SystemUpdate logon task
+    shortcut: Logon task
     kind: Persistence
     also: [Command]
     scope: Target
@@ -154,6 +156,7 @@ findings:
       - internal/c2/payload_templates/beacon.go.tmpl#L713-L734
 
   - title: HTTP check-ins and task polls
+    shortcut: HTTP check-ins
     kind: Network
     scope: Target
     platform: Cross-platform

@@ -6,6 +6,7 @@ summary: If you have the ARTEX server, start with the activity table. Pair tool 
 limits: This profile covers the BaaRai continuation. Its Linux service example, worker sockets and task logs belong to the deployment. The reviewed launcher and sandbox code gives no fixed Windows Run key or scheduled task to hunt on a remote target.
 findings:
   - title: Tool requests and returned results
+    shortcut: Tool calls and results
     kind: Log
     also: [Command]
     scope: Controller
@@ -70,6 +71,7 @@ findings:
       - agent/py_exec.go#L414-L433
 
   - title: Interactive shell socket
+    shortcut: Shell sockets
     kind: Tool
     also: [Command]
     scope: Runtime
@@ -114,6 +116,7 @@ findings:
       - sandbox/kube.go#L1804-L1821
 
   - title: Optional assessment label in web requests
+    shortcut: Assessment User-Agent
     kind: Network
     scope: Target
     platform: Cross-platform

@@ -6,6 +6,7 @@ summary: Match the cai-cops service to its working directory. CAI records the co
 limits: This covers the Continuous Ops wizard, session reader and interactive shell. The service is optional and user-scoped. The reviewed modules do not establish a Windows startup key or any automatic installation on a remote target.
 findings:
   - title: Continuous Ops user service
+    shortcut: Continuous Ops service
     kind: Persistence
     also: [Command]
     scope: Runtime
@@ -61,6 +62,7 @@ findings:
       - src/cai/continuous_ops/loop_runner.py#L220-L242
 
   - title: Iteration output and compressed history
+    shortcut: Compressed run history
     kind: Log
     scope: Runtime
     platform: Cross-platform
@@ -74,6 +76,7 @@ findings:
       - src/cai/continuous_ops/log_maintenance.py#L19-L46
 
   - title: Interactive shell parent and command records
+    shortcut: Shell commands
     kind: Tool
     also: [Command]
     scope: Runtime

@@ -21,6 +21,7 @@ findings:
       - hexstrike_mcp.py#L5418-L5442
 
   - title: Client connection attempts
+    shortcut: Connection attempts
     kind: Network
     scope: Controller
     platform: Cross-platform
@@ -61,6 +62,7 @@ findings:
       - hexstrike_server.py#L9018-L9019
 
   - title: Tool lookup burst during a health check
+    shortcut: Health check tools
     kind: Tool
     also: [Command]
     scope: Runtime
@@ -75,6 +77,7 @@ findings:
       - hexstrike_server.py#L9123-L9132
 
   - title: Working directory and command log
+    shortcut: Command log
     kind: Log
     also: [Command]
     scope: Runtime

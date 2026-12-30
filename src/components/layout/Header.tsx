@@ -13,7 +13,7 @@ import { useEffect, useId, useState } from "react";
 import type { CSSProperties } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
-import { referenceImage } from "@/lib/applicationIcons";
+import { referenceImage, sourceImage } from "@/lib/applicationIcons";
 import {
   CATALOG_CATEGORY_CHANGE,
   DASHBOARD_ITEM,
@@ -212,7 +212,7 @@ function LibrarySection({
             className="nav-glyph"
             width="21"
             height="21"
-            src={`/sources/${key}.svg`}
+            src={sourceImage(key)}
           />
           <span className="nav-text">{label}</span>
         </a>
@@ -446,7 +446,7 @@ export function Header(props: HeaderProps) {
                         alt=""
                         width="24"
                         height="24"
-                        src={`/sources/${key}.svg`}
+                        src={sourceImage(key)}
                       />
                       {label}
                     </a>

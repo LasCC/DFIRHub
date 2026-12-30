@@ -19,6 +19,7 @@ findings:
       - docker-compose.yaml#L22-L37
 
   - title: Per-project worker containers
+    shortcut: Worker containers
     kind: Process
     scope: Runtime
     platform: Container
@@ -50,6 +51,7 @@ findings:
       - cairn/tests/test_local_execution.py#L120-L125
 
   - title: Claude session arguments
+    shortcut: Claude session arguments
     kind: Tool
     also: [Command]
     scope: Runtime
@@ -106,6 +108,7 @@ findings:
       - cairn/src/cairn/dispatcher/runtime/local_backend.py#L58-L63
 
   - title: Project and intent records in SQLite
+    shortcut: Project database
     kind: File
     scope: Controller
     platform: Cross-platform

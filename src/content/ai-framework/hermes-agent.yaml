@@ -1,11 +1,12 @@
 slug: hermes-agent
 name: Hermes Agent
 repo: NousResearch/hermes-agent
-revision: 7d8db34fcdb50e05253c08252240d704e95ad412
+revision: 19c95cd1609cc481c08bfbc1dd07d36a1ab568ce
 summary: Locate the gateway's launcher and read its HERMES_HOME. That profile ties a login or service start to the scheduled jobs, process records and tool history on the host.
 limits: The service definitions describe optional features on the computer running Hermes. A Windows Path change can help identify an installation. Verify automatic startup separately from a task or login item, especially on hosts shared by several profiles.
 findings:
   - title: Gateway task at Windows logon
+    shortcut: Gateway logon task
     kind: Persistence
     also: [Command]
     scope: Runtime
@@ -55,6 +56,7 @@ findings:
       - hermes_cli/gateway_windows_store.py#L107-L115
 
   - title: User Path writes during installation
+    shortcut: User Path changes
     kind: Registry
     registryAction: Read and write
     scope: Runtime
@@ -249,6 +251,7 @@ findings:
       - terminal_backends/process_registry_checkpoint.py#L39-L63
 
   - title: Tool calls and retry records
+    shortcut: Tool retries
     kind: Tool
     scope: Runtime
     platform: Cross-platform

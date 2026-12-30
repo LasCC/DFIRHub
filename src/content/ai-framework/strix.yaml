@@ -6,6 +6,7 @@ summary: Match STRIX_AGENT_ID from a sandbox shell to tool_calls in run.json. If
 limits: The startup files and browser trust changes below belong to the supplied sandbox. The reviewed source gives no basis for assuming the same changes or a Windows Registry modification on the remote host.
 findings:
   - title: Git repository checks in web logs
+    shortcut: Git request headers
     kind: Network
     scope: Target
     platform: Cross-platform
@@ -31,6 +32,7 @@ findings:
       - strix/report/state.py#L1113-L1124
 
   - title: Agent IDs on shell processes
+    shortcut: Shell process IDs
     kind: Process
     also: [Command]
     scope: Runtime
@@ -99,6 +101,7 @@ findings:
       - strix/telemetry/logging.py#L163-L187
 
   - title: Agent snapshots and SQLite sessions
+    shortcut: Session database
     kind: File
     scope: Controller
     platform: Cross-platform

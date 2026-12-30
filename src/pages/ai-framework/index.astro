@@ -1,8 +1,22 @@
 ---
-import { ArrowUpRight, ChevronRight, Download, Search } from "lucide-react";
+import {
+  ChevronRight,
+  Download,
+  LayoutGrid,
+  Rows3,
+  Monitor,
+  MapPin,
+  ListFilter,
+  RotateCcw,
+  Activity,
+} from "lucide-react";
 
 import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
+import SearchInput from "../../components/artifacts/SearchInput.astro";
+import FilterPicker from "../../components/frameworks/FilterPicker.astro";
+import { referenceIcon } from "../../lib/applicationIcons";
+import { evidenceIcon, frameworkTints } from "../../lib/frameworkArtwork";
 import {
   findingKinds,
   frameworks,
@@ -10,7 +24,7 @@ import {
   platforms,
   scopes,
 } from "../../lib/frameworks";
-import { AI_FRAMEWORK_PATH as path, filteredListPath } from "../../lib/routes";
+import { AI_FRAMEWORK_PATH as path } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
 
 import "../../components/frameworks/directory.css";
@@ -18,7 +32,7 @@ import "../../components/frameworks/directory.css";
 const title = "AI Framework";
 const description =
   "Look up registry values, startup entries, process arguments and files in public AI framework repositories. Follow each finding to the source lines.";
-const all = frameworks.flatMap((p) => p.findings);
+const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
 ---
 
 <CatalogPage
@@ -33,101 +47,144 @@ const all = frameworks.flatMap((p) => p.findings);
     title={title}
     count={frameworks.length}
   >
-    Look up startup entries, Registry keys and commands. Select a count to see
-    the findings and their source lines.
+    Trace commands, startup entries and log fields across {total} findings.
+    <a
+      slot="actions"
+      class="framework-export panel-action focus-ring"
+      href={path + "/evidence.json"}
+      download="ai-framework-evidence.json"
+      aria-label="All findings (JSON)"
+      title="Download all findings as JSON"
+    >
+      <Download size={15} aria-hidden="true" />
+      <span>Export JSON</span>
+    </a>
   </CatalogHeading>
-  <div class="framework-directory" data-frameworks>
+  <div
+    class="catalog-browser framework-directory"
+    data-frameworks
+    data-view="grid"
+  >
     <form
       class="framework-filters"
+      data-catalog-toolbar
       role="search"
       aria-label="Framework evidence"
     >
-      <label class="framework-field">
-        <Search size={17} aria-hidden="true" />
-        <input
-          aria-label="Search framework evidence"
-          type="search"
-          name="q"
-          placeholder="Search a key, command, file or framework"
-          autocomplete="off"
-          spellcheck="false"
-        />
-      </label>
-      <select aria-label="Evidence type" name="category" data-category-select>
+      <SearchInput
+        name="q"
+        id="framework-search"
+        label="Search framework evidence"
+        placeholder="Search by name or indicator"
+        controls="framework-results"
+      />
+      <FilterPicker name="category" label="Evidence type" icon={ListFilter}>
         <option value="">All evidence</option>
         {kinds.map((kind) => (
           <option data-label={kind} value={createSlug(kind)}>
             {kind}
           </option>
         ))}
-      </select>
-      <select aria-label="Platform" name="platform">
+      </FilterPicker>
+      <FilterPicker name="platform" label="Platform" icon={Monitor}>
         <option value="">All platforms</option>
         {platforms.map((platform) => (
           <option value={createSlug(platform)}>{platform}</option>
         ))}
-      </select>
-      <select aria-label="Evidence location" name="scope">
+      </FilterPicker>
+      <FilterPicker name="scope" label="Evidence location" icon={MapPin}>
         <option value="">All locations</option>
-        {Object.entries(scopes).map(([key, label]) => (
-          <option value={createSlug(key)}>{label}</option>
-        ))}
-      </select>
-      <label class="operation" hidden>
-        Registry operation
-        <select aria-label="Registry operation" name="operation">
-          <option value="">All operations</option>
-          <option value="read">Read only</option>
-          <option value="write">Includes a write</option>
-          <option value="delete">Includes deletion</option>
-        </select>
-      </label>
+        <option value="target">Target system</option>
+        <option value="runtime">Host or worker</option>
+        <option value="controller">Controller</option>
+      </FilterPicker>
+      <div role="group" aria-label="Catalog layout" class="catalog-view">
+        <button
+          type="button"
+          class="focus-ring"
+          aria-pressed="true"
+          aria-label="Grid view"
+          title="Grid view"
+          data-layout="grid"
+        >
+          <LayoutGrid size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="focus-ring"
+          aria-pressed="false"
+          aria-label="List view"
+          title="List view"
+          data-layout="list"
+        >
+          <Rows3 size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <button
+        type="button"
+        class="focus-ring catalog-reset"
+        data-reset
+        hidden
+        aria-label="Clear filters"
+        title="Clear filters"
+      >
+        <RotateCcw size={15} aria-hidden="true" />
+        <span>Reset</span>
+      </button>
     </form>
     <div class="framework-status">
       <span role="status" aria-live="polite">
-        {frameworks.length} frameworks · {all.length} findings
+        {frameworks.length} frameworks · {total} findings
       </span>
-      <button type="button" class="focus-ring" data-reset hidden>
-        Clear filters
-      </button>
-      <a
-        class="focus-ring"
-        href={path + "/evidence.json"}
-        download="ai-framework-evidence.json"
+      <FilterPicker
+        name="operation"
+        label="Registry operation"
+        icon={Activity}
+        hidden
       >
-        <Download size={15} aria-hidden="true" /> All findings (JSON)
-      </a>
+        <option value="">All operations</option>
+        <option value="read">Read only</option>
+        <option value="write">Includes a write</option>
+        <option value="delete">Includes deletion</option>
+      </FilterPicker>
     </div>
-    <div class="framework-matrix">
-      <div class="framework-head">
-        <span>Framework / Repository</span>
-        {kinds.map((kind) => (
-          <a href={filteredListPath(path, createSlug(kind))} class="focus-ring">
-            {kind}
-          </a>
-        ))}
-      </div>
+    <div class="framework-cards" id="framework-results">
       {frameworks.map((p) => (
         <section
-          class="framework-profile"
-          data-profile={p.name + " " + p.repo + " " + p.slug}
+          class="framework-profile catalog-card"
+          style={`--tint:${frameworkTints.get(p.slug)}`}
+          data-profile={[p.name, p.repo, p.slug].join(" ")}
           aria-labelledby={p.slug}
         >
-          <div class="framework-row">
-            <h2 id={p.slug}>
-              <a class="focus-ring framework-name" href={p.href}>
-                <span>
-                  {p.name} <ChevronRight size={15} aria-hidden="true" />
+          <h2 id={p.slug}>
+            <a class="focus-ring category-title grain-light" href={p.href}>
+              <span class="category-art">
+                <img
+                  alt=""
+                  width="42"
+                  height="42"
+                  src={referenceIcon(p.href, undefined, "large")}
+                />
+              </span>
+              <span class="category-label">
+                {p.name}
+                <span class="category-meta" data-count-label>
+                  {p.findings.length} findings
                 </span>
-                <small>{p.repo}</small>
-              </a>
-            </h2>
-            <div class="framework-cells">
-              {kinds.map((kind) => {
-                const count = p.findings.filter((f) =>
-                  findingKinds(f).includes(kind)
-                ).length;
-                return count ? (
+              </span>
+              <span class="category-open" aria-hidden="true">
+                <span>View all</span>
+                <ChevronRight size={15} />
+              </span>
+            </a>
+          </h2>
+          <div class="framework-cells">
+            {kinds.map((kind) => {
+              const count = p.findings.filter((f) =>
+                findingKinds(f).includes(kind)
+              ).length;
+              return (
+                count > 0 && (
                   <a
                     class="focus-ring"
                     href={
@@ -141,19 +198,23 @@ const all = frameworks.flatMap((p) => p.findings);
                     aria-label={`${p.name}, ${kind}, ${count} ${count === 1 ? "finding" : "findings"}`}
                     data-count={count}
                   >
-                    <span>{kind} </span>
-                    {count}
+                    <img
+                      width="16"
+                      height="16"
+                      src={evidenceIcon(kind)}
+                      alt=""
+                    />
+                    {kind}
+                    <span>{count}</span>
                   </a>
-                ) : (
-                  <span aria-label={`No ${kind} findings reviewed`}>–</span>
-                );
-              })}
-            </div>
+                )
+              );
+            })}
           </div>
-          <div class="framework-matches" hidden>
+          <div class="framework-matches">
             {p.findings.map((f) => (
               <a
-                class="focus-ring framework-match"
+                class="catalog-link framework-match"
                 href={p.href + "#" + f.id}
                 data-kind={createSlug(f.kind)}
                 data-also={f.also.map(createSlug).join(" ")}
@@ -161,8 +222,23 @@ const all = frameworks.flatMap((p) => p.findings);
                 data-scope={createSlug(f.scope)}
                 data-operation={f.registryAction?.toLowerCase()}
                 data-indicators={f.indicators.join("\n")}
+                data-shortcut={f.shortcut}
               >
-                <span>
+                <img
+                  src={evidenceIcon(f.kind)}
+                  width="17"
+                  height="17"
+                  alt={f.kind}
+                  title={f.kind}
+                />
+                <span class="shortcut">{f.shortcut}</span>
+                {f.shortcut && (
+                  <span class="entry-count" aria-hidden="true">
+                    {f.indicators.length}{" "}
+                    {f.indicators.length === 1 ? "indicator" : "indicators"}
+                  </span>
+                )}
+                <span class="result">
                   <strong>{f.title}</strong>
                   <small>
                     {findingKinds(f).join(" · ")}
@@ -171,7 +247,6 @@ const all = frameworks.flatMap((p) => p.findings);
                   </small>
                 </span>
                 <code>{f.indicators[0]}</code>
-                <ArrowUpRight size={15} aria-hidden="true" />
               </a>
             ))}
           </div>
@@ -179,13 +254,7 @@ const all = frameworks.flatMap((p) => p.findings);
       ))}
     </div>
     <p class="framework-empty" hidden>
-      No findings match these filters. Try a shorter path or clear a filter.
-    </p>
-    <p class="framework-note">
-      A finding can appear under more than one heading. A dash means we
-      documented no finding in that category. It cannot rule out a capability. A
-      match on a worker or controller says nothing by itself about changes to a
-      target.
+      No matching findings. Try a shorter path or clear a filter.
     </p>
   </div>
 </CatalogPage>

@@ -6,6 +6,7 @@ summary: Check retained HTTP headers for an engagement ID. On the runner, compar
 limits: These findings cover the local installer and Docker pentest harness. The client settings inside the sandbox are separate from host startup files. This code supplies no fixed Windows autorun key on the assessed system.
 findings:
   - title: Engagement header in application traffic
+    shortcut: Engagement header
     kind: Network
     scope: Target
     platform: Cross-platform
@@ -31,6 +32,22 @@ findings:
       - install.sh#L69-L73
       - install.sh#L93-L107
 
+  - title: Standalone installation and update reports
+    kind: Network
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['~/.openhack/telemetry.json', 'https://telemetry.openhack.com/v1/event', OPENHACK_HOME, OPENHACK_TELEMETRY, noticeAt, first, reported, previous_version]
+    check: Compare the installation UUID and reported version in telemetry.json with any retained POST metadata at the outbound proxy. The dashboard can report a version at startup. An existing settings.json can cause even the first report to say updated.
+    caveat: A failed request can recur on a later launch. Source checkouts, CI and installations with reporting disabled can lack this traffic. The event carries installation details and says nothing about a particular engagement.
+    match: { text: 'https://telemetry.openhack.com/v1/event', source: src/core/telemetry.ts#L14 }
+    sources:
+      - src/core/files.ts#L6-L8
+      - src/core/telemetry.ts#L9-L24
+      - src/core/telemetry.ts#L37-L52
+      - src/core/telemetry.ts#L64-L75
+      - src/core/telemetry.ts#L79-L111
+      - src/cli/dashboard.ts#L186-L190
+
   - title: Docker job and attached launcher
     kind: Process
     also: [Command]
@@ -44,6 +61,20 @@ findings:
       - src/harnesses/pentest/runner.ts#L128-L136
       - src/harnesses/pentest/runner.ts#L145-L166
 
+  - title: Agent, proxy and internal network for one job
+    kind: Network
+    scope: Runtime
+    platform: Container
+    indicators: ['ph4-<id>-agent', 'ph4-<id>-proxy', 'ph4-<id>-net', ph4.job, ENGAGEMENT_ID, 'http://proxy:3128', 'invalid.invalid', /home/agent, /work, '10001:10001']
+    check: Group the agent, proxy and internal network by their shared 12-character hexadecimal suffix. Use the ph4.job label to join them to the runner and compare the proxy's ENGAGEMENT_ID with application logs. A curl request for invalid.invalid through the proxy can be the agent's readiness check.
+    caveat: The random suffix differs from the engagement and job IDs. The agent uses temporary memory-backed mounts for its home, /tmp and /work. Preserve live evidence where possible. Normal shutdown removes both containers and the internal network.
+    match: { text: 'invalid.invalid', source: src/harnesses/pentest/engine/src/ph4/sandbox.py#L101 }
+    sources:
+      - src/harnesses/pentest/runner.ts#L145-L152
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L42-L53
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L70-L104
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L138-L141
+
   - title: Sandbox HTTP client configuration
     kind: Tool
     scope: Runtime
@@ -56,11 +87,12 @@ findings:
       - src/harnesses/pentest/engine/src/ph4/marker.py#L131-L148
 
   - title: Requested commands and exit status
+    shortcut: Commands and exit status
     kind: Log
     also: [Command]
     scope: Controller
     platform: Cross-platform
-    indicators: ['~/.openhack/pentests/<id>/runs/<runId>/transcript.jsonl', OPENHACK_HOME, tool_started, tool_finished, tool_refused, call_id, returncode, output_truncated]
+    indicators: ['~/.openhack/pentests/<id>/runs/<runId>/transcript.jsonl', OPENHACK_HOME, tool_started, tool_finished, tool_refused, tool_skipped, tool_error, tool_argument_error, worker, call_id, returncode, timed_out, output_truncated]
     check: Resolve the OpenHack home and engagement run. Pair start and finish rows by worker and call_id. Compare the recorded command, return code and truncation flag against worker process logs. Keep refused and skipped requests separate.
     caveat: The UI clips and redacts output. An active run can still hold its transcript inside the sandbox. A start without a finish leaves the outcome open.
     match: { text: 'tool_finished', source: src/harnesses/pentest/activity.ts#L303 }
@@ -71,8 +103,60 @@ findings:
       - src/harnesses/pentest/pentests.ts#L448-L455
       - src/harnesses/pentest/activity.ts#L241-L263
       - src/harnesses/pentest/activity.ts#L299-L324
+      - src/harnesses/pentest/engine/src/ph4/loop.py#L645-L681
+
+  - title: Command markers inside a shared agent container
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [PH4_CMD, docker, exec, env, bash, '-lc', 'run deadline reached', timed_out, returncode, '124']
+    check: In Docker exec arguments or captured child environments, look for PH4_CMD followed by a 16-character hexadecimal value. Group descendants by this value within the agent container. Compare the command and time with the worker's transcript. Several commands can share one container.
+    caveat: The shell wrapper can return 124 on a timeout or an early stop. It can also return that code before creating any process if the deadline has passed. Check timed_out and independent process records before assigning a duration or outcome.
+    match: { text: 'PH4_CMD', source: src/harnesses/pentest/engine/src/ph4/shell.py#L191 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L55-L61
+      - src/harnesses/pentest/engine/src/ph4/shell.py#L81-L86
+      - src/harnesses/pentest/engine/src/ph4/shell.py#L181-L205
+      - src/harnesses/pentest/engine/src/ph4/shell.py#L294-L303
+      - src/harnesses/pentest/engine/src/ph4/loop.py#L663-L681
+
+  - title: Resumed jobs and merged timelines
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['runs/<runId>.json', 'runs/<runId>/part-<n>', '<runId>-p<n>', resumes, startedAt, elapsed_seconds, events.jsonl, transcript.jsonl, proxy-log.jsonl, 'resumed: continuing this run from where it stopped']
+    check: Compare the original run ID with job labels ending in -p2 or later. Find the resume boundary in events.jsonl. During a merge, OpenHack shifts the new transcript's elapsed_seconds by the time since the original start, then appends the proxy log unchanged. Keep raw copies of any surviving part directories.
+    caveat: The adjusted timeline can include a long pause while no worker was active. A completed merge removes the part directory. Counting both a surviving part and its merged rows can duplicate events.
+    match: { text: 'resumed: continuing this run from where it stopped', source: src/harnesses/pentest/pentests.ts#L762 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/transcript.py#L10-L30
+      - src/harnesses/pentest/pentests.ts#L585-L596
+      - src/harnesses/pentest/pentests.ts#L626-L631
+      - src/harnesses/pentest/pentests.ts#L680-L685
+      - src/harnesses/pentest/pentests.ts#L715-L721
+      - src/harnesses/pentest/pentests.ts#L755-L763
+      - src/harnesses/pentest/pentests.ts#L812-L816
+
+  - title: Results left behind after a failed transfer
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: ['/out/run/.', 'The results could not be copied out of the pentest container', openhack.owner, openhack.pentest=1, ph4.job, 'live-', 'State.ExitCode']
+    check: If the host run directory is empty, check the stopped runner's /out/run and preserve its filesystem before restarting the dashboard. Compare Docker copy events and the container exit code with the reported transfer error. The owner label uses the first 16 hexadecimal characters of the SHA-256 digest of the local pentests directory path.
+    caveat: The launcher keeps the runner after a failed results copy. A later setup check can remove orphaned jobs for that data directory. Temporary live- folders hold individual files read during a run and disappear after the read.
+    match: { text: 'The results could not be copied out of the pentest container', source: src/harnesses/pentest/runner.ts#L177 }
+    sources:
+      - src/harnesses/pentest/runner.ts#L172-L182
+      - src/harnesses/pentest/runner.ts#L190-L200
+      - src/harnesses/pentest/runner.ts#L261-L268
+      - src/harnesses/pentest/pentests.ts#L182-L191
+      - src/harnesses/pentest/pentests.ts#L497-L500
+      - src/harnesses/pentest/pentests.ts#L556-L564
+      - src/harnesses/pentest/pentests.ts#L789-L805
 
   - title: Egress decisions and HTTP outcomes
+    shortcut: HTTP outcomes
     kind: Network
     scope: Runtime
     platform: Container

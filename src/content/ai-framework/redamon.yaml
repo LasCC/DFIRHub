@@ -1,0 +1,265 @@
+slug: redamon
+name: RedAmon
+repo: samugit83/redamon
+revision: 00d4005daa25dbf332bf800aa110eee29b5caf48
+summary: On a web server, look for RedAmon’s module-specific User-Agent strings. On a recovered deployment, match requests to the scan worker or chat session using capture records, container labels and tool results.
+limits: This profile covers the main Docker Compose deployment, its scheduled scans and agent sandboxes. Project directories and Docker labels belong to that deployment. The reviewed modules supply no fixed Windows Registry key or startup task to expect on a remote target.
+findings:
+  - title: JavaScript downloads and endpoint checks in web logs
+    shortcut: Web request signatures
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: ['Mozilla/5.0 (compatible; RedAmon-JsRecon/1.0)', 'Mozilla/5.0 (compatible; RedAmon/1.0)', 'User-Agent']
+    check: In access or WAF logs, look for RedAmon/1.0 on script downloads and RedAmon-JsRecon/1.0 on requests to endpoints referenced in those scripts. Compare the script URL and endpoint with the source address, timing and response status at each host.
+    caveat: The endpoint checker accepts custom headers for same-origin requests. Either string can appear alone, and any client can copy it.
+    match: { text: 'Mozilla/5.0 (compatible; RedAmon-JsRecon/1.0)', source: recon/main_recon_modules/js_recon.py#L226 }
+    sources:
+      - recon/main_recon_modules/js_recon.py#L223-L245
+      - recon/main_recon_modules/js_recon.py#L477-L485
+      - recon/main_recon_modules/js_recon.py#L720-L738
+      - recon/main_recon_modules/js_recon.py#L1483-L1496
+
+  - title: Cache checks and hostname checks in access logs
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: ['RedAmon-CachePoison/1.0', 'Mozilla/5.0 (compatible; RedAmon/4.7)', 'User-Agent']
+    check: Separate cache checks carrying RedAmon-CachePoison/1.0 from root-path GET requests carrying RedAmon/4.7. The latter match a hostname check that uses the first response to help classify a finding. Compare status codes and request times against the approved test window.
+    caveat: The cache client can retry GET requests after a 429 or selected server errors. Several entries can belong to one check. Neither header proves a successful change at the server.
+    match: { text: 'RedAmon-CachePoison/1.0', source: recon/cache_scan/scanner.py#L103 }
+    sources:
+      - recon/cache_scan/scanner.py#L90-L104
+      - recon/cache_scan/scanner.py#L319-L334
+      - recon/main_recon_modules/subdomain_takeover.py#L1167-L1182
+      - recon/main_recon_modules/subdomain_takeover.py#L1188-L1211
+
+  - title: Captured requests and replay history
+    kind: Network
+    scope: Controller
+    platform: Container
+    indicators: ['captured_http_transactions', 'project_id', 'run_id', 'session_id', 'step_id', 'is_replay', 'origin_id', 'started_at', 'target_ip', 'blocked', 'error_text']
+    check: In PostgreSQL, group captured_http_transactions by project_id and source. Follow run_id to a scan or session_id to a conversation. Check is_replay and origin_id before counting repeated activity. Match started_at, method, host, path and status_code to the destination’s logs.
+    caveat: The capture worker can store a blocked request or an error. A local row alone cannot confirm the destination received it. Some source fields are optional.
+    match: { text: 'captured_http_transactions', source: webapp/prisma/schema.prisma#L2686 }
+    sources:
+      - webapp/prisma/schema.prisma#L16-L18
+      - webapp/prisma/schema.prisma#L2530-L2537
+      - webapp/prisma/schema.prisma#L2590-L2615
+      - webapp/prisma/schema.prisma#L2621-L2626
+      - webapp/prisma/schema.prisma#L2632-L2650
+      - webapp/prisma/schema.prisma#L2670-L2687
+      - scanners/capture_proxy/ingest_worker.py#L112-L133
+      - scanners/capture_proxy/ingest_worker.py#L149-L167
+      - scanners/capture_proxy/ingest_worker.py#L185-L191
+
+  - title: Controller restarts and persistent storage
+    kind: Persistence
+    scope: Controller
+    platform: Container
+    indicators: ['redamon-recon-orchestrator', 'redamon-agent', 'redamon-postgres', 'unless-stopped', 'postgres_data', '/var/lib/postgresql/data', './logs', '/redamon-logs']
+    check: Check Docker’s actual restart policy and start history for the orchestrator, agent and PostgreSQL containers. The main Compose file sets unless-stopped for all three. Resolve the postgres_data volume and the shared ./logs bind mount on the Docker host.
+    caveat: The agent maps /app/logs to MCP data. Its project logs go under /redamon-logs in this configuration. A service restart establishes no new scan by itself.
+    match: { text: 'redamon-recon-orchestrator', source: docker-compose.yml#L506 }
+    sources:
+      - docker-compose.yml#L33-L37
+      - docker-compose.yml#L50-L54
+      - docker-compose.yml#L504-L508
+      - docker-compose.yml#L562-L565
+      - docker-compose.yml#L813-L817
+      - docker-compose.yml#L841-L850
+      - docker-compose.yml#L945-L952
+      - docker-compose.yml#L964-L970
+
+  - title: Recurring scans in the application scheduler
+    shortcut: Recurring scans
+    kind: Persistence
+    scope: Controller
+    platform: Container
+    indicators: ['scan_schedules', 'cron_expr', 'interval_minutes', 'next_run_at', 'last_run_at', 'paused_reason', 'SCAN_SCHEDULER_ENABLED', 'SCAN_SCHEDULER_TICK_SECONDS', '[scanScheduler]']
+    check: Read the project’s scan_schedules rows in PostgreSQL. Compare mode, enabled and next_run_at with scheduler messages from the orchestrator. It polls for due rows every 60 seconds by default and submits a run request for each returned ID.
+    caveat: A cron expression here belongs to the application. Check the actual job history before reporting a launch. An occurrence can enter the queue or fail before a worker starts.
+    match: { text: 'scan_schedules', source: webapp/prisma/schema.prisma#L2527 }
+    sources:
+      - webapp/prisma/schema.prisma#L2499-L2528
+      - recon_orchestrator/api.py#L937-L945
+      - recon_orchestrator/scan_scheduler.py#L42-L57
+      - recon_orchestrator/scan_scheduler.py#L83-L110
+      - recon_orchestrator/scan_scheduler.py#L115-L137
+      - webapp/src/app/api/internal/scan-schedules/due/route.ts#L26-L41
+
+  - title: Queue delay and actual scan start
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators: ['job_queue', 'scan_jobs', 'scan_job_id', 'schedule_id', 'blocked_code', 'needs_review', 'settings_hash', 'initiated_by_user_id', 'enqueued_at', 'dispatched_at', 'started_at', 'finished_at']
+    check: Link job_queue.scan_job_id to scan_jobs.id when present. Compare the enqueue and dispatch times with the recorded start and finish. Keep the project, kind, trigger and settings_hash with each job. Check schedule_id for recurring activity and initiated_by_user_id for the recorded actor.
+    caveat: A queue row can lack a job ID before dispatch. A settings change can leave it in needs_review. Some scan kinds leave scan_jobs.run_id empty, so use project, kind and time to check worker records.
+    match: { text: 'job_queue', source: webapp/prisma/schema.prisma#L2495 }
+    sources:
+      - webapp/prisma/schema.prisma#L2329-L2365
+      - webapp/prisma/schema.prisma#L2387-L2395
+      - webapp/prisma/schema.prisma#L2446-L2462
+      - webapp/prisma/schema.prisma#L2467-L2496
+      - recon_orchestrator/scan_scheduler.py#L95-L110
+
+  - title: Full and partial scan worker processes
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['redamon-recon-', 'redamon-partial-recon-', '/app/recon/main.py', '/app/recon/partial_recon.py', 'RECON_RUN_ID', 'PARTIAL_RECON_RUN_ID', 'redamon.run_kind', 'redamon.project_id', 'redamon.run_id']
+    check: Match Docker start events and the Python script path to the worker’s labels. A full worker uses the project in its name. A partial worker also includes the first eight characters of its run ID. Save the full container ID and redamon.run_id for each start.
+    caveat: A later scan of the same project can reuse a container name. Confirm that the label, script path and start time belong to the same container before attributing output.
+    match: { text: '/app/recon/partial_recon.py', source: recon_orchestrator/container_manager.py#L3024 }
+    sources:
+      - recon_orchestrator/container_manager.py#L303-L323
+      - recon_orchestrator/container_manager.py#L1293-L1297
+      - recon_orchestrator/container_manager.py#L1462-L1472
+      - recon_orchestrator/container_manager.py#L1517-L1522
+      - recon_orchestrator/container_manager.py#L1590-L1597
+      - recon_orchestrator/container_manager.py#L2768-L2771
+      - recon_orchestrator/container_manager.py#L2950-L2955
+      - recon_orchestrator/container_manager.py#L3022-L3027
+
+  - title: Tool containers created by the Docker broker
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators: ['X-Redamon-Run', '/run/redamon-docker/config.json', 'redamon.broker-owned', 'redamon.run_id', 'redamon.run_kind', 'redamon.project_id']
+    check: In the scan worker, check the Docker client configuration for X-Redamon-Run. Its fields identify the scan kind, project and run. Look for the same values and redamon.broker-owned=1 in Docker metadata for the tool containers.
+    caveat: This header travels to the Docker broker. Search the worker and broker records for this header. The broker drops run labels when it cannot parse the header, and matching labels alone cannot authenticate a worker.
+    match: { text: 'X-Redamon-Run', source: recon/entrypoint.sh#L57 }
+    sources:
+      - recon/entrypoint.sh#L43-L60
+      - services/docker_broker/broker.py#L259-L263
+      - services/docker_broker/broker.py#L902-L909
+      - services/docker_broker/broker.py#L927-L958
+      - services/docker_broker/broker.py#L2255-L2261
+      - recon_orchestrator/container_manager.py#L303-L316
+
+  - title: Scan archive and exit status
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators: ['/redamon-logs/projects/<project-id>/recon/', 'partial_recon', '<stem>.meta.json', '<stem>.log', '<stem>.log.gz', 'actor_user_id', 'oom_killed', 'truncated', 'exit_code']
+    check: Pair the scan log with its matching metadata file under the project and scan group. Compare run_id, container, actor_user_id and the start time with Docker events. For an interrupted scan, collect status, exit_code, oom_killed and truncated together.
+    caveat: The archive can classify an intentional stop as stopped even with exit code zero. Finished logs can move to gzip or expire under the group’s retention policy.
+    match: { text: 'oom_killed', source: recon_orchestrator/log_archive/archiver.py#L600 }
+    sources:
+      - recon_orchestrator/log_archive/layout.py#L35-L42
+      - recon_orchestrator/log_archive/layout.py#L307-L315
+      - recon_orchestrator/log_archive/archiver.py#L58-L67
+      - recon_orchestrator/log_archive/archiver.py#L113-L133
+      - recon_orchestrator/log_archive/archiver.py#L387-L401
+      - recon_orchestrator/log_archive/archiver.py#L590-L601
+      - recon_orchestrator/log_archive/writer.py#L91-L109
+      - recon_orchestrator/log_archive/retention.py#L470-L488
+      - recon_orchestrator/log_archive/retention.py#L529-L537
+
+  - title: Tool arguments, timeouts and captured output
+    shortcut: Tool output and timeouts
+    kind: Command
+    scope: Runtime
+    platform: Container
+    indicators: ['tools.jsonl', '/app/run-logs', '<stem>.detail/', 'REDAMON_DETAIL_DIR', 'REDAMON_LOG_LEVEL', 'seq', 'tool', 'argv', 'rc', 'timed_out', 'duration_s', 'stdout_bytes', 'stderr_tail', '<seq>_<tool>.out']
+    check: At verbose or debug level, inspect tools.jsonl in the run’s detail directory. Compare each tool and masked argv with process telemetry. Check timed_out alongside rc. At debug level, match seq to the five-digit prefix of the output file and compare its contents with stdout_bytes and stderr_tail.
+    caveat: The timeout handler can record a null return code. File and run size limits can cut output short. An empty detail directory can remain after a failed launch, and normal logging omits these records.
+    match: { text: 'tools.jsonl', source: recon/helpers/tool_log.py#L40 }
+    sources:
+      - recon_orchestrator/log_archive/archiver.py#L201-L214
+      - recon_orchestrator/log_archive/layout.py#L67-L73
+      - recon/helpers/tool_log.py#L1-L17
+      - recon/helpers/tool_log.py#L31-L40
+      - recon/helpers/tool_log.py#L134-L140
+      - recon/helpers/tool_log.py#L322-L343
+      - recon/helpers/tool_log.py#L405-L419
+      - recon/helpers/tool_log.py#L439-L463
+      - recon/helpers/subprocess_helpers.py#L69-L91
+      - recon_orchestrator/log_archive/retention.py#L475-L483
+
+  - title: Kali sandbox ownership and mounted projects
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: ['redamon.sandbox.instance', 'redamon-kali-', 'redamon-sbx-', 'redamon.sandbox.user', 'redamon.sandbox.view', 'redamon.sandbox.projects', 'redamon.sandbox.created', '/workspace/<project-id>', 'act_as']
+    check: Record the sandbox container, its network and the instance label. Use redamon.sandbox.user with redamon.sandbox.view to distinguish a user’s own view from act_as. Identify permitted projects from the individual workspace mounts.
+    caveat: The projects label holds a digest of the project list. A mount shows which projects the sandbox could access. Confirm actual file activity or a matching tool event before assigning a session to a project.
+    match: { text: 'redamon.sandbox.instance', source: recon_orchestrator/sandbox_contract.py#L172 }
+    sources:
+      - recon_orchestrator/sandbox_contract.py#L115-L119
+      - recon_orchestrator/sandbox_contract.py#L136-L155
+      - recon_orchestrator/sandbox_contract.py#L168-L179
+      - recon_orchestrator/sandbox_contract.py#L183-L202
+      - recon_orchestrator/sandbox_contract.py#L285-L289
+      - recon_orchestrator/sandbox_contract.py#L350-L363
+      - recon_orchestrator/sandbox_manager.py#L824-L840
+
+  - title: Chat sessions in sandbox process records
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['REDAMON_RUN', '_redamon_run_key', '/proc/<pid>/environ', '/proc/<pid>/stat', 'network_recon', 'nmap', 'nuclei', 'playwright', 'conversations', 'session_id']
+    check: If process telemetry captured REDAMON_RUN, match its value to conversations.session_id and the project. Compare process start times and parent IDs in the sandbox. The agent supplies the current chat ID to supported tools through _redamon_run_key.
+    caveat: The run tag can pass to descendant processes. Several processes may belong to one call. The tag applies to selected MCP servers, so its absence cannot exclude activity in a session.
+    match: { text: 'REDAMON_RUN', source: mcp/servers/_run_registry.py#L35 }
+    sources:
+      - agentic/sandbox_runs.py#L51-L83
+      - mcp/servers/_run_registry.py#L10-L18
+      - mcp/servers/_run_registry.py#L34-L39
+      - mcp/servers/_run_registry.py#L63-L66
+      - mcp/servers/_run_registry.py#L73-L98
+      - mcp/servers/_safe_env.py#L30-L43
+      - webapp/prisma/schema.prisma#L2530-L2537
+      - webapp/prisma/schema.prisma#L2560-L2565
+
+  - title: Interactive terminal session and login shell
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['Terminal session started', 'Terminal session ended', 'REDAMON_USER_ID', 'REDAMON_PROJECT_ID', '/bin/bash', '--login', 'xterm-256color']
+    check: Compare the terminal server’s start and end messages with a forked Bash login shell attached to a pseudo-terminal. When available, match the shell’s REDAMON_USER_ID and REDAMON_PROJECT_ID to the investigation. The service takes these IDs from the proxy request.
+    caveat: A start message can precede the actual shell launch and reports an active session count. It gives no command history. Distinguish an interactive terminal from an agent tool call using the parent process and terminal attachment.
+    match: { text: 'Terminal session started', source: mcp/servers/terminal_server.py#L143 }
+    sources:
+      - mcp/servers/terminal_server.py#L79-L87
+      - mcp/servers/terminal_server.py#L126-L157
+      - mcp/servers/terminal_server.py#L179-L207
+
+  - title: Conversation IDs and session log directories
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators: ['events.jsonl', 'session.log', 'meta.json', 'REDAMON_LOGS_DIR', '/redamon-logs/projects/<project-id>/agent/<route-key>/', 'h--', 'conversations', 'session_id', 'chat_messages', 'conversation_id', 'sequence_num', 'former_author_id']
+    check: Start with the session_id in the agent folder’s meta.json. Match it to conversations.session_id for that project. Use the conversation’s database ID to collect chat_messages in sequence_num order. Check former_author_id if the account listed as owner differs from other records.
+    caveat: The agent can replace the session ID in a folder name with a digest prefixed by h--. Conversation ownership can change when an account is deleted. A matching owner alone cannot identify who wrote a message.
+    match: { text: 'events.jsonl', source: agentic/logging_config.py#L696 }
+    sources:
+      - agentic/logging_config.py#L101-L105
+      - agentic/logging_config.py#L152-L159
+      - agentic/logging_config.py#L691-L696
+      - agentic/logging_config.py#L752-L757
+      - webapp/prisma/schema.prisma#L2530-L2540
+      - webapp/prisma/schema.prisma#L2550-L2565
+      - webapp/prisma/schema.prisma#L2689-L2704
+
+  - title: Requested commands and actual tool results
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Container
+    indicators: ['tool_result', 'TOOL_NAME', 'TOOL_ARGS', 'TOOL_OUTPUT', 'LOG_EVENT_STREAM', 'LOG_TOOL_OUTPUT_MAX_CHARS', 'session.log', 'events.jsonl', 'iteration', 'phase', 'wave_id', 'step_index', 'success', 'duration_ms', 'output_chars']
+    check: Compare TOOL_NAME and TOOL_ARGS in session.log with tool_result records in events.jsonl. Match the session, tool and phase. Use iteration for individual calls or wave_id and step_index for parallel steps. Check success, error, duration_ms and output_chars against process and network records.
+    caveat: The agent logs arguments before it checks whether to refuse a call. It can shorten the output in the text log, and the structured stream can be disabled. A successful tool result alone cannot prove a change on the destination.
+    match: { text: 'tool_result', source: agentic/orchestrator_helpers/nodes/execute_tool_node.py#L281 }
+    sources:
+      - agentic/logging_config.py#L692-L696
+      - agentic/logging_config.py#L1314-L1334
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L73-L94
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L120-L131
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L249-L269
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L281-L285
+      - agentic/orchestrator_helpers/nodes/execute_plan_node.py#L228-L243
+      - agentic/session_log.py#L62-L70

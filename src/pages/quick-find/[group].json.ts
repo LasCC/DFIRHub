@@ -90,7 +90,7 @@ const picks: Record<SearchHitKind, string[]> = {
     "cairn",
     "cobalt-strike",
     "hermes-agent",
-    "openclaw",
+    "redamon",
     "hexstrike-ai",
     "pentagi",
     "shannon",

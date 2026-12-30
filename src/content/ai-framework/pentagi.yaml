@@ -2,18 +2,40 @@ slug: pentagi
 name: PentAGI
 repo: vxcontrol/pentagi
 revision: bfe9bf15a5748c71d265cad6c1ef8eab293ce98b
-summary: Match the flow number in the worker name to the controller database. Check Docker execution records before treating a terminal entry as a completed command.
+summary: Use the controller's startup log to identify its database schema, then match the worker's flow number to that schema. Check Docker execution records before treating a terminal entry as a completed command.
 limits: The reviewed controller, worker and deployment code establishes how PentAGI runs on its own infrastructure. It gives no fixed Windows Registry key or startup artifact to attribute to PentAGI on a remote target.
 findings:
+  - title: Controller identity on a shared Docker host
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators: ['Instance identity', tenant_id, installation_id, data_dir, schema, pentagi.tenant, '<tenant>-pentagi-terminal-<flow>', '/opt/pentagi/data']
+    check: Find the Instance identity entry at startup. Compare tenant_id with the pentagi.tenant label on worker containers and their named volumes. Use schema to select the PostgreSQL records and data_dir to locate the corresponding files. Keep the installation ID with each set of records.
+    caveat: Instances without a tenant use the public schema and omit the label. Two controllers can have the same flow number, so check both the full container ID and the controller before joining records.
+    match: { text: 'Instance identity', source: backend/cmd/pentagi/main.go#L83 }
+    sources:
+      - backend/cmd/pentagi/main.go#L74-L83
+      - backend/pkg/config/tenant.go#L143-L150
+      - backend/pkg/config/tenant.go#L177-L189
+      - backend/pkg/docker/client.go#L201-L207
+      - backend/pkg/docker/client.go#L326-L339
+      - backend/pkg/docker/client.go#L352-L365
+      - backend/pkg/tools/terminal.go#L594-L607
+      - docker-compose.yml#L222-L229
+
   - title: Parallel scraper requests and saved screenshots
     kind: Network
     scope: Controller
     platform: Cross-platform
-    indicators: [/markdown, /html, /screenshot, 'screenshots/flow-', screenshot-, failed to capture screenshot]
-    check: In scraper access logs, pair a content request with a concurrent screenshot request for the same URL. Compare the flow’s screenshot directory and PNG timestamps with requests in the destination server logs. The filename uses Unix time in seconds.
-    caveat: These routes belong to the scraper service. The destination need not log two visits, and screenshots in the same flow and second can share a filename.
+    indicators: [/markdown, /html, /screenshot, 'screenshots/flow-<id>/screenshot-<time>.png', screenshots, name, url, flow_id, subtask_id, failed to capture screenshot]
+    check: In scraper access logs, pair a content request with a concurrent screenshot request for the same URL. Match the PNG to the screenshots table by flow_id and name. Compare url, subtask_id and created_at with the destination server logs. The filename uses Unix time in seconds.
+    caveat: The destination need not log two visits. Screenshots in the same flow and second can share a filename. The tool can save the PNG even if the database insert fails.
     match: { text: '/screenshot', source: backend/pkg/tools/browser.go#L497 }
     sources:
+      - backend/pkg/tools/browser.go#L116-L127
+      - backend/pkg/controller/screenshot.go#L35-L52
+      - backend/sqlc/models/screenshots.sql#L1-L7
+      - backend/sqlc/models/screenshots.sql#L42-L53
       - backend/pkg/tools/browser.go#L196-L220
       - backend/pkg/tools/browser.go#L239-L258
       - backend/pkg/tools/browser.go#L362-L374
@@ -36,6 +58,7 @@ findings:
 
   - title: Scheduled worker cleanup
     basis: Deployment example
+    shortcut: Scheduled cleanup
     kind: Persistence
     scope: Runtime
     platform: Linux
@@ -49,6 +72,7 @@ findings:
       - examples/guides/worker_node/dind-cleanup.service#L1-L10
 
   - title: Flow container identity and retries
+    shortcut: Flow containers
     kind: Process
     also: [Command]
     scope: Runtime
@@ -65,6 +89,24 @@ findings:
       - backend/pkg/docker/client.go#L513-L522
       - backend/sqlc/models/containers.sql#L52-L73
 
+  - title: Temporary sandbox check at controller startup
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['pentagi-sandbox-check-', PENTAGI_TEST_IMAGE, DOCKER_DEFAULT_IMAGE_FOR_TEST, DOCKER_INSIDE_POLICY_TESTS, sh, 'sandbox isolation verified', 'failed to remove the check container']
+    check: Compare the controller's start time with Docker create, exec and removal events for a pentagi-sandbox-check- container. The suffix uses Unix time in nanoseconds. Check for the PENTAGI_TEST_IMAGE environment variable and the absence of the flow's work volume. Compare the shell activity with the controller's isolation test result.
+    caveat: This optional startup check uses the worker configuration and can generate activity before any flow starts. A failed cleanup can leave the check container behind.
+    match: { text: 'pentagi-sandbox-check-', source: backend/pkg/docker/sandbox.go#L150 }
+    sources:
+      - backend/cmd/pentagi/main.go#L221-L224
+      - backend/pkg/docker/client.go#L211-L215
+      - backend/pkg/docker/sandbox.go#L115-L131
+      - backend/pkg/docker/sandbox.go#L150-L181
+      - backend/pkg/docker/sandbox.go#L226-L258
+      - backend/pkg/docker/sandbox.go#L270-L283
+      - docker-compose.yml#L209-L217
+
   - title: Tool requests and recorded outcomes
     kind: Tool
     scope: Controller
@@ -78,6 +120,23 @@ findings:
       - backend/sqlc/models/toolcalls.sql#L1-L7
       - backend/sqlc/models/toolcalls.sql#L32-L70
       - backend/pkg/tools/terminal.go#L340-L349
+
+  - title: Search engine retries behind one tool call
+    kind: Tool
+    scope: Controller
+    platform: Cross-platform
+    indicators: [web_search, searchlogs, engine, initiator, executor, query, result, subtask_id, 'web_search engine failed, falling back', 'web_search resolved', attempts, 'web_search failed:']
+    check: Match searchlogs to the flow and subtask. Compare the query and engine with the controller's fallback warnings, then check attempts on the resolution event. Separate requests to different providers from repeats at the same provider. A single tool call can produce both.
+    caveat: A successful search records the winning engine. If all attempted engines fail, the row can name only the last one. The attempts count advances once per available engine, even when that engine retries. A result containing a URL does not establish a visit.
+    match: { text: 'web_search engine failed, falling back', source: backend/pkg/tools/web_search.go#L291 }
+    sources:
+      - backend/pkg/tools/web_search.go#L118-L121
+      - backend/pkg/tools/web_search.go#L261-L292
+      - backend/pkg/tools/web_search.go#L318-L335
+      - backend/pkg/tools/web_search.go#L341-L357
+      - backend/pkg/tools/web_search.go#L369-L384
+      - backend/pkg/controller/slog.go#L55-L66
+      - backend/sqlc/models/searchlogs.sql#L43-L56
 
   - title: Shell input before Docker execution
     kind: Log
@@ -93,6 +152,25 @@ findings:
       - backend/pkg/docker/client.go#L32-L36
       - backend/pkg/tools/terminal.go#L199-L234
       - backend/pkg/docker/flow_commands.go#L16-L24
+      - backend/pkg/tools/terminal.go#L327-L349
+
+  - title: Task shell wrappers and interrupted commands
+    shortcut: Interrupted commands
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['/proc/self/oom_score_adj', oom_score_adj, sh, task_id, 'command execution timeout', 'Partial output:', 'failed to put terminal log (timeout partial)', 'interrupted: the sandbox container stopped']
+    check: Compare the shell arguments in Docker exec records with the command text in termlogs. PentAGI adds a wrapper referencing /proc/self/oom_score_adj for task commands. Check later shell processes against the controller's stop sequence. For a timeout, preserve the stdout row as well as the shorter error returned to the tool.
+    caveat: A shell launched outside a task can lack this marker. The timeout handler closes the output stream and can log partial output without a final exit code. Check the process lifetime separately.
+    match: { text: '/proc/self/oom_score_adj', source: backend/pkg/docker/flow_commands.go#L12 }
+    sources:
+      - backend/pkg/tools/terminal.go#L199-L230
+      - backend/pkg/docker/flow_commands.go#L9-L24
+      - backend/pkg/docker/client.go#L767-L794
+      - backend/pkg/docker/client.go#L811-L819
+      - backend/pkg/tools/terminal.go#L283-L308
+      - backend/pkg/tools/terminal.go#L312-L325
       - backend/pkg/tools/terminal.go#L327-L349
 
   - title: Background command results
@@ -137,3 +215,18 @@ findings:
       - backend/cmd/installer/cloud/client.go#L27-L44
       - backend/cmd/installer/cloud/client.go#L54-L60
       - backend/cmd/installer/cloud/client.go#L111-L123
+
+  - title: Installer command log in the working directory
+    kind: Log
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [log.json, INSTALLER_LOG_FILE, 'waiting for command:', 'waiting for terminal to finish:', 'terminal finished:', 'PentAGI Installer v', 'Environment file:']
+    check: Resolve INSTALLER_LOG_FILE from the installer process or inspect log.json in its working directory. Preserve the original and strip color codes from a copy. Pair the command and terminal completion messages with process creation records. Captured console output can also identify the installer version and environment file path.
+    caveat: Despite the filename, the wizard appends formatted text. Its time format can omit the date. Commands run without the wizard terminal follow a different logging path. Installation activity alone cannot identify a worker task.
+    match: { text: 'INSTALLER_LOG_FILE', source: backend/cmd/installer/wizard/logger/logger.go#L17 }
+    sources:
+      - backend/cmd/installer/wizard/logger/logger.go#L13-L32
+      - backend/cmd/installer/processor/logic.go#L16-L20
+      - backend/cmd/installer/processor/logic.go#L95-L119
+      - backend/cmd/installer/main.go#L192-L195

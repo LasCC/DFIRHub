@@ -1,32 +1,23 @@
 import { CATALOG_CATEGORY_CHANGE } from "../../lib/navigation";
-import { referenceQuery } from "../../lib/referenceQuery";
-
-// PowerShell and Registry exports can spell the same hive differently.
-function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .replaceAll("hkey_local_machine", "hklm")
-    .replaceAll("hkey_current_user", "hkcu")
-    .replaceAll("hklm:", "hklm")
-    .replaceAll("hkcu:", "hkcu");
-}
+import { normalize, queryTerms } from "./search";
 
 function setup(root: HTMLElement) {
   const form = root.querySelector("form");
   const input = form?.querySelector("input");
+  const clear = form?.querySelector<HTMLButtonElement>("[data-clear]");
   const category = form?.querySelector<HTMLSelectElement>(
     "[data-category-select]"
   );
   const platform = form?.querySelector<HTMLSelectElement>('[name="platform"]');
   const scope = form?.querySelector<HTMLSelectElement>('[name="scope"]');
-  const operation =
-    form?.querySelector<HTMLSelectElement>('[name="operation"]');
+  const operation = root.querySelector<HTMLSelectElement>('[name="operation"]');
   const operationField = operation?.closest("label");
   const reset = root.querySelector<HTMLButtonElement>("[data-reset]");
   const status = root.querySelector<HTMLElement>('[role="status"]');
   const empty = root.querySelector<HTMLElement>(".framework-empty");
   if (!(
     input &&
+    clear &&
     category &&
     reset &&
     form &&
@@ -40,6 +31,30 @@ function setup(root: HTMLElement) {
     return;
   }
   const controls = [input, category, platform, scope, operation];
+  const layouts = [
+    ...root.querySelectorAll<HTMLButtonElement>("[data-layout]"),
+  ];
+  const setLayout = (view: string) => {
+    root.dataset.view = view;
+    for (const button of layouts) {
+      button.setAttribute(
+        "aria-pressed",
+        String(view === button.dataset.layout)
+      );
+    }
+  };
+  for (const button of layouts) {
+    button.addEventListener("click", () => {
+      setLayout(button.dataset.layout ?? "grid");
+      const url = new URL(window.location.href);
+      if (root.dataset.view === "grid") {
+        url.searchParams.delete("layout");
+      } else {
+        url.searchParams.set("layout", "list");
+      }
+      history.replaceState(history.state, "", url);
+    });
+  }
   const profiles = [
     ...root.querySelectorAll<HTMLElement>("[data-profile]"),
   ].map((section) => {
@@ -56,17 +71,22 @@ function setup(root: HTMLElement) {
         return { row, indicators, haystack, code: row.querySelector("code") };
       }
     );
-    return { section, group, matches };
+    return {
+      section,
+      counter: section.querySelector<HTMLElement>("[data-count-label]"),
+      matches,
+    };
   });
   const update = () => {
-    const terms = referenceQuery(normalize(input.value)).terms;
+    const terms = queryTerms(input.value);
     const filtered = controls.some((control) => control.value.trim());
-    root.toggleAttribute("data-filtered", filtered);
+    root.toggleAttribute("data-filtering", filtered);
+    clear.classList.toggle("hidden", !input.value);
     reset.hidden = !filtered;
     operationField.hidden = category.value !== "registry";
     let count = 0;
     let total = 0;
-    for (const { section, group, matches } of profiles) {
+    for (const { section, counter, matches } of profiles) {
       let visible = 0;
       for (const { row, indicators, haystack, code } of matches) {
         const data = row.dataset;
@@ -93,7 +113,14 @@ function setup(root: HTMLElement) {
             ) ?? indicators[0];
         }
       }
-      group.hidden = !filtered;
+      if (counter) {
+        const suffix = filtered ? "match" : "finding";
+        counter.textContent =
+          String(visible) +
+          " " +
+          suffix +
+          (visible === 1 ? "" : filtered ? "es" : "s");
+      }
       section.hidden = !visible;
       if (visible) {
         count++;
@@ -119,8 +146,15 @@ function setup(root: HTMLElement) {
     history.replaceState(history.state, "", url);
     update();
   };
+  const filter = () => {
+    change();
+    if (root.getBoundingClientRect().top < 0) {
+      root.scrollIntoView({ behavior: "instant" });
+    }
+  };
   const restore = (initial = false) => {
     const params = new URLSearchParams(window.location.search);
+    setLayout(params.get("layout") === "list" ? "list" : "grid");
     for (const control of controls) {
       if (initial && control.value) {
         continue;
@@ -132,11 +166,17 @@ function setup(root: HTMLElement) {
     }
     change();
   };
-  form.addEventListener("input", change);
+  clear.addEventListener("click", () => {
+    input.value = "";
+    filter();
+    input.focus();
+  });
+  form.addEventListener("input", filter);
+  operation.addEventListener("input", filter);
   form.addEventListener("submit", (event) => event.preventDefault());
   reset.addEventListener("click", () => {
     form.reset();
-    change();
+    filter();
     input.focus();
   });
   restore(true);

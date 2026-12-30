@@ -4,19 +4,11 @@ import path from "node:path";
 import { z } from "astro/zod";
 import { load } from "js-yaml";
 
+import { evidenceTypes as kinds } from "./frameworkArtwork";
 import { AI_FRAMEWORK_PATH } from "./routes";
 import { createSlug } from "./slug";
 
-export const kinds = [
-  "Persistence",
-  "Registry",
-  "Process",
-  "Command",
-  "Tool",
-  "File",
-  "Log",
-  "Network",
-] as const;
+export { evidenceTypes as kinds } from "./frameworkArtwork";
 export const scopes = {
   Target: "Target system",
   Runtime: "Framework host or worker",
@@ -60,6 +52,7 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 const findingSchema = z
   .strictObject({
     title: text,
+    shortcut: text.optional(),
     kind: z.enum(kinds),
     also: z.array(z.enum(["Command", "Persistence"])).default([]),
     registryAction: z.enum(registryActions).optional(),
@@ -156,6 +149,7 @@ export function frameworkKeywords(profile: Framework) {
     ...new Set(
       profile.findings.flatMap((f) => [
         f.title,
+        f.shortcut ?? "",
         f.kind,
         ...f.also,
         f.scope,

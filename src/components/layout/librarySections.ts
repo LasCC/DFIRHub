@@ -1,3 +1,4 @@
+import { evidenceTypes } from "@/lib/frameworkArtwork";
 import type { NavShortcut } from "@/lib/navigation";
 import { artifactPath, categoryPath, filteredListPath } from "@/lib/routes";
 import { createSlug } from "@/lib/slug";
@@ -29,16 +30,7 @@ const categories: Partial<Record<NavShortcut["key"], string[]>> = {
     "Network",
   ],
   cloud: ["Control plane", "User accounts", "Cloud storage", "Workloads"],
-  "ai-framework": [
-    "Persistence",
-    "Registry",
-    "Process",
-    "Command",
-    "Tool",
-    "File",
-    "Log",
-    "Network",
-  ],
+  "ai-framework": [...evidenceTypes],
   registry: ["Program execution", "User activity", "Devices", "Autoruns"],
   eventlogs: ["Security", "Sysmon", "PowerShell", "Remote access"],
 };
