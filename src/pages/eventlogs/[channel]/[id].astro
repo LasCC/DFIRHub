@@ -19,7 +19,11 @@ import Panel from "../../../components/ui/Panel.astro";
 import { EVENT_LOG_TARGET } from "../../../lib/collectionLinks";
 import { PARSED_FOLDER } from "../../../lib/commandText";
 import { describeEventField } from "../../../lib/eventFieldGlossary";
-import { getEventFields, getKeyFields } from "../../../lib/eventFields";
+import {
+  getEventFields,
+  getKeyFields,
+  mismatchedSampleId,
+} from "../../../lib/eventFields";
 import {
   getEventLogInsight,
   getRelatedInsightEvents,
@@ -41,6 +45,7 @@ import { eventCaption } from "../../../lib/ogCaptions";
 import {
   buildEventLogDescription,
   buildEventLogTitle,
+  eventMeaning,
 } from "../../../lib/referenceSeo";
 import {
   filteredListPath,
@@ -96,9 +101,16 @@ const providers = [...new Set(event.maps.map((map) => map.provider))];
 const authors = [
   ...new Set(event.maps.map((map) => map.author).filter(Boolean)),
 ];
-const summary = insight?.answer || event.summary;
-const notes = [...new Set(event.maps.flatMap((map) => map.notes))];
+const seoDescription = buildEventLogDescription(event, eventFields, insight);
+const summary = insight?.answer || seoDescription;
+const notes = [...new Set(event.maps.flatMap((map) => map.notes))].filter(
+  (note) =>
+    note !== "N/A if no link(s) can be found. One link per line, please."
+);
 const additionalNotes = notes.filter((note) => note !== summary);
+const samples = event.maps
+  .filter((map) => map.sampleXml)
+  .map((map) => ({ map, otherId: mismatchedSampleId(event, map) }));
 
 const categoryHref = filteredListPath(
   EVENTLOG_INDEX_PATH,
@@ -127,13 +139,13 @@ const logPath = `${EVENTLOG_FOLDER}\\${event.logFile}`;
 const evtxCommand = `EvtxECmd.exe -f "${logPath}" --inc ${event.eventId} --csv "${PARSED_FOLDER}"`;
 
 const seoTitle = buildEventLogTitle(event);
-const seoDescription = buildEventLogDescription(event, fieldCount, insight);
+const meaning = eventMeaning(event);
 const socialImageAlt = `${event.channelLabel} log, event ${event.eventId}: ${eventCaption(event)}`;
 
 const jsonLd = buildArticleJsonLd(page, {
   about: "Windows event log entry for incident response",
   description: seoDescription,
-  headline: `Event ID ${event.eventId}: ${event.title} - ${event.channelLabel}`,
+  headline: seoTitle,
   source: event.maps[0]?.fileUrl ?? EVENTLOG_MAPS_URL,
   keywords: [
     `event id ${event.eventId}`,
@@ -153,12 +165,15 @@ const jsonLd = buildArticleJsonLd(page, {
   imageAlt={socialImageAlt}
   article={jsonLd}
   search={{
-    title: `Event ID ${event.eventId}: ${event.title}`,
+    title: `Event ID ${event.eventId}: ${meaning}`,
     kind: "EventLog",
     category: "Event log",
     paths: fieldCount,
     location: event.logFile,
-    aliases: eventKeywords(event),
+    aliases:
+      meaning === event.title
+        ? eventKeywords(event)
+        : `${eventKeywords(event)} ${event.title}`,
   }}
   current={`${event.channelLabel} ${event.eventId}`}
   breadcrumbs={[
@@ -177,7 +192,7 @@ const jsonLd = buildArticleJsonLd(page, {
     >
       {event.eventId}
     </span>{" "}
-    {event.title}
+    {meaning}
   </Fragment>
   <Fragment slot="metadata">
     <div data-pagefind-ignore>
@@ -224,7 +239,7 @@ const jsonLd = buildArticleJsonLd(page, {
         values={eventFields.map(({ name }) => name)}
         hint={{
           label: "About event fields",
-          text: "Examples come from a sample event. Select a field name to copy it for a query. Some fields vary by event version.",
+          text: "Field names come from the map and any matching sample. Select a field name to copy it for a query. Some fields vary by event version.",
         }}
         class="event-fields"
       >
@@ -258,56 +273,60 @@ const jsonLd = buildArticleJsonLd(page, {
     </Panel>
   )}
 
-  {event.maps
-    .filter((map) => map.sampleXml)
-    .map((map, mapIndex) => (
-      <Panel
-        headingId={`sample-heading-${mapIndex}`}
-        class="event-sample"
-        data-outline-title={
-          hasSeveralProviders
-            ? `Sample ${mapIndex + 1} from ${map.provider}`
-            : undefined
-        }
-      >
-        <Fragment slot="title">
-          <CodeXml size={16} aria-hidden="true" />Sample event</Fragment>
-        <Fragment slot="subtitle">
-          {hasSeveralProviders
+  {samples.map(({ map, otherId }, mapIndex) => (
+    <Panel
+      headingId={`sample-heading-${mapIndex}`}
+      class="event-sample"
+      data-outline-title={
+        hasSeveralProviders
+          ? `Sample ${mapIndex + 1} from ${map.provider}`
+          : undefined
+      }
+    >
+      <Fragment slot="title">
+        <CodeXml size={16} aria-hidden="true" />
+        {otherId === undefined
+          ? "Sample event"
+          : `Source sample for event ID ${otherId}`}
+      </Fragment>
+      <Fragment slot="subtitle">
+        {otherId !== undefined
+          ? `The map includes XML for event ${otherId}. Its values do not describe event ${event.eventId}.`
+          : hasSeveralProviders
             ? `${map.provider} event XML`
             : "Event XML from the map file"}
-        </Fragment>
-        <Fragment slot="actions">
-          <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-1 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              class="accent-primary"
-              data-wrap-lines
-              checked
-            />
-            Wrap lines
-          </label>
-          <CopyButton
-            label="Event XML"
-            kind="xml"
-            text={map.sampleXml}
-            variant="action"
-          >
-            <Copy size={13} aria-hidden="true" />Copy XML
-          </CopyButton>
-        </Fragment>
-        <div class="scroll-frame" data-evidence-frame data-pagefind-ignore>
-          <div
-            class="event-xml scroll-viewport"
-            role="region"
-            aria-label={`Sample event XML from ${map.provider}`}
-            tabindex="0"
-          >
-            <CodeBlock code={map.sampleXml} language="xml" scrollableParent />
-          </div>
+      </Fragment>
+      <Fragment slot="actions">
+        <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            class="accent-primary"
+            data-wrap-lines
+            checked
+          />
+          Wrap lines
+        </label>
+        <CopyButton
+          label="Event XML"
+          kind="xml"
+          text={map.sampleXml}
+          variant="action"
+        >
+          <Copy size={13} aria-hidden="true" />Copy XML
+        </CopyButton>
+      </Fragment>
+      <div class="scroll-frame" data-evidence-frame data-pagefind-ignore>
+        <div
+          class="event-xml scroll-viewport"
+          role="region"
+          aria-label={`Sample event ${otherId ?? event.eventId} XML from ${map.provider}`}
+          tabindex="0"
+        >
+          <CodeBlock code={map.sampleXml} language="xml" scrollableParent />
         </div>
-      </Panel>
-    ))}
+      </div>
+    </Panel>
+  ))}
 
   <ReferencesPanel
     references={[
@@ -383,7 +402,7 @@ const jsonLd = buildArticleJsonLd(page, {
           href: eventLogPath(related.slug),
           category: related.category,
           eventId: related.eventId,
-          label: related.title,
+          label: eventMeaning(related),
           channel:
             related.channel !== event.channel
               ? related.channelLabel
@@ -397,7 +416,7 @@ const jsonLd = buildArticleJsonLd(page, {
           href: eventLogPath(related.slug),
           category: related.category,
           eventId: related.eventId,
-          label: related.title,
+          label: eventMeaning(related),
         })),
       },
       {
@@ -410,7 +429,7 @@ const jsonLd = buildArticleJsonLd(page, {
         links: otherChannels.map((other) => ({
           href: eventLogPath(other.slug),
           category: other.category,
-          label: `${other.channelLabel}: ${other.title}`,
+          label: `${other.channelLabel}: ${eventMeaning(other)}`,
         })),
       },
     ]}

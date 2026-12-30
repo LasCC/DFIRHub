@@ -93,7 +93,7 @@ export function buildArticleJsonLd(page: ReferencePage, article: Article) {
     },
     author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
     description: article.description,
-    headline: article.headline.slice(0, 110),
+    headline: article.headline,
     image: `${SITE_URL}${page.imagePath}`,
     inLanguage: "en",
     isBasedOn: article.source,

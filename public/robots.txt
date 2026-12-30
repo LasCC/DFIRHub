@@ -6,8 +6,9 @@ Allow: /
 Allow: /pagefind/
 Allow: /_astro/
 
-# Block search result pages with filters (duplicate content)
-Disallow: /artifacts?*
+# Keep free-text searches out of the crawl. Other views expose the canonical.
+Disallow: /artifacts?q=
+Disallow: /artifacts?*&q=
 
 # Sitemaps
 Sitemap: https://dfirhub.com/sitemap-index.xml

@@ -436,6 +436,14 @@ function buildEventSummary(maps: EventLogMap[]): string {
   return maps.flatMap((map) => map.notes).at(0) ?? "";
 }
 
+// Correct transcription and copy errors in the map descriptions. The Security
+// auditing references linked by each map document these event IDs.
+const SECURITY_TITLES: Record<string, string> = {
+  "security/4696": "A primary token was assigned to a process",
+  "security/4716": "Trusted domain information was modified",
+  "security/5159": "Windows Filtering Platform blocked a bind to a local port",
+};
+
 function compareEvents(left: EventLogEvent, right: EventLogEvent): number {
   const categoryOrder =
     EVENTLOG_CATEGORY_ORDER.indexOf(left.category) -
@@ -481,12 +489,16 @@ function buildEventLogEvents(parsedMaps: ParsedMapFile[]): EventLogEvent[] {
     event.maps = event.maps.toSorted((left, right) =>
       left.provider.localeCompare(right.provider)
     );
-    // The upstream 5159 map repeats 5154's description. Microsoft documents
-    // 5159 as a failed bind, which also matches the map's notes and sample.
-    event.title =
-      event.slug === "security/5159"
-        ? "Windows Filtering Platform blocked a bind to a local port"
-        : buildEventTitle(event.maps);
+    // The 5157 notes repeat 5156's allowed connection. 5157 records a block.
+    if (event.slug === "security/5157") {
+      event.maps = event.maps.map((map) => ({
+        ...map,
+        notes: map.notes.filter(
+          (note) => !note.includes("WFP allows a program")
+        ),
+      }));
+    }
+    event.title = SECURITY_TITLES[event.slug] ?? buildEventTitle(event.maps);
     event.summary = buildEventSummary(event.maps);
   }
   return events.toSorted(compareEvents);

@@ -2,7 +2,7 @@ slug: artex
 name: ARTEX
 repo: BaaRai/ARTEX
 revision: 13afe834033e8f46014b60936cf97fd27581476d
-summary: Search edge logs for a GET to the site root with the artex-health-check User-Agent after a series of denied requests. Look back from that check to the requests that triggered the block.
+summary: Search edge logs for GET / with the artex-health-check User-Agent. Check earlier requests to the same host and port for blocks or rate limits.
 limits: Either User-Agent can appear during an approved assessment or be copied by another client. Verify any suspected access in application and endpoint logs. The traffic index, command records and worker files require access to the ARTEX deployment.
 findings:
   - title: Root request after a block or rate limit

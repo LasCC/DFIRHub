@@ -34,6 +34,7 @@ import "../../components/artifacts/catalogControls.css";
 import "../../components/frameworks/explorer.css";
 import { evidenceIcon } from "../../lib/frameworkArtwork";
 import { findingKinds, frameworkKeywords, scopes } from "../../lib/frameworks";
+import { relatedFrameworkLinks } from "../../lib/relatedFrameworks";
 import { AI_FRAMEWORK_PATH as path } from "../../lib/routes";
 import { buildArticleJsonLd } from "../../lib/seo";
 import { SITE_URL } from "../../lib/site";
@@ -127,6 +128,7 @@ const references = [
         ["/containers/docker-exec", "Docker exec activity"],
       ]
     : []),
+  ...relatedFrameworkLinks(profile.slug),
 ];
 
 function label(href: string) {
@@ -189,6 +191,13 @@ function label(href: string) {
   </Fragment>
   <div slot="explorer" class="framework-explorer" data-explorer>
     <section class="finding-browser" aria-label="Findings">
+      <noscript>
+        <p class="finding-scope-note" data-pagefind-ignore>
+          With JavaScript off, filters in links don’t apply. All{" "}
+          {findings.length}
+          findings are listed below with their evidence locations.
+        </p>
+      </noscript>
       <div class="finding-toolbar">
         <SearchInput
           id="finding-search"

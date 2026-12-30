@@ -2,7 +2,7 @@ slug: cobalt-strike
 name: Cobalt Strike MCP
 repo: Cobalt-Strike/cobaltstrike-mcp-server
 revision: 267a9cad5af0219764a0761d690aca47d51785b6
-summary: On a recovered operator workstation, match an accepted cs_execute_command receipt to the team server task ID. Resolve the Beacon ID to a host and process, then verify activity against that client's endpoint logs.
+summary: Match an accepted cs_execute_command receipt on the operator's host to the team server task ID. Verify the Beacon's host and process in endpoint logs.
 limits: This repository implements the MCP bridge on the team server. It supplies no fixed Beacon filename, startup key or target-side User-Agent. A Beacon on the client cannot identify which interface submitted the task. Check the client's authorized testing records.
 findings:
   - title: Command submission receipts and task IDs

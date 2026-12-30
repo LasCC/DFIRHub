@@ -24,6 +24,7 @@ import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
 import { AI_TOOLS } from "../../lib/aiTools";
 import { referenceImage } from "../../lib/applicationIcons";
+import { ARTIFACT_DESCRIPTIONS } from "../../lib/artifactDescriptions";
 import { getArtifactEvidence } from "../../lib/artifactEvidence";
 import {
   getArtifactInsight,
@@ -157,8 +158,6 @@ const showDescription =
   Boolean(target.description) &&
   target.description.trim().toLowerCase() !== target.name.toLowerCase();
 
-const summary =
-  insight?.proves ?? (showDescription ? target.description : undefined);
 const pathCount = resolvedEntries.length;
 const hasScripts = guide && !guide.ntfsMetadata && pathCount > 0;
 const searchKind = target.isCompound ? "Collection" : "Artifact";
@@ -187,6 +186,11 @@ const seoDescription = buildArtifactDescription(
   evidence,
   insight?.proves
 );
+const summary =
+  insight?.proves ??
+  ARTIFACT_DESCRIPTIONS[target.slug] ??
+  (guide?.ntfsMetadata ? seoDescription : undefined) ??
+  (showDescription ? target.description : undefined);
 const socialImageAlt = `${target.isCompound ? "Artifact collection" : "Windows artifact"} ${target.name}: ${artifactCaption(target)}`;
 
 const jsonLd = buildArticleJsonLd(page, {

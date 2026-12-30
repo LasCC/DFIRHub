@@ -2,7 +2,7 @@ slug: shannon
 name: Shannon
 repo: KeygraphHQ/shannon
 revision: 79b79a9a003682293ec589b60adcb48bcec283e4
-summary: Search incoming POST headers for ----shannonPhp2shellProbe. In this revision, only the optional PHP check sends that multipart boundary prefix. Routine Shannon scans have no reliable target-side marker in the reviewed source.
+summary: Look for ----shannonPhp2shellProbe in POST Content-Type headers at the proxy. In this revision, only Shannon's optional PHP check uses that boundary prefix.
 limits: The PHP check runs without a Docker worker. Container labels, scan logs and reports come from the scanning host. Compare the source IP and request times with authorized testing records.
 findings:
   - title: PHP check in incoming request headers

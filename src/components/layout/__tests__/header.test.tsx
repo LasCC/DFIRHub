@@ -1,0 +1,44 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
+
+import { Header } from "../Header";
+
+vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
+
+describe.each(["/", "/artifact/prefetch"])("initial header at %s", (path) => {
+  const html = renderToStaticMarkup(
+    <Header collection={false} currentPath={path} sectionCounts={{}} />
+  );
+
+  it("opens and closes a labelled menu with native HTML controls", () => {
+    const trigger = html.match(
+      /<button[^>]+aria-label="Open navigation menu"[^>]*>/u
+    )?.[0];
+    const drawer = html.match(/<dialog[^>]*>.*?<\/dialog>/su)?.[0];
+    const id = drawer?.match(/\bid="(?<id>[^"]+)"/u)?.groups?.id;
+    expect(id).toBeTruthy();
+    expect(trigger).toContain(`commandfor="${id}"`);
+    expect(trigger).toContain('command="show-modal"');
+    expect(trigger).toContain(`aria-controls="${id}"`);
+    expect(drawer).toContain('aria-label="Navigation"');
+    expect(drawer).toContain('<form method="dialog">');
+    expect(drawer).toContain('aria-label="Close navigation menu"');
+    expect(drawer).not.toContain('class="nav-disclosure"');
+    for (const { href } of [DASHBOARD_ITEM, ...NAV_ITEMS]) {
+      expect(drawer).toContain(`href="${href}"`);
+    }
+  });
+
+  it("defers hidden navigation icons and skips React image preloads", () => {
+    const icons = html.match(
+      /<img[^>]+src="\/(?:sources|categories)\/[^>]+>/gu
+    );
+    expect(icons?.length).toBeGreaterThan(0);
+    for (const icon of icons ?? []) {
+      expect(icon).toContain('loading="lazy"');
+    }
+    expect(html).not.toMatch(/<link[^>]+href="\/(?:sources|categories)\//u);
+  });
+});

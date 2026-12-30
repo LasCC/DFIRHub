@@ -1,5 +1,5 @@
 [build]
-command = "rm -rf .astro/content-cache && git submodule sync --recursive && git submodule update --init --recursive src/content/kapefiles src/content/recmd src/content/evtx && rm -rf node_modules && bun install --frozen-lockfile && bun run build"
+command = "rm -rf .astro/content-cache && git submodule sync --recursive && git submodule update --init --recursive src/content/kapefiles src/content/recmd src/content/evtx && rm -rf node_modules && bun install --frozen-lockfile && bun run build && bun scripts/check-seo.mjs"
 publish = "dist"
 
 [[plugins]]
@@ -64,7 +64,7 @@ status = 301
 
 [[redirects]]
 from = "/edge"
-to = "/artifact/edge"
+to = "/artifact/edgechromium"
 status = 301
 
 # Registry artifacts
@@ -124,7 +124,7 @@ status = 301
 
 [[redirects]]
 from = "/startup"
-to = "/artifact/startupinfo"
+to = "/artifact/startupfolders"
 status = 301
 
 # Remote access

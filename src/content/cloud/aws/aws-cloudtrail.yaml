@@ -40,7 +40,7 @@ offline:
      result:.responseElements.ConsoleLogin, errorCode}' aws-management.json
   note: Use a decompressed trail file or paginated LookupEvents JSON. This filter requires a management marker.
 
-related: [aws-sts, aws-config, aws-s3, aws-ebs]
+related: [aws-sts, aws-config, aws-s3, aws-ebs, alibaba-actiontrail]
 
 sources:
   - label: CloudTrail history scope and limits

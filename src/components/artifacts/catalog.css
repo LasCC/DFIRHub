@@ -358,6 +358,7 @@
 /* Shared columns keep the sort controls and full-width row links aligned. */
 .catalog-table {
   --columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr) 5rem 1rem;
+  --catalog-row-height: 3.125rem;
   overflow: clip;
 }
 [data-results="eventlogs"] .catalog-table {
@@ -383,7 +384,7 @@
   align-items: center;
   gap: 0.2rem 1rem;
   padding: 0.7rem 1.25rem;
-  min-height: 3.125rem;
+  min-height: var(--catalog-row-height);
   border-radius: 0;
 }
 
@@ -541,6 +542,18 @@
 .catalog-table li {
   position: relative;
 }
+/* Defer just the text and artwork in the two longest lists. Keeping the row
+   and its buttons in layout lets WebKit scroll straight to a copy action.
+   Registry summaries need their exact height for Back navigation. */
+@media screen {
+  :where(html:not(.no-js))
+    :is([data-results="artifacts"], [data-results="eventlogs"])
+    .catalog-table
+    .catalog-link {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--row-estimate, 0px);
+  }
+}
 .catalog-table :is(.path-toggle, .location-copy) {
   position: absolute;
   inset-inline-end: 0.5rem;
@@ -691,9 +704,11 @@
   .catalog-browser {
     --control-height: 2.75rem;
   }
+  .catalog-table {
+    --catalog-row-height: 3.25rem;
+  }
   .catalog-table .catalog-link {
     padding-block: 0.4375rem;
-    min-height: 3.25rem;
   }
   .catalog-columns {
     font-size: 0.84375rem;
@@ -832,6 +847,10 @@
 @container catalog (max-width: 46rem) {
   .catalog-browser [data-results] .catalog-table {
     --columns: minmax(0, 1fr) auto;
+    --catalog-row-height: 4rem;
+    /* Leave room for a second line while offscreen. Underestimating every
+       row extends the list when someone jumps to the end. */
+    --row-estimate: 3.75rem;
   }
   .catalog-browser [data-results="eventlogs"] .catalog-table {
     --columns: 2.5rem minmax(0, 1fr);
@@ -840,9 +859,6 @@
   .catalog-table .catalog-link {
     column-gap: 0.55rem;
     padding-inline: 0.875rem 5.75rem;
-  }
-  .catalog-table .catalog-link {
-    min-height: 4rem;
   }
   .catalog-columns
     button:is([data-sort="entry-path"], [data-sort="entry-detail"]),

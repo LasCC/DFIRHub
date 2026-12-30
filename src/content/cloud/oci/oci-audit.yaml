@@ -31,7 +31,7 @@ offline:
      status:$d.response.status}' oci-audit.jsonl
   note: Use native camelCase event objects. Unwrap service envelopes first. CLI output with hyphenated keys requires a different mapping.
 
-related: [aws-cloudtrail, azure-activity, gcp-activity]
+related: [aws-cloudtrail, azure-activity, gcp-activity, scaleway-audit]
 
 sources:
   - label: OCI Audit scope

@@ -1,5 +1,5 @@
 import { catalogs, evidence } from "../evidence";
-import { fileDates, pageModified } from "../gitDates";
+import { fileDates } from "../gitDates";
 import type { ReferencePage } from "./page";
 
 export function evidencePages() {
@@ -20,10 +20,7 @@ export function evidencePages() {
     const page: ReferencePage = {
       path: href,
       imagePath: `/og${href}.png`,
-      modified: pageModified(
-        ["src/pages/[platform]/[slug].astro"],
-        [dates.get(platform)?.get(artifact.sourceFile)]
-      ),
+      modified: dates.get(platform)?.get(artifact.sourceFile),
       noindex: false,
       link: { name, description: summary },
     };

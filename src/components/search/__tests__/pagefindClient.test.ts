@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runPagefindSearch } from "../pagefindClient";
 
-const result = (title: string, kind = "Artifact") => ({
+const result = (title: string, kind = "Artifact", aliases = "") => ({
   id: title,
   data: vi.fn().mockResolvedValue({
     excerpt: "",
-    meta: { title, kind },
+    meta: { title, kind, aliases },
     url: `/reference/${encodeURIComponent(title)}.html`,
   }),
 });
@@ -54,6 +54,47 @@ describe("runPagefindSearch", () => {
     );
     expect(outcome?.hits[0].title).toBe("Event ID 1: A VHD has been created");
   });
+
+  describe.each([true, false])(
+    "event aliases with appended provider titles = %s",
+    (appendTitle) => {
+      const event = (id: number, title: string, keywords: string) =>
+        result(
+          `Event ID ${id}: ${title}`,
+          "EventLog",
+          `Windows Event ID ${id} ${keywords}${appendTitle ? ` ${title}` : ""}`
+        );
+      const security = event(
+        4625,
+        "Failed logon",
+        "Security failed login sign-in failure attempts"
+      );
+      const sql = event(18_456, "MSSQLSERVER Login failed", "Application");
+      it.each([
+        ["Where can I see failed logins on Windows?", security, sql],
+        ["Windows login failed", security, sql],
+        ["Where can I see failed logins on SQL Server?", sql, security],
+        ["Windows SQL Server failed logins", sql, security],
+      ] as const)(
+        "ranks the requested source for %s",
+        async (query, expected, other) => {
+          const pagefind = {
+            debouncedSearch: vi
+              .fn()
+              .mockResolvedValue({ results: [other, expected] }),
+            filters: vi.fn(),
+          };
+          const outcome = await runPagefindSearch(pagefind, {
+            query,
+            category: null,
+            debounceTimeoutMs: 0,
+            limit: 10,
+          });
+          expect(outcome?.hits[0].id, query).toBe(expected.id);
+        }
+      );
+    }
+  );
 
   it("applies the source before limiting results and keeps the unfiltered counts", async () => {
     const kind = { Artifact: 10, Registry: 3 };

@@ -15,6 +15,7 @@ import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import { targetsForHives } from "../../lib/collectionLinks";
 import { EVIDENCE_FOLDER, PARSED_FOLDER } from "../../lib/commandText";
+import { getEventBySlug } from "../../lib/eventlogs";
 import { registryPages } from "../../lib/families/registry";
 import { registryCaption } from "../../lib/ogCaptions";
 import {
@@ -41,6 +42,7 @@ import {
 import {
   filteredListPath,
   artifactPath,
+  eventLogPath,
   REGISTRY_INDEX_PATH,
   registryPath,
 } from "../../lib/routes";
@@ -74,6 +76,9 @@ const insightArtifacts = (insight?.related ?? [])
   .filter((candidate) => candidate !== undefined);
 const insightSlugs = new Set(
   insightArtifacts.map((candidate) => candidate.slug)
+);
+const relatedEvents = (insight?.relatedEvents?.slugs ?? []).flatMap(
+  (slug) => getEventBySlug(slug) ?? []
 );
 
 const queries = buildRegistryQueries(artifact);
@@ -321,6 +326,17 @@ const jsonLd = buildArticleJsonLd(page, {
         links: insightArtifacts.map((related) => ({
           href: registryPath(related.slug),
           label: related.name,
+        })),
+      },
+      {
+        id: "eventlogs-heading",
+        title: insight?.relatedEvents?.title ?? "Windows events",
+        links: relatedEvents.map((event) => ({
+          href: eventLogPath(event.slug),
+          category: event.category,
+          eventId: event.eventId,
+          label: event.title,
+          channel: event.channelLabel,
         })),
       },
       {

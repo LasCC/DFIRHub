@@ -26,6 +26,15 @@ const LEAF_ELEMENT_PATTERN =
 const XPATH_NAME_PATTERN = /@Name=["'](?<name>[^"']+)["']/u;
 const XPATH_USER_DATA_PATTERN = /\/UserData\/[^/]+\/(?<name>[\w:.-]+)$/u;
 const WORD_PATTERN = /[A-Za-z][\w]*/gu;
+const SAMPLE_EVENT_ID_PATTERN =
+  /<EventID(?:\s[^>]*)?>\s*(?<id>\d+)\s*<\/EventID>/iu;
+
+/** Some map examples were copied from another event. Keep the XML as source
+ * material, but never use its values as evidence for the requested ID. */
+export function mismatchedSampleId(event: EventLogEvent, map: EventLogMap) {
+  const id = map.sampleXml.match(SAMPLE_EVENT_ID_PATTERN)?.groups?.id;
+  return id && Number(id) !== event.eventId ? Number(id) : undefined;
+}
 
 const XML_ENTITIES: Record<string, string> = {
   "&amp;": "&",
@@ -116,6 +125,9 @@ export function getEventFields(
   };
 
   for (const map of event.maps) {
+    if (mismatchedSampleId(event, map) !== undefined) {
+      continue;
+    }
     for (const [name, sample] of readSampleFields(map.sampleXml)) {
       add(name, sample);
     }

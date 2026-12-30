@@ -1,7 +1,7 @@
 {
-  "name": "DFIRHub - Windows Forensic Artifacts Reference",
+  "name": "DFIRHub - Digital Forensics and Incident Response",
   "short_name": "DFIRHub",
-  "description": "Look up Windows forensic artifacts, registry keys and event IDs, or convert a Sigma rule.",
+  "description": "Find forensic evidence for Windows, Linux, containers, Kubernetes, cloud services and AI frameworks, or convert a Sigma rule.",
   "id": "/",
   "scope": "/",
   "start_url": "/dashboard",

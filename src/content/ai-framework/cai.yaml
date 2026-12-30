@@ -2,7 +2,7 @@ slug: cai
 name: CAI
 repo: aliasrobotics/cai
 revision: 6dc79257777f5f1c9500b4d2319935d34a47412e
-summary: On a Linux host with unexpected SSH activity, check for CAI's three-step packet capture sequence. If you have the operator's host, match the interface, target and time to a capture_remote_traffic tool call.
+summary: On Linux, look for "ip link show", "which tcpdump", then "tcpdump -U -i" on one SSH connection. Check CAI controller logs for a capture_remote_traffic call.
 limits: This sequence belongs to an optional tool. Network administrators and incident responders can produce the same activity. CAI can also pass arbitrary commands through SSH without adding a distinctive prefix. The service, logs and worker paths below stay on the system running CAI.
 findings:
   - title: Packet capture sequence over one SSH connection

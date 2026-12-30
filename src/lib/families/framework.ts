@@ -1,5 +1,5 @@
 import { frameworks } from "../frameworks";
-import { fileDates, pageModified } from "../gitDates";
+import { fileDates } from "../gitDates";
 import type { ReferencePage } from "./page";
 
 export function frameworkPages() {
@@ -10,10 +10,7 @@ export function frameworkPages() {
       path: href,
       imagePath: `/og${href}.png`,
       noindex: false,
-      modified: pageModified(
-        ["src/pages/ai-framework/[slug].astro", "src/components/frameworks"],
-        [dates.get(sourceFile)]
-      ),
+      modified: dates.get(sourceFile),
       link: { name, description: summary },
     };
     return { params: { slug }, props: { profile, page } };

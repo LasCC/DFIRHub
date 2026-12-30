@@ -30,7 +30,7 @@ offline:
      root:.authenticationContext.rootSessionId}' okta-log.json
   note: Use API response arrays. Save the original Link headers separately and check the coverage of any earlier archive.
 
-related: [entra-signins, workspace-activity, cloudflare-audit]
+related: [entra-signins, workspace-activity, cloudflare-audit, snowflake-access]
 
 sources:
   - label: System Log correlation and retention

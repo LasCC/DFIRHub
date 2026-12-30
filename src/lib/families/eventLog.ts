@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { getEventLogInsight, isThinEventLogEvent } from "../eventLogInsights";
 import {
   EVTX_REPO,
@@ -5,26 +7,32 @@ import {
   loadEventLogEvents,
   MAPS_RELATIVE_DIR,
 } from "../eventlogs";
-import { fileDates, pageModified } from "../gitDates";
+import { importedDates, latestDate, recordDates } from "../gitDates";
 import { buildEventLogTitle } from "../referenceSeo";
 import { eventLogOgImagePath, eventLogPath } from "../routes";
 
 export function eventLogPages() {
-  const dates = fileDates(EVTX_REPO, MAPS_RELATIVE_DIR);
+  const dates = importedDates(
+    path.relative(process.cwd(), EVTX_REPO),
+    MAPS_RELATIVE_DIR
+  );
+  const insights = recordDates("src/lib/eventLogInsights.ts");
+  const titles = recordDates("src/lib/eventLogTitles.ts");
+  const descriptions = recordDates("src/lib/eventLogDescriptions.ts");
+  const corrections = recordDates("src/lib/eventlogs.ts");
   return loadEventLogEvents().map((event) => {
     const { slug, channelSlug, eventId, title } = event;
     const insight = getEventLogInsight(slug);
     const page = {
-      modified: pageModified(
-        [
-          "src/pages/eventlogs/[channel]/[id].astro",
-          "src/lib/eventFieldGlossary.ts",
-          ...(insight ? ["src/lib/eventLogInsights.ts"] : []),
-        ],
-        event.maps.map((map) =>
+      modified: latestDate([
+        insights.get(slug),
+        titles.get(slug),
+        descriptions.get(slug),
+        corrections.get(slug),
+        ...event.maps.map((map) =>
           dates.get(`${MAPS_RELATIVE_DIR}/${map.fileName}`)
-        )
-      ),
+        ),
+      ]),
       imagePath: eventLogOgImagePath(slug),
       link: insight && {
         name: buildEventLogTitle(event),

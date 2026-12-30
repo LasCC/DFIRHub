@@ -60,10 +60,10 @@ const { title, description, intro } = buildEventLogChooserCopy(eventId, events);
         </span>
       </h2>
       <a
-        href={EVENTLOG_INDEX_PATH}
+        href={`${EVENTLOG_INDEX_PATH}#shared-event-ids`}
         class="flex items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground"
       >
-        All event logs <ArrowRight size={14} aria-hidden="true" />
+        Other shared event IDs <ArrowRight size={14} aria-hidden="true" />
       </a>
     </header>
     <ul class="channel-grid" role="list">
@@ -78,6 +78,7 @@ const { title, description, intro } = buildEventLogChooserCopy(eventId, events);
               style={`--tint:${categoryTint(event.category)}`}
               href={href}
               aria-labelledby={labelId}
+              aria-describedby={`${labelId}-details`}
               data-artifact-link
             >
               <div class="category-title grain-light">
@@ -94,7 +95,7 @@ const { title, description, intro } = buildEventLogChooserCopy(eventId, events);
                   <p>{eventMeaning(event)}</p>
                 </div>
               </div>
-              <dl>
+              <dl id={`${labelId}-details`}>
                 <div>
                   <dt>
                     <Logs size={14} aria-hidden="true" />

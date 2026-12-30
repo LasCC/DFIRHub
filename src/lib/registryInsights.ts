@@ -4,6 +4,7 @@ interface RegistryInsight {
   attackerUse?: string;
   caveats?: string;
   related: string[];
+  relatedEvents?: { title: string; slugs: string[] };
 }
 
 const INSIGHTS: Record<string, RegistryInsight> = {
@@ -62,6 +63,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "products",
       "app-paths",
       "windows-app-list",
+      "signal",
       "background-activity-moderator-bam",
       "userassist",
     ],
@@ -268,6 +270,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "event-logs-logging-status",
       "windows-defender",
     ],
+    relatedEvents: {
+      title: "Application log example",
+      slugs: ["application/33205"],
+    },
   },
   applicationassociationtoasts: {
     answer:
@@ -545,7 +551,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "Software\\sqlitebrowser\\sqlitebrowser: read all values for database file paths and settings.",
       "Key LastWriteTime: the approximate time the application last saved its settings.",
     ],
-    related: ["userassist", "recentdocs", "opensavemru"],
+    related: ["userassist", "recentdocs", "opensavemru", "4k-video-downloader"],
   },
   "default-printers": {
     answer:
@@ -864,6 +870,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "Key LastWriteTime of each subkey: the last time that setting changed.",
     ],
     related: ["typedurls", "microsoft-edge", "google-chrome"],
+    relatedEvents: {
+      title: "WinINet proxy settings",
+      slugs: ["wininet-config-proxyconfigchanged/5600"],
+    },
   },
   jumplistdata: {
     answer:
@@ -1097,6 +1107,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
     related: [
       "microsoft-office-mru",
       "microsoft-office",
+      "connections-made-by-ms-office",
       "recentdocs",
       "opensavemru",
     ],
@@ -1295,6 +1306,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "mac-addresses",
       "system-time-zone-information",
     ],
+    relatedEvents: {
+      title: "Wi-Fi network names in DHCP logs",
+      slugs: ["dhcp-client-admin/50067"],
+    },
   },
   "network-drive-mru": {
     answer:
@@ -1330,6 +1345,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "LanmanServer\\Shares (SYSTEM): one value per share that this computer offers. The value name is the share name. The data contains the local Path and other share settings.",
     ],
     related: ["network-drive-mru", "mountpoints2", "typedpaths"],
+    relatedEvents: {
+      title: "SMB connection attempts",
+      slugs: ["smbserver-audit/3000", "smbserver-security/551"],
+    },
   },
   "ntfs-file-compression-status": {
     answer:
@@ -1506,7 +1525,12 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "InstallDate: a YYYYMMDD string. InstallSource: the folder the MSI came from.",
       "LocalPackage: the cached MSI file under C:\\Windows\\Installer.",
     ],
-    related: ["add-remove-programs-entries", "app-paths", "windows-app-list"],
+    related: [
+      "add-remove-programs-entries",
+      "app-paths",
+      "windows-app-list",
+      "microsoft-exchange-patch-status",
+    ],
   },
   putty: {
     answer:
@@ -1631,6 +1655,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "recentdocs",
       "opensavepidlmru",
       "lastvisitedpidlmru",
+      "db-browser-for-sqlite",
     ],
   },
   "recent-folder-list": {
@@ -1641,7 +1666,12 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "Values: the format depends on the program. Most hold folder paths as strings.",
       "Key LastWriteTime: the last time the list changed.",
     ],
-    related: ["recent-file-list", "recent-document-list", "lastvisitedpidlmru"],
+    related: [
+      "recent-file-list",
+      "recent-document-list",
+      "lastvisitedpidlmru",
+      "winmerge",
+    ],
   },
   recentapps: {
     answer:
@@ -1928,6 +1958,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "Properties\\{83da6326-97a6-4088-9453-a1923f573b29}: on Windows 8 and later, 0064 is first install, 0066 is last arrival and 0067 is last removal.",
     ],
     related: ["usbstor", "usb", "mounted-devices", "device-classes"],
+    relatedEvents: {
+      title: "Device identifiers in failed SCSI requests",
+      slugs: ["storage-classpnp/507"],
+    },
   },
   services: {
     answer:
@@ -1947,6 +1981,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "scheduled-tasks-taskcache",
       "image-file-execution-options-injection",
       "system-event-log-providers",
+      "user-access-logging-sum-db",
     ],
   },
   "shadow-rdp-sessions": {
@@ -2174,6 +2209,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "Read the key in the ControlSet that the Select key marks as Current.",
     ],
     related: ["controlset-configuration", "system-info-current"],
+    relatedEvents: {
+      title: "Manual clock changes",
+      slugs: ["datetimecontrolpanel/20000"],
+    },
   },
   teamviewer: {
     answer:
@@ -2309,6 +2348,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "windows-portable-devices",
       "device-classes",
     ],
+    relatedEvents: {
+      title: "USB device instance IDs",
+      slugs: ["driverframeworks-usermode/2100"],
+    },
   },
   usbstor: {
     answer:
@@ -2448,6 +2491,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "recentapps",
       "runmru",
     ],
+    relatedEvents: {
+      title: "Process paths in Win32k events",
+      slugs: ["win32k/260"],
+    },
   },
   "virtual-memory-pagefile-encryption-status": {
     answer:
@@ -2594,6 +2641,10 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "This key is per user, in UsrClass.dat.",
     ],
     related: ["add-remove-programs-entries", "products", "recentapps"],
+    relatedEvents: {
+      title: "AppLocker decisions for packaged apps",
+      slugs: ["applocker-packaged-app-execution/8020"],
+    },
   },
   "windows-boot-volume": {
     answer:
@@ -2711,6 +2762,7 @@ const INSIGHTS: Record<string, RegistryInsight> = {
       "winlogon-shell",
       "winlogon-userinit",
       "logonui",
+      "logonbanner",
       "specialaccounts",
       "user-accounts-sam",
     ],

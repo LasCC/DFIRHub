@@ -51,6 +51,7 @@ interface PagefindApi {
 
 const PAGEFIND_MODULE_URL = "/pagefind/pagefind.js";
 const ARTIFACT_SLUG_PATTERN = /\/artifact\/(?<slug>[^/?#]+)/u;
+const EVENT_TITLE_PREFIX = /^event id \d+:\s*/u;
 
 const MARK_TAGS = "(?:</?mark>)*";
 
@@ -108,17 +109,33 @@ function priority(
   const name = hit.title.trim().toLowerCase();
   const event = `event id ${eventId ?? needle}:`;
   if (name === needle || (hit.kind === "EventLog" && name.startsWith(event))) {
-    return 3;
+    return 4;
   }
   if (
     aliases.includes(needle) ||
     (terms.length > 1 && `${hit.kind.toLowerCase()} ${name}`.startsWith(needle))
   ) {
+    return 3;
+  }
+  if (terms.length < 2) {
+    return 0;
+  }
+  // Some indexes append the provider title to the event aliases. Prefer a
+  // match on the channel and analyst keywords alone, as the home lookup does.
+  const eventTitle =
+    hit.kind === "EventLog" && name.replace(EVENT_TITLE_PREFIX, "");
+  const keywords =
+    eventTitle && aliases.endsWith(` ${eventTitle}`)
+      ? aliases.slice(0, -eventTitle.length)
+      : aliases;
+  if (terms.every((term) => keywords.includes(term))) {
     return 2;
   }
-  return terms.length > 1 && terms.every((term) => aliases.includes(term))
-    ? 1
-    : 0;
+  if (eventTitle) {
+    const fields = `${keywords} ${eventTitle}`;
+    return terms.every((term) => fields.includes(term)) ? 1 : 0;
+  }
+  return 0;
 }
 
 const toHit = async (

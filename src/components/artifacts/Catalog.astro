@@ -80,6 +80,12 @@ const current = flat?.counts ? flat.heading : undefined;
   data-scope={flat?.heading}
   data-noun={noun}
 >
+  <noscript>
+    <p class="my-3 text-sm text-muted-foreground">
+      All {noun} in this catalog are shown below. Use your browser’s Find in
+      Page command to search them.
+    </p>
+  </noscript>
   <div data-catalog-toolbar>
     <SearchInput
       id={`${id}-search`}
@@ -117,6 +123,26 @@ const current = flat?.counts ? flat.heading : undefined;
     )}
     {groups && (
       <div class="catalog-view" role="group" aria-label="Catalog layout">
+        <script is:inline data-astro-rerun>
+          // The toolbar can be interactive while the rows are still arriving.
+          // Keep the latest choice in the URL for the catalog's first render.
+          document.currentScript.parentElement.onclick = (event) => {
+            const button = event.target.closest("[data-view]");
+            if (!button) return;
+            const url = new URL(location.href);
+            if (button.dataset.view === "list") {
+              url.searchParams.set("view", "list");
+            } else {
+              url.searchParams.delete("view");
+            }
+            history.replaceState(history.state, "", url);
+            for (const option of event.currentTarget.querySelectorAll(
+              "[data-view]"
+            )) {
+              option.setAttribute("aria-pressed", String(option === button));
+            }
+          };
+        </script>
         <button
           type="button"
           data-view="grid"

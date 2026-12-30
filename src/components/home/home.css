@@ -41,6 +41,9 @@
   max-width: 41rem;
   text-align: left;
 }
+.no-js .landing .lookup astro-island {
+  display: none;
+}
 .landing .landing-query {
   border-radius: 15px;
   min-height: 60px;

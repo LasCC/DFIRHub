@@ -132,7 +132,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4625": {
     answer:
-      "Event 4625 shows a failed logon. The Status and SubStatus codes tell why the logon failed.",
+      "Security event ID 4625 records a failed logon. Check Status and SubStatus for the reason and IpAddress for the source.",
     attackerUse:
       "Many failures for one account show brute force. Failures for many accounts from one source show password spraying. SubStatus 0xC0000064 shows user name guessing.",
     check: [
@@ -341,7 +341,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4725": {
     answer:
-      "Event 4725 shows that a user account was disabled, and which account disabled it.",
+      "Security event ID 4725 records an account being disabled. TargetUserName identifies the disabled account and SubjectUserName identifies who disabled it.",
     attackerUse:
       "Ransomware operators sometimes disable admin accounts to slow down the response.",
     check: [
@@ -353,7 +353,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4726": {
     answer:
-      "Event 4726 shows that a user account was deleted, and which account deleted it.",
+      "Security event ID 4726 records a user account deletion. Check SubjectUserName for who deleted it and trace the deleted account by TargetSid.",
     attackerUse:
       "Attackers delete the accounts they created to remove traces. A 4720 and 4726 pair for the same name in a short time is suspicious.",
     check: [
@@ -384,7 +384,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "security/4733": {
     answer:
-      "Event 4733 shows that a member was removed from a security-enabled local group.",
+      "Security event ID 4733 records a removal from a local security group. Check MemberSid for the account and TargetUserName for the group.",
     attackerUse:
       "Attackers remove their account from Administrators after use to hide it, or remove defenders' accounts.",
     check: [
@@ -655,7 +655,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "system/7040": {
     answer:
-      "Event 7040 shows that the start type of a service changed, for example from automatic to disabled.",
+      "System event ID 7040 records a change to a service’s start type. Compare the old and new settings and check event 7036 for a change in state.",
     attackerUse:
       "Attackers disable Windows Defender, Windows Update or backup services before ransomware. BITS and Windows Modules Installer changes are normal noise.",
     check: [
@@ -743,7 +743,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "sysmon/22": {
     answer:
-      "Sysmon event 22 logs a DNS query with the process that made it and the answer.",
+      "Sysmon event ID 22 records a DNS query. Check Image for the process, QueryName for the requested domain and QueryResults for the answer.",
     attackerUse:
       "Shows malware that resolves command and control domains, and DNS tunneling with long or random subdomains.",
     check: [
@@ -853,7 +853,7 @@ const INSIGHTS: Record<string, EventLogInsight> = {
   },
   "windows-defender/5001": {
     answer:
-      "Event 5001 shows that Microsoft Defender real-time protection was turned off.",
+      "Defender event ID 5001 records real-time protection turning off. Check event 5007 for configuration changes and 5000 for protection resuming.",
     attackerUse:
       "Attackers disable real-time protection before they run their tools (MITRE T1562.001), often with Set-MpPreference or a registry change.",
     check: [

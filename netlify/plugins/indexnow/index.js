@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -40,29 +40,26 @@ async function fetchText(url) {
   return response.text();
 }
 
-async function fetchLiveEntries() {
-  const index = await fetchText(`${SITE_URL}/sitemap-index.xml`);
-  const sitemapUrls = [...index.matchAll(SITEMAP_LOC_PATTERN)].map(
-    (match) => match.groups.loc.trim()
-  );
+// Read the actual index on both sides. A missing shard must never look like
+// the removal of every URL in it.
+async function readSitemap(read) {
+  const index = await read("sitemap-index.xml");
+  const files = [...index.matchAll(SITEMAP_LOC_PATTERN)].map((match) => {
+    const url = match.groups.loc.trim();
+    const file = url.slice(SITE_URL.length + 1);
+    if (!url.startsWith(`${SITE_URL}/`) || !SITEMAP_FILE_PATTERN.test(file)) {
+      throw new Error("Invalid sitemap filename");
+    }
+    return file;
+  });
   if (
-    !sitemapUrls.length ||
+    !files.length ||
     !index.includes("</sitemapindex>") ||
-    sitemapUrls.some((url) => !url.startsWith(`${SITE_URL}/`))
+    files.length !== index.split("</sitemap>").length - 1
   ) {
     throw new Error("Empty or invalid sitemap index");
   }
-  const sitemaps = await Promise.all(sitemapUrls.map(fetchText));
-  return new Map(sitemaps.flatMap(readUrlEntries));
-}
-
-async function readBuiltEntries(publishDirectory) {
-  const files = (await readdir(publishDirectory)).filter((file) =>
-    SITEMAP_FILE_PATTERN.test(file)
-  );
-  const sitemaps = await Promise.all(
-    files.map((file) => readFile(path.join(publishDirectory, file), "utf-8"))
-  );
+  const sitemaps = await Promise.all(files.map(read));
   return new Map(sitemaps.flatMap(readUrlEntries));
 }
 
@@ -77,7 +74,9 @@ function selectChangedUrls(builtEntries, liveEntries) {
       updated.push(loc);
     }
   }
-  return [...added, ...updated];
+  // Removed URLs no longer have a sitemap entry to prompt a recrawl.
+  const removed = [...liveEntries.keys()].filter((url) => !builtEntries.has(url));
+  return [...removed, ...added, ...updated];
 }
 
 async function submitToIndexNow(url) {
@@ -96,7 +95,7 @@ export const onPreBuild = async () => {
     return;
   }
   try {
-    liveEntries = await fetchLiveEntries();
+    liveEntries = await readSitemap((file) => fetchText(`${SITE_URL}/${file}`));
     console.log(`IndexNow: saved ${liveEntries.size} live sitemap URLs`);
   } catch (error) {
     console.warn(`IndexNow: could not read the live sitemap, no URLs will be sent. ${error}`);
@@ -114,11 +113,13 @@ export const onSuccess = async ({ constants, utils }) => {
       return;
     }
     const changedUrls = selectChangedUrls(
-      await readBuiltEntries(constants.PUBLISH_DIR),
+      await readSitemap((file) =>
+        readFile(path.join(constants.PUBLISH_DIR, file), "utf-8")
+      ),
       liveEntries
     );
     if (changedUrls.length === 0) {
-      utils.status.show({ summary: "IndexNow: no new or changed URLs" });
+      utils.status.show({ summary: "IndexNow: no URL changes" });
       return;
     }
     for (const url of changedUrls.slice(0, MAX_NOTIFICATIONS)) {
@@ -129,8 +130,8 @@ export const onSuccess = async ({ constants, utils }) => {
       sent++;
     }
     const remaining = changedUrls.length - sent;
-    const fallback = remaining ? `; ${remaining} left to sitemap discovery` : "";
-    utils.status.show({ summary: `IndexNow: sent ${sent} new or changed URLs${fallback}` });
+    const fallback = remaining ? `; ${remaining} over notification budget` : "";
+    utils.status.show({ summary: `IndexNow: sent ${sent} URL changes${fallback}` });
   } catch (error) {
     utils.status.show({ summary: `IndexNow: stopped after ${sent} URLs (${error.message})` });
   }

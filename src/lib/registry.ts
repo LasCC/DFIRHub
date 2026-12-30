@@ -182,7 +182,7 @@ function assignUniqueRegistrySlugs(artifacts: RegistryArtifact[]) {
   }
 }
 
-function parseRegistryBatch(source: string): RegistryArtifact[] {
+export function parseRegistryBatch(source: string): RegistryArtifact[] {
   const artifactsByName = new Map<string, RegistryArtifact>();
   let runArtifacts: RegistryArtifact[] = [];
   let runIsClosed = true;

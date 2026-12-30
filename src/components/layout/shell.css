@@ -643,7 +643,9 @@ img.nav-glyph {
   backdrop-filter: blur(3px);
 }
 /* WebKit marks the drawer’s first link as focus-visible even after a tap. */
-body:not(.keyboard-navigation) .nav-drawer .brand-link:focus {
+body:not(.keyboard-navigation)
+  .nav-drawer:has(.drawer-theme:not([inert]))
+  .brand-link:focus {
   outline: none;
 }
 html:has(.nav-drawer[open]) {
@@ -861,6 +863,9 @@ html:has(.nav-drawer[open]) {
     display: block;
     margin-top: 6px;
   }
+  .drawer-theme[inert] {
+    opacity: 0.5;
+  }
   .drawer-theme [role="radiogroup"] {
     padding: 4px;
     gap: 2px;
@@ -904,6 +909,21 @@ html:has(.nav-drawer[open]) {
   }
 }
 @media screen and (max-width: 999px) {
+  .no-js .landing-bar {
+    position: static;
+  }
+  .no-js .landing-bar .bar-content {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 10px;
+  }
+  .no-js .landing-nav {
+    display: flex;
+    flex-wrap: wrap;
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+  }
   .no-js .workspace-rail {
     display: block;
     position: static;

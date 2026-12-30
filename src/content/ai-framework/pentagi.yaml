@@ -2,7 +2,7 @@ slug: pentagi
 name: PentAGI
 repo: vxcontrol/pentagi
 revision: bfe9bf15a5748c71d265cad6c1ef8eab293ce98b
-summary: PentAGI runs commands in a Docker worker. If you have the worker or controller, match the flow to the client's connection logs by destination and time.
+summary: Match the Docker worker's container ID to a flow in the PentAGI controller database. Compare worker connections with client logs by destination and time.
 limits: This revision supplies no distinctive command or header that a remote target should always see. The worker runs the command supplied for each task. Its wrapper and the controller's search traffic stay on the framework side.
 findings:
   - title: Task shell wrapper in Docker exec records

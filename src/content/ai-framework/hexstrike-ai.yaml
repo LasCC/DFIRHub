@@ -2,7 +2,7 @@ slug: hexstrike-ai
 name: HexStrike AI
 repo: 0x4m4/hexstrike-ai
 revision: d689933ff579d839c676c82b231f8e98326c5f04
-summary: Search incoming User-Agent values and GET form fields separately. HexStrike uses a different HTTP client for the form check. Follow the matching requests into the site's audit logs to see what the requester read or changed.
+summary: Search web logs for HexStrike User-Agent values. Check GET parameters separately for hexstrikeXSSTest123. The form check uses a different HTTP client.
 limits: Both headers are public and can appear during authorized tests. Other tools launched by HexStrike can send different headers. The command log, temporary scripts and screenshots live on the machine running the Python server.
 findings:
   - title: HexStrike HTTP client in web requests

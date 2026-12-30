@@ -69,7 +69,7 @@ const TOOLS = [
     name: "AI framework artifacts",
     path: AI_FRAMEWORK_PATH,
     description:
-      "Match startup entries, registry values and process records to versioned framework sources.",
+      "Match evidence on a target, controller or worker to a specific framework revision. Download the target-only hunts as JSON.",
   },
   {
     description: "Find collections by name or included artifact.",
@@ -116,7 +116,7 @@ function buildLlmsText(): string {
     "",
     "## Key Windows event IDs",
     "",
-    `Each page explains the event, what to check, how attacker activity shows up and how to turn on the logging. ${events.length} event pages in total at ${SITE_URL}${EVENTLOG_INDEX_PATH}.`,
+    `Check the provider and channel before interpreting an event ID. The catalog covers ${events.length} event records at ${SITE_URL}${EVENTLOG_INDEX_PATH}.`,
     "",
     ...listPages(events),
     "",
@@ -132,6 +132,17 @@ function buildLlmsText(): string {
     ]),
     "",
     "## AI framework profiles",
+    "",
+    toLink(
+      "Target hunts (JSON)",
+      `${AI_FRAMEWORK_PATH}/target-hunts.json`,
+      "Evidence to look for on an affected system."
+    ),
+    toLink(
+      "All framework evidence (JSON)",
+      `${AI_FRAMEWORK_PATH}/evidence.json`,
+      "Includes controller and worker records."
+    ),
     "",
     ...listPages(frameworkPages()),
     "",

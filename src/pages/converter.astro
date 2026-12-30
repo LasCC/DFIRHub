@@ -5,7 +5,7 @@ import { ConverterLayout } from "../components/converter/ConverterLayout";
 import { InfoHint } from "../components/ui/InfoHint";
 import SourceIcon from "../components/ui/SourceIcon.astro";
 import Layout from "../layouts/Layout.astro";
-import { CONVERTER_PATH, HOME_PATH } from "../lib/routes";
+import { CONVERTER_PATH, EVENTLOG_INDEX_PATH, HOME_PATH } from "../lib/routes";
 import { buildBreadcrumbJsonLd, serializeJsonForScript } from "../lib/seo";
 import { backends } from "../lib/sigma/backends";
 import { PYODIDE_CDN_BASE } from "../lib/sigma/worker/pyodide-packages";
@@ -82,6 +82,16 @@ const applicationJsonLd = {
           <MonitorCheck size={16} aria-hidden="true" /> Runs in your browser
         </span>
       </header>
+      <noscript>
+        <p>
+          Enable JavaScript to run the Sigma editor in your browser. You can
+          still{" "}
+          <a class="underline underline-offset-4" href={EVENTLOG_INDEX_PATH}>
+            look up Windows event IDs and fields
+          </a>
+          .
+        </p>
+      </noscript>
       <ConverterLayout client:only="react">
         <div slot="fallback" class="converter-placeholder" role="status">
           Loading editor…

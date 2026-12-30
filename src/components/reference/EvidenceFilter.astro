@@ -41,7 +41,13 @@ const { label, controls, noun } = Astro.props;
 </div>
 
 <script>
-  function bindDisclosure(details: HTMLDetailsElement) {
+  import { bindEventLookup } from "./eventLookup";
+
+  function bindDisclosure(details: HTMLDetailsElement, refresh: () => void) {
+    const lookup = details.querySelector<HTMLAnchorElement>(
+      "[data-event-lookup]"
+    );
+    if (lookup) return bindEventLookup(details, lookup, refresh);
     const sample = details.querySelector("code")?.textContent.toLowerCase();
     const count = details.querySelector("[data-value-count]");
     const definitions = [
@@ -119,8 +125,8 @@ const { label, controls, noun } = Astro.props;
       return {
         element,
         text: text.join(" "),
-        disclosures: [...element.querySelectorAll("details")].map(
-          bindDisclosure
+        disclosures: [...element.querySelectorAll("details")].map((details) =>
+          bindDisclosure(details, () => update())
         ),
         value: element.querySelector<HTMLElement>("[data-copy]")?.dataset.copy,
       };
@@ -129,12 +135,17 @@ const { label, controls, noun } = Astro.props;
 
     const update = () => {
       const term = input.value.toLowerCase().trim();
+      let loading = false;
+      let unavailable = false;
       const matches = rows.filter(({ element, text, disclosures, value }) => {
         let matched = text.includes(term);
         // An exact field name such as Status can also occur in its definitions.
         const query = value?.toLowerCase() === term ? "" : term;
         for (const reveal of disclosures) {
-          if (reveal(query, active)) matched = true;
+          const result = reveal(query, active);
+          if (result === true) matched = true;
+          if (result === "loading") loading = true;
+          if (result === "unavailable") unavailable = true;
         }
         element.hidden = !matched;
         return matched;
@@ -144,6 +155,11 @@ const { label, controls, noun } = Astro.props;
       active = Boolean(term);
       clear.hidden = !input.value;
       empty.hidden = matches.length > 0;
+      empty.textContent = loading
+        ? "Searching known values…"
+        : unavailable
+          ? "Some values could not be searched. Clear the filter to open the plain text list."
+          : "No matches";
       status.textContent = active
         ? `${matches.length} / ${rows.length}`
         : String(rows.length);
@@ -158,7 +174,7 @@ const { label, controls, noun } = Astro.props;
         "aria-label",
         `Copy ${label.toLowerCase()} to clipboard`
       );
-      copy.disabled = !copies.length;
+      copy.disabled = loading || !copies.length;
       count.textContent = active ? String(copies.length) : "all";
     };
     const reset = () => {

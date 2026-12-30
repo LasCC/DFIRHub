@@ -2,7 +2,7 @@ slug: openhack
 name: OpenHack
 repo: openhackai/OpenHack
 revision: 31279bcc6d76ed8a1ef0aa4432a695e4d07ddb9f
-summary: Group inbound requests by the UUID in X-OpenHack-Engagement. If the edge omitted headers, check for three GET requests to randomly named ph4 paths before the first page visit.
+summary: Group inbound requests by the UUID in X-OpenHack-Engagement. If logs omit headers, look for three GETs to random /ph4- and /api/ph4- paths before the crawl.
 limits: These requests can identify testing traffic. Compare the host, time and scope with the client's authorization records. Establish impact separately from application, identity and endpoint events. The Docker and transcript evidence belongs to the testing environment.
 findings:
   - title: Engagement header in application traffic

@@ -654,6 +654,15 @@
   font-size: 14px;
   color: var(--console-accent);
 }
+.directory-message {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
 .clear-history {
   font-size: 13px;
   color: var(--muted-foreground);
@@ -888,20 +897,41 @@
 .directory-row [data-artifact-link] {
   scroll-margin-block: 10px;
 }
+.directory-static {
+  display: none;
+}
 :where(.no-js) {
+  .directory {
+    max-height: none;
+  }
+  .directory-static {
+    display: block;
+  }
+  .directory-static p {
+    max-width: 76ch;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .directory-static nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 10px;
+    color: var(--console-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .directory-tools,
   .quick-access,
   .directory-list .col-actions,
   .directory-list .expand-row,
   .directory-footer,
-  .directory-list th svg {
+  .directory-list th button {
     display: none;
   }
   .directory-list th:first-child,
   .directory-list td:first-child {
     padding-left: 14px;
-  }
-  .directory-list th button {
-    pointer-events: none;
   }
 }

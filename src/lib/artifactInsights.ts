@@ -92,8 +92,23 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
   },
   chrome: BROWSER_CHROMIUM,
   chromium: BROWSER_CHROMIUM,
-  edge: BROWSER_CHROMIUM,
-  edgechromium: BROWSER_CHROMIUM,
+  edge: {
+    parserModules: [],
+    proves:
+      "The Microsoft.MicrosoftEdge_8wekyb3d8bbwe folder holds data for legacy Edge in one Windows user profile. The folder alone cannot establish a visit to a site.",
+    tip: "For Chromium-based Edge, check the Edge Chromium target. It covers profiles under %LocalAppData%\\Microsoft\\Edge\\User Data.",
+    related: ["edgechromium"],
+    references: [
+      {
+        label: "Microsoft Edge profile paths",
+        url: "https://learn.microsoft.com/en-us/deployedge/edge-learnmore-create-user-directory-vars",
+      },
+    ],
+  },
+  edgechromium: {
+    ...BROWSER_CHROMIUM,
+    related: ["edge", "chrome", "firefox"],
+  },
   eventlogs: {
     parserModules: ["EvtxECmd", "Hayabusa", "Chainsaw"],
     proves:
@@ -258,6 +273,19 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves:
       "Per-application network bytes sent and received, foreground time and energy use, kept for about 30 to 60 days.",
     tip: "SRUDB.dat is often dirty. Repair it with esentutl before parsing, and collect the SOFTWARE hive.",
+  },
+  startupfolders: {
+    parserModules: [],
+    proves:
+      "A shortcut in a Startup folder can launch a program at sign-in. Its location tells you whether it applies to one user or everyone on the machine.",
+    tip: "Resolve the shortcut target and arguments. Check process creation records for that user around sign-in to see whether the program ran.",
+    related: ["startupinfo", "prefetch", "eventlogs"],
+    references: [
+      {
+        label: "Microsoft's guide to Windows Startup folders",
+        url: "https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows",
+      },
+    ],
   },
   sum: {
     parserModules: ["SumECmd"],

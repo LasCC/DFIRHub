@@ -75,6 +75,9 @@ const crumb =
 >
   <Fragment slot="head">
     <style is:inline set:html={tokenStyles} />
+    {page.modified && (
+      <meta property="article:modified_time" content={page.modified} />
+    )}
     {data.map((item) => (
       <script
         is:inline
@@ -227,6 +230,19 @@ const crumb =
       )}
 
       <slot name="attribution" />
+      {page.modified && (
+        <p class="mt-2 text-xs text-muted-foreground" data-pagefind-ignore>
+          Reference updated{" "}
+          <time datetime={page.modified}>
+            {new Date(page.modified).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            })}
+          </time>
+        </p>
+      )}
     </div>
   </main>
 </Layout>

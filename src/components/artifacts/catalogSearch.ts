@@ -43,7 +43,9 @@ function showLocation(cell: HTMLElement, location: string) {
     location.lastIndexOf("/", end)
   );
   if (!split) {
-    cell.textContent = location;
+    if (cell.textContent !== location) {
+      cell.textContent = location;
+    }
     return;
   }
   const folders = document.createElement("span");
@@ -101,12 +103,96 @@ function firstMatchingLocation(query: string, primary: string, rest: string) {
   return location ? { location, pathFilter: undefined } : undefined;
 }
 
-// Build actions only for rows that make it into a list. A card link stays
-// a single tab stop, and the copied value always follows the displayed match.
+// Keep native, labelled buttons in the tab order for every location. Only
+// the icons and filename formatting need to wait until a row nears the screen.
+function locationActions(results: HTMLElement, signal: AbortSignal) {
+  const template =
+    results.querySelector<HTMLTemplateElement>("[data-path-toggle]")?.content;
+  if (!template) {
+    return;
+  }
+  const previewButton = find(template, ".path-toggle");
+  const copyButton = find(template, ".location-copy");
+  const previewIcon = find<SVGSVGElement>(previewButton, "svg");
+  const copyIcon = find(copyButton, ".copy-icon");
+  let observer: IntersectionObserver | undefined;
+
+  function decorate(row: Element) {
+    const preview = row.querySelector(".path-toggle");
+    if (!preview || preview.firstElementChild) {
+      return;
+    }
+    observer?.unobserve(row);
+    preview.append(previewIcon.cloneNode(true));
+    find(row, ".location-copy").append(copyIcon.cloneNode(true));
+    const cell = find(row, ".entry-path");
+    if (!cell.firstElementChild) {
+      showLocation(cell, cell.textContent);
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    const viewport = find(results, ".scroll-viewport");
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            decorate(entry.target);
+          }
+        }
+      },
+      { root: viewport, rootMargin: "600px 0px" }
+    );
+    // Keyboard navigation can jump straight to the last row before a scroll
+    // has delivered its intersections.
+    viewport.addEventListener(
+      "focusin",
+      ({ target }) => {
+        const row = target instanceof Element && target.closest("li");
+        if (row) {
+          decorate(row);
+        }
+      },
+      { signal }
+    );
+    signal.addEventListener("abort", () => observer?.disconnect(), {
+      once: true,
+    });
+  }
+
+  function add(row: HTMLLIElement, link: HTMLAnchorElement, location: string) {
+    const title = row.dataset.eventId
+      ? `${find(link, ".entry-detail").textContent.trim()} event ${row.dataset.eventId}`
+      : find(link, ".entry-name").textContent.trim();
+    const preview = previewButton.cloneNode(false) as HTMLButtonElement;
+    const copy = copyButton.cloneNode(false) as HTMLButtonElement;
+    preview.setAttribute(
+      "aria-label",
+      `Preview ${row.dataset.eventId ? "log file" : "full path"} for ${title}`
+    );
+    copy.setAttribute(
+      "aria-label",
+      `Copy ${copy.dataset.copyLabel} for ${title}`
+    );
+    copy.dataset.copy = location;
+    row.append(preview, copy);
+    if (observer) {
+      observer.observe(row);
+    } else {
+      decorate(row);
+    }
+    return copy;
+  }
+
+  return { add, decorate };
+}
+
+// The copied value always follows the displayed match, including before
+// the observer has decorated an offscreen row.
 function prepareLocations(
   matches: Rows,
   query: string,
-  actions?: DocumentFragment
+  actions: ReturnType<typeof locationActions>
 ) {
   const restore: (() => void)[] = [];
   if (!actions) {
@@ -116,28 +202,9 @@ function prepareLocations(
     if (!location) {
       continue;
     }
-    const cell = find(link, ".entry-path");
-    const display = (path: string) =>
-      showLocation(cell, windows ? shortenWindowsPath(path) : path);
-    let copy = row.querySelector<HTMLButtonElement>(".location-copy");
-    if (!copy) {
-      const buttons = actions.cloneNode(true) as DocumentFragment;
-      const title = row.dataset.eventId
-        ? `${find(link, ".entry-detail").textContent.trim()} event ${row.dataset.eventId}`
-        : find(link, ".entry-name").textContent.trim();
-      copy = find<HTMLButtonElement>(buttons, ".location-copy");
-      copy.dataset.copy = location;
-      copy.setAttribute(
-        "aria-label",
-        `Copy ${copy.dataset.copyLabel} for ${title}`
-      );
-      find(buttons, ".path-toggle").setAttribute(
-        "aria-label",
-        `Preview ${row.dataset.eventId ? "log file" : "full path"} for ${title}`
-      );
-      display(location);
-      row.append(buttons);
-    }
+    const copy =
+      row.querySelector<HTMLButtonElement>(".location-copy") ??
+      actions.add(row, link, location);
     if (!query || !row.dataset.paths) {
       continue;
     }
@@ -147,6 +214,9 @@ function prepareLocations(
     if (!match) {
       continue;
     }
+    const cell = find(link, ".entry-path");
+    const display = (path: string) =>
+      showLocation(cell, windows ? shortenWindowsPath(path) : path);
     const href = link.pathname;
     link.href = locationLink(href, match.pathFilter);
     link.dataset.fullPath = match.location;
@@ -178,10 +248,13 @@ interface ListPosition {
   top: number;
 }
 
-function sortableResults(root: HTMLElement, results: HTMLElement) {
+function sortableResults(
+  root: HTMLElement,
+  results: HTMLElement,
+  signal: AbortSignal
+) {
   const list = find(results, "[data-catalog-rows]");
-  const actions =
-    results.querySelector<HTMLTemplateElement>("[data-path-toggle]")?.content;
+  const actions = locationActions(results, signal);
   const buttons = results.querySelectorAll<HTMLButtonElement>("[data-sort]");
   const collator = new Intl.Collator("en", {
     numeric: true,
@@ -195,11 +268,10 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
   let descending = previous?.descending ?? false;
   let restorePaths: (() => void)[] = [];
 
-  function render() {
+  function orderedRows() {
     const field = active?.dataset.sort;
     if (!field) {
-      list.replaceChildren(...rows.map(({ row }) => row));
-      return;
+      return rows.map(({ row }) => row);
     }
     const sorted = rows.map(({ row }) => ({
       row,
@@ -208,7 +280,19 @@ function sortableResults(root: HTMLElement, results: HTMLElement) {
     sorted.sort(
       (a, b) => collator.compare(a.value, b.value) * (descending ? -1 : 1)
     );
-    list.replaceChildren(...sorted.map(({ row }) => row));
+    return sorted.map(({ row }) => row);
+  }
+
+  function render() {
+    const ordered = orderedRows();
+    // Cover the first screen before the observer runs, even after sorting.
+    // Each row has room for a 40px action.
+    if (actions && ordered.length) {
+      for (const row of ordered.slice(0, Math.ceil(window.innerHeight / 40))) {
+        actions.decorate(row);
+      }
+    }
+    list.replaceChildren(...ordered);
   }
 
   function updateSort(feedback: boolean) {
@@ -267,7 +351,8 @@ function selectFilter(select: HTMLSelectElement, value: string | null) {
 function catalogFilter(
   root: HTMLElement,
   select: HTMLSelectElement | null,
-  provider: HTMLSelectElement | null
+  provider: HTMLSelectElement | null,
+  signal: AbortSignal
 ) {
   const isArtifacts = root.dataset.catalog === ARTIFACTS_PATH;
   const groups = root.querySelector<HTMLElement>("[data-default]");
@@ -284,7 +369,7 @@ function catalogFilter(
   const panel = root.querySelector<HTMLElement>(
     ".catalog-categories .catalog-options"
   );
-  const render = sortableResults(root, results);
+  const render = sortableResults(root, results, signal);
   // Search and sort use source order. The grid retains its curated order.
   const sections = [
     ...root.querySelectorAll<HTMLElement>("[data-category]"),
@@ -436,7 +521,7 @@ function bindSearch(root: HTMLElement) {
   const provider = root.querySelector<HTMLSelectElement>(
     "[data-provider-select]"
   );
-  const apply = catalogFilter(root, select, provider);
+  const apply = catalogFilter(root, select, provider, signal);
   const tracking = createSearchTracker("catalog");
   let appliedQuery = "";
   let timer: number | undefined;
@@ -551,16 +636,16 @@ function bindSearch(root: HTMLElement) {
     },
     { signal }
   );
-  for (const button of toolbar.querySelectorAll<HTMLButtonElement>(
-    "[data-view]"
-  )) {
-    button.addEventListener(
-      "click",
-      () => {
+  const layout = toolbar.querySelector<HTMLElement>(".catalog-view");
+  if (layout) {
+    // Take over from the inline handler once we can render the chosen view.
+    layout.onclick = ({ target }) => {
+      const button =
+        target instanceof Element && target.closest<HTMLElement>("[data-view]");
+      if (button) {
         submit(false, button.dataset.view);
-      },
-      { signal }
-    );
+      }
+    };
   }
   toolbar.querySelector("[data-reset]")?.addEventListener(
     "click",

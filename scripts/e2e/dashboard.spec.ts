@@ -57,6 +57,125 @@ test.describe("opening the library on a slow connection", () => {
     await expect(page).toHaveURL("/dashboard?q=4624");
     await expect(page.locator(".directory-row").first()).toContainText("4624");
   });
+
+  test("the first 50 links work before the full index is requested, then one request serves the latest search", async ({
+    page,
+  }) => {
+    const gate = Promise.withResolvers<null>();
+    let requests = 0;
+    await page.route("**/dashboard-data.json", async (route) => {
+      requests += 1;
+      await gate.promise;
+      await route.continue();
+    });
+    const input = toolbar(page).getByRole("searchbox");
+    try {
+      const response = await page.goto("/dashboard");
+      const html = (await response?.text()) ?? "";
+      expect(Buffer.byteLength(html)).toBeLessThan(300_000);
+      expect(html.match(/data-artifact-link/gu)).toHaveLength(50);
+      await expect(toolbar(page)).toBeVisible();
+      await page
+        .getByRole("button", { name: "Preview Prefetch", exact: true })
+        .click();
+      await expect(page.locator(".directory-preview a")).toHaveAttribute(
+        "href",
+        "/artifact/prefetch"
+      );
+      expect(requests).toBe(0);
+      await input.fill("Prefetch");
+      await expect(page.locator(".directory-list output")).toHaveText(
+        "Loading references…"
+      );
+      await input.fill("AnyDesk");
+      await input.press("ArrowDown");
+      await expect(page.locator(".directory-row")).toHaveCount(0);
+    } finally {
+      gate.resolve(null);
+    }
+    const first = page.locator(".directory-row a").first();
+    await expect(first).toHaveAttribute("href", "/artifact/anydesk");
+    await expect(first).toBeFocused();
+    await input.fill("ZScaler");
+    await expect(first).toHaveAttribute("href", "/artifact/zscaler");
+    expect(requests).toBe(1);
+  });
+
+  test("a failed request never claims a saved list is empty and can be retried", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("dfirhub-bookmark:/artifact/anydesk", "1");
+    });
+    await page.route(
+      "**/dashboard-data.json",
+      (route) => route.fulfill({ status: 503 }),
+      { times: 1 }
+    );
+    await page.goto("/dashboard?view=saved");
+    const alert = page.locator(".directory-list").getByRole("alert");
+    await expect(alert).toContainText(
+      "Couldn’t load the full reference library"
+    );
+    await expect(page.locator(".personal-empty, .directory-row")).toHaveCount(
+      0
+    );
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await page.locator('.directory-row a[href="/artifact/anydesk"]').click();
+    await expect(page).toHaveURL("/artifact/anydesk");
+    await navigation(page)
+      .getByRole("link", { name: "Recent", exact: true })
+      .click();
+    await expect(page.locator(".directory-row a").first()).toHaveAttribute(
+      "href",
+      "/artifact/anydesk"
+    );
+  });
+});
+
+test("the shortcut editor resolves a bookmark outside the first page after a reload", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("dfirhub-bookmark:/artifact/anydesk", "1");
+  });
+  await dashboard(page);
+  await page.getByRole("button", { name: "Customize" }).click();
+  await page
+    .getByLabel("Shortcut 1", { exact: true })
+    .selectOption("/artifact/anydesk");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await page.reload();
+  await expect(page.locator("#shortcuts a").first()).toHaveAttribute(
+    "href",
+    "/artifact/anydesk"
+  );
+});
+
+test("a direct sorted page restores the same visible rows on Back and Forward", async ({
+  page,
+}) => {
+  const url = "/dashboard?type=EventLog&sort=name&page=2";
+  await page.goto(url);
+  const current = page.locator('.directory-footer [aria-current="page"]');
+  await expect(current).toHaveText("2");
+  const results = page.locator(".directory-list .scroll-viewport");
+  const link = results.locator(".directory-row a").nth(26);
+  await link.scrollIntoViewIfNeeded();
+  const href = await link.evaluate((a: HTMLAnchorElement) => a.pathname);
+  const top = await results.evaluate((list) => list.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await link.click();
+  await expect(page).toHaveURL(href);
+  await page.goBack();
+  await expect(page).toHaveURL(url);
+  await expect(current).toHaveText("2");
+  await expect(link).toHaveAttribute("href", href);
+  await expect
+    .poll(() => results.evaluate((list) => list.scrollTop))
+    .toBeCloseTo(top, 0);
+  await page.goForward();
+  await expect(page).toHaveURL(href);
 });
 
 test("the public landing page and dashboard are separate crawlable routes", async ({
@@ -122,6 +241,27 @@ test("activity shortcuts filter the library and can be reopened from the URL", a
   await expect(execution).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".directory-preview")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next page" })).toBeEnabled();
+});
+
+test("activity shortcuts preserve an existing search, type and sort", async ({
+  page,
+}) => {
+  const url = "/dashboard?q=Prefetch&type=Artifact&sort=-name";
+  await page.goto(url);
+  await expect(
+    page.locator('.directory-list th[aria-sort="descending"]')
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Execution", exact: true }).click();
+  await expect(page.locator(".directory-row a")).toHaveAttribute(
+    "href",
+    "/artifact/prefetch"
+  );
+  await page.getByRole("button", { name: "All references" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(toolbar(page).getByRole("searchbox")).toHaveValue("Prefetch");
+  await expect(page.getByLabel("Filter by reference type")).toHaveValue(
+    "Artifact"
+  );
 });
 
 test("paths are previewable, and search, sort and pagination survive navigation", async ({
@@ -532,6 +672,23 @@ test.describe("static navigation", () => {
       page.locator('.directory-row a[href="/artifact/prefetch"]')
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Customize" })).toBeHidden();
+  });
+
+  test("a personal URL explains the public first page and links to complete catalogs", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard?view=recent");
+    await expect(page.locator(".directory-row a")).toHaveCount(50);
+    await expect(
+      page.getByText(/Turn on JavaScript.*Saved.*Recent/u)
+    ).toBeVisible();
+    await expect(page.locator(".directory").getByRole("button")).toHaveCount(0);
+    const catalogs = page.getByRole("navigation", {
+      name: "All reference catalogs",
+    });
+    await expect(catalogs.getByRole("link")).toHaveCount(9);
+    await catalogs.getByRole("link", { name: "Linux artifacts" }).click();
+    await expect(page).toHaveURL("/linux");
   });
 });
 

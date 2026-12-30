@@ -15,9 +15,10 @@ import CatalogHeading from "../../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../../components/artifacts/CatalogPage.astro";
 import SearchInput from "../../components/artifacts/SearchInput.astro";
 import FilterPicker from "../../components/frameworks/FilterPicker.astro";
-import { referenceIcon } from "../../lib/applicationIcons";
+import { referenceImage } from "../../lib/applicationIcons";
 import { evidenceIcon, frameworkTints } from "../../lib/frameworkArtwork";
 import {
+  type Finding,
   findingKinds,
   frameworks,
   kinds,
@@ -34,6 +35,11 @@ const title = "AI Framework";
 const description =
   "Hunt for AI framework activity in client logs, then check the source, expected false positives and evidence on the operator's host.";
 const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
+
+function coverage(findings: Finding[]) {
+  const targets = findings.filter((f) => f.scope === "Target").length;
+  return targets ? `${targets} on target` : "framework only";
+}
 ---
 
 <CatalogPage
@@ -48,10 +54,16 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
     title={title}
     count={frameworks.length}
   >
-    <a class="focus-ring target-link" href={path + "?scope=target"}>
-      Browse {targetHunts.length} target hunts
-    </a>{" "}
-    or check a recovered worker or controller.
+    <span class="framework-intro">
+      <a class="focus-ring target-link" href={path + "?scope=target"}>
+        Browse {targetHunts.length} target hunts
+      </a>{" "}
+      or check a recovered worker or controller.
+    </span>
+    <noscript>
+      With JavaScript off, filters in links don’t apply. Open a framework to see
+      all evidence locations or download the target hunts for client systems.
+    </noscript>
     <a
       slot="actions"
       class="framework-export panel-action focus-ring"
@@ -102,7 +114,7 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
         <option value="runtime">Host or worker</option>
         <option value="controller">Controller</option>
       </FilterPicker>
-      <div role="group" aria-label="Catalog layout" class="catalog-view">
+      <div role="group" aria-label="Catalog layout" class="catalog-view" inert>
         <button
           type="button"
           class="focus-ring"
@@ -123,6 +135,44 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
         >
           <Rows3 size={16} aria-hidden="true" />
         </button>
+        <script is:inline data-astro-rerun>
+          // Bind before the cards finish streaming and before astro:page-load.
+          (() => {
+            const group = document.currentScript.parentElement;
+            const root = group.closest("[data-frameworks]");
+            const buttons = group.querySelectorAll("[data-layout]");
+            const restore = () => {
+              const layout = new URLSearchParams(location.search).get("layout");
+              root.dataset.view = layout === "list" ? "list" : "grid";
+              for (const button of buttons) {
+                button.setAttribute(
+                  "aria-pressed",
+                  String(button.dataset.layout === root.dataset.view)
+                );
+              }
+            };
+            for (const button of buttons) {
+              button.addEventListener("click", () => {
+                const url = new URL(location.href);
+                if (button.dataset.layout === "list") {
+                  url.searchParams.set("layout", "list");
+                } else {
+                  url.searchParams.delete("layout");
+                }
+                history.replaceState(history.state, "", url);
+                restore();
+              });
+            }
+            restore();
+            group.inert = false;
+            window.addEventListener("popstate", restore);
+            document.addEventListener(
+              "astro:before-swap",
+              () => window.removeEventListener("popstate", restore),
+              { once: true }
+            );
+          })();
+        </script>
       </div>
       <button
         type="button"
@@ -143,7 +193,6 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
       <a
         class="focus-ring target-link"
         data-target-export
-        hidden
         href={path + "/target-hunts.json"}
         download="ai-framework-target-hunts.json"
       >
@@ -163,7 +212,7 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
       </FilterPicker>
     </div>
     <div class="catalog-grid framework-cards" id="framework-results">
-      {frameworks.map((p) => (
+      {frameworks.map((p, index) => (
         <section
           class="framework-profile catalog-group catalog-card"
           style={`--tint:${frameworkTints.get(p.slug)}`}
@@ -177,13 +226,16 @@ const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
                   alt=""
                   width="42"
                   height="42"
-                  src={referenceIcon(p.href, undefined, "large")}
+                  src={referenceImage(p.href, "ai-framework")}
+                  srcset={`${referenceImage(p.href, "ai-framework", undefined, "large")} 2x`}
+                  loading={index < 4 ? "eager" : "lazy"}
+                  decoding="async"
                 />
               </span>
               <span class="category-label">
                 {p.name}
                 <span class="category-meta" data-count-label>
-                  {p.findings.length} findings
+                  {p.findings.length} findings, {coverage(p.findings)}
                 </span>
               </span>
               <span class="category-open" aria-hidden="true">

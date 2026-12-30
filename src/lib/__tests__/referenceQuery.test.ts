@@ -23,6 +23,11 @@ describe("reference questions", () => {
     ["EventID=4624", "/eventlogs/security/4624"],
     ["What is Event Code 4688 used for?", "/eventlogs/security/4688"],
     ["Where can I see failed logins on Windows?", "/eventlogs/security/4625"],
+    [
+      "Where can I see failed logins on SQL Server?",
+      "/eventlogs/application/18456",
+    ],
+    ["Windows SQL Server failed logins", "/eventlogs/application/18456"],
     ["Who created a process on Windows?", "/eventlogs/security/4688"],
     ["Sysmon EID #1", "/eventlogs/sysmon/1"],
     ["failed SSH logins", "/linux/ssh-logins"],

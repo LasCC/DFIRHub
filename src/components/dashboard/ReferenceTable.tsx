@@ -15,7 +15,14 @@ import {
   X,
   Trash2,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { CSSProperties } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
@@ -38,13 +45,15 @@ import { observeScrollFrame } from "../ui/scrollFrame";
 import {
   filterDirectory,
   initialQuery,
+  needsDirectory,
+  PAGE_SIZE,
   parseQuery,
   updateDirectoryUrl,
 } from "./directory";
 import type { DirectoryQuery, SortColumn } from "./directory";
 import { QuickAccess } from "./QuickAccess";
+import { useDirectory } from "./useDirectory";
 
-const PAGE_SIZE = 50;
 const headings: [SortColumn, string][] = [
   ["name", "Reference"],
   ["kind", "Type"],
@@ -112,11 +121,13 @@ function Pager({
 }
 
 export function ReferenceTable({
-  rows,
+  initialRows,
+  total,
   counts,
   activities,
 }: {
-  rows: Reference[];
+  initialRows: Reference[];
+  total: number;
   activities: ReturnType<typeof getActivities>;
   counts: ReturnType<typeof getSiteCounts>;
 }) {
@@ -127,20 +138,47 @@ export function ReferenceTable({
   const [error, setError] = useState("");
   const [copied, markCopied] = useCopyFeedbackKeyed<string>(1500);
   const input = useRef<HTMLInputElement>(null);
+  const typePicker = useRef<HTMLSelectElement>(null);
   const table = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLElement>(null);
+  const nextAction = useRef<"page" | "open" | "focus" | "">("");
+  const restoreTop = useRef(0);
   const personal = view === "saved" || view === "recent";
   const activity = personal
     ? undefined
     : activities.find(({ icon }) => icon === query.activity);
+  const urls =
+    view === "saved"
+      ? bookmarks
+      : view === "recent"
+        ? recent.map(({ url }) => url)
+        : activity?.links.map(({ href }) => href);
+  const directory = useDirectory(
+    initialRows.length < total && needsDirectory(initialRows, query, urls)
+  );
+  const rows = directory.rows ?? initialRows;
+  const waiting = directory.pending || directory.failed;
 
   useEffect(() => {
     const update = (event?: PopStateEvent) => {
       const current = parseQuery(new URLSearchParams(location.search));
-      // Preserve text typed into the server-rendered field before hydration.
-      if (!event && input.current?.value) {
-        current.q = input.current.value;
+      const position = history.state?.dashboardPosition;
+      restoreTop.current = position?.href === location.href ? position.top : 0;
+      nextAction.current = "";
+      // Preserve changes made to the server-rendered controls before hydration.
+      const q = input.current?.value;
+      const type = typePicker.current?.value;
+      if (
+        !event &&
+        ((q && q !== current.q) ||
+          (isSearchHitKind(type) && type !== current.type))
+      ) {
+        current.q = q || current.q;
+        if (isSearchHitKind(type)) {
+          current.type = type;
+        }
         current.page = 1;
+        restoreTop.current = 0;
         updateDirectoryUrl(current);
       }
       if (input.current) {
@@ -171,16 +209,16 @@ export function ReferenceTable({
     });
   }, [rows, view, recent, bookmarks, activity]);
   const hits = useMemo(
-    () => filterDirectory(sourceRows, query),
-    [sourceRows, query]
+    () => (waiting ? [] : filterDirectory(sourceRows, query)),
+    [sourceRows, query, waiting]
   );
-  const page = Math.min(
-    query.page,
-    Math.max(1, Math.ceil(hits.length / PAGE_SIZE))
-  );
+  const count = !directory.rows && !urls ? total : hits.length;
+  const page = Math.min(query.page, Math.max(1, Math.ceil(count / PAGE_SIZE)));
   const visible = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const change = (patch: Partial<DirectoryQuery>) => {
     const next = { ...query, page: 1, ...patch };
+    nextAction.current = "";
+    restoreTop.current = 0;
     if (input.current && input.current.value !== next.q) {
       input.current.value = next.q;
     }
@@ -200,9 +238,32 @@ export function ReferenceTable({
   };
   const firstItem = () =>
     table.current?.querySelector<HTMLAnchorElement>("[data-artifact-link]");
+  const rememberPosition = () => {
+    const dashboardPosition = {
+      href: location.href,
+      top: viewport.current?.scrollTop ?? 0,
+    };
+    history.replaceState({ ...history.state, dashboardPosition }, "");
+  };
   const goToPage = (next: number) => {
     change({ page: next });
-    requestAnimationFrame(() => {
+    nextAction.current = "page";
+  };
+  // Wait for the requested results before moving focus or restoring Back.
+  useLayoutEffect(() => {
+    if (!ready || directory.pending) {
+      return;
+    }
+    const action = nextAction.current;
+    nextAction.current = "";
+    if (directory.failed) {
+      return;
+    }
+    if (restoreTop.current && viewport.current) {
+      viewport.current.scrollTop = restoreTop.current;
+      restoreTop.current = 0;
+    }
+    if (action === "page") {
       if (
         (table.current?.getBoundingClientRect().top ?? 0) <
         (document.querySelector(".workspace-bar")?.clientHeight ?? 0)
@@ -210,8 +271,14 @@ export function ReferenceTable({
         table.current?.scrollIntoView({ block: "start" });
       }
       firstItem()?.focus({ preventScroll: true });
-    });
-  };
+    } else if (action && document.activeElement === input.current) {
+      if (action === "open") {
+        firstItem()?.click();
+      } else {
+        firstItem()?.focus();
+      }
+    }
+  });
   const copy = async (item: Reference) => {
     try {
       await navigator.clipboard.writeText(
@@ -239,7 +306,7 @@ export function ReferenceTable({
       );
     }
   };
-  const emptyLibrary = personal && !sourceRows.length;
+  const emptyLibrary = personal && !waiting && !sourceRows.length;
   const savedView = view === "saved";
   const title = savedView
     ? "Saved references"
@@ -266,14 +333,34 @@ export function ReferenceTable({
             </span>
           </>
         )}
-        {!emptyLibrary && (
+        {!emptyLibrary && !waiting && (
           <span aria-live="polite" className="result-count">
-            {hits.length.toLocaleString("en-US")}
+            {count.toLocaleString("en-US")}
           </span>
         )}
       </h1>
       {!ready && (
         <output className="library-pending">Loading references…</output>
+      )}
+      {!ready && (
+        <div className="directory-static">
+          <p>
+            This table shows the first {initialRows.length} references. Browse
+            the complete lists by topic below. Search, filters and pagination
+            require JavaScript.
+          </p>
+          <p>
+            Turn on JavaScript to see the references you bookmarked in Saved and
+            the last five you opened in Recent. Both lists stay in this browser.
+          </p>
+          <nav aria-label="All reference catalogs">
+            {Object.values(RESULT_KINDS).map(({ path, label }) => (
+              <a key={path} href={path}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
       )}
       {emptyLibrary ? (
         <div className="personal-empty">
@@ -322,12 +409,21 @@ export function ReferenceTable({
                 spellCheck="false"
                 autoComplete="off"
                 onInput={(e) => change({ q: e.currentTarget.value })}
+                onBlur={() => {
+                  if (nextAction.current !== "page") {
+                    nextAction.current = "";
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) {
                     return;
                   }
                   if (e.key === "ArrowDown" || e.key === "Enter") {
                     e.preventDefault();
+                    if (directory.pending) {
+                      nextAction.current = e.key === "Enter" ? "open" : "focus";
+                      return;
+                    }
                     const first = firstItem();
                     if (e.key === "Enter") {
                       first?.click();
@@ -361,6 +457,7 @@ export function ReferenceTable({
             <div className="directory-picker">
               <ListFilter aria-hidden="true" size={16} />
               <select
+                ref={typePicker}
                 aria-label="Filter by reference type"
                 value={query.type}
                 onChange={(e) => {
@@ -397,7 +494,7 @@ export function ReferenceTable({
               bookmarks={bookmarks}
               activities={activities}
               active={query.activity}
-              onActivity={(id) => change({ ...initialQuery, activity: id })}
+              onActivity={(id) => change({ activity: id })}
             />
           )}
           {activity && (
@@ -409,7 +506,7 @@ export function ReferenceTable({
               <button
                 type="button"
                 className="panel-action"
-                onClick={() => change(initialQuery)}
+                onClick={() => change({ activity: "" })}
               >
                 <X size={14} aria-hidden="true" /> All references
               </button>
@@ -421,6 +518,18 @@ export function ReferenceTable({
             </p>
           )}
           <div className="directory-list">
+            {directory.pending && (
+              <output className="directory-empty">Loading references…</output>
+            )}
+            {directory.failed && (
+              <div role="alert" className="directory-empty">
+                Couldn’t load the full reference library.
+                <button type="button" onClick={directory.handleRetry}>
+                  Try again
+                </button>
+                <a href={DASHBOARD_PATH}>Browse the first page</a>
+              </div>
+            )}
             {visible.length > 0 && (
               <div className="scroll-frame" ref={observeScrollFrame}>
                 <section
@@ -452,6 +561,7 @@ export function ReferenceTable({
                               scope="col"
                               aria-sort={order}
                             >
+                              <span className="directory-static">{name}</span>
                               <button type="button" onClick={() => sortBy(key)}>
                                 {name} <Icon aria-hidden="true" size={13} />
                               </button>
@@ -523,6 +633,7 @@ export function ReferenceTable({
                                         : undefined
                                     }
                                     title={name}
+                                    onClick={rememberPosition}
                                     onKeyDown={(e) => {
                                       if (
                                         e.key === "ArrowDown" ||
@@ -643,7 +754,7 @@ export function ReferenceTable({
                                       <code>{new URL(url, SITE_URL).href}</code>
                                     )}
                                     {description && <p>{description}</p>}
-                                    <a href={href}>
+                                    <a href={href} onClick={rememberPosition}>
                                       Open {name}{" "}
                                       <ArrowUpRight
                                         aria-hidden="true"
@@ -662,9 +773,10 @@ export function ReferenceTable({
                 </section>
               </div>
             )}
-            {visible.length ? (
-              <Pager page={page} total={hits.length} onPage={goToPage} />
-            ) : (
+            {visible.length > 0 && (
+              <Pager page={page} total={count} onPage={goToPage} />
+            )}
+            {!waiting && !visible.length && (
               <output className="directory-empty">
                 <Search size={25} aria-hidden="true" />
                 <span>No references match these filters.</span>

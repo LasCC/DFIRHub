@@ -20,6 +20,7 @@ import type { getSiteCounts } from "@/lib/siteCounts";
 
 import { sourceCards, resolveCards } from "./AccessCards";
 import type { Shortcut } from "./AccessCards";
+import { useDirectory } from "./useDirectory";
 
 const DEFAULT_SLOTS = 6;
 const PINS = "dfirhub-quick-links";
@@ -190,6 +191,14 @@ export function QuickAccess({
   const [editing, setEditing] = useState(false);
   const [visible, setVisible] = useState(true);
   const [error, setError] = useState(false);
+  // An unpinned bookmark outside the first page only matters in the editor.
+  const directory = useDirectory(
+    bookmarks.some(
+      (url) =>
+        (editing || (visible && order.includes(url))) &&
+        !rows.some((row) => row.url === url)
+    )
+  );
   const defaults: Shortcut[] = [
     ...activities.map(({ icon, topic, question }) => ({
       href: `${DASHBOARD_PATH}?activity=${icon}`,
@@ -202,7 +211,7 @@ export function QuickAccess({
   ];
   const saved = useMemo(
     () =>
-      rows
+      (directory.rows ?? rows)
         .filter(({ url }) => bookmarks.includes(url))
         .map(({ url, name, kind, category }) => ({
           href: url,
@@ -210,7 +219,7 @@ export function QuickAccess({
           source: RESULT_KINDS[kind].nav,
           caption: category,
         })),
-    [rows, bookmarks]
+    [directory.rows, rows, bookmarks]
   );
   // Existing custom layouts can contain all nine of the original shortcuts.
   const cards = resolveCards(
@@ -285,6 +294,28 @@ export function QuickAccess({
           Storage unavailable. These shortcuts will reset when you leave.
         </p>
       )}
+      {directory.pending && (
+        <output className={editing ? "directory-message" : "sr-only"}>
+          Loading saved shortcuts…
+        </output>
+      )}
+      {directory.failed && (
+        <div role="alert" className="directory-message">
+          Couldn’t load saved shortcuts.
+          <button
+            type="button"
+            className="panel-action"
+            onClick={directory.handleRetry}
+          >
+            Try again
+          </button>
+          {editing && (
+            <button type="button" className="panel-action" onClick={close}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       <div id="shortcuts" className="fade-x" hidden={!visible}>
         {cards.map(({ href, name, activity, source, caption }) => {
           const content = (
@@ -324,7 +355,7 @@ export function QuickAccess({
           );
         })}
       </div>
-      {editing && (
+      {editing && !directory.pending && !directory.failed && (
         <Editor
           cards={cards}
           defaults={defaults}

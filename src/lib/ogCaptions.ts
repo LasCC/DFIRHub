@@ -1,11 +1,10 @@
 import { collectionScopes } from "./collectionScopes";
 import { getEventFields } from "./eventFields";
 import type { EventLogEvent } from "./eventlogs";
+import { eventMeaning } from "./eventLogTitles";
 import type { KapeTarget } from "./kapefiles";
-import { eventMeaning } from "./referenceSeo";
 import type { RegistryArtifact } from "./registry";
 import { getHiveInfo } from "./registryHives";
-import { collapseWhitespace, TRAILING_PUNCTUATION_PATTERN } from "./seo";
 
 const MAX_CAPTION_LENGTH = 55;
 const UNFIT_TEXT = /…|\.{3}|\S{31}/u;
@@ -135,63 +134,8 @@ export function registryCaption(artifact: RegistryArtifact): string {
   return `${topic} in ${location}`;
 }
 
-const EVENT_CAPTIONS: Record<string, string> = {
-  "application/0": "Quick Assist or Windows Script Host",
-  "application/30": "ScreenConnect host ended the session",
-  "application/10002": "Application or service shutdown",
-  "application-experience-program-telemetry/500": "Program compatibility fix",
-  "application-experience-program-telemetry/505": "Program compatibility fix",
-  "bits-client/64": "BITS job launch failed",
-  "devicesetupmanager-admin/100": "Device setup service starting",
-  "devicesetupmanager-admin/101": "Device setup service stopping",
-  "grouppolicy/4017": "LDAP connection to Active Directory",
-  "kaspersky-security/3203": "Threat detected",
-  "ntfs/9": "Volume bitmap validation",
-  "ntfs/10": "Volume allocation analysis",
-  "oalerts/300": "Office alert",
-  "security/4611": "Trusted logon process registered",
-  "security/4672": "Special privileges assigned",
-  "security/4688": "Process created",
-  "security/4716": "Trusted domain details changed",
-  "security/4733": "Member removed from a local security group",
-  "security/4777": "Domain controller rejected credentials",
-  "security/4797": "Check for a blank password",
-  "security/4799": "Local security group members enumerated",
-  "security/5158": "Local port bind permitted",
-  "smbclient-connectivity/30806": "SMB session restored",
-  "symantec-endpoint-protection-client/80": "Virus definitions failed to load",
-  "sysmon/21": "WMI filter and consumer binding",
-  "sysmon/28": "File deletion blocked",
-  "system/55": "Corrupt MFT record",
-  "system/1500": "Computer Group Policy processed",
-  "system/7045": "Service installed",
-  "terminalservices-localsessionmanager/39":
-    "Session disconnected by another session",
-  "terminalservices-localsessionmanager/40": "Session disconnect reason",
-  "terminalservices-rdpclient/1102": "RDP multi-transport connection initiated",
-  "terminalservices-rdpclient/1103":
-    "RDP multi-transport connection established",
-  "terminalservices-rdpclient/1105": "RDP multi-transport connection ended",
-  "windows-defender/1011": "Item deleted from quarantine",
-  "windows-defender/1134": "Attack surface reduction audit",
-  "windows-firewall-with-advanced-security-firewall/2004":
-    "Firewall exception added",
-  "windows-firewall-with-advanced-security-firewall/2005":
-    "Firewall exception changed",
-  "windows-firewall-with-advanced-security-firewall/2006":
-    "Firewall exception removed",
-  "windows-firewall-with-advanced-security-firewall/2011":
-    "Blocked app notification failed",
-};
-
-const EVENT_PREFIX =
-  /^(?:Remote Desktop Services: |(?:Warning|Error|Update) - )/u;
-
 export function eventCaption(event: EventLogEvent): string {
-  const meaning = EVENT_CAPTIONS[event.slug] ?? eventMeaning(event);
-  const caption = collapseWhitespace(meaning)
-    .replace(EVENT_PREFIX, "")
-    .replace(TRAILING_PUNCTUATION_PATTERN, "");
+  const caption = eventMeaning(event);
   if (fits(caption, event.channelLabel)) {
     return caption;
   }

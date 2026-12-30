@@ -11,20 +11,30 @@ import {
   eventKeywords,
   loadEventLogEvents,
 } from "../../lib/eventlogs";
+import { getSharedEventLogIds } from "../../lib/families/eventLog";
+import { eventMeaning } from "../../lib/referenceSeo";
 import { EVENTLOG_INDEX_PATH, eventLogPath } from "../../lib/routes";
 
 const events = loadEventLogEvents();
+const comparisons = getSharedEventLogIds()
+  .toSorted(([left], [right]) => left - right)
+  .map(([id, entries]) => ({
+    id,
+    count: entries.length,
+    href: eventLogPath(String(id)),
+  }));
 const groups = groupCatalog(
   events.map((event) => ({
     category: event.category,
     slug: event.slug,
     href: eventLogPath(event.slug),
     eventId: event.eventId,
-    name: event.title,
+    name: eventMeaning(event),
     path: event.logFile,
     detail: event.channelLabel,
     keywords: [
       eventKeywords(event),
+      event.title === eventMeaning(event) ? "" : event.title,
       event.channel,
       event.logFile,
       ...event.maps.flatMap((map) => [
@@ -123,7 +133,10 @@ const groups = groupCatalog(
   breadcrumbs={[{ name: "Event logs", path: EVENTLOG_INDEX_PATH }]}
   collection={{
     name: "Windows event log IDs",
-    paths: events.map((event) => eventLogPath(event.slug)),
+    paths: [
+      ...events.map((event) => eventLogPath(event.slug)),
+      ...comparisons.map(({ href }) => href),
+    ],
   }}
 >
   <CatalogHeading
@@ -132,7 +145,13 @@ const groups = groupCatalog(
     count={events.length}
     title="Windows event logs"
   >
-    Look up event IDs, see sample events, and learn what each field means.
+    Look up event fields and queries or
+    <a
+      class="text-primary underline underline-offset-2"
+      href="#shared-event-ids"
+    >
+      compare IDs used by multiple logs
+    </a>.
   </CatalogHeading>
   <Catalog
     id="eventlogs"
@@ -142,6 +161,38 @@ const groups = groupCatalog(
     placeholder="Search by event ID, channel or field"
     noun="events"
   />
+  <section
+    id="shared-event-ids"
+    aria-labelledby="shared-heading"
+    class="mt-8"
+    tabindex="-1"
+  >
+    <h2 id="shared-heading" class="font-semibold">
+      Event IDs in multiple logs
+    </h2>
+    <p class="mt-1 mb-3 text-sm text-muted-foreground">
+      Choose an ID to compare its meanings, log names and .evtx files.
+    </p>
+    <ul class="shared-grid" role="list">
+      {comparisons.map(({ id, count, href }) => (
+        <li>
+          <a
+            href={href}
+            class="flex min-h-11 items-center justify-between gap-2 rounded-md border border-border px-3 text-sm hover:bg-muted"
+          >
+            <span class="font-mono font-medium">
+              <span class="sr-only">Compare event ID </span>
+              {id}
+            </span>
+            <span class="text-xs text-muted-foreground">
+              <span class="sr-only">across </span>
+              {count} logs
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
   <Attribution
     sources={[{ href: EVENTLOG_MAPS_URL, label: "EvtxECmd maps (evtx/Maps)" }]}
     credits={{
@@ -151,3 +202,15 @@ const groups = groupCatalog(
     }}
   />
 </CatalogPage>
+
+<style>
+  #shared-event-ids,
+  .shared-grid a {
+    scroll-margin-top: calc(var(--bar-height) + 1rem);
+  }
+  .shared-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0.5rem;
+  }
+</style>

@@ -1,5 +1,6 @@
 const TRAILING_SEPARATOR_PATTERN = /[\\/]+$/u;
 const TRAILING_WILDCARD_SEGMENT_PATTERN = /(?:\\\*)+$/u;
+const DRIVE_LETTER_PATTERN = /^[a-z]:$/iu;
 const PATH_SHORTCUTS: [RegExp, string][] = [
   [/^C:\\Users\\%user%\\AppData\\Roaming/iu, "%AppData%"],
   [/^C:\\Users\\%user%\\AppData\\Local(?=\\|$)/iu, "%LocalAppData%"],
@@ -13,6 +14,10 @@ export function shortenWindowsPath(path: string): string {
   const trimmed = path
     .replace(TRAILING_SEPARATOR_PATTERN, "")
     .replace(TRAILING_WILDCARD_SEGMENT_PATTERN, "");
+  // A drive-relative path (C:) is distinct from the root (C:\).
+  if (trimmed !== path && DRIVE_LETTER_PATTERN.test(trimmed)) {
+    return trimmed + "\\";
+  }
   for (const [pattern, replacement] of PATH_SHORTCUTS) {
     if (pattern.test(trimmed)) {
       return trimmed.replace(pattern, replacement);

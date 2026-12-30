@@ -9,8 +9,8 @@ import {
   PanelLeft,
   X,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-import type { CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, RefObject } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage, sourceImage } from "@/lib/applicationIcons";
@@ -47,10 +47,16 @@ interface HeaderProps {
   collection: boolean;
 }
 
-function Brand() {
+function Brand({ lazy = false }: { lazy?: boolean }) {
   return (
     <a aria-label="DFIRHub home" className="brand-link" href={HOME_PATH}>
-      <img alt="" height="32" src="/favicon.svg" width="32" />
+      <img
+        alt=""
+        height="32"
+        loading={lazy ? "lazy" : undefined}
+        src="/favicon.svg"
+        width="32"
+      />
       <span>DFIRHub</span>
     </a>
   );
@@ -84,6 +90,7 @@ interface NavigationProps {
   currentSection?: { name: string; path: string };
   library: ReturnType<typeof useLibraryState>;
   onNavigate?: () => void;
+  expandable?: boolean;
 }
 
 const libraryViews = [
@@ -180,13 +187,14 @@ function LibrarySection({
   currentSection,
   currentPath,
   sectionCounts,
+  expandable = true,
 }: NavigationProps & { item: typeof DASHBOARD_ITEM }) {
   const { key, label, href } = item;
   const selected = active === key;
   const current = selected ? currentSection : undefined;
   const [expanded, setExpanded] = useState(selected);
   const id = useId();
-  const links = librarySections(item, current);
+  const links = selected || expandable ? librarySections(item, current) : [];
   const isIndex = currentPath === href;
   const sectionState = isIndex && !current ? "page" : "location";
   const unit =
@@ -214,13 +222,14 @@ function LibrarySection({
           <img
             alt=""
             className="nav-glyph"
+            loading="lazy"
             width="21"
             height="21"
             src={sourceImage(key)}
           />
           <span className="nav-text">{label}</span>
         </a>
-        {links.length > 0 && (
+        {expandable && links.length > 0 && (
           <button
             type="button"
             className="nav-disclosure"
@@ -255,6 +264,7 @@ function LibrarySection({
                 >
                   <img
                     alt=""
+                    loading="lazy"
                     src={referenceImage(path, key, name)}
                     width="18"
                     height="18"
@@ -297,6 +307,7 @@ function Navigation(props: NavigationProps) {
               <a key={url} href={url} title={title} onClick={onNavigate}>
                 <img
                   alt=""
+                  loading="lazy"
                   src={referenceImage(url, RESULT_KINDS[kind].nav)}
                   width="16"
                   height="16"
@@ -330,8 +341,23 @@ function Navigation(props: NavigationProps) {
   );
 }
 
-function Drawer(props: NavigationProps & { onNavigate: () => void }) {
-  const dialog = useModalDialog(props.onNavigate);
+const drawerId = "navigation-menu";
+// React's button types do not yet include the HTML invoker attributes.
+const openMenu = { command: "show-modal", commandfor: drawerId };
+
+function DrawerBehavior({
+  dialog,
+  onClose,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  onClose: () => void;
+}) {
+  const modalRef = useModalDialog(onClose);
+  // The dialog already exists in the HTML. Attach the normal modal behavior
+  // to that same element so an early tap keeps its focus and animation.
+  useLayoutEffect(() => {
+    modalRef.current = dialog.current;
+  }, [dialog, modalRef]);
   useEffect(() => {
     const wide = matchMedia("(min-width: 1000px)");
     const close = () => {
@@ -339,38 +365,23 @@ function Drawer(props: NavigationProps & { onNavigate: () => void }) {
         dialog.current?.close();
       }
     };
+    close();
     wide.addEventListener("change", close);
     return () => wide.removeEventListener("change", close);
   }, [dialog]);
-  return (
-    <dialog
-      aria-label="Navigation"
-      className="nav-drawer scrollbar-thin"
-      closedby="any"
-      ref={dialog}
-    >
-      <div className="rail-brand">
-        <Brand />
-        <button
-          aria-label="Close navigation menu"
-          className="chrome-action"
-          onClick={props.onNavigate}
-          type="button"
-        >
-          <X size={18} />
-        </button>
-      </div>
-      <div className="drawer-theme">
-        <ThemeToggle />
-      </div>
-      <Navigation {...props} />
-    </dialog>
-  );
+  return null;
 }
 
 export function Header(props: HeaderProps) {
   const { currentPath, breadcrumbs } = props;
-  const [drawer, setDrawer] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Until React takes over, let the browser own the open state. The HTML
+  // must include the links even if the dialog has not been opened yet.
+  const [drawer, setDrawer] = useState<boolean>();
+  const closeDrawer = () => setDrawer(false);
+  useLayoutEffect(() => {
+    setDrawer(dialog.current?.open ?? false);
+  }, []);
   const [compact, setCompact] = useState(false);
   const library = useLibraryState();
   const landing = currentPath === HOME_PATH;
@@ -412,11 +423,45 @@ export function Header(props: HeaderProps) {
       {!landing && (
         <aside className="workspace-rail">
           <div className="rail-brand">
-            <Brand />
+            <Brand lazy />
           </div>
           <Navigation {...nav} />
         </aside>
       )}
+      <dialog
+        aria-label="Navigation"
+        className="nav-drawer scrollbar-thin"
+        closedby="any"
+        id={drawerId}
+        ref={dialog}
+        suppressHydrationWarning
+      >
+        <div className="rail-brand">
+          <Brand lazy />
+          <form method="dialog">
+            <button
+              aria-label="Close navigation menu"
+              className="chrome-action"
+              type="submit"
+            >
+              <X size={18} />
+            </button>
+          </form>
+        </div>
+        {drawer && <DrawerBehavior dialog={dialog} onClose={closeDrawer} />}
+        {drawer !== false && (
+          <>
+            <div className="drawer-theme" inert={!drawer}>
+              <ThemeToggle />
+            </div>
+            <Navigation
+              {...nav}
+              expandable={!!drawer}
+              onNavigate={closeDrawer}
+            />
+          </>
+        )}
+      </dialog>
       <header
         className={
           landing
@@ -428,12 +473,17 @@ export function Header(props: HeaderProps) {
       >
         <div className="bar-content">
           <button
+            {...openMenu}
             type="button"
             aria-label="Open navigation menu"
+            aria-controls={drawerId}
             aria-expanded={drawer}
             aria-haspopup="dialog"
             className="chrome-action open-drawer"
-            onClick={() => setDrawer(true)}
+            onClick={(event) => {
+              event.preventDefault();
+              setDrawer(true);
+            }}
           >
             <Menu size={19} />
           </button>
@@ -449,6 +499,7 @@ export function Header(props: HeaderProps) {
                     <a key={href} href={href}>
                       <img
                         alt=""
+                        loading="lazy"
                         width="24"
                         height="24"
                         src={sourceImage(key)}
@@ -518,7 +569,6 @@ export function Header(props: HeaderProps) {
           </div>
         </div>
       </header>
-      {drawer && <Drawer {...nav} onNavigate={() => setDrawer(false)} />}
     </>
   );
 }

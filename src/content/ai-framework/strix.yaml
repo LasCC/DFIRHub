@@ -2,7 +2,7 @@ slug: strix
 name: Strix
 repo: usestrix/strix
 revision: 0477eb6ddb73f99919953f5784063da18a910fef
-summary: On a workstation that ran Strix, check strix_runs for local scan history. For Strix Cloud, trace temporary ZIP files to outbound upload records to see whether source code left the workstation.
+summary: Check strix_runs on the controller for local scan history. Use proxy logs to verify a Strix Cloud source upload. A dry run also creates a ZIP.
 limits: This revision provides no reliable Strix marker on a client that only received scan traffic. The evidence below comes from the controller or its sandbox. Check the account, target and time against authorized assessments.
 findings:
   - title: Local scan history and tool results

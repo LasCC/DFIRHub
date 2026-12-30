@@ -45,6 +45,11 @@
   color: var(--muted-foreground);
 }
 
+.no-js .converter-placeholder,
+.no-js .converter-heading button {
+  display: none;
+}
+
 .converter {
   --edge: color-mix(in srgb, var(--overlay) 14%, transparent);
   --edge-hover: color-mix(in srgb, var(--overlay) 26%, transparent);

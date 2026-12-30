@@ -69,6 +69,48 @@ test("typing while the catalog loads keeps the query and the provider", async ({
   await expect(page).toHaveURL("/cloud?provider=aws&q=AssumeRole");
 });
 
+test.describe("catalog layout on a slow connection", () => {
+  test.use({
+    serviceWorkers: "block",
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("the last layout choice survives a tap before the catalog module loads", async ({
+    page,
+  }) => {
+    const scripts = Promise.withResolvers<null>();
+    await page.route("**/_astro/*.js", async (route) => {
+      await scripts.promise;
+      await route.continue();
+    });
+    const catalog = page.locator("[data-catalog]");
+    const list = catalog.getByRole("button", { name: "List view" });
+    const grid = catalog.getByRole("button", { name: "Category view" });
+    try {
+      await page.goto("/artifacts", { waitUntil: "commit" });
+      await list.tap();
+      await expect(list).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL("/artifacts?view=list");
+      await grid.press("Space");
+      await expect(grid).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL("/artifacts");
+      await list.tap();
+    } finally {
+      scripts.resolve(null);
+    }
+
+    const rows = catalog.locator("[data-catalog-rows] a[data-artifact-link]");
+    const total = Number(await page.locator(".catalog-total").textContent());
+    await expect(rows).toHaveCount(total);
+    await expect(rows.first()).toBeVisible();
+    await expect(list).toHaveAttribute("aria-pressed", "true");
+    await grid.tap();
+    await expect(catalog.locator("[data-default]")).toBeVisible();
+    await expect(page).toHaveURL("/artifacts");
+  });
+});
+
 test("early cloud choices survive initialization and repeated page loads", async ({
   page,
 }) => {
@@ -451,7 +493,16 @@ test.describe("server-rendered directory", () => {
   test("category previews expose all links without scripting", async ({
     page,
   }) => {
-    await page.goto("/artifacts");
+    await page.goto("/artifacts?view=list&q=Prefetch");
+    const help = page.locator("[data-catalog] noscript p");
+    await expect(help).toBeVisible();
+    await expect(help).toContainText(
+      "All artifacts in this catalog are shown below. Use your browser’s Find in Page"
+    );
+    const total = Number(await page.locator(".catalog-total").textContent());
+    await expect(
+      page.locator("[data-default] a[data-artifact-link]")
+    ).toHaveCount(total);
     const apps = page.locator('[data-category="apps"] a');
     expect(await apps.count()).toBeGreaterThan(6);
     await expect(apps.last()).toBeVisible();
@@ -624,6 +675,38 @@ test("a shortened location finds the same file in Apps and on the artifact", asy
 
 test.describe("touch path previews", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const path of ["/artifacts", "/eventlogs"]) {
+    test(`${path} keeps every location actionable and adds icons near the viewport`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const catalog = page.locator("[data-catalog]");
+      const links = catalog.locator("a[data-artifact-link][data-full-path]");
+      const count = await links.count();
+      await catalog.getByRole("button", { name: "List view" }).tap();
+      const copies = catalog.locator("[data-catalog-rows] .location-copy");
+      await expect(copies).toHaveCount(count);
+      await expect(copies.first().locator(".copy-icon")).toBeVisible();
+      expect(await copies.locator(".copy-icon").count()).toBeLessThan(count);
+
+      const middle = copies.nth(Math.floor(count / 2));
+      await middle.focus();
+      await expect(middle).toBeFocused();
+      await expect(middle).toHaveAccessibleName(/^Copy .+ for .+/u);
+      await expect(middle.locator(".copy-icon")).toBeVisible();
+      const last = copies.last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await expect(last.locator(".copy-icon")).toBeVisible();
+      const toggle = last.locator("..").locator(".path-toggle");
+      await expect(toggle.locator("svg")).toBeVisible();
+      await toggle.tap();
+      await expect(page.getByRole("tooltip")).toHaveText(
+        (await last.getAttribute("data-copy")) ?? ""
+      );
+    });
+  }
 
   test("the filename stays visible and the preview is separate from the row link", async ({
     page,

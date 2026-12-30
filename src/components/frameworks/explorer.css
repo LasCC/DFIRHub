@@ -395,8 +395,32 @@
   &[data-empty-results] :is(.reader-nav, .framework-finding) {
     display: none;
   }
-  &:not([data-ready]) :is(.reader-nav, .finding-toolbar, .target-toggle) {
+  &:not([data-ready]) .reader-nav {
     display: none;
+  }
+  /* Let the controls wrap at their final height while the module loads. */
+  &:not([data-ready]) :is(.finding-toolbar, .target-toggle) {
+    visibility: hidden;
+  }
+}
+
+.no-js .framework-explorer {
+  :is(.finding-toolbar, .target-toggle, .icon-link, .copy-action, .copy-icon) {
+    display: none;
+  }
+  .finding-scope-note {
+    margin-bottom: var(--detail-space);
+    color: var(--muted-foreground);
+  }
+  .indicator-row button {
+    cursor: text;
+    user-select: text;
+    &::after {
+      content: none;
+    }
+  }
+  .framework-finding {
+    margin-bottom: var(--detail-space);
   }
 }
 

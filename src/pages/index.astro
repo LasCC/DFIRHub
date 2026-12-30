@@ -46,6 +46,18 @@ const heroTopics = preview
       </p>
       <div class="lookup">
         <HomeSearch client:load />
+        <noscript>
+          <p class="text-center text-muted-foreground">
+            Search needs JavaScript.{" "}
+            <a
+              class="text-foreground underline underline-offset-4"
+              href="#reference-heading"
+            >
+              Browse the library by topic
+            </a>
+            .
+          </p>
+        </noscript>
       </div>
       <slot name="track" slot="track" />
     </InvestigationArt>

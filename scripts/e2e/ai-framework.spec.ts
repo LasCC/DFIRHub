@@ -22,6 +22,137 @@ async function trackClipboard(page: Page) {
   });
 }
 
+test.describe("AI Framework before the page scripts load", () => {
+  test.use({
+    serviceWorkers: "block",
+    hasTouch: true,
+    viewport: { width: 360, height: 800 },
+  });
+
+  async function delayModules(page: Page, path: string) {
+    const gate = Promise.withResolvers<null>();
+    await page.route("**/_astro/*.js", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    return () => gate.resolve(null);
+  }
+
+  test("early layout taps take effect and survive filtering and back navigation", async ({
+    page,
+  }) => {
+    const release = await delayModules(page, directory);
+    const catalog = page.locator("[data-frameworks]");
+    const grid = catalog.getByRole("button", { name: "Grid view" });
+    const list = catalog.getByRole("button", { name: "List view" });
+    const cells = catalog.locator(".framework-cells").first();
+    try {
+      await list.tap();
+      await expect(catalog).not.toHaveAttribute("data-ready", "");
+      await expect(list).toHaveAttribute("aria-pressed", "true");
+      await expect(cells).toBeVisible();
+      await expect(page).toHaveURL(directory + "?layout=list");
+      await grid.tap();
+      await expect(cells).toBeHidden();
+      await expect(page).toHaveURL(directory);
+      await list.tap();
+    } finally {
+      release();
+    }
+    await expect(catalog).toHaveAttribute("data-ready", "");
+    await expect(cells).toBeVisible();
+    await catalog.getByLabel("Evidence location").selectOption("target");
+    await expect(cells).toBeHidden();
+    await catalog.getByRole("button", { name: "Clear filters" }).tap();
+    await expect(cells).toBeVisible();
+    await catalog.locator("h2 a").first().tap();
+    await expect(page.locator("[data-explorer]")).toHaveAttribute(
+      "data-ready",
+      ""
+    );
+    await page.goBack();
+    await expect(list).toHaveAttribute("aria-pressed", "true");
+    await expect(cells).toBeVisible();
+    await grid.tap();
+    await expect(page).toHaveURL(directory);
+    await expect(cells).toBeHidden();
+  });
+
+  for (const width of [360, 1280]) {
+    test(`the first finding stays put when the toolbar becomes active at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const release = await delayModules(page, directory + "/cyberstrikeai");
+      const explorer = page.locator("[data-explorer]");
+      const first = explorer.locator(".finding-option").first();
+      const offset = () =>
+        first.evaluate((row) => {
+          const panel = row.closest(".finding-browser");
+          if (!panel) {
+            throw new Error("Missing findings panel");
+          }
+          return (
+            row.getBoundingClientRect().top - panel.getBoundingClientRect().top
+          );
+        });
+      let before: number;
+      try {
+        await expect(first).toBeVisible();
+        await expect(explorer).not.toHaveAttribute("data-ready", "");
+        before = await offset();
+      } finally {
+        release();
+      }
+      await expect(explorer).toHaveAttribute("data-ready", "");
+      await expect(explorer.getByRole("searchbox")).toBeVisible();
+      expect(await offset()).toBeCloseTo(before, 0);
+    });
+  }
+});
+
+test.describe("AI Framework without JavaScript", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+
+  test("scoped links explain all locations, offer the target export and keep every finding reachable", async ({
+    page,
+  }) => {
+    await page.goto(directory + "?scope=target");
+    await expect(page.locator(".framework-filters")).toBeHidden();
+    await expect(page.locator(".catalog-heading")).toContainText(
+      "filters in links don’t apply",
+      { useInnerText: true }
+    );
+    const download = page.getByRole("link", { name: /target hunts \(JSON\)/u });
+    await expect(download).toBeVisible();
+    await expect(download).toHaveAttribute(
+      "href",
+      directory + "/target-hunts.json"
+    );
+    await expect(download).toHaveAttribute(
+      "download",
+      "ai-framework-target-hunts.json"
+    );
+
+    await page.goto(directory + "/cyberstrikeai?scope=target");
+    await expect(page.locator(".finding-scope-note")).toBeVisible();
+    await expect(page.locator(".finding-toolbar")).toHaveCSS("display", "none");
+    const options = page.locator(".finding-option:visible");
+    await expect(page.locator(".framework-finding:visible")).toHaveCount(
+      await options.count()
+    );
+    await expect(
+      page.locator('.finding-option[data-scope="Target"]').first()
+    ).toBeVisible();
+    await page
+      .locator('.finding-option[data-scope="Controller"]')
+      .first()
+      .click();
+    await expect(page.locator(".framework-finding h2:target")).toBeInViewport();
+  });
+});
+
 test("Registry filters match hive spellings and exclude writes from read and deletion results", async ({
   page,
 }) => {
@@ -295,7 +426,19 @@ test("Clearing the framework search keeps active filters and reset restores the 
     catalog.getByRole("button", { name: "Grid view" })
   ).toHaveAttribute("aria-pressed", "true");
   const project = catalog.locator('a[href="/ai-framework/artex"] img');
-  await expect(project).toHaveAttribute("src", /^\/apps\/artex\./u);
+  await expect(project).toHaveAttribute(
+    "src",
+    /^\/apps\/artex\.[\w-]+\.48\.webp$/u
+  );
+  await expect(project).toHaveAttribute(
+    "srcset",
+    /^\/apps\/artex\.[\w-]+\.webp 2x$/u
+  );
+  await expect(project).toHaveAttribute("loading", "eager");
+  await expect(catalog.locator(".category-art img").last()).toHaveAttribute(
+    "loading",
+    "lazy"
+  );
   await expect
     .poll(() => project.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);

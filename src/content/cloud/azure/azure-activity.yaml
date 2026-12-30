@@ -29,7 +29,7 @@ offline:
      operationId,correlationId,operation:.operationName.value,status:.status.value}' azure-activity.json
   note: Use Activity Logs REST pages. Event Hub messages and AzureActivity workspace rows have different field layouts.
 
-related: [entra-audit, azure-snapshot, azure-blob, azure-key-vault, azure-aks]
+related: [entra-audit, azure-snapshot, azure-blob, azure-key-vault, azure-aks, ibm-activity]
 
 sources:
   - label: Activity Log event schemas

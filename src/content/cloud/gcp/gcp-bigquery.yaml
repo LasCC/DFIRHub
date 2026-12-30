@@ -31,7 +31,7 @@ offline:
      actor:$p.authenticationInfo.principalEmail,job:$r.jobName,reason:$r.reason}' gcp-logs.json
   note: Use native BigQueryAuditMetadata entries. The legacy AuditData schema and routed BigQuery sink columns need other mappings.
 
-related: [gcp-storage, gcp-delegation, gcp-perimeter]
+related: [gcp-storage, gcp-delegation, gcp-perimeter, snowflake-access]
 
 sources:
   - label: BigQuery log streams and exclusions

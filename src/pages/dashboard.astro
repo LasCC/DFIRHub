@@ -1,4 +1,5 @@
 ---
+import { firstPage } from "../components/dashboard/directory";
 import { ReferenceTable } from "../components/dashboard/ReferenceTable";
 import Layout from "../layouts/Layout.astro";
 import { buildDirectory } from "../lib/dashboard";
@@ -28,7 +29,8 @@ const navigation = buildBreadcrumbJsonLd([
   />
   <main class="workspace-page dashboard flex-1" id="main-content" tabindex="-1">
     <ReferenceTable
-      rows={directory}
+      initialRows={firstPage(directory)}
+      total={directory.length}
       activities={getActivities()}
       counts={getSiteCounts()}
       client:load

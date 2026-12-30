@@ -2,7 +2,7 @@ slug: redamon
 name: RedAmon
 repo: samugit83/redamon
 revision: 00d4005daa25dbf332bf800aa110eee29b5caf48
-summary: Start with the site's CDN and origin logs. Look for RedAmon's cache markers, unusual HTTP method and paired requests. Check application audit records to establish whether anyone accessed private data or changed state.
+summary: Check CDN and origin logs for the RDMNNOOP method or repeated rdmncb values. Use application audit logs to see whether anyone read or changed private data.
 limits: These markers identify particular checks in the reviewed code. Operators can disable modules, change some headers or run authorized assessments. The Docker labels, command logs and capture database belong to a recovered RedAmon deployment.
 findings:
   - title: Cache canary and repeated request key

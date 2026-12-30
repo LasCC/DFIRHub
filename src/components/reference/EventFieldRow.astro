@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import type { EventField } from "../../lib/eventFields";
 import CopyIcon from "../copy/CopyIcon.astro";
+import { eventLookupAsset } from "./eventLookupAsset";
 
 interface Props {
   field: Pick<EventField, "name" | "sample"> & {
@@ -16,6 +17,8 @@ const { field, primary = false } = Astro.props;
 const MAX_INLINE_VALUES = 4;
 const MAX_INLINE_LENGTH = 72;
 const longSample = field.sample.length > MAX_INLINE_LENGTH;
+const lookup = eventLookupAsset(field.values);
+const example = lookup && field.values.find(([code]) => code === field.sample);
 ---
 
 <li data-evidence-row>
@@ -55,9 +58,11 @@ const longSample = field.sample.length > MAX_INLINE_LENGTH;
     )}
   </div>
   {field.meaning && <p>{field.meaning}</p>}
+  {example && <p>The example matches “{example[1]}” in the event map.</p>}
   {field.values.length > 0 && (
     <details
       class="field-lookup"
+      data-pagefind-ignore={lookup ? "" : undefined}
       open={primary && field.values.length <= MAX_INLINE_VALUES}
     >
       <summary>
@@ -67,14 +72,31 @@ const longSample = field.sample.length > MAX_INLINE_LENGTH;
           {field.values.length === 1 ? "value" : "values"}
         </span>
       </summary>
-      <dl>
-        {field.values.map(([code, label]) => (
-          <div>
-            <dt>{code}</dt>
-            <dd>{label}</dd>
-          </div>
-        ))}
-      </dl>
+      {lookup ? (
+        <>
+          <a
+            href={`/event-lookups/${lookup.id}.txt`}
+            data-event-lookup
+            data-astro-reload
+          >
+            View all {field.name} values as plain text
+          </a>
+          <span role="status" />
+          <dl hidden />
+          <button type="button" class="more-values" hidden>
+            Show more values
+          </button>
+        </>
+      ) : (
+        <dl>
+          {field.values.map(([code, label]) => (
+            <div>
+              <dt>{code}</dt>
+              <dd>{label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </details>
   )}
 </li>
@@ -143,7 +165,7 @@ const longSample = field.sample.length > MAX_INLINE_LENGTH;
     color: var(--eventlogs);
   }
   .field-value,
-  dt {
+  dl :global(dt) {
     font: 450 0.8125rem/1.55 var(--font-mono);
     color: var(--foreground);
   }
@@ -197,13 +219,30 @@ const longSample = field.sample.length > MAX_INLINE_LENGTH;
     max-height: 12rem;
     overflow-y: auto;
   }
-  dl > div:not([hidden]) {
+  [data-event-lookup] {
+    display: inline-block;
+    color: var(--eventlogs);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    padding-block: 0.35rem;
+  }
+  .field-lookup [role="status"] {
+    display: block;
+  }
+  .more-values {
+    font: inherit;
+    color: var(--eventlogs);
+  }
+  .more-values[hidden] {
+    display: none;
+  }
+  dl > :global(div:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(5.25rem, 22%) minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.5rem 0.75rem;
   }
-  dl > div:not([hidden]) ~ div {
+  dl > :global(div:not([hidden]) ~ div) {
     border-top: 1px solid var(--hairline);
   }
   @container event-fields (max-width: 28rem) {

@@ -2,7 +2,7 @@ slug: cyberstrikeai
 name: CyberStrikeAI
 repo: starscow/CyberStrikeAI
 revision: 6edc70f3fc6ece3678009b58c1900de02832690d
-summary: Check inbound web logs for CyberStrikeAI-WebShell/1.0 and outbound traffic for X-Implant-Token or a framed CSB1 stream. Trace the request to a web worker or the connection to its owning process before hunting for related file writes.
+summary: Check inbound User-Agent headers for CyberStrikeAI-WebShell/1.0. Look for X-Implant-Token in outbound HTTP or CSB1 at the start of an outbound TCP stream.
 limits: The web shell client and the optional Go beacon operate independently. Either can appear during authorized testing. Neither identifies who directed a command or whether an AI agent chose it.
 findings:
   - title: Web shell requests and connection tests

@@ -1,3 +1,7 @@
+import { getEventLogEventsById } from "./eventlogs";
+import type { EventLogEvent } from "./eventlogs";
+import { eventChannelName } from "./eventLogTitles";
+import { getSharedEventLogIds } from "./families/eventLog";
 import { getCategories } from "./kapefiles";
 import {
   ARTIFACTS_PATH,
@@ -11,7 +15,9 @@ import {
   KUBERNETES_PATH,
   REGISTRY_INDEX_PATH,
   categoryPath,
+  eventLogPath,
 } from "./routes";
+import { SITE_NAME } from "./site";
 import { getSiteCounts } from "./siteCounts";
 
 export interface SectionCard {
@@ -29,10 +35,43 @@ export interface SectionCard {
     | "cloud";
   heading: string;
   caption: string;
+  label?: string;
+  imageAlt?: string;
   category?: string;
 }
 
-export function sectionCards(): SectionCard[] {
+// Keep long channel names readable on a two-line card. Alt text retains the
+// exact labels and order from the chooser, including any logs omitted here.
+const shortChannels: Record<string, string> = {
+  "applocker-exe-and-dll": "AppLocker",
+  "devicesetupmanager-admin": "DeviceSetupManager",
+  "symantec-endpoint-protection-client": "Symantec",
+  "terminalservices-localsessionmanager": "Remote Desktop",
+};
+const channelList = new Intl.ListFormat("en");
+
+function eventChooserCard(id: number, events: EventLogEvent[]): SectionCard {
+  const heading = `Event ID ${id}`;
+  const channels = events.map((event) => event.channelLabel);
+  const label = `${channels.length} Windows event logs`;
+  const names = events.map(
+    (event) => shortChannels[event.channelSlug] ?? eventChannelName(event)
+  );
+  const shown =
+    names.length > 3
+      ? [...names.slice(0, 2), `${names.length - 2} more`]
+      : names;
+  return {
+    path: eventLogPath(String(id)),
+    source: "eventlogs",
+    label,
+    heading,
+    caption: channelList.format(shown),
+    imageAlt: `${heading} in ${label} on ${SITE_NAME} (${channelList.format(channels)})`,
+  };
+}
+
+function buildSectionCards(): SectionCard[] {
   const {
     totalTargets,
     registryCount,
@@ -43,6 +82,7 @@ export function sectionCards(): SectionCard[] {
     kubernetesCount,
     cloudCount,
     aiFrameworkCount,
+    targetHuntCount,
   } = getSiteCounts();
   return [
     {
@@ -85,7 +125,7 @@ export function sectionCards(): SectionCard[] {
       path: AI_FRAMEWORK_PATH,
       source: "ai-framework",
       heading: "AI framework artifacts",
-      caption: `${aiFrameworkCount} forensic references`,
+      caption: `${aiFrameworkCount} frameworks and ${targetHuntCount} target hunts`,
     },
     {
       path: COLLECTIONS_PATH,
@@ -103,8 +143,11 @@ export function sectionCards(): SectionCard[] {
       path: EVENTLOG_INDEX_PATH,
       source: "eventlogs",
       heading: "Event logs",
-      caption: `${eventLogCount} Windows event IDs`,
+      caption: `${eventLogCount} channel-specific references covering ${getEventLogEventsById().size} unique IDs`,
     },
+    ...getSharedEventLogIds().map(([id, events]) =>
+      eventChooserCard(id, events)
+    ),
     ...getCategories().map((category): SectionCard => ({
       path: categoryPath(category),
       source: category === "Compound" ? "collections" : "artifacts",
@@ -118,12 +161,16 @@ export function sectionCards(): SectionCard[] {
 
 export const sectionSlug = (path: string) => path.slice(1).replaceAll("/", "-");
 
+// The PNG route and every page layout share the same catalog snapshot.
+const cards = buildSectionCards();
+export const sectionCards = () => cards;
+
 const images = new Map(
-  sectionCards().map(({ path, heading, caption }) => [
+  cards.map(({ path, heading, caption, imageAlt }) => [
     path,
     {
       image: `/og/pages/${sectionSlug(path)}.png`,
-      imageAlt: `${heading} on DFIRHub (${caption})`,
+      imageAlt: imageAlt ?? `${heading} on ${SITE_NAME} (${caption})`,
     },
   ])
 );

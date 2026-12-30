@@ -2,7 +2,7 @@ slug: cairn
 name: Cairn
 repo: oritera/Cairn
 revision: 8e7e0ea67552383851dfcabfba0c4e9c8d007878
-summary: If you recovered a Cairn deployment, search its project database and graph snapshots for the client's hostnames. Use the project ID to find the worker and compare its connections with the client's logs.
+summary: Search the controller's cairn.db and the worker's graph.yaml for client hostnames. Check the client's access logs to see which hosts the worker contacted.
 limits: The dispatcher passes prompts to configurable workers. The reviewed adapters supply no reliable marker for a remote victim. A project can name a system that no worker contacted.
 findings:
   - title: Project assignments and reported results in SQLite

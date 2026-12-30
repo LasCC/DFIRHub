@@ -23,6 +23,7 @@ const TEXT_WIDTH = 610;
 const SANS = "Instrument Sans";
 const MONO = "OpenMono";
 const CAPTION = "#c2c2ca";
+const LIST_BREAK = /(?<=, )/u;
 const WORD_BREAK = /(?<=\s|[-_/])/u;
 const NAME_BREAK = /(?<=[a-z\d])(?=[A-Z])/u;
 
@@ -91,7 +92,8 @@ function fit(text: string, style: typeof title) {
   if (single >= wrapBelow) {
     return { text, size: single };
   }
-  let parts = text.split(WORD_BREAK);
+  // Wrap lists between entries so names like Remote Desktop stay together.
+  let parts = text.split(text.includes(", and ") ? LIST_BREAK : WORD_BREAK);
   if (parts.length === 1) {
     parts = text.split(NAME_BREAK);
   }
@@ -321,6 +323,7 @@ export function renderConverterCard() {
 
 export function renderSectionCard({
   source,
+  label: customLabel,
   heading,
   caption: subtitle,
   category,
@@ -335,7 +338,7 @@ export function renderSectionCard({
   ].includes(source)
     ? "Digital forensics"
     : "Windows forensics";
-  return referenceCard(source, sectionLabel, heading, subtitle, {
+  return referenceCard(source, customLabel ?? sectionLabel, heading, subtitle, {
     category,
   });
 }

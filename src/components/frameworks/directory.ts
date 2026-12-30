@@ -38,30 +38,6 @@ function setup(root: HTMLElement) {
       (row) => row.dataset.operation
     )
   );
-  const layouts = [
-    ...root.querySelectorAll<HTMLButtonElement>("[data-layout]"),
-  ];
-  const setLayout = (view: string) => {
-    root.dataset.view = view;
-    for (const button of layouts) {
-      button.setAttribute(
-        "aria-pressed",
-        String(view === button.dataset.layout)
-      );
-    }
-  };
-  for (const button of layouts) {
-    button.addEventListener("click", () => {
-      setLayout(button.dataset.layout ?? "grid");
-      const url = new URL(window.location.href);
-      if (root.dataset.view === "grid") {
-        url.searchParams.delete("layout");
-      } else {
-        url.searchParams.set("layout", "list");
-      }
-      history.replaceState(history.state, "", url);
-    });
-  }
   const profiles = [
     ...root.querySelectorAll<HTMLElement>("[data-profile]"),
   ].map((section) => {
@@ -84,12 +60,12 @@ function setup(root: HTMLElement) {
       );
       return { row, indicators, haystack, code: row.querySelector("code") };
     });
+    const counter = section.querySelector<HTMLElement>("[data-count-label]");
     return {
       section,
       profile: section.querySelector<HTMLAnchorElement>("h2 a"),
-      targets: matches.filter(({ row }) => row.dataset.scope === "target")
-        .length,
-      counter: section.querySelector<HTMLElement>("[data-count-label]"),
+      counter,
+      summary: counter?.textContent ?? "",
       matches,
     };
   });
@@ -108,7 +84,7 @@ function setup(root: HTMLElement) {
       (registryActions.size < 2 && !operation.value);
     let count = 0;
     let total = 0;
-    for (const { section, profile, counter, matches, targets } of profiles) {
+    for (const { section, profile, counter, matches, summary } of profiles) {
       let visible = 0;
       if (profile && profile.search !== scopeQuery) {
         profile.setAttribute("href", profile.pathname + scopeQuery);
@@ -142,10 +118,9 @@ function setup(root: HTMLElement) {
         }
       }
       if (counter) {
-        const coverage = targets ? `${targets} on target` : "framework only";
         counter.textContent = filtered
           ? `${visible} ${visible === 1 ? "match" : "matches"}`
-          : `${visible} findings, ${coverage}`;
+          : summary;
       }
       section.hidden = !visible;
       if (visible) {
@@ -180,7 +155,6 @@ function setup(root: HTMLElement) {
   };
   const restore = (initial = false) => {
     const params = new URLSearchParams(window.location.search);
-    setLayout(params.get("layout") === "list" ? "list" : "grid");
     for (const control of controls) {
       if (initial && control.value) {
         continue;
@@ -206,6 +180,7 @@ function setup(root: HTMLElement) {
     input.focus();
   });
   restore(true);
+  root.setAttribute("data-ready", "");
   const onPop = () => restore();
   window.addEventListener("popstate", onPop);
   document.addEventListener(
@@ -217,7 +192,7 @@ function setup(root: HTMLElement) {
 
 document.addEventListener("astro:page-load", () => {
   const root = document.querySelector<HTMLElement>("[data-frameworks]");
-  if (root) {
+  if (root && !root.hasAttribute("data-ready")) {
     setup(root);
   }
 });

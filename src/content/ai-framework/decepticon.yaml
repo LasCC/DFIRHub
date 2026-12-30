@@ -2,7 +2,7 @@ slug: decepticon
 name: Decepticon
 repo: BitterSecurity/Decepticon
 revision: a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829
-summary: If you recovered the controller, compare the hosts in the original engagement request with the worker's shell activity. Use the client's access logs to establish which requests actually arrived.
+summary: Compare targets in the controller's decepticon_start_engagement request with the worker's shell logs. Check client access logs for matching requests.
 limits: The reviewed launchers and sandbox do not establish a fixed marker on a remote victim. The certificate search goes to a third party. Shell markers, service files and workload labels belong to the Decepticon deployment, which may be an authorized assessment system.
 findings:
   - title: Original engagement scope and run IDs

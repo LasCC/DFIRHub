@@ -3,6 +3,19 @@ import { referenceQuery } from "@/lib/referenceQuery";
 import { isSearchHitKind } from "@/lib/references";
 import { matchLocation } from "@/lib/windowsPath";
 
+export const PAGE_SIZE = 50;
+
+// The initial rows support previews, copying and bookmarks. Only searches
+// need the full set of aliases and alternate paths.
+export function firstPage(rows: Reference[]) {
+  if (rows.length <= PAGE_SIZE) {
+    return rows;
+  }
+  return rows
+    .slice(0, PAGE_SIZE)
+    .map(({ keywords, otherPaths, ...row }) => row);
+}
+
 const columns = ["name", "category", "kind", "location"] as const;
 export type SortColumn = (typeof columns)[number];
 export type Sort = SortColumn | `-${SortColumn}` | "";
@@ -20,6 +33,22 @@ export const initialQuery: DirectoryQuery = {
   sort: "",
   page: 1,
 };
+
+// A local list or an activity can be complete even when the public library
+// isn't. Never filter a partial list or treat a missing row as a deleted save.
+export function needsDirectory(
+  first: Reference[],
+  query: DirectoryQuery,
+  urls?: string[]
+) {
+  if (urls) {
+    return (
+      (urls.length > 0 && !!query.q.trim()) ||
+      urls.some((url) => !first.some((row) => row.url === url))
+    );
+  }
+  return !!(query.q.trim() || query.type || query.sort || query.page > 1);
+}
 
 export function parseQuery(params: URLSearchParams): DirectoryQuery {
   const type = params.get("type");

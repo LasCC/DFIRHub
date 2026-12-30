@@ -4,32 +4,20 @@ import { hivesForTarget, SYSTEM_HIVE_TARGET } from "./registryHives";
 import { shortenWindowsPath } from "./windowsPath";
 
 const LEGACY_PATH_PATTERN = /windows\.old|documents and settings/iu;
-const TRANSACTION_LOG_PATTERN = /\.log\d?\*?$/iu;
 const MATCH_ALL_MASKS = new Set(["*", "*.*"]);
-const EXTENSION_MASK_PATTERN = /^\*\.[\w-]+$/u;
-const TRAILING_WILDCARD_PATTERN = /\*+$/u;
+const REGEX_MASK_PATTERN = /^regex:/iu;
+const WILDCARD_PATTERN = /[*?]/u;
 const MAX_LOCATION_LENGTH = 60;
 const LOG_ENTRY_NAME_PATTERN = /\blogs?\b/iu;
 const REGISTRY_HIVE_FILES = new Set(hivesForTarget(SYSTEM_HIVE_TARGET));
 
 function toReadableFileName(mask: string | undefined): string | null {
-  if (
-    !mask ||
-    MATCH_ALL_MASKS.has(mask) ||
-    TRANSACTION_LOG_PATTERN.test(mask)
-  ) {
+  // Keep the full regex in the collection rule. A filename or glob can also
+  // stand on its own in the summary, including the star in pfirewall.*.
+  if (!mask || MATCH_ALL_MASKS.has(mask) || REGEX_MASK_PATTERN.test(mask)) {
     return null;
   }
-  if (EXTENSION_MASK_PATTERN.test(mask)) {
-    return mask;
-  }
-  const withoutTrailingWildcard = mask.replace(TRAILING_WILDCARD_PATTERN, "");
-  if (withoutTrailingWildcard.includes("*")) {
-    return null;
-  }
-  return REGISTRY_HIVE_FILES.has(withoutTrailingWildcard)
-    ? `${withoutTrailingWildcard} hive`
-    : withoutTrailingWildcard;
+  return REGISTRY_HIVE_FILES.has(mask) ? `${mask} hive` : mask;
 }
 
 function limitPathDepth(path: string): string {
@@ -56,9 +44,9 @@ function uniqueCaseInsensitive(values: string[]): string[] {
 }
 
 function rankExactNamesFirst(fileNames: string[]): string[] {
-  const exact = fileNames.filter((name) => !name.startsWith("*"));
-  const extensions = fileNames.filter((name) => name.startsWith("*"));
-  return [...exact, ...extensions];
+  const exact = fileNames.filter((name) => !WILDCARD_PATTERN.test(name));
+  const patterns = fileNames.filter((name) => WILDCARD_PATTERN.test(name));
+  return [...exact, ...patterns];
 }
 
 export interface ArtifactEvidence {
