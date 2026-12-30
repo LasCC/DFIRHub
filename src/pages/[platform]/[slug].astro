@@ -57,7 +57,7 @@ const article = buildArticleJsonLd(page, {
     ...(provider ? [provider.label] : []),
   ],
 });
-const queries = (["offline", "live"] as const).flatMap<ReferenceQuery>(
+const queries = (["live", "offline"] as const).flatMap<ReferenceQuery>(
   (mode) => {
     const query = artifact[mode];
     if (!query) return [];
@@ -86,9 +86,9 @@ const locationNames = {
 const help = provider
   ? "Run jq on a working copy of the export. Use the sample filenames shown in the query and check the input format before interpreting the results."
   : kind === "Linux"
-    ? "Run offline queries on a working copy. Check the suggested Live paths on the examined host. Edit a path or clear it to use the Bash variable. Enable pipefail to catch errors."
+    ? "Check the suggested Live paths on the examined host. Edit a path or clear it to use the Bash variable. Run Offline queries on a working copy. Enable pipefail to catch errors."
     : artifact.live
-      ? "Use a working copy for offline queries. For live queries, set the named variables in Bash and verify the target first. Enable pipefail to catch errors."
+      ? "For Live queries, set the named variables in Bash and verify the target first. Use a working copy for Offline queries. Enable pipefail to catch errors."
       : "Run this query against a working copy of the exported audit log.";
 ---
 

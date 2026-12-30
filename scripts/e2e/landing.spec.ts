@@ -38,6 +38,10 @@ test("the homepage opens a natural event query and Linux log questions on mobile
   await first.click();
   await expect(page).toHaveURL("/linux/tomcat-access");
   await expect(page.locator("main")).toContainText("localhost_access_log");
+  await expect(page.locator("#query-CATALINA_BASE")).toBeVisible();
+  await expect(page.locator(".query-result:visible pre")).toContainText(
+    "/var/lib/tomcat10/logs"
+  );
   await page.goto("/linux?category=web-and-application-logs");
   await page.locator("#linux-search").fill("Nginx request ID");
   await page.locator('[data-results] a[href="/linux/request-ids"]').click();
@@ -299,14 +303,11 @@ test("the library links published sources and the cloud storage guide", async ({
   await expect(
     page.getByRole("heading", { name: "SSH authentication" })
   ).toBeVisible();
-  await expect(page.locator(".query-result:visible")).toContainText("grep -E");
-  await page
-    .locator(".query-formats")
-    .getByText("Live", { exact: true })
-    .click();
   await expect(page.locator(".query-result:visible")).toContainText(
     "journalctl"
   );
+  await page.getByRole("radio", { name: "Offline" }).check();
+  await expect(page.locator(".query-result:visible")).toContainText("grep -E");
 });
 
 for (const width of [1440, 768, 393, 320]) {

@@ -315,7 +315,7 @@ test("desktop branding sits at the left and query methods align with the editor"
       );
     })
   ).toBe(true);
-  await panel.getByRole("radio", { name: "Live" }).click();
+  await expect(panel.getByRole("radio", { name: "Live" })).toBeChecked();
   await expect(panel.getByRole("textbox")).toHaveValue(
     "~/.config/google-chrome"
   );
@@ -337,14 +337,14 @@ test("Linux Live previews, copies and restores a log path independently of Offli
   const panel = page.locator(".query-formats");
   const copy = panel.getByRole("button", { name: "Copy command to clipboard" });
   const code = panel.locator("pre:visible code");
-  const offline = await code.textContent();
   const live = panel.getByRole("radio", { name: "Live" });
-  await live.click();
-  const original = await code.textContent();
+  await expect(panel.getByRole("radio").first()).toHaveAccessibleName("Live");
+  await expect(live).toBeChecked();
   const input = panel.getByRole("textbox", { name: /Access log/u });
   await expect(code).toContainText(
     "tail -n 1000 -- '/var/log/nginx/access.log'"
   );
+  const original = await code.textContent();
   await copy.click();
   await expect.poll(() => clipboard(page)).toBe(original);
   await expect(input).toHaveValue("/var/log/nginx/access.log");
@@ -358,6 +358,8 @@ test("Linux Live previews, copies and restores a log path independently of Offli
   await copy.click();
   await expect.poll(() => clipboard(page)).toBe(changed);
   await panel.getByRole("radio", { name: "Offline" }).click();
+  await expect(code).toContainText("./access.txt");
+  const offline = await code.textContent();
   await copy.click();
   await expect.poll(() => clipboard(page)).toBe(offline);
   await live.click();
@@ -379,7 +381,7 @@ test("OpenCode uses the log folder and keeps Copy on the active code block", asy
 }) => {
   await page.goto("/linux/opencode-logs");
   const panel = page.locator(".query-formats");
-  await panel.getByRole("radio", { name: "Live" }).click();
+  await expect(panel.getByRole("radio", { name: "Live" })).toBeChecked();
   await expect(panel.getByRole("textbox")).toHaveValue(
     "~/.local/share/opencode/log"
   );
@@ -431,7 +433,7 @@ test("Linux Live validates separate arguments and keeps unset variables guarded"
 }) => {
   await page.goto("/linux/postgres-sessions");
   const panel = page.locator(".query-formats");
-  await panel.getByRole("radio", { name: "Live" }).click();
+  await expect(panel.getByRole("radio", { name: "Live" })).toBeChecked();
   const copy = panel.getByRole("button", { name: "Copy command to clipboard" });
   await panel.locator('[name="PGSOCKET"]').fill("/run/postgresql");
   const port = panel.locator('[name="PGPORT"]');
@@ -770,11 +772,16 @@ for (const platform of ["containers", "kubernetes", "cloud"]) {
           await page.evaluate(() => document.documentElement.scrollWidth)
         ).toBeLessThanOrEqual(390);
       };
-      await checkCommand(artifact.offline.command);
+      const first = panel.getByRole("radio").first();
+      await expect(first).toHaveAccessibleName(
+        artifact.live ? "Live" : "Offline"
+      );
+      await expect(first).toBeChecked();
       if (artifact.live) {
-        await panel.getByText("Live", { exact: true }).click();
         await checkCommand(artifact.live.command);
+        await panel.getByRole("radio", { name: "Offline" }).check();
       }
+      await checkCommand(artifact.offline.command);
     });
   }
 }
