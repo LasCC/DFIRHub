@@ -16,9 +16,10 @@ import {
   readKapeYaml,
   warnUnparsableKapeFile,
 } from "./kapeSource";
+import { platformTools } from "./platformTools";
 
 export const TARGETS_FOLDER = "Targets";
-export const LOCAL_TARGETS = "public/targets/ai-tools";
+export const LOCAL_TARGETS = "public/targets";
 const VERSION_LINE_PATTERN =
   /^Version:[ \t]*["']?(?<value>[^"'\r\n]+?)["']?[ \t]*$/mu;
 const DEFAULT_TARGET_VERSION = "1.0";
@@ -279,21 +280,21 @@ export function loadAllTargets(): KapeTarget[] {
   // Resolve upstream names before applying editorial categories. Neither
   // regrouping nor local definitions should change an existing target URL.
   assignUniqueSlugs(targets);
-  for (const file of fs.readdirSync(LOCAL_TARGETS).toSorted()) {
-    if (!file.endsWith(TARGET_FILE_EXTENSION)) {
-      continue;
-    }
-    const target = parseKapeFile(LOCAL_TARGETS, file, AI_TOOLS);
+  const files = fs.globSync("*/*.tkape", { cwd: LOCAL_TARGETS });
+  for (const file of files.toSorted()) {
+    const target = parseKapeFile(LOCAL_TARGETS, file, "Apps");
     if (!target || targets.some(({ slug }) => slug === target.slug)) {
       throw new Error(`Invalid or duplicate DFIRHub target: ${file}`);
     }
     targets.push({ ...target, sourceFolder: LOCAL_TARGETS });
   }
   for (const target of targets) {
-    const tool = aiTools.get(target.slug);
-    if (tool) {
+    if (aiTools.has(target.slug)) {
       target.sourceFolder ??= `${TARGETS_FOLDER}/${target.category}`;
       target.category = AI_TOOLS;
+    }
+    const tool = platformTools.get(target.slug);
+    if (tool) {
       target.name = tool.name;
       target.keywords = ["Windows", target.kapeName, tool.keywords]
         .filter(Boolean)

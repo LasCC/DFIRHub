@@ -1,0 +1,5 @@
+{"__REALTIME_TIMESTAMP":"1735689600123456","_UID":"1000","_BOOT_ID":"11111111111141118111111111111111","_PID":"2810","_SYSTEMD_USER_UNIT":"blooddesk-host.service","MESSAGE":"  Pair Code   : [redacted]"}
+{"__REALTIME_TIMESTAMP":"1735689660123456","_UID":"1000","_BOOT_ID":"11111111111141118111111111111111","_PID":"2810","_SYSTEMD_USER_UNIT":"blooddesk-host.service","MESSAGE":"[blooddesk] Viewer authenticated (full control, h264=true, e2ee=true, tls=true)"}
+{"__REALTIME_TIMESTAMP":"1735689700123456","_UID":"1001","_BOOT_ID":"11111111111141118111111111111111","_PID":"3221","_SYSTEMD_USER_UNIT":"other.service","MESSAGE":"[blooddesk] Viewer disconnected"}
+{"__REALTIME_TIMESTAMP":"1735689780123456","_UID":"1000","_BOOT_ID":"11111111111141118111111111111111","_PID":"2810","_SYSTEMD_USER_UNIT":"blooddesk-host.service","MESSAGE":"[blooddesk] Viewer took over session (h264=true, e2ee=true, tls=true)"}
+{"__REALTIME_TIMESTAMP":"1735689900123456","_UID":"1000","_BOOT_ID":"11111111111141118111111111111111","_PID":"2810","_SYSTEMD_USER_UNIT":"blooddesk-host.service","MESSAGE":"[blooddesk] Viewer disconnected"}

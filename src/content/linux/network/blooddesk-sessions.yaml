@@ -1,0 +1,80 @@
+name: BloodDesk host sessions
+slug: blooddesk-sessions
+category: Network services
+icon: remote-access
+order: 282
+
+summary: Look for “Viewer authenticated” in BloodDesk host output. The message can say “full control” even when the host only allowed viewing.
+format: systemd units and journal
+keywords: remote desktop remote access blooddesk-host.service blooddesk-server.service Viewer authenticated Viewer disconnected takeover relay view-only BloodRTC
+samples: [blooddesk-journal.jsonl]
+
+paths:
+  - path: /usr/lib/systemd/user/blooddesk-host.service
+    note: The Debian and Arch packages ship a user unit that starts /usr/bin/blooddesk host --fps 60. Check user overrides and enablement separately.
+  - path: ~/.config/systemd/user/default.target.wants/blooddesk-host.service
+    note: Look for an enablement link under the account’s systemd configuration. An enabled unit can still fail to start.
+  - path: /var/log/journal/
+    note: Check retained user service output for each boot. Preserve the journal privately because the startup banner can include session PINs and pairing codes.
+  - path: /run/log/journal/
+    note: Collect volatile journal files before shutdown when possible.
+  - path: /etc/systemd/system/blooddesk-server.service
+    note: The optional server example runs a rendezvous and relay service on port 21116. A relay can serve other machines without sharing its own desktop.
+
+fields:
+  - name: _SYSTEMD_USER_UNIT, _UID, _BOOT_ID and _PID
+    meaning: Group messages by account, boot and host process. Check the executable and effective unit. A process ID can recur after a restart.
+  - name: Viewer authenticated
+    meaning: The host accepted a viewer. In v3.4.8 the message uses fixed wording for access rights. Check the host’s --view-only flag or Access Mode banner before describing its permissions.
+  - name: Viewer took over session and Viewer disconnected
+    meaning: A takeover can change the viewer partway through a session. Keep that boundary when matching file events to the connection timeline.
+
+limit: These messages cannot identify the person at the keyboard or prove they sent input. The GUI reads host output through a pipe. Manual launches and GUI sessions can leave no entries under the packaged user unit.
+observation: In a Debian 13 test with five synthetic journal entries, journalctl and jq returned the same three viewer events. Both skipped the pairing code and a disconnect from another unit. The test used systemd 257. We did not run BloodDesk.
+
+live:
+  label: Find viewer events in the journal
+  command: |-
+    journalctl --no-pager --utc -o short-iso-precise \
+      --grep='^\[blooddesk\] Viewer (authenticated|took over session|disconnected)\b' \
+      _SYSTEMD_USER_UNIT=blooddesk-host.service
+  note: This checks user services visible to the caller. Check journal access and retention before interpreting an empty result.
+
+offline:
+  label: Build a viewer timeline from exported journal records
+  command: |-
+    jq -r '
+      select(._SYSTEMD_USER_UNIT == "blooddesk-host.service")
+      | (.MESSAGE | strings | capture(
+          "^\\[blooddesk\\] Viewer (?<event>authenticated|took over session|disconnected)\\b"
+        ).event) as $event
+      | [ (.__REALTIME_TIMESTAMP | tonumber / 1000000 | floor | todateiso8601),
+          ._UID, ._BOOT_ID, ._PID, $event ] | @tsv
+    ' ./blooddesk-journal.jsonl
+  note: Use journalctl -o json output from one machine or the synthetic sample. The columns give UTC time to the second, UID, boot ID, PID and event. Keep the original microsecond timestamps for ordering close events.
+
+related: [blooddesk, systemd-user-units, systemd-journal, linux-audit]
+
+sources:
+  - label: BloodDesk v3.4.8 packaged user service
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/.github/workflows/release.yml#L64-L116
+  - label: User service enablement and status
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_posix.c#L2054-L2067
+  - label: Separate rendezvous and relay unit
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/deploy/blooddesk-server.service#L1-L23
+  - label: Host startup output and access mode
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/net.blood#L1014-L1046
+  - label: Authentication message and view-only permissions
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/net.blood#L2581-L2666
+  - label: Viewer takeover message
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/net.blood#L2397-L2402
+  - label: Viewer disconnect message
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/net.blood#L3565-L3577
+  - label: How the Linux GUI captures host output
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_linux.c#L278-L305
+  - label: systemd journal fields
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html
+  - label: User unit paths and enablement links
+    url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+  - label: journalctl filtering and output formats
+    url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html

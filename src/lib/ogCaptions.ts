@@ -29,6 +29,7 @@ function count(amount: number, noun: string): string {
 const ARTIFACT_CAPTIONS: Record<string, string> = {
   amcache: "Program paths and file hashes",
   anydesk: "Remote session logs",
+  blooddesk: "Recent targets and unattended access",
   eventlogs: "Logons, processes and services",
   "eventlogs-rdp": "Remote Desktop sessions",
   j: "NTFS file changes",

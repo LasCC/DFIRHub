@@ -10,7 +10,7 @@ import {
   initialQuery,
 } from "../../components/dashboard/directory";
 import { searchLookupIndex } from "../../components/search/lookupIndex";
-import { AI_TOOLS, aiTools, windowsToolByLinux } from "../aiTools";
+import { AI_TOOLS, aiTools } from "../aiTools";
 import { applicationIconForPath } from "../applicationIcons";
 import { getArtifactInsight } from "../artifactInsights";
 import { buildDirectory } from "../dashboard";
@@ -23,6 +23,7 @@ import {
   targetSourcePath,
 } from "../kapefiles";
 import { KAPEFILES_DIRECTORY } from "../kapeSource";
+import { windowsToolByLinux } from "../platformTools";
 import { categoryPath } from "../routes";
 
 const linux = new Map(catalogEntries("linux").map((item) => [item.slug, item]));

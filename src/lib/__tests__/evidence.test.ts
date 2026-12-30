@@ -48,6 +48,29 @@ describe("Synthetic evidence", () => {
   );
 
   it.runIf(spawnSync("jq", ["--version"]).status === 0)(
+    "keeps BloodDesk viewer events separate from startup output and other units",
+    () => {
+      const entry = evidence.find(
+        (item) => item.href === "/linux/blooddesk-sessions"
+      );
+      const filter = entry?.offline.command.split("'")[1];
+      if (!entry?.samples || !filter) {
+        throw new Error("Missing BloodDesk journal example");
+      }
+      const output = execFileSync("jq", ["-r", filter, ...entry.samples], {
+        cwd: "public/samples/linux",
+        encoding: "utf-8",
+      });
+      const sender = "1000\t11111111111141118111111111111111\t2810";
+      expect(output.trim().split("\n")).toEqual([
+        `2025-01-01T00:01:00Z\t${sender}\tauthenticated`,
+        `2025-01-01T00:03:00Z\t${sender}\ttook over session`,
+        `2025-01-01T00:05:00Z\t${sender}\tdisconnected`,
+      ]);
+    }
+  );
+
+  it.runIf(spawnSync("jq", ["--version"]).status === 0)(
     "keeps request, audit and exec records correlated in the published examples",
     () => {
       // Exercise the filter without passing shell text to a command interpreter.

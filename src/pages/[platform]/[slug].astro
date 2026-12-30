@@ -11,10 +11,11 @@ import QueryPanel from "../../components/reference/QueryPanel.astro";
 import ReferencesPanel from "../../components/reference/ReferencesPanel.astro";
 import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import Panel from "../../components/ui/Panel.astro";
-import { AI_TOOLS, aiTools, windowsToolByLinux } from "../../lib/aiTools";
+import { AI_TOOLS } from "../../lib/aiTools";
 import type { ReferenceQuery } from "../../lib/commandText";
 import { relatedLinks } from "../../lib/evidence";
 import { evidencePages } from "../../lib/families/evidence";
+import { platformTools, windowsToolByLinux } from "../../lib/platformTools";
 import { RESULT_KINDS } from "../../lib/references";
 import {
   artifactPath,
@@ -74,7 +75,7 @@ const queries = (["live", "offline"] as const).flatMap<ReferenceQuery>(
 );
 const related = relatedLinks(artifact);
 const windowsSlug = kind === "Linux" && windowsToolByLinux.get(artifact.slug);
-const windowsTool = windowsSlug && aiTools.get(windowsSlug);
+const windowsTool = windowsSlug && platformTools.get(windowsSlug);
 const locationLabel = kind === "Linux" ? "Path" : "Location";
 const locationNames = {
   api: "API",
@@ -225,7 +226,10 @@ const help = provider
           windowsSlug && windowsTool
             ? [{ href: artifactPath(windowsSlug), label: windowsTool.name }]
             : [],
-        all: { href: categoryPath(AI_TOOLS), label: "All Windows AI tools" },
+        all:
+          category === AI_TOOLS
+            ? { href: categoryPath(AI_TOOLS), label: "All Windows AI tools" }
+            : undefined,
       },
     ]}
   />

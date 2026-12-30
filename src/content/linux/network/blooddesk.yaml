@@ -1,0 +1,80 @@
+name: BloodDesk profiles and transfers
+slug: blooddesk
+category: Network services
+icon: remote-access
+order: 281
+
+summary: The BloodDesk installer can create identity.bin before anyone connects. Check the host journal for a viewer login and file events for transfers.
+format: Binary identity, settings and files
+keywords: remote desktop remote access BloodHTTP blooddesk-cli XDG_CONFIG_HOME BLOODDESK_DIR Wayland restore_token .part browser viewer localStorage
+
+paths:
+  - path: ~/.config/blooddesk/identity.bin
+    note: The 32-byte device seed is private. Record its owner, size and timestamps. If the account sets XDG_CONFIG_HOME, look under its blooddesk directory instead.
+  - path: ~/.config/blooddesk/config.ini
+    note: The host can read pass_hash here for unattended access. The file is optional. If both XDG_CONFIG_HOME and HOME are empty, check .blooddesk in the working directory for settings and identity.
+  - path: ~/.config/blooddesk/portal-token
+    note: Newer Wayland builds can save a private restore token if the desktop portal returns one. The v3.4.8 release lacks this code. Check XDG_CONFIG_HOME here too.
+  - path: ~/Downloads/BloodDesk/
+    note: Look for partial and completed files in the host account’s home. Without HOME the host uses Downloads/BloodDesk under its working directory.
+  - path: ~/.local/bin/blooddesk-cli
+    note: The shell installer puts the CLI here by default. Check BLOODDESK_DIR or the installer’s --dir option for another location.
+  - path: ~/.local/bin/blooddesk
+    note: This is a symlink to blooddesk-cli by default. The full edition reverses the link. The GUI updater can temporarily leave a .new file beside the running executable.
+  - path: /usr/bin/blooddesk
+    note: The Debian and Arch packages ship the executable here. Check package records for the version.
+  - path: /usr/share/applications/blooddesk.desktop
+    note: The packaged launcher opens the graphical interface. Check execution records to learn whether anyone used it.
+
+fields:
+  - name: Identity and account
+    meaning: Installation, info and status can all initialize a device identity. Avoid launching BloodDesk during collection. Removing the CLI with the installer leaves the profile behind.
+  - name: pass_hash
+    meaning: Record whether the setting exists without copying its value into notes. A host can also receive a password at launch, so a missing entry cannot rule out unattended access.
+  - name: Partial file and final name
+    meaning: BloodDesk writes an incoming file with a .part suffix, then renames it on completion. If the name exists, look for a suffix such as (2). Cancellation can remove the partial file.
+  - name: bdk_lang
+    meaning: On a viewer machine, check the browser’s local storage for the host origin. Changing the viewer language saves this preference even without a local install. It cannot establish authentication.
+
+limit: The host also makes existing files available for download. Match file creation and rename events to the host process and an authenticated session before assigning direction. A portal token alone cannot show that a remote viewer used the desktop.
+
+live:
+  label: Check profile metadata
+  command: |-
+    dir="${XDG_CONFIG_HOME:-$HOME/.config}/blooddesk"
+    for name in identity.bin config.ini portal-token; do
+      if [ -f "$dir/$name" ]; then
+        stat -c '%n %U %a %s %y' -- "$dir/$name"
+      fi
+    done
+  note: Run in the examined account’s environment with HOME set. GNU stat lists the name, owner, mode, size in bytes and modification time without reading file contents.
+
+offline:
+  label: List files in a copied transfer directory
+  command: |-
+    find ./BloodDesk -maxdepth 1 -type f -printf '%T@ %s %f\n' | sort -n
+  note: Use GNU find on a copy of Downloads/BloodDesk that preserves timestamps. The first column is modification time in Unix seconds. Check unusual filenames against the original directory entries.
+
+related: [blooddesk-sessions, remote-support, linux-audit, apt-dpkg, chromium-history, firefox-history]
+
+sources:
+  - label: BloodDesk v3.4.8 profile resolution and identity files
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_posix.c#L28-L92
+  - label: File names, staging, completion and downloads
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_posix.c#L165-L380
+  - label: Host identity and password selection
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/main.blood#L256-L313
+  - label: Identity creation by status, info and CLI startup
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/main.blood#L442-L628
+  - label: Shell installation, aliases and removal
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/install.sh#L8-L119
+  - label: Temporary file during a GUI update
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_linux.c#L213-L250
+  - label: Packaged Linux files
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/.github/workflows/release.yml#L64-L116
+  - label: Browser viewer language preference
+    url: https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/web.blood#L693-L698
+  - label: Wayland token storage in the newer portal implementation
+    url: https://github.com/Dafenxz0/blooddesk/blob/40a4ecc3d3f1a934cb81c8ed5bb394eac7181105/native/portal_wayland.c#L276-L317
+  - label: When the portal returns a restore token
+    url: https://github.com/Dafenxz0/blooddesk/blob/40a4ecc3d3f1a934cb81c8ed5bb394eac7181105/native/portal_wayland.c#L550-L564

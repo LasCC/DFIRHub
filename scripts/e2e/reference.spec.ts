@@ -26,6 +26,71 @@ function clipboard(page: Page) {
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
+test("BloodDesk links the Windows app to both Linux guides and serves a scoped local target", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/category/apps");
+  await page.locator("#category-search").fill("BloodDeskService");
+  await expect(
+    page.locator("#category-targets [data-artifact-link]")
+  ).toHaveCount(1);
+  await page.locator('#category-targets a[href="/artifact/blooddesk"]').click();
+  await expect(
+    page.locator(".query-result:visible code").first()
+  ).toContainText("recent.txt");
+  const source = "/targets/apps/BloodDesk.tkape";
+  await expect(page.locator(`a[href="${source}"]`)).toBeVisible();
+  const response = await page.request.get(source);
+  expect(response.ok()).toBe(true);
+  const data = load(await response.text()) as {
+    Author: string;
+    Targets: { FileMask: string }[];
+  };
+  expect(data.Author).toBe("DFIRHub");
+  expect(data.Targets.map((target) => target.FileMask)).toEqual([
+    "recent.txt",
+    "config.ini",
+    "cloudflared.exe",
+    "blooddesk-tunnel.log",
+    "blooddesk.exe",
+    "blooddesk-cli.exe",
+  ]);
+  const checkGuide = async (slug: string) => {
+    const links = page.getByRole("list", { name: "On Linux", exact: true });
+    await links.locator(`a[href="/linux/${slug}"]`).click();
+    await expect(page.locator(".detail-art img")).toHaveAttribute(
+      "src",
+      /^\/apps\/blooddesk\.[\w-]{12}\.webp$/u
+    );
+    await expect(
+      page.getByRole("link", { name: "All Windows AI tools" })
+    ).toHaveCount(0);
+    const guide = load(
+      readFileSync(`src/content/linux/network/${slug}.yaml`, "utf-8")
+    ) as Pick<EvidenceArtifact, "offline" | "live">;
+    const panel = page.locator(".query-formats");
+    const copy = panel.getByRole("button", {
+      name: "Copy command to clipboard",
+    });
+    await copy.click();
+    await expect.poll(() => clipboard(page)).toBe(guide.live?.command);
+    await panel.getByRole("radio", { name: "Offline" }).check();
+    await copy.click();
+    await expect.poll(() => clipboard(page)).toBe(guide.offline.command);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBeLessThanOrEqual(390);
+    await page
+      .getByRole("list", { name: "On Windows", exact: true })
+      .getByRole("link", { name: "BloodDesk" })
+      .click();
+    await expect(page).toHaveURL("/artifact/blooddesk");
+  };
+  await checkGuide("blooddesk");
+  await checkGuide("blooddesk-sessions");
+});
+
 async function jump(page: Page, name: string) {
   const sections = page.getByRole("navigation", { name: "On this page" });
   await sections.getByRole("link", { name, exact: true }).click();

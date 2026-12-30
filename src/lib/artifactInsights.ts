@@ -71,6 +71,19 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves:
       "Background Intelligent Transfer Service jobs: the URLs a host downloaded from and the command run after each job. Malware uses BITS for download and persistence.",
   },
+  blooddesk: {
+    parserModules: [],
+    proves:
+      "BloodDesk saves outgoing targets in recent.txt before it launches the viewer. An entry can survive a failed connection.",
+    tip: "Check the host for an authentication message. Protect recent.txt and config.ini when sharing evidence. They can contain pairing details and a password hash.",
+    related: [
+      "prefetch",
+      "eventlogs",
+      "registryhivesuser",
+      "registryhivessystem",
+      "j",
+    ],
+  },
   bravebrowser: BROWSER_CHROMIUM,
   certutil: {
     parserModules: [],

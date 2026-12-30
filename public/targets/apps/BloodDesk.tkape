@@ -1,0 +1,63 @@
+Description: BloodDesk remote desktop targets, unattended access settings, tunnel traces and installed programs
+Author: DFIRHub
+Version: 1.0
+Id: 95b587df-42d0-4585-8d7f-aacf4826b443
+RecreateDirectories: true
+Targets:
+  - Name: Recent outgoing targets
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\BloodDesk\
+    FileMask: recent.txt
+    Comment: 'The GUI keeps up to eight label|target lines. Repeated targets move to the top. The file has no per-entry timestamps. Redact pairing codes and URLs.'
+  - Name: Desktop settings
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\BloodDesk\
+    FileMask: config.ini
+    Comment: 'Check lang, fps and whether pass_hash is present. The GUI saves the hash for unattended access. Keep its value private.'
+  - Name: Cloudflare tunnel helper
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\BloodDesk\
+    FileMask: cloudflared.exe
+    Comment: 'The GUI can download the helper as cloudflared.tmp and start a tunnel at launch. Finding the helper does not establish that a viewer connected.'
+  - Name: WAN helper log
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\Temp\
+    FileMask: blooddesk-tunnel.log
+    Comment: 'blooddesk-wan.ps1 replaces this log in %TEMP% on each run. Check the actual temp directory. A trycloudflare.com URL identifies a tunnel endpoint.'
+  - Name: Installer path for blooddesk.exe
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\Programs\BloodDesk\bin\
+    FileMask: blooddesk.exe
+    Comment: 'The PowerShell installer accepts a custom directory. Also check execution records for blooddesk-windows-x86_64.exe and blooddesk-cli-windows-x86_64.exe.'
+  - Name: Installer path for blooddesk-cli.exe
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Local\Programs\BloodDesk\bin\
+    FileMask: blooddesk-cli.exe
+    Comment: 'The installer creates one name as a hard link or copy of the other. Compare file IDs and hashes before counting installations.'
+
+# Documentation
+# BloodDesk v3.4.8 writes recent.txt on the viewer side. On the host, look for “Viewer authenticated” in captured output. The GUI reads this output through a pipe, so a session log may never reach disk. Even a view-only session can print “full control”. Check the host command line for --view-only and match the process to network records.
+# A browser viewer can leave traces without a local BloodDesk installation. Check history for the host or tunnel URL and local storage for bdk_lang under that origin. The viewer saves this preference when someone switches languages. It can remove the PIN from the current history entry before connecting.
+# Check the BloodDesk value under HKCU\Software\Microsoft\Windows\CurrentVersion\Run for the executable followed by ui. The optional service uses HKLM\SYSTEM\CurrentControlSet\Services\BloodDeskService with an ImagePath ending in service run. Check the active control set in an offline SYSTEM hive. Compare both startup settings with process creation records.
+# The service installer also tries to set SoftwareSASGeneration to 1 under HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System. Other software can set the same policy. It can remain after service removal.
+# The service can launch a host as LocalSystem. Check the service profile as well as each user profile. The installer itself can create %LOCALAPPDATA%\BloodDesk\identity.bin. Running info or status during triage can also create this 32-byte private seed. Record its metadata without opening BloodDesk.
+# The desktop updater stages a .new file next to the executable and renames the previous binary with an .old suffix. A pair of filenames in the NTFS journal can reflect an update.
+# In %USERPROFILE%\Downloads\BloodDesk, look for a rename from a .part file to a final name, sometimes with a suffix such as (2). The host also offers existing files for download. A filename alone cannot establish transfer direction or identify a peer.
+# This target excludes private identity files, transfer contents and registry hives. Restrict access to the collected settings and recent targets. Host output can contain PINs.
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L795-L892 - Profile paths, Run value and desktop settings
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L915-L963 - Recent target format and ordering
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L1579-L1598 - Target saved before viewer launch
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L1409-L1440 - How the GUI reads host messages
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/net.blood#L2581-L2666 - Viewer authentication and view-only access
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/web.blood#L693-L698 - Browser language preference
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/web.blood#L1536-L1542 - History update before the connection attempt
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_win32.c#L1862-L2008 - Windows service, host process and policy change
+# https://learn.microsoft.com/en-us/windows-hardware/drivers/install/hklm-system-currentcontrolset-services-registry-tree - Service registry keys
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/install.ps1#L9-L118 - Installer paths, aliases and first run
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_win32.c#L1034-L1082 - Device identity and unattended access settings
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/src/main.blood#L442-L628 - Identity creation during status, info and CLI startup
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/platform_win32.c#L1223-L1425 - Partial files, name collisions and downloads
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L2201-L2205 - Automatic host and tunnel startup
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L1029-L1094 - Cloudflare helper download and launch
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/native/gui_win32.c#L1281-L1346 - Desktop update and executable replacement
+# https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/blooddesk-wan.ps1#L9-L34 - Cloudflare helper and temporary log

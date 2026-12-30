@@ -22,7 +22,7 @@ import RelatedPanel from "../../components/reference/RelatedPanel.astro";
 import SourcePanel from "../../components/reference/SourcePanel.astro";
 import Panel from "../../components/ui/Panel.astro";
 import SourceIcon from "../../components/ui/SourceIcon.astro";
-import { aiTools } from "../../lib/aiTools";
+import { AI_TOOLS } from "../../lib/aiTools";
 import { referenceImage } from "../../lib/applicationIcons";
 import { getArtifactEvidence } from "../../lib/artifactEvidence";
 import {
@@ -51,6 +51,7 @@ import {
   targetSourcePath,
 } from "../../lib/kapefiles";
 import { artifactCaption } from "../../lib/ogCaptions";
+import { platformTools } from "../../lib/platformTools";
 import { parseReferenceLine } from "../../lib/referenceLinks";
 import {
   buildArtifactDescription,
@@ -135,7 +136,7 @@ const sourcePath = targetSourcePath(target);
 const sourceHref = local
   ? sourcePath.slice("public".length)
   : `${KAPEFILES_REPO_URL}/blob/master/${sourcePath}`;
-const tool = aiTools.get(target.slug);
+const tool = platformTools.get(target.slug);
 const linuxLinks = tool
   ? catalogEntries("linux").filter(({ slug }) => tool.linux.includes(slug))
   : [];
@@ -511,7 +512,10 @@ const jsonLd = buildArticleJsonLd(page, {
         id: "linux-tools-heading",
         title: "On Linux",
         links: linuxLinks.map(({ href, name }) => ({ href, label: name })),
-        all: { href: "/linux?category=ai-tools", label: "All Linux AI tools" },
+        all:
+          target.category === AI_TOOLS
+            ? { href: "/linux?category=ai-tools", label: "All Linux AI tools" }
+            : undefined,
       },
       {
         id: "investigate-with-heading",
@@ -573,7 +577,7 @@ const jsonLd = buildArticleJsonLd(page, {
       {
         href: sourceHref,
         label: local
-          ? `DFIRHub/${target.sourceFile}`
+          ? `DFIRHub/${target.sourceFile.split("/").at(-1)}`
           : `KapeFiles/${sourcePath.slice("Targets/".length)}`,
       },
     ]}

@@ -1,5 +1,4 @@
-import { AI_TOOLS } from "../../lib/aiTools";
-import { targetLocations } from "../../lib/kapefiles";
+import { LOCAL_TARGETS, targetLocations } from "../../lib/kapefiles";
 import type { KapeTarget } from "../../lib/kapefiles";
 import { artifactPath } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
@@ -55,14 +54,17 @@ function catalogTarget(target: KapeTarget): CatalogEntry {
 }
 
 export function catalogTargets(targets: KapeTarget[]) {
-  // Interleave local and upstream AI tools in both the directory and its
-  // standalone category without changing the order of the other targets.
-  const tools = targets
-    .filter((target) => target.category === AI_TOOLS)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  let next = 0;
+  // Interleave local definitions with upstream targets in their own category.
+  // Leave the source order untouched for categories without local additions.
+  const sorted = new Map<string, ArrayIterator<KapeTarget>>();
+  for (const [category, entries] of Map.groupBy(targets, (t) => t.category)) {
+    if (entries.some((entry) => entry.sourceFolder === LOCAL_TARGETS)) {
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      sorted.set(category, entries.values());
+    }
+  }
   return targets.map((target) =>
-    catalogTarget(target.category === AI_TOOLS ? tools[next++] : target)
+    catalogTarget(sorted.get(target.category)?.next().value ?? target)
   );
 }
 

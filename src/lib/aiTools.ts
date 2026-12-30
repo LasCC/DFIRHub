@@ -134,9 +134,3 @@ export const aiTools = new Map<string, AiTool>([
   ],
   ["zed", { name: "Zed", linux: ["zed-threads"] }],
 ]);
-
-export const windowsToolByLinux = new Map(
-  [...aiTools].flatMap(([slug, tool]) =>
-    tool.linux.map((id) => [id, slug] as const)
-  )
-);

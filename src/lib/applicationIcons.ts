@@ -1,5 +1,5 @@
-import { windowsToolByLinux } from "./aiTools";
 import { artifactIllustration, categoryImage } from "./categoryArtwork";
+import { windowsToolByLinux } from "./platformTools";
 // Only exact catalog IDs can resolve a local asset. See docs/application-icons.md
 // for the source of each file. Several targets can describe one product.
 const products = new Set([
@@ -29,6 +29,7 @@ const products = new Set([
   "aviraavlogs",
   "bitdefender",
   "bittorrent",
+  "blooddesk",
   "boxdrive_metadata",
   "bravebrowser",
   "breezermm",

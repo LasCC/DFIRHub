@@ -37,6 +37,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `aviraavlogs.png` | [avira.com](<https://www.avira.com/apple-touch-icon.png>) |
 | `bitdefender.png` | [bitdefender.com](<https://www.bitdefender.com/content/dam/bitdefender/favicon/apple-icon-180x180.png>) |
 | `bittorrent.png` | [upload.wikimedia.org](<https://upload.wikimedia.org/wikipedia/commons/3/39/BitTorrent_logo.svg>) |
+| `blooddesk.png` | [Dafenxz0/blooddesk](<https://github.com/Dafenxz0/blooddesk/blob/9f156956969e89f39d0efe576ea3093dd3f960b2/assets/logo.png>) |
 | `boxdrive_metadata.png` | [apps.apple.com](<https://apps.apple.com/us/app/box-the-content-cloud/id290853822>) |
 | `bravebrowser.png` | [brave.com](<https://brave.com/static-assets/images/cropped-brave_appicon_release-192x192.png>) |
 | `breezermm.png` | [breezermm.com](<https://breezermm.com/favicon.svg>) |
