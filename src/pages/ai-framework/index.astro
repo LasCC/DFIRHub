@@ -23,6 +23,7 @@ import {
   kinds,
   platforms,
   scopes,
+  targetHunts,
 } from "../../lib/frameworks";
 import { AI_FRAMEWORK_PATH as path } from "../../lib/routes";
 import { createSlug } from "../../lib/slug";
@@ -33,9 +34,6 @@ const title = "AI Framework";
 const description =
   "Hunt for AI framework activity in client logs, then check the source, expected false positives and evidence on the operator's host.";
 const total = frameworks.reduce((n, p) => n + p.findings.length, 0);
-const targets = frameworks
-  .flatMap((p) => p.findings)
-  .filter((f) => f.scope === "Target");
 ---
 
 <CatalogPage
@@ -51,7 +49,7 @@ const targets = frameworks
     count={frameworks.length}
   >
     <a class="focus-ring target-link" href={path + "?scope=target"}>
-      Browse {targets.length} target hunts
+      Browse {targetHunts.length} target hunts
     </a>{" "}
     or check a recovered worker or controller.
     <a
@@ -150,7 +148,7 @@ const targets = frameworks
         download="ai-framework-target-hunts.json"
       >
         <Download size={14} aria-hidden="true" />
-        All {targets.length} target hunts (JSON)
+        All {targetHunts.length} target hunts (JSON)
       </a>
       <FilterPicker
         name="operation"

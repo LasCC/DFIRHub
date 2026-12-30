@@ -103,6 +103,19 @@ const TOPICS: Topic[] = [
     ],
   },
   {
+    id: "featured",
+    title: "Prefetch",
+    icon: "/sources/artifacts.svg",
+    tint: "#ff883e",
+    secondaryTint: "#a58aff",
+    examples: [
+      { artifact: "prefetch" },
+      { evidence: "linux/ssh-logins", label: "SSH logins" },
+      { event: "security/4624", label: "Event 4624" },
+      { registry: "userassist" },
+    ],
+  },
+  {
     id: "ai-framework",
     title: "AI Framework",
     icon: sourceImage("ai-framework"),
@@ -115,19 +128,6 @@ const TOPICS: Topic[] = [
       { framework: "pentagi" },
       { framework: "redamon" },
       { framework: "openhack" },
-    ],
-  },
-  {
-    id: "featured",
-    title: "Prefetch",
-    icon: "/sources/artifacts.svg",
-    tint: "#ff883e",
-    secondaryTint: "#a58aff",
-    examples: [
-      { artifact: "prefetch" },
-      { evidence: "linux/ssh-logins", label: "SSH logins" },
-      { event: "security/4624", label: "Event 4624" },
-      { registry: "userassist" },
     ],
   },
   {

@@ -227,3 +227,16 @@ export const frameworks = profileFiles()
 if (!frameworks.length || !unique(frameworks.map((f) => f.slug))) {
   throw new Error("Expected distinct AI framework profiles");
 }
+
+export const targetHunts = frameworks.flatMap(
+  ({ name, repo, revision, href, findings }) =>
+    findings
+      .filter((f) => f.scope === "Target")
+      .map((f) => ({
+        framework: name,
+        repo,
+        revision,
+        href: href + "?scope=target#" + f.id,
+        ...f,
+      }))
+);

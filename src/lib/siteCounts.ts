@@ -1,7 +1,7 @@
 import sigmaMeta from "../../public/sigma-rules/meta.json";
 import { loadEventLogEvents } from "./eventlogs";
 import { catalogEntries, catalogs } from "./evidence";
-import { findingKinds, frameworks } from "./frameworks";
+import { findingKinds, frameworks, targetHunts } from "./frameworks";
 import { getCompoundTargets, loadAllTargets } from "./kapefiles";
 import { RESULT_KINDS } from "./references";
 import { loadRegistryArtifacts } from "./registry";
@@ -58,6 +58,7 @@ export function getSiteCounts(): {
   kubernetesCount: number;
   cloudCount: number;
   aiFrameworkCount: number;
+  targetHuntCount: number;
   sigmaRuleCount: number;
 } {
   return {
@@ -70,6 +71,7 @@ export function getSiteCounts(): {
     kubernetesCount: catalogEntries("kubernetes").length,
     cloudCount: catalogEntries("cloud").length,
     aiFrameworkCount: frameworks.length,
+    targetHuntCount: targetHunts.length,
     sigmaRuleCount: sigmaMeta.ruleCount,
   };
 }

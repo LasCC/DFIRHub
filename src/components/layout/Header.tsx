@@ -17,6 +17,7 @@ import { referenceImage, sourceImage } from "@/lib/applicationIcons";
 import {
   CATALOG_CATEGORY_CHANGE,
   DASHBOARD_ITEM,
+  LANDING_NAV_ITEMS,
   NAV_ITEMS,
 } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
@@ -70,7 +71,10 @@ function section({ currentPath, collection }: HeaderProps) {
   )?.key;
 }
 
-const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
+const workspaceSources = NAV_ITEMS.filter((item) => item.key !== "converter");
+const landingSources = LANDING_NAV_ITEMS.filter(
+  (item) => item.key !== "converter"
+);
 const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
 interface NavigationProps {
@@ -270,6 +274,7 @@ function LibrarySection({
 
 function Navigation(props: NavigationProps) {
   const { active, currentPath, library, onNavigate } = props;
+  const sources = currentPath === HOME_PATH ? landingSources : workspaceSources;
   const { recent, view } = library;
   const personal =
     active === "dashboard" && (view === "recent" || view === "saved");
@@ -440,7 +445,7 @@ export function Header(props: HeaderProps) {
                   Library <ChevronDown size={14} aria-hidden="true" />
                 </button>
                 <div popover="auto" id="landing-library">
-                  {sources.map(({ key, href, label }) => (
+                  {landingSources.map(({ key, href, label }) => (
                     <a key={href} href={href}>
                       <img
                         alt=""

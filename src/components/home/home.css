@@ -388,7 +388,7 @@
     font-weight: 530;
     font-variant-numeric: tabular-nums;
   }
-  :is([data-source="artifacts"], [data-source="converter"]) {
+  .access-card:is(:first-child, [data-source="converter"]) {
     grid-column: span 2;
     flex-direction: row-reverse;
     align-items: center;
@@ -483,8 +483,7 @@
   }
 }
 @media (640px <= width < 960px) {
-  .landing
-    .access-card:not([data-source="artifacts"], [data-source="converter"]) {
+  .landing .access-card:not(:first-child, [data-source="converter"]) {
     flex-direction: row;
     align-items: center;
   }

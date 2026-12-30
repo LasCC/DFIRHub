@@ -106,6 +106,11 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+// Feature AI Framework on the homepage without reordering workspace shortcuts.
+export const LANDING_NAV_ITEMS = NAV_ITEMS.toSorted(
+  (a, b) => Number(b.key === "ai-framework") - Number(a.key === "ai-framework")
+);
+
 export const DASHBOARD_ITEM: NavItem = {
   href: DASHBOARD_PATH,
   key: "dashboard",
