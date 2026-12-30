@@ -23,7 +23,9 @@ async function checkLayout(page: Page, index: number) {
     markers.evaluateAll((links) =>
       links
         .filter((link) => {
-          const art = link.querySelector("img")?.getBoundingClientRect();
+          const art = link
+            .querySelector("[data-detail]")
+            ?.getBoundingClientRect();
           if (!art?.width || !art.height) {
             return true;
           }

@@ -93,14 +93,14 @@ export function startCarousel(root: HTMLElement) {
       select(markers[(markers.indexOf(current) + 1) % markers.length]);
       return;
     }
-    // Move the last link to the left edge so Tab and arrow keys follow the art.
-    const last = markers.pop();
-    if (!last) {
+    // Recycle the leftmost link on the right so Tab follows the visible order.
+    const first = markers.shift();
+    if (!first) {
       return;
     }
-    markers.unshift(last);
-    arc.prepend(last);
-    last.dataset.wrapping = "";
+    markers.push(first);
+    arc.append(first);
+    first.dataset.wrapping = "";
     for (const [index, marker] of markers.entries()) {
       marker.style.setProperty("--position", String(index - middle));
     }

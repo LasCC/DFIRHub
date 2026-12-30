@@ -21,6 +21,7 @@
   --hero-top: clamp(68px, 5vw, 78px);
 }
 [data-arrangement] .arc {
+  --selected-scale: 1;
   z-index: 2;
 }
 [data-arrangement] .introduction:has(#home-search-results) {
@@ -187,7 +188,7 @@
       color-mix(in srgb, var(--tint) 45%, var(--background));
   z-index: -1;
 }
-[data-arrangement="Cover flow"] .arc .art img:first-child {
+[data-arrangement="Cover flow"] .arc .art [data-detail] {
   -webkit-box-reflect: below 1.5cqw linear-gradient(transparent 67%, #0006);
 }
 [data-arrangement="Cover flow"] .arc .marker[data-active] .art {
@@ -302,12 +303,19 @@
     }
   }
   [data-arrangement] .arc .art {
-    animation-name: var(--drift);
+    animation: var(--drift) var(--cycle) ease-in-out infinite paused;
+    animation-delay: calc(var(--cycle) * (var(--order) / var(--count) - 1));
     transition:
       transform 320ms var(--ease-out),
       filter 220ms,
       rotate 440ms,
       width 440ms;
+  }
+  [data-arrangement] .arc[data-playing] .art {
+    animation-play-state: running;
+  }
+  :where([data-arrangement]) .marker[data-active] .art {
+    transform: translateY(-4%);
   }
   [data-arrangement] .arc .marker[data-wrapping] {
     animation: pass-edge var(--shift);
@@ -399,11 +407,11 @@
       transform: translateX(calc(-2 * var(--x)));
     }
     38% {
-      transform: translate(calc(-2 * var(--x) + 5cqw), 18%) scale(0.66);
+      transform: translate(calc(-2 * var(--x) - 5cqw), 18%) scale(0.66);
       opacity: 0;
     }
     39% {
-      transform: translate(-5cqw, 18%) scale(0.66);
+      transform: translate(5cqw, 18%) scale(0.66);
       opacity: 0;
     }
     to {

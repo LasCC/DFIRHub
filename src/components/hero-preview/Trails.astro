@@ -1,12 +1,10 @@
 ---
 import Connections from "./Connections.astro";
 import Constellation from "./Constellation.astro";
-import Details from "./Details.astro";
 import Dial from "./Dial.astro";
 const { name } = Astro.props;
 ---
 
-<Details />
 {name === "Constellation" && <Constellation />}
 {name === "Horizon" && <Dial />}
 {name === "Clusters" && <Connections />}

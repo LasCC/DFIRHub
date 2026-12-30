@@ -4,6 +4,7 @@ import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { referenceImage } from "../../lib/applicationIcons";
 import type { getHomepageData } from "../../lib/homepage";
 import ShaderBackground from "../layout/ShaderBackground.astro";
+import TopicIcon from "./TopicIcon.astro";
 
 interface Props {
   topics: ReturnType<typeof getHomepageData>["topics"];
@@ -43,16 +44,7 @@ const middle = Math.floor(topics.length / 2);
             }}
           >
             <span class="art">
-              <img alt="" width="128" height="128" src={icon} />
-              {id === "featured" && (
-                <img
-                  class="lens"
-                  alt=""
-                  width="80"
-                  height="80"
-                  src="/sources/loupe.svg"
-                />
-              )}
+              <TopicIcon id={id} icon={icon} />
             </span>
             <span class="topic-label">
               {title}
@@ -130,6 +122,7 @@ const middle = Math.floor(topics.length / 2);
 
 <style>
   .arc {
+    --selected-scale: 1.38;
     position: relative;
     container-type: size;
     margin-inline: auto;
@@ -159,34 +152,9 @@ const middle = Math.floor(topics.length / 2);
     pointer-events: none;
   }
   .marker[data-active] .art {
+    scale: var(--selected-scale);
     filter: drop-shadow(0 6px 6px #12092033)
       drop-shadow(0 0 12px color-mix(in srgb, var(--tint) 48%, transparent));
-  }
-  .art img:first-child {
-    width: 100%;
-    height: auto;
-  }
-  /* Match the visible widths of the library SVGs despite different viewBox padding. */
-  [data-topic="windows"] .art img {
-    scale: 1.12;
-    translate: 1.8% 0;
-  }
-  [data-topic="linux"] .art img {
-    scale: 1.08;
-  }
-  [data-topic="containers"] .art img {
-    scale: 1.03;
-  }
-  .art:has(.lens) img:first-child {
-    scale: 0.92;
-    translate: -2.5% -5%;
-  }
-  .lens {
-    position: absolute;
-    bottom: -1%;
-    right: 2%;
-    width: 46%;
-    height: auto;
   }
   .marker:focus-visible {
     z-index: 1;
@@ -230,51 +198,42 @@ const middle = Math.floor(topics.length / 2);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    /* Keep each icon's timing as it changes slots. Only the artwork floats. */
+    /* A direct selection responds immediately. During autoplay both icons
+       trade scale at the same pace as the row travels one slot. */
     .art {
-      animation: float var(--cycle) ease-in-out infinite paused;
-      animation-delay: calc(var(--cycle) * (var(--order) / var(--count) - 1));
-    }
-    .arc[data-playing] .art {
-      animation-play-state: running;
-    }
-    @keyframes float {
-      50% {
-        translate: 0 clamp(-5px, -7%, -3px);
-      }
+      transition:
+        scale var(--shift, 320ms var(--ease-out)),
+        filter var(--shift, 280ms var(--ease-out));
     }
     /* Shift only during a carousel step, never while the viewport is resizing. */
     .arc:has([data-wrapping]) {
-      --shift: 680ms cubic-bezier(0.32, 0, 0.18, 1);
+      --shift: 760ms cubic-bezier(0.32, 0.02, 0.16, 1);
     }
     .arc:has([data-wrapping]) .marker:not([data-wrapping]) {
       transition: translate var(--shift);
     }
     .marker[data-wrapping] {
-      animation: wrap-right var(--shift);
-    }
-    .arc:not(:focus-within) .art {
-      transition: transform 240ms var(--ease-out);
-    }
-    .marker[data-active] .art {
-      transform: translateY(-4%);
+      animation: wrap-left var(--shift);
     }
     .arc .marker:active .art {
-      transform: scale(0.97);
+      scale: 0.97;
       transition-duration: 120ms;
     }
+    .arc .marker[data-active]:active .art {
+      scale: calc(var(--selected-scale) * 0.97);
+    }
   }
-  /* The outgoing icon fades past the right edge, then enters from the left. */
-  @keyframes wrap-right {
+  /* Hide the jump from the far left to just outside the rightmost slot. */
+  @keyframes wrap-left {
     from {
-      transform: translateX(calc((var(--count) - 1) * 100%));
+      transform: translateX(calc((1 - var(--count)) * 100%));
     }
     42% {
-      transform: translate(calc((var(--count) - 0.44) * 100%), 16%);
+      transform: translate(calc((0.44 - var(--count)) * 100%), 16%) scale(0.75);
       opacity: 0;
     }
     42.01% {
-      transform: translate(-56%, 16%);
+      transform: translate(56%, 16%) scale(0.75);
       opacity: 0;
     }
     to {
@@ -286,15 +245,10 @@ const middle = Math.floor(topics.length / 2);
     .marker:hover .topic-label {
       transition: opacity 125ms var(--ease-out);
     }
-    .lens {
-      transition: transform 0.24s var(--ease-out);
-    }
-    .marker:hover .lens {
-      transform: translate(-8%, -6%) scale(1.05);
-    }
   }
   @media (max-width: 760px) {
     .arc {
+      --selected-scale: 1.26;
       width: calc(100% + 30px);
       margin-inline: -15px;
       aspect-ratio: 4.3;

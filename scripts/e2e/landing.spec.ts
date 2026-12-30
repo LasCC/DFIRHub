@@ -1,5 +1,25 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+
+async function expectLargerIcon(page: Page, topic: string) {
+  const arc = page.locator(".arc");
+  await expect(arc.locator("[data-active]")).toHaveAttribute(
+    "data-topic",
+    topic
+  );
+  await expect
+    .poll(() =>
+      arc.locator(".art").evaluateAll((icons) => {
+        const widths = icons.map((icon) => icon.getBoundingClientRect().width);
+        const active = icons.findIndex((icon) => icon.closest("[data-active]"));
+        return (
+          widths[active] / Math.max(...widths.filter((_, i) => i !== active))
+        );
+      })
+    )
+    .toBeGreaterThan(1.2);
+}
 
 test("the homepage opens a natural event query and Linux log questions on mobile", async ({
   page,
@@ -37,7 +57,9 @@ test("the featured icons update examples without replacing the search query", as
   const examples = page.locator("[data-examples]:visible");
   const linux = arc.getByRole("link", { name: "Linux artifacts" });
   await expect(page.locator(".motion")).toBeHidden();
+  await expectLargerIcon(page, "featured");
   await linux.hover();
+  await expectLargerIcon(page, "linux");
   await expect(examples.getByRole("link")).toHaveText([
     "SSH logins",
     "Cron",
@@ -60,6 +82,7 @@ test("the featured icons update examples without replacing the search query", as
   await linux.press("ArrowRight");
   const docker = arc.getByRole("link", { name: "Container artifacts" });
   await expect(docker).toBeFocused();
+  await expectLargerIcon(page, "containers");
   await expect(
     examples.getByRole("link", { name: "Docker events", exact: true })
   ).toHaveAttribute("href", "/containers/docker-events");
@@ -101,7 +124,7 @@ for (const renderer of ["default", "CSS fallback"]) {
   });
 }
 
-test("the icons rotate right and pause for reading, input and reduced motion", async ({
+test("the icons rotate left and pause for reading, input and reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -111,9 +134,13 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   const heading = page.locator(".hero h1");
   const pause = page.getByRole("button", { name: "Pause animation" });
   await expect(pause).toBeVisible();
-  const icons = page.locator("[data-topic]");
-  const art = icons.first().locator(".art");
-  await expect(art).toHaveCSS("animation-play-state", "running");
+  const arc = page.locator(".arc");
+  const icons = arc.locator("[data-topic]");
+  await expect(arc).toHaveAttribute("data-playing", "");
+  await expectLargerIcon(page, "featured");
+  const lens = arc.locator(".lens");
+  await expect(lens).not.toHaveCSS("animation-name", "none");
+  await expect(lens).toHaveCSS("animation-iteration-count", "1");
   const topics = () =>
     icons.evaluateAll((items) => items.map((item) => item.dataset.topic));
   // The links change slots. The arc, suggestions and pause button stay put.
@@ -129,42 +156,50 @@ test("the icons rotate right and pause for reading, input and reduced motion", a
   const initial = await targets();
   const order = await topics();
   await pause.click();
-  await expect(art).toHaveCSS("animation-play-state", "paused");
+  await expect(arc).not.toHaveAttribute("data-playing", "");
+  await expect(lens).toHaveCSS("animation-name", "none");
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "featured");
   expect(await topics()).toEqual(order);
   await page.getByRole("button", { name: "Play animation" }).click();
-  await expect(art).toHaveCSS("animation-play-state", "running");
+  await expect(arc).toHaveAttribute("data-playing", "");
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "windows");
+  await expect(active).toHaveAttribute("data-examples", "linux");
   await expect(page.locator("#home-search")).toHaveAttribute(
     "placeholder",
-    /Amcache\.hve/u
+    /\/var\/log\/auth\.log/u
   );
-  expect(await topics()).toEqual([...order.slice(-1), ...order.slice(0, -1)]);
+  expect(await topics()).toEqual([...order.slice(1), ...order.slice(0, 1)]);
   await expect.poll(targets).toEqual(initial);
-  await active.getByRole("link", { name: "Amcache" }).hover();
-  await expect(art).toHaveCSS("animation-play-state", "paused");
+  await expectLargerIcon(page, "linux");
+  await active.getByRole("link", { name: "SSH logins" }).hover();
+  await expect(arc).not.toHaveAttribute("data-playing", "");
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "windows");
+  await expect(active).toHaveAttribute("data-examples", "linux");
   await heading.hover();
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "containers");
   await expect.poll(targets).toEqual(initial);
+  await expectLargerIcon(page, "containers");
   await page.locator("#home-search").click();
-  await expect(art).toHaveCSS("animation-play-state", "paused");
+  await expect(arc).not.toHaveAttribute("data-playing", "");
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "cloud");
+  await expect(active).toHaveAttribute("data-examples", "containers");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(art).toHaveCSS("animation-name", "none");
+  await expect
+    .poll(() =>
+      arc.evaluate((el) => el.getAnimations({ subtree: true }).length)
+    )
+    .toBe(0);
   await expect(pause).toBeHidden();
   await heading.click();
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "cloud");
-  expect(await topics()).toEqual([...order.slice(-2), ...order.slice(0, -2)]);
+  await expect(active).toHaveAttribute("data-examples", "containers");
+  expect(await topics()).toEqual([...order.slice(2), ...order.slice(0, 2)]);
   await icons.first().press("ArrowLeft");
   await expect(icons.last()).toBeFocused();
-  await expect(active).toHaveAttribute("data-examples", "linux");
+  await expect(active).toHaveAttribute("data-examples", "cloud");
+  await expectLargerIcon(page, "cloud");
 });
 
 test.describe("mobile carousel", () => {
@@ -174,28 +209,35 @@ test.describe("mobile carousel", () => {
     viewport: { width: 393, height: 738 },
   });
 
-  test("floating icons and rotation resume after closing the navigation menu", async ({
+  test("icons rest between steps and resume rotating after the menu closes", async ({
     page,
   }) => {
     await page.clock.install();
     await page.goto("/");
-    const art = page.locator("[data-topic] .art");
-    const heights = () =>
-      art.evaluateAll((items) =>
-        items.map((item) => item.getBoundingClientRect().top)
-      );
+    const arc = page.locator(".arc");
     const active = page.locator("[data-examples]:visible");
-    await expect(art).toHaveCount(7);
-    const initial = await heights();
-    await expect.poll(heights).not.toEqual(initial);
+    await expect(arc).toHaveAttribute("data-playing", "");
+    await expect(arc.locator(".art")).toHaveCount(7);
+    await expectLargerIcon(page, "featured");
+    // Let selection transitions finish naturally while rejecting endless motion.
+    expect(
+      await arc.evaluate((el) =>
+        el
+          .getAnimations({ subtree: true })
+          .some(
+            (animation) => animation.effect?.getTiming().iterations === Infinity
+          )
+      )
+    ).toBe(false);
     await page.getByRole("button", { name: "Open navigation menu" }).tap();
-    await expect(art.first()).toHaveCSS("animation-play-state", "paused");
+    await expect(arc).not.toHaveAttribute("data-playing", "");
     await page.clock.fastForward(6000);
     await expect(active).toHaveAttribute("data-examples", "featured");
     await page.getByRole("button", { name: "Close navigation menu" }).tap();
-    await expect(art.first()).toHaveCSS("animation-play-state", "running");
+    await expect(arc).toHaveAttribute("data-playing", "");
     await page.clock.fastForward(5100);
-    await expect(active).toHaveAttribute("data-examples", "windows");
+    await expect(active).toHaveAttribute("data-examples", "linux");
+    await expectLargerIcon(page, "linux");
   });
 });
 
@@ -217,7 +259,7 @@ test("global search suspends the spotlight until the dialog closes", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.clock.fastForward(5100);
-  await expect(active).toHaveAttribute("data-examples", "windows");
+  await expect(active).toHaveAttribute("data-examples", "linux");
 });
 
 test("the library links published sources and the cloud storage guide", async ({
@@ -268,7 +310,7 @@ test("the library links published sources and the cloud storage guide", async ({
 });
 
 for (const width of [1440, 768, 393, 320]) {
-  test(`the icons have even gaps and clear the labels and headline at ${width}px`, async ({
+  test(`evenly spaced targets leave room for the enlarged icon at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -278,7 +320,19 @@ for (const width of [1440, 768, 393, 320]) {
       name: "Digital forensics, explained.",
     });
     const link = arc.getByRole("link", { name: "Kubernetes artifacts" });
+    const slots = () =>
+      arc
+        .locator("[data-topic]")
+        .evaluateAll((links) =>
+          links.map((item) => item.getBoundingClientRect().left)
+        );
+    const initial = await slots();
+    const steps = initial.slice(1).map((x, i) => x - initial[i]);
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
+    await expectLargerIcon(page, "featured");
     await link.hover();
+    await expectLargerIcon(page, "kubernetes");
+    expect(await slots()).toEqual(initial);
     const label = link.locator(".topic-label");
     await expect(label).toHaveCSS("opacity", "1");
     const caption = await label.evaluate((el) =>
@@ -294,8 +348,9 @@ for (const width of [1440, 768, 393, 320]) {
     expect(icons).toHaveLength(7);
     const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
     for (const icon of icons) {
+      expect(icon.left).toBeGreaterThanOrEqual(0);
+      expect(icon.right).toBeLessThanOrEqual(width);
       expect(icon.bottom).toBeLessThan(top);
       expect(
         icon.right <= caption.left ||
