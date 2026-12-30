@@ -1,0 +1,155 @@
+slug: openhack
+name: OpenHack
+repo: openhackai/OpenHack
+revision: 31279bcc6d76ed8a1ef0aa4432a695e4d07ddb9f
+summary: Group inbound requests by the UUID in X-OpenHack-Engagement. If the edge omitted headers, check for three GET requests to randomly named ph4 paths before the first page visit.
+limits: These requests can identify testing traffic. Compare the host, time and scope with the client's authorization records. Establish impact separately from application, identity and endpoint events. The Docker and transcript evidence belongs to the testing environment.
+findings:
+  - title: Engagement header in application traffic
+    shortcut: Engagement header
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [X-OpenHack-Engagement]
+    hunt:
+      input: 'Raw request headers or JSON header maps. Flatten WAF name/value arrays to one name: value pair per line.'
+      pattern: '(^|[\s",])(?i:X-OpenHack-Engagement)"?\s*:\s*"?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}($|[\s",])'
+    check: Group by UUID and destination. Compare client addresses, times and paths with approved tests. If the runner is available, match the UUID against engagement_id in engagement.public.json. Several runs can share one engagement ID.
+    caveat: Any client can copy the header. The proxy replaces it on plain HTTP. For HTTPS it relies on configured clients to add it. Missing headers in access logs cannot rule out a run.
+    match: { text: X-OpenHack-Engagement, source: src/harnesses/pentest/engine/src/ph4/marker.py#L21 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/marker.py#L1-L11
+      - src/harnesses/pentest/engine/src/ph4/marker.py#L21-L28
+      - src/harnesses/pentest/engine/src/ph4/engagement.py#L82-L89
+      - src/harnesses/pentest/engine/src/ph4/engagement.py#L172-L175
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L72-L83
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L291-L302
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L474-L484
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L601-L606
+      - src/harnesses/pentest/pentests.ts#L715-L724
+
+  - title: Three ph4 requests before the crawl
+    shortcut: Web log sequence
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - /api/ph4-
+      - /ph4-
+      - 'Mozilla/5.0 (compatible; security-assessment)'
+    hunt:
+      input: HTTP access logs with GET followed by the request path
+      pattern: '(^|[\s"])GET /((api/)?ph4-[0-9a-f]{10}|ph4-[0-9a-f]{8}/[0-9a-f]{8})(\s|"|$)'
+    check: For the same source and host, look in order for /ph4- with ten hex digits, /api/ph4- with ten more, then /ph4- with two eight-digit hex groups separated by a slash. Check for the engagement header or the default User-Agent. Compare response sizes and status codes with the first real page visit.
+    caveat: The crawler requests invented paths to learn how the application handles missing pages. A 200 response need not mean a path exists. Retries can duplicate a request, custom headers can replace the User-Agent and a resumed run can skip mapping.
+    match: { text: '/api/ph4-', source: src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L139 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L71-L75
+      - src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L95-L113
+      - src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L130-L143
+      - src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L327-L334
+      - src/harnesses/pentest/engine/src/ph4/assets/recon_probe.py#L497-L514
+      - src/harnesses/pentest/engine/src/ph4/recon.py#L54-L72
+      - src/harnesses/pentest/engine/src/ph4/recon.py#L101-L105
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L615-L627
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L652-L664
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L680-L686
+
+  - title: Requested commands and exit status
+    shortcut: Commands and exit status
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - '~/.openhack/pentests/<id>/runs/<runId>/engagement.public.json'
+      - '~/.openhack/pentests/<id>/runs/<runId>/transcript.jsonl'
+      - 'ph4.pentest-report.v1'
+    hunt:
+      input: File inventory of the dashboard host with full paths
+      pattern: '[/\\]pentests[/\\][a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}[/\\]runs[/\\][a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}[/\\](engagement\.public\.json|transcript\.jsonl)($|[\s",])'
+    check: Locate the engagement UUID under the default home or OPENHACK_HOME. Check the target URL, rules and authorization reference in engagement.public.json. Within each run's transcript pair tool_started and tool_finished by worker and call_id. Compare command, returncode and timed_out with Docker exec events and the target's logs.
+    caveat: A refused or skipped call never reached the shell. The wrapper can also return an error before creating a process. Transcript times are relative to when recording began. On a resumed run, OpenHack shifts elapsed_seconds as it merges later segments.
+    match: { text: 'ph4.pentest-report.v1', source: src/harnesses/pentest/engine/src/ph4/pentest.py#L535 }
+    sources:
+      - src/core/files.ts#L6-L8
+      - src/harnesses/pentest/pentests.ts#L188-L191
+      - src/harnesses/pentest/pentests.ts#L215-L220
+      - src/harnesses/pentest/pentests.ts#L235-L244
+      - src/harnesses/pentest/pentests.ts#L448-L455
+      - src/harnesses/pentest/pentests.ts#L585-L596
+      - src/harnesses/pentest/pentests.ts#L715-L724
+      - src/harnesses/pentest/activity.ts#L241-L244
+      - src/harnesses/pentest/engine/src/ph4/engagement.py#L82-L96
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L474-L484
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L534-L537
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L709-L714
+      - src/harnesses/pentest/engine/src/ph4/loop.py#L645-L681
+      - src/harnesses/pentest/engine/src/ph4/transcript.py#L11-L30
+      - src/harnesses/pentest/engine/src/ph4/shell.py#L175-L206
+
+  - title: Docker job and attached launcher
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [openhack-pentest-, openhack.pentest=1, 'ph4.job=']
+    hunt:
+      input: Docker events with container names or runner process command lines
+      pattern: '(^|[\s"/=])openhack-pentest-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(-p[0-9]+)?($|[\s",)])'
+    check: In Docker events, match the suffix of the runner name to the ph4.job label on the agent and proxy. The local app uses the run UUID and adds a part suffix on resume. Compare ENGAGEMENT_ID in the proxy environment with the UUID logged by the application.
+    caveat: A create event can precede a failed input transfer. Look for an attached start. The random 12-digit hex string in the agent and proxy names differs from both the job ID and the engagement ID.
+    match: { text: 'openhack.pentest=1', source: src/harnesses/pentest/runner.ts#L146 }
+    sources:
+      - src/harnesses/pentest/runner.ts#L128-L132
+      - src/harnesses/pentest/runner.ts#L145-L166
+      - src/harnesses/pentest/pentests.ts#L715-L724
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L41-L53
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L68-L89
+
+  - title: Command markers inside a shared agent container
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'PH4_CMD='
+      - '/tmp/ph4/recon/recon_probe.py'
+    hunt:
+      input: Docker exec command lines with arguments joined by spaces
+      pattern: '\bph4-[0-9a-f]{12}-agent env PH4_CMD=[0-9a-f]{16} bash -lc\s'
+    check: In Docker exec arguments, look for env PH4_CMD= followed by 16 hex digits and bash -lc. Trace children with the same environment value inside that container. A Python invocation of recon_probe.py with the crawl argument can explain the ph4 requests in web logs.
+    caveat: The marker groups processes for a single command. It differs from the transcript call ID. The agent stores /tmp in memory, so the script may disappear with the container.
+    match: { text: 'PH4_CMD=', source: src/harnesses/pentest/engine/src/ph4/shell.py#L191 }
+    sources:
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L55-L61
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L85-L95
+      - src/harnesses/pentest/engine/src/ph4/shell.py#L186-L205
+      - src/harnesses/pentest/engine/src/ph4/recon.py#L24-L27
+      - src/harnesses/pentest/engine/src/ph4/recon.py#L54-L72
+      - src/harnesses/pentest/engine/src/ph4/recon.py#L101-L105
+
+  - title: Allowed requests in the sandbox proxy log
+    kind: Network
+    scope: Runtime
+    platform: Container
+    indicators:
+      - '/out/run/proxy-log.jsonl'
+      - 'blocked by the engagement scope'
+      - 'The results could not be copied out of the pentest container'
+    hunt:
+      input: Original proxy-log.jsonl records from a recovered run
+      pattern: '"decision": "allowed", "host": ".+", "method": "[A-Z]+", "path": ".*", "port": [0-9]+, "waited":'
+    check: Read the proxy container logs or the runner's exported proxy-log.jsonl. Compare allowed entries by at, host, port and method with the client's edge logs. Separate blocked and upstream_error entries. If the results copy failed, preserve the stopped openhack-pentest- container and its /out/run directory.
+    caveat: The proxy logs allowed before it forwards a request. CONNECT hides the HTTPS path, and the proxy keeps only the first 500 characters of an allowed HTTP path. Confirm delivery at the client.
+    match: { text: 'blocked by the engagement scope', source: src/harnesses/pentest/engine/docker/egress_proxy.py#L45 }
+    sources:
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L44-L47
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L188-L191
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L209-L214
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L232-L242
+      - src/harnesses/pentest/engine/docker/egress_proxy.py#L283-L304
+      - src/harnesses/pentest/engine/src/ph4/sandbox.py#L114-L121
+      - src/harnesses/pentest/engine/src/ph4/pentest.py#L1003-L1004
+      - src/harnesses/pentest/runner.ts#L146-L153
+      - src/harnesses/pentest/runner.ts#L172-L181

@@ -84,6 +84,17 @@ const picks: Record<SearchHitKind, string[]> = {
     "/cloud/okta-system",
     "/cloud/gcp-bigquery",
   ],
+  "AI Framework": [
+    "artex",
+    "cyberstrikeai",
+    "cairn",
+    "cobalt-strike",
+    "openhack",
+    "redamon",
+    "hexstrike-ai",
+    "pentagi",
+    "shannon",
+  ].map((slug) => "/ai-framework/" + slug),
   Collection: [
     "evidenceofexecution",
     "kapetriage",
@@ -102,7 +113,7 @@ function summary(row: Reference): SearchSummary {
     url: row.url,
     title:
       row.kind === "EventLog"
-        ? row.name.replace(/^(?<id>\d+) · /u, "Event ID $<id>: ")
+        ? row.name.replace(/^(?<id>\d+) /u, "Event ID $<id>: ")
         : row.name,
     kind: row.kind,
     category: row.category,

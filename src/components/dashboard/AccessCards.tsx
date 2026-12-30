@@ -16,17 +16,22 @@ export interface Shortcut {
   activity?: string;
 }
 
-export function sourceCards({
-  totalTargets,
-  registryCount,
-  eventLogCount,
-  linuxCount,
-  containerCount,
-  kubernetesCount,
-  cloudCount,
-  collectionCount,
-  sigmaRuleCount,
-}: ReturnType<typeof getSiteCounts>): Shortcut[] {
+export function sourceCards(
+  {
+    totalTargets,
+    registryCount,
+    eventLogCount,
+    linuxCount,
+    containerCount,
+    kubernetesCount,
+    cloudCount,
+    aiFrameworkCount,
+    targetHuntCount,
+    collectionCount,
+    sigmaRuleCount,
+  }: ReturnType<typeof getSiteCounts>,
+  items = NAV_ITEMS
+): Shortcut[] {
   const captions = {
     artifacts: [
       `${totalTargets} references`,
@@ -56,6 +61,10 @@ export function sourceCards({
       `${cloudCount} artifacts`,
       "Trace sign-ins and data access across AWS, Azure, Google Cloud and more",
     ],
+    "ai-framework": [
+      `${aiFrameworkCount} frameworks, ${targetHuntCount} target hunts`,
+      "Search client logs and files for commands, paths and requests found in framework source code",
+    ],
     collections: [
       `${collectionCount} collections`,
       "Find files to collect for each investigation",
@@ -65,7 +74,7 @@ export function sourceCards({
       "Convert rules to Splunk, KQL or Elastic queries in your browser",
     ],
   };
-  return NAV_ITEMS.flatMap(({ key, label, href }) => {
+  return items.flatMap(({ key, label, href }) => {
     if (key === "home" || key === "dashboard") {
       return [];
     }

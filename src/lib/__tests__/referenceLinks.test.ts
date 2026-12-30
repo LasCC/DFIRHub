@@ -18,7 +18,7 @@ describe("reference titles", () => {
       "Microsoft-Windows-Kernel.csv",
     ],
     ["https://www.youtube.com/watch?v=f4RAtR_3zcs", "Prefetch Deep Dive"],
-    ["https://youtu.be/prEghfj3bPI", "Quick Win files · Prefetch, part 1"],
+    ["https://youtu.be/prEghfj3bPI", "Prefetch, part 1 (Quick Win files)"],
     ["https://www.youtube.com/watch?v=other", "YouTube video"],
     ["https://www.forensafe.com/blogs/prefetch.html", "Prefetch"],
     [

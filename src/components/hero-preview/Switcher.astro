@@ -33,7 +33,7 @@ const next = (index + 1) % names.length;
     <select aria-label="Choose a design" autocomplete="off">
       {names.map((name, i) => (
         <option value={link(i)} selected={index === i}>
-          {number(i)} · {name}
+          {number(i)} {name}
         </option>
       ))}
     </select>

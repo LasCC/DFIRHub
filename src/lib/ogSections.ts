@@ -1,6 +1,7 @@
 import { getCategories } from "./kapefiles";
 import {
   ARTIFACTS_PATH,
+  AI_FRAMEWORK_PATH,
   CLOUD_PATH,
   COLLECTIONS_PATH,
   DASHBOARD_PATH,
@@ -24,6 +25,7 @@ export interface SectionCard {
     | "linux"
     | "containers"
     | "kubernetes"
+    | "ai-framework"
     | "cloud";
   heading: string;
   caption: string;
@@ -40,6 +42,7 @@ export function sectionCards(): SectionCard[] {
     containerCount,
     kubernetesCount,
     cloudCount,
+    aiFrameworkCount,
   } = getSiteCounts();
   return [
     {
@@ -79,6 +82,12 @@ export function sectionCards(): SectionCard[] {
       caption: `${cloudCount} forensic references`,
     },
     {
+      path: AI_FRAMEWORK_PATH,
+      source: "ai-framework",
+      heading: "AI framework artifacts",
+      caption: `${aiFrameworkCount} forensic references`,
+    },
+    {
       path: COLLECTIONS_PATH,
       source: "collections",
       heading: "Collections",
@@ -114,7 +123,7 @@ const images = new Map(
     path,
     {
       image: `/og/pages/${sectionSlug(path)}.png`,
-      imageAlt: `DFIRHub · ${heading} · ${caption}`,
+      imageAlt: `${heading} on DFIRHub (${caption})`,
     },
   ])
 );

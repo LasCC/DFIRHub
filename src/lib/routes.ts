@@ -6,6 +6,7 @@ export const ARTIFACTS_PATH = "/artifacts";
 export const CONTAINERS_PATH = "/containers";
 export const KUBERNETES_PATH = "/kubernetes";
 export const CLOUD_PATH = "/cloud";
+export const AI_FRAMEWORK_PATH = "/ai-framework";
 export const LINUX_INDEX_PATH = "/linux";
 export const COLLECTIONS_PATH = "/collections";
 export const REGISTRY_INDEX_PATH = "/registry";

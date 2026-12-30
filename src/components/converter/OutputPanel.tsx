@@ -135,11 +135,14 @@ export const OutputPanel = ({
       )}
       {!multiMode && query && (
         <div className="converter-footer justify-between">
-          <span className="pl-2 text-muted-foreground text-xs tabular-nums">
+          <span className="flex items-center gap-2 pl-2 text-muted-foreground text-xs tabular-nums">
             {config?.extension && (
-              <span className="uppercase">{config.extension} · </span>
+              <span className="font-medium uppercase">{config.extension}</span>
             )}
-            {query.length.toLocaleString()} characters
+            <span>
+              {query.length.toLocaleString()}{" "}
+              {query.length === 1 ? "character" : "characters"}
+            </span>
           </span>
           <button
             type="button"

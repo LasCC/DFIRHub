@@ -1,5 +1,6 @@
 import {
   ARTIFACTS_PATH,
+  AI_FRAMEWORK_PATH,
   CLOUD_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
@@ -20,6 +21,7 @@ interface NavItem {
     | "linux"
     | "containers"
     | "kubernetes"
+    | "ai-framework"
     | "cloud"
     | "collections"
     | "registry"
@@ -72,6 +74,12 @@ export const NAV_ITEMS: NavItem[] = [
     quickLabel: "Cloud artifacts",
   },
   {
+    href: AI_FRAMEWORK_PATH,
+    key: "ai-framework",
+    label: "AI Framework",
+    shortcut: "f",
+  },
+  {
     href: REGISTRY_INDEX_PATH,
     key: "registry",
     label: "Registry",
@@ -97,6 +105,11 @@ export const NAV_ITEMS: NavItem[] = [
     shortcut: "s",
   },
 ];
+
+// Feature AI Framework on the homepage without reordering workspace shortcuts.
+export const LANDING_NAV_ITEMS = NAV_ITEMS.toSorted(
+  (a, b) => Number(b.key === "ai-framework") - Number(a.key === "ai-framework")
+);
 
 export const DASHBOARD_ITEM: NavItem = {
   href: DASHBOARD_PATH,

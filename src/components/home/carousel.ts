@@ -20,7 +20,9 @@ export function startCarousel(root: HTMLElement) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
-  const middle = Math.floor(markers.length / 2);
+  // An even row straddles the center. Keep the glow on the selected icon.
+  const center = (markers.length - 1) / 2;
+  const middle = Math.round(center);
   const preview = import.meta.env.DEV && root.closest("[data-arrangement]");
   const spotlight = preview && preview.hasAttribute("data-spotlight");
   arc.style.setProperty("--cycle", `${ROTATE_MS}ms`);
@@ -64,7 +66,7 @@ export function startCarousel(root: HTMLElement) {
     const tint = marker.style.getPropertyValue("--tint");
     const secondary = marker.style.getPropertyValue("--secondary-tint");
     const index = markers.indexOf(marker);
-    let position = (index - middle) / markers.length;
+    let position = (index - center) / markers.length;
     // Sample the visible slot on selection, including mobile and orbital
     // positions. A rotating row's new middle is still sliding into place.
     if (preview && (spotlight || index !== middle)) {
@@ -102,7 +104,7 @@ export function startCarousel(root: HTMLElement) {
     arc.append(first);
     first.dataset.wrapping = "";
     for (const [index, marker] of markers.entries()) {
-      marker.style.setProperty("--position", String(index - middle));
+      marker.style.setProperty("--position", String(index - center));
     }
     select(markers[middle]);
   };

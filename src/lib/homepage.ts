@@ -1,8 +1,11 @@
+import { sourceImage } from "./applicationIcons";
 import { getEventBySlug } from "./eventlogs";
 import { evidence } from "./evidence";
+import { frameworks } from "./frameworks";
 import { getTargetBySlug } from "./kapefiles";
 import { getRegistryArtifactBySlug } from "./registry";
 import {
+  AI_FRAMEWORK_PATH,
   ARTIFACTS_PATH,
   CLOUD_PATH,
   LINUX_INDEX_PATH,
@@ -14,6 +17,7 @@ import {
 } from "./routes";
 
 type Source =
+  | { framework: string }
   | { evidence: string; label?: string }
   | { artifact: string; label?: string }
   | { registry: string; label?: string }
@@ -23,6 +27,7 @@ interface Reference {
   href: string;
   name: string;
   source:
+    | "ai-framework"
     | "artifacts"
     | "collections"
     | "eventlogs"
@@ -108,6 +113,21 @@ const TOPICS: Topic[] = [
       { evidence: "linux/ssh-logins", label: "SSH logins" },
       { event: "security/4624", label: "Event 4624" },
       { registry: "userassist" },
+    ],
+  },
+  {
+    id: "ai-framework",
+    title: "AI Framework",
+    icon: sourceImage("ai-framework"),
+    tint: "#ff524d",
+    secondaryTint: "#ff9761",
+    example: "CyberStrikeAI",
+    catalog: AI_FRAMEWORK_PATH,
+    examples: [
+      { framework: "cyberstrikeai" },
+      { framework: "pentagi" },
+      { framework: "redamon" },
+      { framework: "openhack" },
     ],
   },
   {
@@ -475,6 +495,16 @@ const ACTIVITIES: Activity[] = [
 ];
 
 function resolve(source: Source): Reference | undefined {
+  if ("framework" in source) {
+    const profile = frameworks.find((item) => item.slug === source.framework);
+    return (
+      profile && {
+        href: profile.href,
+        source: "ai-framework",
+        name: profile.name,
+      }
+    );
+  }
   if ("evidence" in source) {
     const artifact = evidence.find(
       ({ href }) => href === `/${source.evidence}`

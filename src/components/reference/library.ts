@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { announce } from "@/lib/announce";
+import { applicationIconForPath } from "@/lib/applicationIcons";
 import { recentArtifacts, clearRecentArtifacts } from "@/lib/recentReferences";
 import { isSearchHitKind } from "@/lib/references";
 import type { SearchSummary } from "@/lib/references";
@@ -9,14 +10,20 @@ import { stripHtmlExtension } from "@/lib/routes";
 const BOOKMARK_PREFIX = "dfirhub-bookmark:";
 const CHANGE = "dfirhub:library";
 const REFERENCE =
-  /^\/(?:artifact|registry|eventlogs|linux|containers|kubernetes|cloud)\/[\w-]+(?:\/[\w-]+)?$/u;
+  /^\/(?:artifact|registry|eventlogs|linux|containers|kubernetes|cloud|ai-framework)\/[\w-]+(?:\/[\w-]+)?$/u;
 
+function isReference(url: string) {
+  return (
+    REFERENCE.test(url) &&
+    (!url.startsWith("/ai-framework/") || !!applicationIconForPath(url))
+  );
+}
 function readBookmarks(): string[] {
   try {
     return Object.keys(window.localStorage)
       .filter((key) => key.startsWith(BOOKMARK_PREFIX))
       .map((key) => key.slice(BOOKMARK_PREFIX.length))
-      .filter((url) => REFERENCE.test(url));
+      .filter(isReference);
   } catch {
     return [];
   }
@@ -74,7 +81,7 @@ export function useLibraryState() {
   useEffect(() => {
     const update = () => {
       setBookmarks(readBookmarks());
-      setRecent(recentArtifacts().filter((item) => REFERENCE.test(item.url)));
+      setRecent(recentArtifacts().filter((item) => isReference(item.url)));
       setView(new URLSearchParams(location.search).get("view"));
     };
     update();

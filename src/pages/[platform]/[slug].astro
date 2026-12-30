@@ -42,7 +42,7 @@ const {
   catalog: { kind },
 } = artifact;
 const { path, singular } = RESULT_KINDS[kind];
-const title = `${name} · ${kind} forensic artifacts`;
+const title = `${name} (${kind} forensic artifacts)`;
 const categoryHref = filteredListPath(path, createSlug(category));
 const article = buildArticleJsonLd(page, {
   about: `${kind} forensic evidence for incident response`,
@@ -96,7 +96,7 @@ const help = provider
 <DetailPage
   title={title}
   description={summary}
-  imageAlt={`${singular} · ${name} · ${category}`}
+  imageAlt={`${name}, a ${singular} in ${category}`}
   page={page}
   article={article}
   search={{

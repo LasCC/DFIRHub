@@ -62,7 +62,7 @@ export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
     }
     if (
       eventId &&
-      (row.kind !== "EventLog" || !row.name.startsWith(`${eventId} ·`))
+      (row.kind !== "EventLog" || !row.name.startsWith(`${eventId} `))
     ) {
       continue;
     }
@@ -104,9 +104,12 @@ export function filterDirectory(rows: Reference[], query: DirectoryQuery) {
       (a, b) => (descending ? -1 : 1) * collator.compare(a[key], b[key])
     );
   } else if (needle) {
-    const score = ({ name }: Reference) => {
+    const score = ({ name, kind }: Reference) => {
       const title = name.toLowerCase();
-      if (title === needle || title.startsWith(`${needle} ·`)) {
+      if (
+        title === needle ||
+        (kind === "EventLog" && title.startsWith(`${needle} `))
+      ) {
         return 0;
       }
       if (title.startsWith(needle)) {

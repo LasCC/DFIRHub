@@ -1,0 +1,295 @@
+.framework-directory {
+  --catalog-color: var(--primary);
+  font-size: 0.875rem;
+  [hidden] {
+    display: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  .catalog-picker {
+    width: clamp(10.75rem, 15cqi, 14.5rem);
+    min-width: 0;
+  }
+  .catalog-picker:has([name="scope"]) {
+    width: clamp(12rem, 18cqi, 16.25rem);
+  }
+  .catalog-search input,
+  .catalog-picker select {
+    outline: none;
+  }
+}
+.framework-export {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.825rem;
+  height: 2.25rem;
+  gap: 0.5rem;
+  background: var(--card);
+  box-shadow: var(--control-shadow);
+  &:hover {
+    background: var(--muted);
+  }
+}
+.target-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--primary);
+  font-weight: 550;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.framework-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  .catalog-picker {
+    height: 2.25rem;
+    color: var(--foreground);
+  }
+}
+.framework-directory:not([data-filtering]) .framework-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.framework-profile {
+  min-width: 0;
+  container: project / inline-size;
+  .category-art img {
+    width: 92%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 23%;
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1px #1717190d,
+      0 1px 3px #0001;
+  }
+}
+.framework-matches {
+  padding-top: 0.35rem;
+}
+.framework-match {
+  scroll-margin-block: 12rem 1rem;
+  .shortcut {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  :is(.result, code) {
+    display: none;
+  }
+  img {
+    flex: none;
+  }
+  &[data-scope="target"] .entry-count {
+    color: var(--primary);
+  }
+}
+@container project (width < 21rem) {
+  .framework-match .entry-count {
+    display: none;
+  }
+}
+.framework-directory:not([data-filtering])
+  .framework-match:not([data-shortcut]),
+.framework-cells {
+  display: none;
+}
+/* A wide card has room for three more findings alongside its shortcuts. */
+@container project (min-width: 41rem) {
+  .framework-directory[data-view="grid"]:not([data-filtering]) {
+    .framework-matches {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .framework-match:nth-child(-n + 3 of :not([data-shortcut])) {
+      display: flex;
+    }
+  }
+}
+.framework-directory:is([data-filtering], [data-view="list"]) {
+  .framework-cards {
+    display: flex;
+    flex-flow: column nowrap;
+  }
+  .framework-profile {
+    display: block;
+    flex: none;
+  }
+}
+.framework-directory[data-view="list"]:not([data-filtering]) {
+  .framework-cards {
+    gap: 0.45rem;
+  }
+  .framework-profile {
+    display: grid;
+    grid-template-columns: minmax(14rem, 22%) 1fr;
+    grid-template-rows: auto;
+    align-items: center;
+    padding-bottom: 0;
+    .category-title {
+      border-bottom: none;
+      padding: 0.55rem 0.9rem;
+      min-height: 3.85rem;
+    }
+    .category-art {
+      width: 2.2rem;
+    }
+    .category-label {
+      font-size: 0.94rem;
+    }
+    .category-open span,
+    .framework-matches {
+      display: none;
+    }
+  }
+  .framework-cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.65rem 0.75rem;
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: var(--radius-control);
+      font-size: 0.8rem;
+      span {
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+      }
+      &:hover {
+        background: var(--muted);
+      }
+    }
+  }
+}
+.framework-directory[data-filtering] {
+  .entry-count,
+  .shortcut {
+    display: none;
+  }
+  .category-title {
+    min-height: 3.35rem;
+  }
+  .category-art {
+    width: 1.75rem;
+  }
+  .category-label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    font-size: 0.96rem;
+  }
+  .framework-matches {
+    padding-top: 0;
+  }
+  .framework-match {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) auto;
+    padding: 0.75rem 0.85rem;
+    border-radius: 0;
+    &:not([hidden]) ~ .framework-match {
+      border-top: 1px solid var(--hairline);
+    }
+    small {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.125rem 0.75rem;
+      color: var(--muted-foreground);
+      font-size: 0.78rem;
+      margin-top: 0.18rem;
+    }
+    strong {
+      font-weight: 550;
+    }
+    .result,
+    code {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    code {
+      font-size: 0.8rem;
+      color: var(--foreground);
+    }
+  }
+}
+.framework-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+@container catalog (width < 58rem) {
+  .framework-filters {
+    flex-wrap: wrap;
+  }
+  .framework-filters .catalog-search {
+    flex-basis: calc(100% - 6rem);
+  }
+  .framework-filters .catalog-picker {
+    order: 1;
+    flex: 1 1 26%;
+  }
+  .framework-directory[data-view="list"]:not([data-filtering])
+    .framework-profile {
+    grid-template-columns: 1fr;
+  }
+}
+@container catalog (width < 41rem) {
+  .framework-directory .catalog-picker {
+    select {
+      color: inherit;
+      padding: 0 1.75rem 0 0.75rem;
+    }
+    svg:first-child {
+      display: none;
+    }
+    svg:last-child {
+      display: block;
+    }
+  }
+  .framework-directory[data-filtering] .framework-match {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0.3rem;
+    code {
+      grid-row: 2;
+      grid-column: 2;
+    }
+    &::after {
+      grid-column: 3;
+      grid-row: 1/3;
+    }
+  }
+  .framework-export span,
+  .framework-profile .category-open span {
+    display: none;
+  }
+  .framework-export {
+    width: 2.25rem;
+    padding: 0;
+  }
+}
+@container catalog (width < 31rem) {
+  .framework-filters .catalog-picker {
+    flex-basis: 45%;
+  }
+  .framework-directory .catalog-picker:has([name="scope"]) {
+    flex-basis: 100%;
+  }
+  .framework-filters {
+    position: static;
+  }
+}

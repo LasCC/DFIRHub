@@ -4,6 +4,7 @@ import { searchLookupIndex } from "../../components/search/lookupIndex";
 import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
 import {
+  AI_FRAMEWORK_PATH,
   ARTIFACTS_PATH,
   CLOUD_PATH,
   CONTAINERS_PATH,
@@ -20,6 +21,7 @@ describe("Featured artifacts", () => {
     expect(new Set(topics.map((topic) => topic.id)).size).toBe(topics.length);
     for (const { href, links } of topics) {
       expect([
+        AI_FRAMEWORK_PATH,
         ARTIFACTS_PATH,
         CLOUD_PATH,
         CONTAINERS_PATH,

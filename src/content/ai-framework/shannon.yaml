@@ -1,0 +1,108 @@
+slug: shannon
+name: Shannon
+repo: KeygraphHQ/shannon
+revision: 79b79a9a003682293ec589b60adcb48bcec283e4
+summary: Search incoming POST headers for ----shannonPhp2shellProbe. In this revision, only the optional PHP check sends that multipart boundary prefix. Routine Shannon scans have no reliable target-side marker in the reviewed source.
+limits: The PHP check runs without a Docker worker. Container labels, scan logs and reports come from the scanning host. Compare the source IP and request times with authorized testing records.
+findings:
+  - title: PHP check in incoming request headers
+    shortcut: POST boundary
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - '----shannonPhp2shellProbe'
+    hunt:
+      input: Content-Type lines or values from POST requests at the WAF or reverse proxy
+      pattern: '^(?:(?i:Content-Type):\s*)?multipart/form-data;\s*boundary=----shannonPhp2shellProbe[0-9a-f]{32}\s*$'
+    check: Group matching POSTs by source, host and path. Check origin access logs and PHP worker exits at those times. Ordinary access logs may omit Content-Type.
+    caveat: The initial control request uses the same prefix. A proxy hit cannot establish that a follow-up reached PHP or crashed a worker. This check does not attempt code execution.
+    match: { text: '----shannonPhp2shellProbe', source: apps/cli/src/exp-php2shell/multipart.ts#L26 }
+    sources:
+      - apps/cli/src/commands/start.ts#L281-L290
+      - apps/cli/src/exp-php2shell/run.ts#L43-L48
+      - apps/cli/src/exp-php2shell/run.ts#L81-L94
+      - apps/cli/src/exp-php2shell/probe.ts#L18-L19
+      - apps/cli/src/exp-php2shell/probe.ts#L68-L82
+      - apps/cli/src/exp-php2shell/multipart.ts#L25-L33
+      - apps/cli/src/exp-php2shell/multipart.ts#L40-L47
+      - apps/cli/src/exp-php2shell/transport.ts#L99-L105
+
+  - title: PHP check report on the scanning host
+    kind: File
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - php2shell-report.json
+      - '--exp-php2shell'
+    hunt:
+      input: File paths from the scanning host
+      pattern: '(^|[\\/])php2shell-report\.json$'
+    check: Look for the flag in Shannon process arguments and the report in the selected output directory. Compare its url, control.status and probe.status with proxy records from the process lifetime. The JSON has no request timestamps.
+    caveat: The report is optional. It records one probe result even when the CLI sent two follow-ups. The CLI records 0 for a timeout or transport failure, even if it already received response headers.
+    match: { text: 'php2shell-report.json', source: apps/cli/src/exp-php2shell/run.ts#L74 }
+    sources:
+      - apps/cli/src/index.ts#L208-L216
+      - apps/cli/src/index.ts#L255-L268
+      - apps/cli/src/commands/start.ts#L281-L290
+      - apps/cli/src/exp-php2shell/run.ts#L70-L94
+      - apps/cli/src/exp-php2shell/probe.ts#L71-L102
+      - apps/cli/src/exp-php2shell/transport.ts#L29-L47
+      - apps/cli/src/exp-php2shell/transport.ts#L107-L120
+
+  - title: Docker worker labels and target URL
+    shortcut: Worker labels
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - shannon.workflow-id
+      - shannon.workspace
+      - apps/worker/dist/temporal/worker.js
+    hunt:
+      input: Docker start arguments or single-line container metadata with both labels
+      pattern: 'shannon\.workflow-id\b.*shannon\.workspace\b|shannon\.workspace\b.*shannon\.workflow-id\b'
+    check: Find both labels on the same container in Docker metadata or captured launch arguments. The argument after apps/worker/dist/temporal/worker.js is the configured URL. Follow the /app/workspaces mount to the host. In <workspace>/.shannon/session.json, match the workflow ID to session.originalWorkflowId or session.resumeAttempts[].workflowId.
+    caveat: Docker removes the worker on exit by default. The CLI sets both labels before startup, including for validation runs. A launch alone cannot establish contact with the application.
+    match: { text: 'shannon.workflow-id', source: apps/cli/src/docker.ts#L35 }
+    sources:
+      - apps/cli/src/commands/start.ts#L425-L445
+      - apps/cli/src/docker.ts#L28-L35
+      - apps/cli/src/docker.ts#L426-L442
+      - apps/cli/src/docker.ts#L455-L457
+      - apps/cli/src/docker.ts#L511-L535
+      - apps/cli/src/commands/start.ts#L399-L408
+      - apps/cli/src/commands/start.ts#L507-L514
+      - apps/cli/src/paths.ts#L31-L37
+      - apps/cli/src/paths.ts#L64-L73
+
+  - title: Scan timeline in the controller workspace
+    shortcut: Scan log
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - Shannon Pentest - Scan Log
+      - Shannon - Authentication Validation Log
+    hunt:
+      input: Headers from collected workflow.log files
+      pattern: 'Shannon (Pentest - Scan Log|- Authentication Validation Log)'
+    check: Search <workspace>/.shannon/workflow.log under ~/.shannon/workspaces/ or the local checkout's workspaces/ directory. The header shows the target origin. Read session.webUrl in the adjacent session.json for the configured URL. Compare paths in tool arguments and UTC call times with application access logs.
+    caveat: The authentication validation heading identifies a login check only. Shannon logs tool arguments when a call starts. They can contain secrets and cannot confirm the outcome on the server.
+    match: { text: 'Shannon Pentest - Scan Log', source: apps/worker/src/audit/workflow-logger.ts#L144 }
+    sources:
+      - apps/cli/src/home.ts#L13-L25
+      - apps/worker/src/paths.ts#L30-L35
+      - apps/worker/src/audit/utils.ts#L42-L62
+      - apps/worker/src/audit/utils.ts#L73-L79
+      - apps/worker/src/audit/workflow-logger.ts#L141-L145
+      - apps/worker/src/temporal/workflows.ts#L1402-L1421
+      - apps/worker/src/audit/workflow-logger.ts#L504-L524
+      - apps/worker/src/audit/safe-fields.ts#L105-L115
+      - apps/worker/src/audit/metrics-tracker.ts#L232-L240
+      - apps/worker/src/ai/pi/pi-executor.ts#L374-L376
+      - apps/worker/src/ai/pi/trace-emitter.ts#L33-L48
+      - apps/worker/src/audit/workflow-logger.ts#L219-L221
+      - apps/worker/src/audit/workflow-logger.ts#L331-L339

@@ -1,6 +1,7 @@
 import sigmaMeta from "../../public/sigma-rules/meta.json";
 import { loadEventLogEvents } from "./eventlogs";
 import { catalogEntries, catalogs } from "./evidence";
+import { findingKinds, frameworks, targetHunts } from "./frameworks";
 import { getCompoundTargets, loadAllTargets } from "./kapefiles";
 import { RESULT_KINDS } from "./references";
 import { loadRegistryArtifacts } from "./registry";
@@ -25,6 +26,14 @@ function buildSectionCounts() {
       counts[path] = entries.length;
     }
   }
+  group(
+    frameworks.flatMap((p) =>
+      p.findings.flatMap((f) =>
+        findingKinds(f).map((category) => ({ category }))
+      )
+    ),
+    RESULT_KINDS["AI Framework"].path
+  );
   group(loadAllTargets());
   group(loadRegistryArtifacts(), REGISTRY_INDEX_PATH);
   group(loadEventLogEvents(), EVENTLOG_INDEX_PATH);
@@ -48,6 +57,8 @@ export function getSiteCounts(): {
   containerCount: number;
   kubernetesCount: number;
   cloudCount: number;
+  aiFrameworkCount: number;
+  targetHuntCount: number;
   sigmaRuleCount: number;
 } {
   return {
@@ -59,6 +70,8 @@ export function getSiteCounts(): {
     containerCount: catalogEntries("containers").length,
     kubernetesCount: catalogEntries("kubernetes").length,
     cloudCount: catalogEntries("cloud").length,
+    aiFrameworkCount: frameworks.length,
+    targetHuntCount: targetHunts.length,
     sigmaRuleCount: sigmaMeta.ruleCount,
   };
 }

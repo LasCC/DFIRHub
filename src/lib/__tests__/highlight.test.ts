@@ -54,6 +54,27 @@ describe("code highlighting", () => {
     expect(await highlightCodeToHtml(xml, "xml")).toContain('tabindex="0"');
   });
 
+  it("colors the expression inside a quoted ripgrep argument and escapes inline fragments", async () => {
+    const query = String.raw`rg --no-config --crlf -n -e '/id/[a-z]{6}\.sql$' events.log`;
+    const html = await highlightCodeToHtml(query, "ripgrep");
+    for (const token of ["command", "constant", "string", "keyword"]) {
+      expect(html).toContain(`class="tok-${token}"`);
+    }
+    expect(html).toContain('class="tok-keyword">{6}</span>');
+    const sql = await highlightCodeToHtml("SELECT 1 FROM records", "sql");
+    expect(sql).toContain('class="tok-keyword">SELECT</span>');
+    const inline = await highlightCodeToHtml(
+      "echo <sample>",
+      "bash",
+      false,
+      undefined,
+      "inline"
+    );
+    expect(inline).toContain('class="tok-command">echo</span>');
+    expect(inline).not.toContain("<pre");
+    expect(inline).not.toContain("<sample>");
+  });
+
   it("highlights Splunk fields, operators, numbers and strings as SPL", async () => {
     const language = getBackend("splunk")?.highlightLanguage;
     expect(language).toBe("splunk");

@@ -1,0 +1,154 @@
+slug: artex
+name: ARTEX
+repo: BaaRai/ARTEX
+revision: 13afe834033e8f46014b60936cf97fd27581476d
+summary: Search edge logs for a GET to the site root with the artex-health-check User-Agent after a series of denied requests. Look back from that check to the requests that triggered the block.
+limits: Either User-Agent can appear during an approved assessment or be copied by another client. Verify any suspected access in application and endpoint logs. The traffic index, command records and worker files require access to the ARTEX deployment.
+findings:
+  - title: Root request after a block or rate limit
+    shortcut: Block follow-up request
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [artex-health-check]
+    hunt:
+      input: Combined access logs with the quoted request followed by status, bytes, referrer and User-Agent
+      pattern: '"GET / HTTP/1\.1" [0-9]{3} ([0-9]+|-) "[^"]*" "artex-health-check"'
+    check: Look back for GETs without a query or body on the same host and port. Check for 429 or 503 responses with Retry-After of at least two minutes on two routes, one previously accessible, or three if the host never answered normally. After a normal anonymous GET to /, also check for ten refusals with the same status (403, 406 or 429) and normalized body across at least four previously accessible routes in two or more directories.
+    caveat: A single refusal cannot trigger this check. ARTEX can recheck when the wait ends or a task resumes. The root request carries no credentials. Use application request IDs to verify access to protected resources before and after the pause.
+    match: { text: artex-health-check, source: server/target_ban.go#L509 }
+    sources:
+      - server/target_ban.go#L481-L518
+      - server/target_ban.go#L439-L475
+      - server/target_ban.go#L56-L88
+      - traffic/target_ban.go#L18-L47
+      - traffic/target_ban.go#L125-L153
+      - traffic/target_ban.go#L165-L230
+
+  - title: Optional assessment label in web requests
+    shortcut: Assessment User-Agent
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [ARTEX-Assessment/1.0, 'ARTEX-Assessment/1.0 (engagement=']
+    hunt:
+      input: HTTP User-Agent values alone, one per line
+      pattern: '^ARTEX-Assessment/1\.0( \(engagement=[A-Za-z0-9._-]{1,64}\))?$'
+    check: Check the engagement reference against the approved hosts, source addresses and dates. Preserve the request ID, URL and response status for any mismatch. The label can appear on HTTP enrichment requests and custom HTTP tool calls.
+    caveat: ARTEX adds the label only for configured tasks and exact origins when the client has not supplied its own User-Agent. The reference is optional and anyone can copy it.
+    match: { text: ARTEX-Assessment/1.0, source: config/task_user_agents.go#L15 }
+    sources:
+      - config/task_user_agents.go#L15-L24
+      - config/task_user_agents.go#L55-L80
+      - intercept/assessment_identification.go#L5-L18
+      - enrich/enrich.go#L546-L567
+      - server/customtool.go#L1287-L1299
+      - server/customtool.go#L1377
+
+  - title: Recorded requests and the task behind them
+    shortcut: HTTP captures
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: [traffic/_index/index.sqlite, traffic/_blobs/, artex-traffic.har, _artexExchangeId]
+    hunt:
+      input: Read-only snapshot of traffic/_index/index.sqlite from the ARTEX data directory
+      dialect: SQLite
+      sql: |-
+        SELECT datetime(ts, 'unixepoch') AS utc, task_id, id, host,
+               method, url, status, incomplete, wire_error
+        FROM exchanges
+        WHERE task_id <> ''
+        ORDER BY ts, id;
+    check: Preserve the traffic directory under the controller's data path, including any SQLite WAL. In a snapshot, match exchanges.host, method, url, status and ts (Unix seconds) to the client's web logs. Follow task_id to the worker. In a recovered HAR, join _artexExchangeId to exchanges.id.
+    caveat: The recording proxy can be disabled. Imported HAR entries can retain exchange IDs and an export can be truncated. Check incomplete and wire_error before inferring a response.
+    match: { text: _artexExchangeId, source: traffic/har.go#L94 }
+    sources:
+      - cmd/artex/main.go#L118-L119
+      - server/manager.go#L725-L729
+      - traffic/traffic.go#L52-L68
+      - traffic/traffic.go#L501-L505
+      - traffic/traffic.go#L524-L530
+      - traffic/traffic.go#L1398-L1404
+      - traffic/har.go#L87-L95
+      - traffic/har.go#L197-L204
+      - traffic/har.go#L878-L885
+      - server/traffic_har.go#L256-L263
+
+  - title: Missing tool results and replayed records
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['[activity] outbox entry dropped', 'activity_outbox']
+    hunt:
+      input: ARTEX server logs with structured fields retained
+      pattern: '\[activity\] outbox entry dropped.*\bexploration_id\b'
+    check: On a PostgreSQL snapshot, group activity by exploration_id, worker and tool_use_id. Order tool_use and tool_result rows by ID. Pair each request with the next row if it is a result. For replayed requests, check the preceding row only if it is an unpaired result. For gaps, check activity_outbox and match the exploration_id to dropped entries in the server logs.
+    caveat: Tool IDs can repeat. Verify that a result row exists before interpreting is_error. The command list defaults a missing error flag to false.
+    match: { text: '[activity] outbox entry dropped', source: db/activity_outbox.go#L145 }
+    sources:
+      - db/intercept_execution.go#L50-L51
+      - db/commands.go#L22-L52
+      - db/commands.go#L134-L142
+      - db/activity_outbox.go#L38-L55
+      - db/activity_outbox.go#L125-L147
+
+  - title: Docker worker commands and outbound connections
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [/usr/local/bin/artex-exec-wrap, artex-worker-, artex-egress-, artex.managed_by=artex-runner, artex.task, 'data/egress-audit/<task_id>/egress.jsonl']
+    hunt:
+      input: Docker exec command lines with arguments joined by spaces
+      pattern: '/usr/local/bin/artex-exec-wrap (?:--[^ ]+ )*[0-9]+ -- \S'
+    check: In Docker exec events, find the wrapper followed by a timeout in milliseconds, a double hyphen and the task command. Match artex.task on the worker and egress proxy. Resolve the proxy's /audit mount and compare egress.jsonl timestamps, decisions, resolved_ip and port with firewall records.
+    caveat: The wrapper also runs as PID 1 with --init. Exclude that startup event. An allowed connection or a command request alone cannot establish what ran on the receiving system.
+    match: { text: /usr/local/bin/artex-exec-wrap, source: sandbox/docker.go#L3350 }
+    sources:
+      - sandbox/docker.go#L3348-L3360
+      - sandbox/docker.go#L2167-L2172
+      - sandbox/docker.go#L2296-L2306
+      - sandbox/types.go#L130-L143
+      - sandbox/types.go#L163-L165
+      - docker-compose.yml#L288-L289
+      - sandbox/docker.go#L1693-L1699
+      - sandbox/docker.go#L2498-L2505
+      - sandbox/docker.go#L2526-L2540
+      - sandbox/policy.go#L61-L74
+
+  - title: Paired Python and JSON files for a custom tool
+    kind: File
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['.artex-tool-', '/workspace/.artex-tool-*.json', '/workspace/.artex-tool-*.py']
+    hunt:
+      input: Sandbox process command lines with full Python arguments
+      pattern: '\bpython3 -P -c .* /workspace/\.artex-tool-[a-f0-9]{16}\.json /workspace/\.artex-tool-[a-f0-9]{16}\.py\b'
+    check: In file events on the task workspace, pair a .py file and a .json file with the same 16 hexadecimal characters after the prefix. Check worker process arguments for python3 with the JSON path followed by the script path, both under /workspace. Compare outbound connections with the tool's task ID.
+    caveat: The controller schedules both files for removal after use. Creation alone can reflect a failed launch. This pair belongs to the sandboxed script path.
+    match: { text: '.artex-tool-', source: server/customtool.go#L2260 }
+    sources:
+      - server/customtool.go#L1083-L1097
+      - server/customtool.go#L2236-L2261
+      - server/customtool.go#L2275-L2286
+
+  - title: Interactive shell socket
+    syntax: bash
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['tmux -S /tmp/artex-shell-', '/tmp/artex-shell-*.sock', '/tmp/artex-shell-']
+    hunt:
+      input: Docker exec or worker process command lines
+      pattern: '\btmux -S /tmp/artex-shell-[^/\s]+\.sock -f /dev/null .*new-session -d -s \S+'
+    check: In worker process logs, match the tmux socket suffix to the task ID or its 16-character digest. A new-session invocation includes the session name and working directory. Follow child processes from that session and correlate them with task traffic.
+    caveat: Interactive shells are optional. The same socket appears during has-session and list-sessions checks that start no shell.
+    match: { text: '/tmp/artex-shell-', source: agent/sandbox_shell.go#L129 }
+    sources:
+      - agent/sandbox_shell.go#L31-L44
+      - agent/sandbox_shell.go#L127-L133
+      - agent/sandbox_shell.go#L4092-L4106
+      - agent/sandbox_shell.go#L4314-L4323

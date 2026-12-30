@@ -13,10 +13,11 @@ import { useEffect, useId, useState } from "react";
 import type { CSSProperties } from "react";
 
 import { useModalDialog } from "@/hooks/useModalDialog";
-import { referenceImage } from "@/lib/applicationIcons";
+import { referenceImage, sourceImage } from "@/lib/applicationIcons";
 import {
   CATALOG_CATEGORY_CHANGE,
   DASHBOARD_ITEM,
+  LANDING_NAV_ITEMS,
   NAV_ITEMS,
 } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
@@ -70,7 +71,10 @@ function section({ currentPath, collection }: HeaderProps) {
   )?.key;
 }
 
-const sources = NAV_ITEMS.filter((item) => item.key !== "converter");
+const workspaceSources = NAV_ITEMS.filter((item) => item.key !== "converter");
+const landingSources = LANDING_NAV_ITEMS.filter(
+  (item) => item.key !== "converter"
+);
 const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
 interface NavigationProps {
@@ -190,7 +194,9 @@ function LibrarySection({
       ? "target"
       : key === "eventlogs"
         ? "event"
-        : "artifact";
+        : key === "ai-framework"
+          ? "finding"
+          : "artifact";
   return (
     <div
       className="nav-section"
@@ -210,7 +216,7 @@ function LibrarySection({
             className="nav-glyph"
             width="21"
             height="21"
-            src={`/sources/${key}.svg`}
+            src={sourceImage(key)}
           />
           <span className="nav-text">{label}</span>
         </a>
@@ -237,7 +243,7 @@ function LibrarySection({
                 <a
                   key={path}
                   href={path}
-                  title={`${name} · ${description}`}
+                  title={`${name} (${description})`}
                   onClick={onNavigate}
                   aria-current={
                     current?.path === path
@@ -268,6 +274,7 @@ function LibrarySection({
 
 function Navigation(props: NavigationProps) {
   const { active, currentPath, library, onNavigate } = props;
+  const sources = currentPath === HOME_PATH ? landingSources : workspaceSources;
   const { recent, view } = library;
   const personal =
     active === "dashboard" && (view === "recent" || view === "saved");
@@ -438,13 +445,13 @@ export function Header(props: HeaderProps) {
                   Library <ChevronDown size={14} aria-hidden="true" />
                 </button>
                 <div popover="auto" id="landing-library">
-                  {sources.map(({ key, href, label }) => (
+                  {landingSources.map(({ key, href, label }) => (
                     <a key={href} href={href}>
                       <img
                         alt=""
                         width="24"
                         height="24"
-                        src={`/sources/${key}.svg`}
+                        src={sourceImage(key)}
                       />
                       {label}
                     </a>

@@ -8,6 +8,7 @@ import sharp from "sharp";
 
 import type { EventLogEvent } from "./eventlogs";
 import type { EvidenceArtifact } from "./evidence";
+import type { Framework } from "./frameworks";
 import type { KapeTarget } from "./kapefiles";
 import { accent, artwork, HEIGHT, WIDTH } from "./ogArtwork";
 import type { Artwork, ArtworkDetail } from "./ogArtwork";
@@ -231,6 +232,16 @@ export function renderRegistryCard(artifact: RegistryArtifact) {
   );
 }
 
+export function renderFrameworkCard(profile: Framework) {
+  return referenceCard(
+    "ai-framework",
+    "AI Framework",
+    profile.name,
+    `${profile.findings.length} forensic findings`,
+    { href: profile.href, category: "AI tools" }
+  );
+}
+
 export function renderEvidenceCard(artifact: EvidenceArtifact) {
   return referenceCard(
     artifact.catalog.id,
@@ -319,6 +330,7 @@ export function renderSectionCard({
     "containers",
     "kubernetes",
     "cloud",
+    "ai-framework",
     "dashboard",
   ].includes(source)
     ? "Digital forensics"

@@ -1,7 +1,7 @@
 import { Bookmark, Clock3, Home, LayoutGrid } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { referenceImage } from "@/lib/applicationIcons";
+import { referenceImage, sourceImage } from "@/lib/applicationIcons";
 import type { NavShortcut } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
 import type { SearchHitKind, SearchSummary } from "@/lib/references";
@@ -42,7 +42,7 @@ export function PageIcon({ page }: { page: Page }) {
   return (
     <img
       className="palette-icon"
-      src={`/sources/${page}.svg`}
+      src={sourceImage(page)}
       alt=""
       width={24}
       height={24}
@@ -97,7 +97,7 @@ export function SearchSources({
           >
             {label}
             <span className="source-art">
-              <img alt="" src={`/sources/${nav}.svg`} width={22} height={22} />
+              <img alt="" src={sourceImage(nav)} width={22} height={22} />
               {counts[kind] > 0 && <span>{counts[kind]}</span>}
             </span>
           </button>

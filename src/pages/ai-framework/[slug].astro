@@ -1,0 +1,525 @@
+---
+import type { InferGetStaticPropsType } from "astro";
+import {
+  ArrowUpRight,
+  GitCommitHorizontal,
+  Link2,
+  Copy,
+  Fingerprint,
+  Info,
+  ListFilter,
+  ListTree,
+  ChevronDown,
+  ChevronRight,
+  ArrowLeft,
+  ChevronLeft,
+  ListChecks,
+  BookOpen,
+  Check,
+  FolderSearch,
+  SquareTerminal,
+  Crosshair,
+  Download,
+} from "lucide-react";
+
+import SearchInput from "../../components/artifacts/SearchInput.astro";
+import CopyButton from "../../components/copy/CopyButton.astro";
+import CopyIcon from "../../components/copy/CopyIcon.astro";
+import FilterPicker from "../../components/frameworks/FilterPicker.astro";
+import DetailPage from "../../components/reference/DetailPage.astro";
+import CodeBlock from "../../components/ui/CodeBlock.astro";
+import { frameworkPages } from "../../lib/families/framework";
+
+import "../../components/artifacts/catalogControls.css";
+import "../../components/frameworks/explorer.css";
+import { evidenceIcon } from "../../lib/frameworkArtwork";
+import { findingKinds, frameworkKeywords, scopes } from "../../lib/frameworks";
+import { AI_FRAMEWORK_PATH as path } from "../../lib/routes";
+import { buildArticleJsonLd } from "../../lib/seo";
+import { SITE_URL } from "../../lib/site";
+import { createSlug } from "../../lib/slug";
+
+export const getStaticPaths = frameworkPages;
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { profile, page } = Astro.props;
+const { name, summary, limits, repo, revision, findings, upstream } = profile;
+const title = name + " forensic artifacts (AI Framework)";
+const types = [...new Set(findings.flatMap(findingKinds))];
+const targets = findings.filter((f) => f.scope === "Target").length;
+const huntLanguages = {
+  PostgreSQL: "sql",
+  SQLite: "sql",
+  ripgrep: "ripgrep",
+  YARA: "yara",
+} as const;
+const platforms = new Set(findings.map((f) => f.platform));
+const indicators = findings.flatMap((f) => f.indicators);
+const operations = findings
+  .map((f) => f.registryAction)
+  .join(" ")
+  .toLowerCase();
+const article = buildArticleJsonLd(page, {
+  about: "Host and application evidence for " + name,
+  description: summary,
+  headline: title,
+  source: upstream,
+  keywords: [name, "DFIR", "AI Framework", ...types],
+});
+const shortLocation = {
+  Target: "Target system",
+  Runtime: "Host or worker",
+  Controller: "Controller",
+};
+const references = [
+  ...(platforms.has("Windows")
+    ? [
+        ["/eventlogs/sysmon/1", "Process creation (Sysmon 1)"],
+        ["/eventlogs/security/4688", "New process (Security 4688)"],
+        ...(operations.includes("write")
+          ? [
+              ["/eventlogs/sysmon/13", "Registry value set (Sysmon 13)"],
+              [
+                "/eventlogs/security/4657",
+                "Registry value modified (Security 4657)",
+              ],
+            ]
+          : []),
+        ...(operations.includes("delete")
+          ? [
+              [
+                "/eventlogs/sysmon/12",
+                "Registry object created or deleted (Sysmon 12)",
+              ],
+            ]
+          : []),
+        ...(indicators.some((s) => s.includes("schtasks"))
+          ? [
+              [
+                "/eventlogs/security/4698",
+                "Scheduled task created (Security 4698)",
+              ],
+              ["/registry/scheduled-tasks-taskcache", "Task Scheduler cache"],
+            ]
+          : []),
+      ]
+    : []),
+  ...(platforms.has("Linux") || platforms.has("Cross-platform")
+    ? [
+        ["/linux/linux-audit", "Linux Audit records"],
+        ["/linux/shell-history", "Shell history"],
+      ]
+    : []),
+  ...(indicators.some((value) => value.startsWith("~/.config/systemd/user"))
+    ? [["/linux/systemd-user-units", "Systemd user units"]]
+    : []),
+  ...(indicators.some((value) => value.startsWith("/etc/systemd/system"))
+    ? [["/linux/systemd-services", "Systemd services"]]
+    : []),
+  ...(indicators.some((value) => value.endsWith(".timer"))
+    ? [["/linux/systemd-timers", "Systemd timers"]]
+    : []),
+  ...(indicators.some((s) => s.includes("crontab"))
+    ? [["/linux/cron", "Cron schedules"]]
+    : []),
+  ...(platforms.has("Container")
+    ? [
+        ["/containers/docker-events", "Docker lifecycle events"],
+        ["/containers/docker-exec", "Docker exec activity"],
+      ]
+    : []),
+];
+
+function label(href: string) {
+  const url = new URL(href);
+  const filename = url.pathname.split("/").at(-1);
+  return url.hostname === "github.com"
+    ? filename + " " + url.hash.slice(1).replace("-L", "–")
+    : url.hostname + " / " + filename;
+}
+---
+
+<DetailPage
+  title={title}
+  description={summary}
+  summary={summary}
+  imageAlt={title}
+  page={page}
+  article={article}
+  search={{
+    title: name,
+    kind: "AI Framework",
+    category: "AI tools",
+    paths: findings.length,
+    location: findings[0].indicators[0],
+    aliases: frameworkKeywords(profile),
+  }}
+  current={name}
+  breadcrumbs={[{ name: "AI Framework", path }]}
+>
+  <Fragment slot="heading">{name}</Fragment>
+  <Fragment slot="metadata">
+    <div>
+      <dt class="sr-only">Repository</dt>
+      <dd>
+        <a href={upstream} class="focus-ring inline-flex items-center gap-1">
+          {repo}
+          <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
+      </dd>
+    </div>
+    <div>
+      <dt class="sr-only">Revision</dt>
+      <dd>
+        <a
+          class="focus-ring inline-flex items-center gap-1"
+          href={`https://github.com/${repo}/commit/${revision}`}
+          title={revision}
+        >
+          <GitCommitHorizontal size={15} aria-hidden="true" />
+          <code>{revision.slice(0, 8)}</code>
+        </a>
+      </dd>
+    </div>
+    {!targets && (
+      <div>
+        <dt class="sr-only">Evidence location</dt>
+        <dd>No distinct target marker verified</dd>
+      </div>
+    )}
+  </Fragment>
+  <div slot="explorer" class="framework-explorer" data-explorer>
+    <section class="finding-browser" aria-label="Findings">
+      <div class="finding-toolbar">
+        <SearchInput
+          id="finding-search"
+          label="Search findings"
+          placeholder="Search findings"
+          controls="finding-options"
+        />
+        <FilterPicker name="type" label="Filter evidence" icon={ListFilter}>
+          <option value="">All evidence</option>
+          {types.map((kind) => (
+            <option value={createSlug(kind)}>{kind}</option>
+          ))}
+        </FilterPicker>
+      </div>
+      <div class="finding-menu panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <ListTree size={17} aria-hidden="true" />
+            Findings
+            <span class="trace-count" data-total role="status">
+              {findings.length}
+            </span>
+          </h2>
+          {targets > 0 && targets < findings.length && (
+            <button
+              type="button"
+              class="focus-ring target-toggle"
+              data-target-only
+              aria-pressed="false"
+            >
+              <Crosshair size={15} aria-hidden="true" />
+              Target only
+            </button>
+          )}
+        </div>
+        <nav
+          id="finding-options"
+          class="finding-options panel-card scrollbar-thin"
+          aria-label="Select a finding"
+        >
+          {findings.map((f) => (
+            <a
+              class="focus-ring finding-option"
+              href={"#" + f.id}
+              data-types={findingKinds(f).map(createSlug).join(" ")}
+              data-scope={f.scope}
+              data-pagefind-ignore
+            >
+              <img
+                src={evidenceIcon(f.kind)}
+                alt={f.kind}
+                width="25"
+                height="25"
+              />
+              <span>
+                <strong>{f.title}</strong>
+                <small>
+                  <span>{f.registryAction ?? f.kind}</span>{" "}
+                  <span>{f.platform}</span>{" "}
+                  <span
+                    class:list={[
+                      "finding-location",
+                      { "on-target": f.scope === "Target" },
+                    ]}
+                  >
+                    {shortLocation[f.scope]}
+                  </span>
+                </small>
+              </span>
+              <ChevronRight size={15} aria-hidden="true" />
+            </a>
+          ))}
+        </nav>
+        <p data-empty hidden>
+          No results.{" "}
+          <button class="focus-ring" type="button" data-clear-search>
+            Clear filters
+          </button>
+        </p>
+      </div>
+    </section>
+    <div class="finding-reader">
+      <button class="focus-ring return-findings" type="button" data-back>
+        <ArrowLeft size={16} aria-hidden="true" />
+        All findings
+      </button>
+      {findings.map((f) => (
+        <article class="framework-finding" aria-labelledby={f.id}>
+          <div class="finding-title">
+            <img src={evidenceIcon(f.kind)} width="32" height="32" alt="" />
+            <div>
+              <h2 id={f.id} tabindex="-1">
+                {f.title}
+              </h2>
+              <p>
+                {f.registryAction && <span>{f.registryAction}</span>}{" "}
+                <span
+                  class:list={[
+                    "finding-location",
+                    { "on-target": f.scope === "Target" },
+                  ]}
+                >
+                  {scopes[f.scope]}
+                </span>{" "}
+                <span>{f.platform}</span>{" "}
+                {f.basis === "Deployment example" && <span>{f.basis}</span>}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="focus-ring icon-link"
+              data-copy={SITE_URL + page.path + "#" + f.id}
+              data-copy-label="Link"
+              data-copy-kind="link"
+              title="Copy link to this finding"
+              aria-label={"Copy link to " + f.title}
+            >
+              <Link2 size={16} className="copy-icon-idle" aria-hidden="true" />
+              <Check size={16} className="copy-icon-done" aria-hidden="true" />
+            </button>
+          </div>
+          <section class="finding-hunt panel" aria-labelledby={f.id + "-hunt"}>
+            <div class="panel-header">
+              <h3 class="panel-title" id={f.id + "-hunt"}>
+                <SquareTerminal size={17} aria-hidden="true" />
+                {f.hunt.engine === "YARA" ? "Hunt rule" : "Hunt query"}
+              </h3>
+              <CopyButton
+                text={f.hunt.query}
+                label={f.hunt.engine === "YARA" ? "Hunt rule" : "Hunt query"}
+                variant="action"
+                class="panel-action-primary"
+              >
+                <Copy size={13} aria-hidden="true" />
+                {f.hunt.engine === "YARA" ? "Copy rule" : "Copy query"}
+              </CopyButton>
+            </div>
+            <div class="hunt-body panel-card">
+              <p>
+                <strong>{f.hunt.engine}</strong> {f.hunt.input}
+              </p>
+              <CodeBlock
+                code={f.hunt.query}
+                language={huntLanguages[f.hunt.engine]}
+              />
+              {f.hunt.engine === "YARA" && (
+                <div class="hunt-footer">
+                  <a
+                    class="panel-action focus-ring"
+                    href={
+                      "data:text/plain;charset=utf-8," +
+                      encodeURIComponent(f.hunt.query)
+                    }
+                    download={profile.slug + "-" + f.id + ".yar"}
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    Download YARA rule
+                  </a>
+                </div>
+              )}
+              {f.hunt.engine === "ripgrep" && (
+                <div class="hunt-footer">
+                  <span>
+                    Run in Bash with one record per line in{" "}
+                    <code>events.log</code>.
+                  </span>
+                  <CopyButton
+                    text={f.hunt.pattern}
+                    label="Regex"
+                    variant="action"
+                  >
+                    <Copy size={13} aria-hidden="true" />Copy regex
+                  </CopyButton>
+                </div>
+              )}
+            </div>
+          </section>
+          <section
+            class="finding-indicators panel"
+            aria-labelledby={f.id + "-indicators"}
+          >
+            <div class="indicator-title panel-header">
+              <h3 class="panel-title" id={f.id + "-indicators"}>
+                <Fingerprint size={17} aria-hidden="true" />
+                Indicator fragments{" "}
+                <span class="trace-count">{f.indicators.length}</span>
+              </h3>
+              {f.indicators.length > 1 && (
+                <CopyButton
+                  text={f.indicators.join("\n")}
+                  label="All indicators"
+                  kind="all"
+                  variant="action"
+                >
+                  <Copy size={13} aria-hidden="true" />Copy all
+                </CopyButton>
+              )}
+            </div>
+            <ul class="indicator-list panel-card">
+              {f.indicators.map((indicator) => (
+                <li class="indicator-row">
+                  <button
+                    type="button"
+                    data-copy={indicator}
+                    data-copy-label="Indicator"
+                    data-copy-kind="single"
+                    class="focus-ring"
+                    aria-label={"Copy indicator " + indicator}
+                    title="Copy indicator"
+                  >
+                    {f.syntax ? (
+                      <CodeBlock code={indicator} language={f.syntax} inline />
+                    ) : (
+                      <code>{indicator}</code>
+                    )}
+                    <CopyIcon />
+                  </button>
+                  {indicator === f.match.text && (
+                    <span class="source-match" data-pagefind-ignore>
+                      <a
+                        class="focus-ring"
+                        href={f.match.source}
+                        title={f.match.text}
+                        aria-label={
+                          "Exact match for " +
+                          indicator +
+                          " in " +
+                          label(f.match.source)
+                        }
+                      >
+                        <span>Source</span>{" "}
+                        {new URL(f.match.source).hash.slice(1)}
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </a>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <details class="finding-note panel" open>
+            <summary>
+              <ListChecks size={17} aria-hidden="true" />
+              How to verify
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div class="note-body">
+              <p>{f.check}</p>
+              <div class="note-limit">
+                <Info size={17} aria-hidden="true" />
+                <p>
+                  <strong>Limits</strong>
+                  {f.caveat}
+                </p>
+              </div>
+            </div>
+          </details>
+          <details class="finding-note panel" data-pagefind-ignore>
+            <summary>
+              <BookOpen size={16} aria-hidden="true" />
+              Sources <span class="trace-count">{f.sources.length}</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div class="note-body source-links">
+              {f.sources.map((href) => (
+                <a
+                  data-citation
+                  href={href}
+                  class="focus-ring"
+                  title={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>{label(href)}</span>
+                  <small>{new URL(href).hostname}</small>
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </details>
+        </article>
+      ))}
+      <div class="reader-nav" data-reader-nav>
+        <button
+          type="button"
+          class="focus-ring"
+          data-step="-1"
+          aria-label="Previous finding"
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+          Previous
+        </button>
+        <span aria-live="polite" data-position></span>
+        <button
+          type="button"
+          class="focus-ring"
+          data-step="1"
+          aria-label="Next finding"
+        >
+          Next
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <details class="finding-note framework-context panel">
+        <summary>
+          <FolderSearch size={17} aria-hidden="true" />
+          Scope and related records
+          <ChevronDown size={16} aria-hidden="true" />
+        </summary>
+        <div class="note-body">
+          <div class="note-limit">
+            <Info size={17} aria-hidden="true" />
+            <p>
+              <strong>Limits</strong>
+              {limits} Check the installed revision and local events. Asterisks
+              and angle brackets mark variable parts of paths.
+            </p>
+          </div>
+          <div class="source-links">
+            {references.map(([href, caption]) => (
+              <a href={href} class="focus-ring">
+                {caption}
+                <ChevronRight size={14} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</DetailPage>
+<script>
+  import "../../components/frameworks/explorer";
+</script>

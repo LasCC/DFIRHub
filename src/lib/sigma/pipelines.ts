@@ -3,13 +3,13 @@ import { getBackend } from "./backends";
 // Providers register their own pipelines when the backend loads. Offer them
 // before the first conversion, even when automatic conversion is off.
 const elastic = {
-  ecs_windows: "ECS · Windows",
-  ecs_windows_elastic_defend: "ECS · Elastic Defend",
-  ecs_windows_old: "ECS · Windows (legacy)",
-  ecs_zeek_beats: "ECS · Zeek Beats",
-  ecs_zeek_corelight: "ECS · Zeek Corelight",
-  ecs_kubernetes: "ECS · Kubernetes",
-  ecs_macos_esf: "ECS · macOS ESF",
+  ecs_windows: "ECS Windows",
+  ecs_windows_elastic_defend: "ECS Elastic Defend",
+  ecs_windows_old: "ECS Windows (legacy)",
+  ecs_zeek_beats: "ECS Zeek Beats",
+  ecs_zeek_corelight: "ECS Zeek Corelight",
+  ecs_kubernetes: "ECS Kubernetes",
+  ecs_macos_esf: "ECS macOS ESF",
 };
 
 const splunk = {

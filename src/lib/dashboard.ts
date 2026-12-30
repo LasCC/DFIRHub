@@ -4,6 +4,7 @@ import { getArtifactInsight } from "./artifactInsights";
 import { getEventLogInsight } from "./eventLogInsights";
 import { eventKeywords, loadEventLogEvents } from "./eventlogs";
 import { evidence, evidenceKeywords } from "./evidence";
+import { frameworks, frameworkKeywords } from "./frameworks";
 import { targetLocations, loadAllTargets, referenceName } from "./kapefiles";
 import { loadRegistryArtifacts } from "./registry";
 import { getRegistryInsight } from "./registryInsights";
@@ -32,6 +33,7 @@ const featured = [
   "/containers/docker-events",
   "/kubernetes/pod-status",
   "/cloud/aws-cloudtrail",
+  "/ai-framework/artex",
   artifactPath("amcache"),
   artifactPath("kapetriage"),
   eventLogPath("security/4688"),
@@ -73,7 +75,7 @@ export function buildDirectory(): Reference[] {
   const events = loadEventLogEvents().map<Reference>((event) => ({
     url: eventLogPath(event.slug),
     kind: "EventLog",
-    name: `${event.eventId} · ${event.title}`,
+    name: `${event.eventId} ${event.title}`,
     category: event.channelLabel,
     artworkCategory: event.category,
     location: event.logFile,
@@ -90,7 +92,20 @@ export function buildDirectory(): Reference[] {
     description: artifact.summary,
     keywords: evidenceKeywords(artifact),
   }));
-  return [...targets, ...registry, ...events, ...entries].toSorted(
+  const profiles = frameworks.map<Reference>((profile) => ({
+    url: profile.href,
+    name: profile.name,
+    kind: "AI Framework",
+    category: "AI tools",
+    location: profile.findings[0].indicators[0],
+    otherPaths: profile.findings
+      .flatMap((f) => f.indicators)
+      .slice(1)
+      .join("\n"),
+    description: profile.summary,
+    keywords: frameworkKeywords(profile),
+  }));
+  return [...targets, ...registry, ...events, ...entries, ...profiles].toSorted(
     (a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name, "en")
   );
 }

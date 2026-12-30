@@ -251,8 +251,8 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
           </output>
         ) : (
           <div className="grid h-72 place-content-center bg-sunken p-4 text-muted-foreground text-sm">
-            {activeTab.label} · {target.entries.length.toLocaleString("en")}{" "}
-            paths
+            {activeTab.label} script for{" "}
+            {target.entries.length.toLocaleString("en")} paths
           </div>
         )}
       </div>

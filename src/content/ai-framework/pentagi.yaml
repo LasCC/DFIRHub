@@ -1,0 +1,167 @@
+slug: pentagi
+name: PentAGI
+repo: vxcontrol/pentagi
+revision: bfe9bf15a5748c71d265cad6c1ef8eab293ce98b
+summary: PentAGI runs commands in a Docker worker. If you have the worker or controller, match the flow to the client's connection logs by destination and time.
+limits: This revision supplies no distinctive command or header that a remote target should always see. The worker runs the command supplied for each task. Its wrapper and the controller's search traffic stay on the framework side.
+findings:
+  - title: Task shell wrapper in Docker exec records
+    syntax: bash
+    shortcut: Task shell wrapper
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'read -r adj 2>/dev/null </proc/self/oom_score_adj'
+      - 'echo $((adj + 1)) 2>/dev/null >/proc/self/oom_score_adj'
+    hunt:
+      input: Docker exec arguments or decoded process command lines on the worker
+      pattern: 'read -r adj 2>/dev/null </proc/self/oom_score_adj && echo \$\(\(adj \+ 1\)\) 2>/dev/null >/proc/self/oom_score_adj'
+    check: Find both fragments in the same shell argument. The next argument holds the requested command. Match the container ID to a pentagi-terminal- worker, then check for a child process or a connection to the affected client at that time.
+    caveat: A Docker exec request can fail before the command starts. Commands outside a task skip this wrapper. The remote host never receives the wrapper as part of normal execution.
+    match: { text: 'read -r adj 2>/dev/null </proc/self/oom_score_adj', source: backend/pkg/docker/flow_commands.go#L12 }
+    sources:
+      - backend/pkg/docker/flow_commands.go#L9-L24
+      - backend/pkg/tools/terminal.go#L193-L232
+      - backend/pkg/tools/terminal.go#L260-L272
+      - backend/pkg/tools/terminal.go#L594-L607
+
+  - title: Flow containers and their work volumes
+    shortcut: Flow containers
+    kind: Process
+    scope: Runtime
+    platform: Container
+    indicators: [pentagi-terminal-, pentagi.tenant]
+    hunt:
+      input: Docker container and volume names from the worker host, one name per line
+      pattern: '^/?([a-z][a-z0-9_]{0,31}-)?pentagi-terminal-[0-9]+(-data)?$'
+    check: Look for a name such as acme-pentagi-terminal-42. Match the full Docker ID to containers.local_id and the suffix to flow_id in the controller database. Inspect the /work mount for a volume named after the container with -data appended, or a bind mount. Preserve files before the worker disappears.
+    caveat: A worker can start without running a task. On shared hosts, match the pentagi.tenant label to the database schema. Single-instance deployments omit the label and use public.
+    match: { text: pentagi-terminal-, source: backend/pkg/docker/client.go#L34 }
+    sources:
+      - backend/pkg/tools/terminal.go#L594-L607
+      - backend/pkg/tools/tools.go#L521-L541
+      - backend/pkg/docker/client.go#L32-L36
+      - backend/pkg/docker/client.go#L260-L282
+      - backend/pkg/docker/client.go#L326-L365
+      - backend/pkg/docker/client.go#L510-L522
+      - backend/pkg/config/tenant.go#L16-L21
+      - backend/pkg/config/tenant.go#L47-L55
+      - backend/pkg/config/tenant.go#L143-L150
+      - backend/pkg/config/tenant.go#L177-L189
+      - backend/sqlc/models/containers.sql#L52-L73
+
+  - title: Recover commands and their recorded results
+    shortcut: Command history
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - 'Command started in background with timeout'
+      - '[interrupted: the sandbox container stopped]'
+    hunt:
+      input: Read-only copy of the controller database with the flow's schema selected
+      dialect: PostgreSQL
+      sql: |-
+        SELECT created_at, flow_id, task_id, subtask_id, call_id,
+               args->>'cwd' AS cwd, args->>'input' AS command,
+               args->>'detach' AS detached, status, result
+        FROM toolcalls
+        WHERE name = 'terminal'
+        ORDER BY created_at, id;
+    check: Compare the input and result with the worker's exec records and the client's logs. Use flow_id, task_id and subtask_id to find the corresponding termlogs rows. Keep this output private because commands and results can contain secrets.
+    caveat: PentAGI records stdin before execution. A finished call can report a Docker launch failure, a nonzero exit or a process still running in the background. Long results may be summarized or truncated.
+    match: { text: 'Command started in background with timeout', source: backend/pkg/tools/terminal.go#L253 }
+    sources:
+      - backend/pkg/tools/registry.go#L45-L48
+      - backend/pkg/tools/registry.go#L149-L152
+      - backend/pkg/tools/terminal.go#L98-L119
+      - backend/pkg/tools/executor.go#L341-L379
+      - backend/pkg/tools/args.go#L186-L191
+      - backend/pkg/tools/terminal.go#L132-L144
+      - backend/pkg/tools/terminal.go#L215-L257
+      - backend/pkg/tools/terminal.go#L327-L349
+      - backend/pkg/controller/tclog.go#L47-L105
+      - backend/pkg/database/models.go#L1089-L1113
+      - backend/sqlc/models/toolcalls.sql#L32-L70
+      - backend/sqlc/models/termlogs.sql#L34-L60
+
+  - title: Uploaded files and copies pulled from the worker
+    kind: File
+    scope: Controller
+    platform: Container
+    indicators:
+      - /opt/pentagi/data
+      - 'flow-<id>-data/uploads/'
+      - 'flow-<id>-data/resources/'
+      - 'flow-<id>-data/container/'
+    hunt:
+      input: Paths from the controller data volume or a file timeline
+      pattern: '(^|/)flow-[0-9]+-data/(uploads|resources|container)/'
+    check: Under the controller's data directory, match the flow number to the worker. Compare hashes of uploads and resources with the files under /work in that container. Check the separate container directory for files copied back from the worker.
+    caveat: PentAGI only fills missing uploads and resources when it syncs. A file with the same name may have different contents. A cached copy alone cannot show that the client received or ran it.
+    match: { text: /opt/pentagi/data, source: docker-compose.yml#L227 }
+    sources:
+      - docker-compose.yml#L226-L229
+      - backend/pkg/flowfiles/files.go#L23-L26
+      - backend/pkg/flowfiles/files.go#L82-L96
+      - backend/pkg/tools/tools.go#L555-L603
+      - backend/pkg/tools/tools.go#L623-L632
+      - backend/pkg/tools/tools.go#L702-L713
+      - backend/pkg/server/services/flow_files.go#L1281-L1284
+
+  - title: Pages captured by the browser tool
+    kind: File
+    scope: Controller
+    platform: Container
+    indicators:
+      - /opt/pentagi/data
+      - 'screenshots/flow-<id>/screenshot-<time>.png'
+    hunt:
+      input: Paths from the controller data volume or a file timeline
+      pattern: '(^|/)screenshots/flow-[0-9]+/screenshot-[0-9]{10}\.png\b'
+    check: Match the PNG to screenshots.name and flow_id in PostgreSQL. Compare the stored URL, subtask and creation time with the client's web logs. The number in the filename is Unix time in seconds.
+    caveat: The screenshot can survive a failed database insert. Two captures in the same flow and second can overwrite one another. A screenshot may show an error page.
+    match: { text: /opt/pentagi/data, source: docker-compose.yml#L227 }
+    sources:
+      - docker-compose.yml#L226-L229
+      - backend/pkg/tools/browser.go#L124-L127
+      - backend/pkg/tools/browser.go#L196-L223
+      - backend/pkg/tools/browser.go#L362-L379
+      - backend/pkg/tools/browser.go#L488-L509
+      - backend/pkg/controller/screenshot.go#L35-L52
+      - backend/pkg/database/models.go#L1043-L1051
+
+  - title: Tool arguments and results sent to Graphiti
+    kind: Tool
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['PentAGI tool execution in flow']
+    hunt:
+      input: Graphiti message exports with source descriptions
+      pattern: 'PentAGI tool execution in flow [0-9]+\b'
+    check: Search the source description for the flow number and any task or subtask numbers. The message includes the tool name, arguments and response. Compare the destination and timestamp with the affected service's logs.
+    caveat: This copy depends on the optional Graphiti integration and a successful write. The status reflects the tool call. Verify the effect on the client separately.
+    match: { text: 'PentAGI tool execution in flow', source: backend/pkg/providers/performer.go#L1172 }
+    sources:
+      - backend/pkg/providers/performer.go#L226-L235
+      - backend/pkg/providers/performer.go#L999-L1023
+      - backend/pkg/providers/performer.go#L1124-L1189
+      - backend/pkg/providers/performer.go#L1206-L1213
+
+  - title: Searches sent to SearXNG
+    kind: Network
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['PentAGI/1.0']
+    hunt:
+      input: SearXNG combined access logs with the request line and User-Agent
+      pattern: '"GET [^ ]*/search\?(?:[^ &]+&)*format=json(?:&[^ ]*)? HTTP/[^"]+" [0-9]{3} ([0-9]+|-) "[^"]*" "PentAGI/1\.0"'
+    check: Check the q parameter for the client's domain and compare the caller and time with the controller's activity. Confirm that the request went to the configured SearXNG service.
+    caveat: This User-Agent belongs to the search request. It does not follow links to the client's website. Other engines use different headers and any caller can copy this one.
+    match: { text: 'PentAGI/1.0', source: backend/pkg/tools/searchers/searxng.go#L121 }
+    sources:
+      - backend/pkg/tools/web_search.go#L177-L187
+      - backend/pkg/tools/searchers/searxng.go#L80-L129

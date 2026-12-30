@@ -1,4 +1,9 @@
 import { artifactIllustration, categoryImage } from "./categoryArtwork";
+import {
+  frameworkTints,
+  evidenceTypes,
+  evidenceIcon,
+} from "./frameworkArtwork";
 import { windowsToolByLinux } from "./platformTools";
 // Only exact catalog IDs can resolve a local asset. See docs/application-icons.md
 // for the source of each file. Several targets can describe one product.
@@ -444,6 +449,9 @@ export function applicationIconForPath(href: string, size: IconSize = "small") {
   if (source === "artifact" && !eventId) {
     return applicationIcon(slug, size);
   }
+  if (source === "ai-framework" && !eventId && frameworkTints.has(slug)) {
+    return image(slug, size);
+  }
   if (source === "linux" && !eventId) {
     return image(linux.get(slug), size);
   }
@@ -460,6 +468,10 @@ export function referenceIcon(
   category?: string,
   size: IconSize = "small"
 ) {
+  if (href.startsWith("/ai-framework?")) {
+    const kind = evidenceTypes.find((name) => name === category);
+    return kind && evidenceIcon(kind);
+  }
   const product = applicationIconForPath(href, size);
   if (product) {
     return product;
@@ -470,11 +482,16 @@ export function referenceIcon(
   return drawing ?? (category ? categoryImage(category) : undefined);
 }
 
+export function sourceImage(source: string) {
+  return source === "ai-framework"
+    ? "/sources/ai-framework.webp"
+    : `/sources/${source}.svg`;
+}
 export function referenceImage(
   href: string,
   source: string,
   category?: string,
   size: IconSize = "small"
 ) {
-  return referenceIcon(href, category, size) ?? `/sources/${source}.svg`;
+  return referenceIcon(href, category, size) ?? sourceImage(source);
 }

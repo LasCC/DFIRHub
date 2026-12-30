@@ -56,7 +56,7 @@ export const PipelineSelector = ({
     return (
       <div
         className="converter-select converter-preset"
-        title={fixed.join(" · ")}
+        title={fixed.join("\n")}
       >
         <span className="converter-choice-icon">
           <img alt="" height={18} src="/sources/collections.svg" width={18} />

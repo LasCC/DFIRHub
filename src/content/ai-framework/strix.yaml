@@ -1,0 +1,141 @@
+slug: strix
+name: Strix
+repo: usestrix/strix
+revision: 0477eb6ddb73f99919953f5784063da18a910fef
+summary: On a workstation that ran Strix, check strix_runs for local scan history. For Strix Cloud, trace temporary ZIP files to outbound upload records to see whether source code left the workstation.
+limits: This revision provides no reliable Strix marker on a client that only received scan traffic. The evidence below comes from the controller or its sandbox. Check the account, target and time against authorized assessments.
+findings:
+  - title: Local scan history and tool results
+    shortcut: Scan history
+    kind: Log
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators: [strix_runs, strix.log]
+    hunt:
+      input: File paths from the controller, one path per line
+      pattern: '(^|[\\/])strix_runs[\\/][^\\/]+[\\/](run\.json|strix\.log|\.state[\\/]agents\.db)$'
+    check: Under strix_runs/<run> in the launch directory, read targets_info and the UTC start_time in run.json. Preserve strix.log and .state/agents.db with any SQLite sidecars. In agent_messages, decode message_data and pair function_call with function_call_output by session_id and call_id. Compare created_at with the client's logs.
+    caveat: Strix writes run.json during setup. A listed target alone cannot establish contact. Resuming a scan appends to the same log.
+    match: { text: strix_runs, source: strix/core/paths.py#L8 }
+    sources:
+      - strix/core/paths.py#L8-L23
+      - strix/interface/scan_setup.py#L342-L356
+      - strix/interface/scan_setup.py#L371-L374
+      - strix/telemetry/logging.py#L181-L187
+      - strix/core/runner.py#L335-L350
+      - strix/interface/tui/history.py#L21-L40
+      - strix/interface/tui/history.py#L48-L59
+      - strix/interface/tui/live_view.py#L272-L293
+
+  - title: Interactive terminal process
+    kind: Process
+    scope: Controller
+    platform: Cross-platform
+    indicators: [strix-tui.exe, strix-tui, STRIX_TUI_ADDR, STRIX_TUI_FD]
+    hunt:
+      input: Executable paths from process creation events
+      pattern: '(^|[\\/])strix-tui(\.exe)?$'
+    check: Look for the Strix launcher starting strix-tui.exe on Windows or strix-tui on Linux and macOS. Check the child's initial environment for STRIX_TUI_ADDR pointing to 127.0.0.1 on Windows or STRIX_TUI_FD on Unix.
+    caveat: The terminal clears these variables when it connects. It can open before a scan starts, and noninteractive scans skip it.
+    match: { text: strix-tui.exe, source: strix/interface/tui/sidecar.py#L36 }
+    sources:
+      - strix/interface/main.py#L500-L508
+      - strix/interface/tui/runtime.py#L184-L190
+      - strix/interface/tui/runtime.py#L455-L464
+      - strix/interface/tui/runtime.py#L492-L510
+      - strix/interface/tui/sidecar.py#L35-L36
+      - strix/interface/tui/sidecar.py#L151-L166
+      - strix/interface/tui/sidecar.py#L181-L193
+      - strix/interface/tui/internal/app/client.go#L67-L81
+
+  - title: Temporary copy of local source files
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators: [strix-source-]
+    hunt:
+      input: Paths from file creation and deletion events in the user's temporary directory
+      pattern: '(^|[\\/])strix-source-[^\\/\s]+\.zip$'
+    check: Confirm that the Strix CLI created the ZIP. If you recover it, compare its SHA-256 with archive_sha256 in captured CLI JSON and check which files it contains.
+    caveat: A dry run also builds the ZIP. Strix normally removes it on exit, even after a successful upload.
+    match: { text: strix-source-, source: strix/interface/cloud/source_upload.py#L228 }
+    sources:
+      - strix/interface/cloud/source_upload.py#L171-L174
+      - strix/interface/cloud/source_upload.py#L187-L192
+      - strix/interface/cloud/source_upload.py#L228-L240
+      - strix/interface/cloud/source_upload.py#L344-L345
+      - strix/interface/cloud/source_scan.py#L53-L64
+      - strix/interface/cloud/source_scan.py#L122-L135
+      - strix/interface/cloud/runner.py#L362-L378
+      - strix/interface/cloud/runner.py#L402-L403
+      - strix/interface/cloud/runner.py#L460-L469
+
+  - title: Source upload to Strix Cloud
+    shortcut: Cloud uploads
+    kind: Network
+    scope: Controller
+    platform: Cross-platform
+    indicators: [X-Strix-Workspace, strix-source-]
+    hunt:
+      input: Decoded JSON bodies of outbound POST requests to /api/v1/uploads/request
+      pattern: '"file_name"\s*:\s*"strix-source-[0-9a-f]{12}\.zip"'
+    check: In decrypted proxy logs for app.strix.ai, compare the 12 hex digits in file_name with the start of the ZIP's SHA-256. Check for a successful PUT to the returned storage URL. Match upload_id from the initial response to the id returned by /api/v1/uploads/complete.
+    caveat: The initial request alone cannot confirm a transfer. The platform host is configurable. X-Strix-Workspace appears only when the CLI has a workspace ID.
+    match: { text: X-Strix-Workspace, source: strix/interface/cloud/http.py#L181 }
+    sources:
+      - strix/config/settings.py#L287
+      - strix/interface/cloud/http.py#L101-L120
+      - strix/interface/cloud/http.py#L175-L188
+      - strix/interface/cloud/http.py#L214-L235
+      - strix/interface/cloud/source_scan.py#L224-L244
+      - strix/interface/cloud/source_scan.py#L252-L262
+      - strix/interface/cloud/source_scan.py#L277-L280
+
+  - title: Sandbox container and exposed host directories
+    shortcut: Docker mounts
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators: ['ghcr.io/usestrix/strix-sandbox:1.4.2', strix-run-id]
+    hunt:
+      input: Image names from Docker container start events
+      pattern: '^ghcr\.io/usestrix/strix-sandbox:1\.4\.2$'
+    check: >-
+      In the controller's strix.log, search for "Sandbox container created: id=" and match the short ID and image to Docker start events. Map writable mounts under /workspace to host directories and check for file changes during the container's lifetime.
+    caveat: The installer can pull the default image without launching a scan. The image can change, and Strix adds the strix-run-id label only when STRIX_RUN_ID is set.
+    match: { text: 'ghcr.io/usestrix/strix-sandbox:1.4.2', source: strix/config/settings.py#L228 }
+    sources:
+      - strix/config/settings.py#L227-L231
+      - scripts/install.sh#L7
+      - scripts/install.sh#L194-L201
+      - scripts/install.sh#L317-L323
+      - strix/runtime/session_manager.py#L82-L98
+      - strix/runtime/session_manager.py#L343-L346
+      - strix/runtime/docker_client.py#L142-L152
+      - strix/runtime/docker_client.py#L299-L314
+      - strix/runtime/docker_client.py#L322-L327
+      - strix/telemetry/logging.py#L181-L194
+
+  - title: Sandbox shells linked to an agent
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [STRIX_AGENT_ID]
+    hunt:
+      input: Sandbox process environments decoded to one NAME=value entry per line
+      pattern: '^STRIX_AGENT_ID=[A-Za-z0-9_-]{1,64}$'
+    check: Search captured process environments or /proc/<pid>/environ inside the container for STRIX_AGENT_ID. Match its value to session_id in the controller's .state/agents.db and compare the shell's start time and arguments with the recorded tool call.
+    caveat: Strix tags supported shells launched through exec_command. Child processes can inherit the same ID, so several hits may represent one call.
+    match: { text: STRIX_AGENT_ID, source: strix/core/agent_processes.py#L14 }
+    sources:
+      - strix/core/agent_processes.py#L14-L26
+      - strix/core/agent_processes.py#L42-L53
+      - strix/agents/factory.py#L536-L547
+      - strix/agents/factory.py#L592-L601
+      - strix/core/runner.py#L335-L343
+      - strix/core/runner.py#L729-L748
+      - strix/core/sessions.py#L43-L45
+      - strix/interface/tui/history.py#L21-L40
+      - strix/interface/tui/live_view.py#L272-L293

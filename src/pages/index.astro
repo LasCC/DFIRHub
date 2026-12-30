@@ -13,15 +13,19 @@ interface Props {
   preview?: { name: string; spotlight?: boolean };
 }
 
-const { questions, topics } = getHomepageData();
 const { preview } = Astro.props;
+const { questions, topics } = getHomepageData();
+// The development-only design studies have seven fixed artwork positions.
+const heroTopics = preview
+  ? topics.filter((topic) => topic.id !== "ai-framework")
+  : topics;
 ---
 
 <Layout
   landing
   noindex={Boolean(preview)}
   title={preview?.name ?? SITE_NAME}
-  description="Search Windows, Linux, container, Kubernetes and cloud forensic artifacts. Find evidence, check what it records and copy inspection commands."
+  description="Search Windows, Linux, container, Kubernetes, cloud and AI framework forensic artifacts. Find evidence, check what it records and copy inspection commands."
 >
   <main
     id="main-content"
@@ -30,7 +34,7 @@ const { preview } = Astro.props;
     data-arrangement={preview?.name}
     data-spotlight={preview?.spotlight ? "" : undefined}
   >
-    <InvestigationArt topics={topics}>
+    <InvestigationArt topics={heroTopics}>
       <h1>
         Digital forensics,{" "}
         <span>

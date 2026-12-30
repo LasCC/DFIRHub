@@ -1,0 +1,180 @@
+slug: hexstrike-ai
+name: HexStrike AI
+repo: 0x4m4/hexstrike-ai
+revision: d689933ff579d839c676c82b231f8e98326c5f04
+summary: Search incoming User-Agent values and GET form fields separately. HexStrike uses a different HTTP client for the form check. Follow the matching requests into the site's audit logs to see what the requester read or changed.
+limits: Both headers are public and can appear during authorized tests. Other tools launched by HexStrike can send different headers. The command log, temporary scripts and screenshots live on the machine running the Python server.
+findings:
+  - title: HexStrike HTTP client in web requests
+    shortcut: HTTP client
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - 'HexStrike-HTTP-Framework/1.0 (Advanced Security Testing)'
+    hunt:
+      input: Incoming User-Agent values or individual User-Agent header lines from the web proxy
+      pattern: '^(?:(?i:User-Agent):\s*)?HexStrike-HTTP-Framework/1\.0 \(Advanced Security Testing\)\s*$'
+    check: Group requests by host and session, then compare the method, path and status with application events for that account. A recovered proxy_history response from the worker contains up to 100 recent requests from memory.
+    caveat: The HTTP client accepts replacement headers. A match identifies a claimed client and cannot establish who sent the request or whether the application acted on it.
+    match: { text: 'HexStrike-HTTP-Framework/1.0 (Advanced Security Testing)', source: hexstrike_server.py#L13287 }
+    sources:
+      - hexstrike_server.py#L13281-L13293
+      - hexstrike_server.py#L13302-L13349
+      - hexstrike_server.py#L14035-L14066
+      - hexstrike_server.py#L14088-L14094
+      - hexstrike_mcp.py#L5173-L5183
+
+  - title: HexStrike browser visits in web logs
+    shortcut: Browser visits
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - 'HexStrike-BrowserAgent/1.0 (Security Testing)'
+    hunt:
+      input: Incoming User-Agent values or individual User-Agent header lines from the CDN or application
+      pattern: '^(?:(?i:User-Agent):\s*)?HexStrike-BrowserAgent/1\.0 \(Security Testing\)\s*$'
+    check: Group requests with this User-Agent by session. Identify the first page, redirects and resources it loaded. Check the account's activity after the page load for sensitive reads, submissions or downloads.
+    caveat: BrowserAgent sets this string even for a routine page inspection. One navigation can trigger many resource requests. The header alone cannot establish that the visitor performed an active test or retained data.
+    match: { text: 'HexStrike-BrowserAgent/1.0 (Security Testing)', source: hexstrike_server.py#L13644 }
+    sources:
+      - hexstrike_server.py#L13632-L13666
+      - hexstrike_server.py#L13672-L13689
+      - hexstrike_server.py#L14135-L14145
+      - hexstrike_server.py#L14151-L14169
+      - hexstrike_mcp.py#L5214-L5224
+
+  - title: Form field marker after a BrowserAgent visit
+    shortcut: Form marker
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [hexstrikeXSSTest123]
+    hunt:
+      input: Individual GET query parameter values from WAF logs, raw or URL-decoded
+      pattern: '^(?:<hexstrikeXSSTest123>|%3[Cc]hexstrikeXSSTest123%3[Ee])$'
+    check: Match the parameter name and request path to a text or search field on a recently visited page. Look for an earlier BrowserAgent page load. The form check uses Python Requests separately, so the User-Agent and session cookies may differ.
+    caveat: The check is optional. It looks for a copy of the marker in the response text. Even an exact echo cannot prove that a browser ran code.
+    match: { text: hexstrikeXSSTest123, source: hexstrike_server.py#L13819 }
+    sources:
+      - hexstrike_mcp.py#L5214-L5224
+      - hexstrike_server.py#L13700-L13713
+      - hexstrike_server.py#L13819-L13852
+      - hexstrike_server.py#L13882-L13906
+      - hexstrike_server.py#L14138-L14145
+      - hexstrike_server.py#L14164-L14169
+
+  - title: Command log and child process IDs
+    kind: Log
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators:
+      - hexstrike.log
+      - '🚀 EXECUTING:'
+      - '🆔 PROCESS: PID'
+      - '💾 Cache HIT for command:'
+    hunt:
+      input: A copy of hexstrike.log or the Python server's captured standard output
+      pattern: '🚀 EXECUTING: |🆔 PROCESS: PID [0-9]+ started|💾 Cache HIT for command: '
+    check: In the Python server's working directory, preserve hexstrike.log or collect its standard output. Find the full command after EXECUTING and the shell PID after PROCESS. Verify both against process creation records and follow the children to their network connections. Protect the raw command text.
+    caveat: The command is logged before launch. A cache hit reuses an earlier result without starting another shell. A timeout with partial output can still report success. Check the exit record and destination logs.
+    match: { text: hexstrike.log, source: hexstrike_server.py#L79 }
+    sources:
+      - hexstrike_server.py#L72-L91
+      - hexstrike_server.py#L6690-L6697
+      - hexstrike_server.py#L6872-L6889
+      - hexstrike_server.py#L6918-L6935
+      - hexstrike_server.py#L6945-L6946
+      - hexstrike_server.py#L8648-L8662
+      - hexstrike_server.py#L9137-L9152
+
+  - title: Temporary Python scripts and their interpreter
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators:
+      - /tmp/hexstrike_envs
+      - /tmp/hexstrike_files
+      - /tmp/hexstrike_envs/default/bin/python /tmp/hexstrike_files/script_
+    hunt:
+      input: Worker process records with complete command lines
+      pattern: '/tmp/hexstrike_envs/[^/\s]+/bin/python\s+/tmp/hexstrike_files/[^\s]+\.py\b'
+    check: Search process command lines for the interpreter and script paths together. The default script name ends in Unix seconds and .py. Match the file write and deletion to the server PID, then check the interpreter's child processes and outbound connections.
+    caveat: The server creates both top-level directories on startup. It accepts custom environment and file names and tries to delete the script after the command returns.
+    match: { text: /tmp/hexstrike_envs, source: hexstrike_server.py#L5708 }
+    sources:
+      - hexstrike_mcp.py#L969-L989
+      - hexstrike_server.py#L5705-L5718
+      - hexstrike_server.py#L5738-L5744
+      - hexstrike_server.py#L8931-L8953
+      - hexstrike_server.py#L9018-L9019
+      - hexstrike_server.py#L14498-L14529
+
+  - title: Browser launch and screenshot files
+    kind: File
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators:
+      - /tmp/hexstrike_screenshot_
+      - '--user-agent=HexStrike-BrowserAgent/1.0 (Security Testing)'
+    hunt:
+      input: Worker file event paths or Chrome process command lines
+      pattern: '/tmp/hexstrike_screenshot_[0-9]{10}\.png\b|--user-agent=HexStrike-BrowserAgent/1\.0 \(Security Testing\)'
+    check: Match the Chrome argument to the worker process tree. Look for PNG writes under /tmp with the displayed prefix and a Unix timestamp in seconds. Compare the image with the URL and time in the saved BrowserAgent response and the site's access log.
+    caveat: Navigation saves a screenshot automatically. A separate capture can reuse the same path within one second. A local image alone cannot show whether anyone exported it.
+    match: { text: /tmp/hexstrike_screenshot_, source: hexstrike_server.py#L13687 }
+    sources:
+      - hexstrike_server.py#L13640-L13663
+      - hexstrike_server.py#L13679-L13689
+      - hexstrike_server.py#L13700-L13704
+      - hexstrike_server.py#L13724-L13732
+      - hexstrike_server.py#L14180-L14199
+
+  - title: Temporary input files passed to worker tools
+    syntax: bash
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators:
+      - /tmp/mcp_msf_resource.rc
+      - 'msfconsole -q -r /tmp/mcp_msf_resource.rc'
+      - 'pacu < /tmp/pacu_commands.txt'
+      - hexstrike_session
+    hunt:
+      input: Worker shell command lines or HexStrike command logs
+      pattern: '\bmsfconsole -q -r /tmp/mcp_msf_resource\.rc\b|\bpacu < /tmp/pacu_commands\.txt\b'
+    check: In process and file events, pair the Python server's write with a shell or tool reading the same path. For Pacu the redirection appears in the shell command, and the default session name can survive in the input file. Compare the child process time with cloud or endpoint audit events.
+    caveat: Both wrappers reuse their filenames and try to delete them after each call. Check for a cache hit before counting another launch. Handle recovered files as sensitive.
+    match: { text: /tmp/mcp_msf_resource.rc, source: hexstrike_server.py#L11070 }
+    sources:
+      - hexstrike_server.py#L10654-L10698
+      - hexstrike_server.py#L11049-L11085
+      - hexstrike_server.py#L8648-L8662
+
+  - title: MCP client connecting to the worker
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - 'Attempting to connect to HexStrike AI API at'
+      - 'Starting HexStrike AI MCP Client v6.0'
+      - 'Successfully connected to HexStrike AI API Server at'
+    hunt:
+      input: Standard error from the MCP client captured by the parent application
+      pattern: '(?:Attempting to connect to HexStrike AI API|Successfully connected to HexStrike AI API [Ss]erver) at \S+'
+    check: In the parent application's capture of standard error, recover the server URL from the connection message. Match it to the client's socket and the worker's health requests before collecting the worker's command log.
+    caveat: The client retries on failure and performs another health check at startup. The worker checks for installed programs with which during health requests. These lookups say nothing about later tool use.
+    match: { text: Attempting to connect to HexStrike AI API at, source: hexstrike_mcp.py#L166 }
+    sources:
+      - hexstrike_mcp.py#L124-L140
+      - hexstrike_mcp.py#L143-L145
+      - hexstrike_mcp.py#L162-L185
+      - hexstrike_mcp.py#L258-L265
+      - hexstrike_mcp.py#L5435-L5462
+      - hexstrike_server.py#L9023-L9029
+      - hexstrike_server.py#L9091-L9103

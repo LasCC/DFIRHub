@@ -1,0 +1,194 @@
+slug: decepticon
+name: Decepticon
+repo: BitterSecurity/Decepticon
+revision: a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829
+summary: If you recovered the controller, compare the hosts in the original engagement request with the worker's shell activity. Use the client's access logs to establish which requests actually arrived.
+limits: The reviewed launchers and sandbox do not establish a fixed marker on a remote victim. The certificate search goes to a third party. Shell markers, service files and workload labels belong to the Decepticon deployment, which may be an authorized assessment system.
+findings:
+  - title: Original engagement scope and run IDs
+    shortcut: Engagement requests
+    kind: Tool
+    scope: Controller
+    platform: Cross-platform
+    indicators: [decepticon_start_engagement, 'Run an authorized security engagement. Scope and rules of engagement are attached as JSON']
+    hunt:
+      input: MCP calls as single-line JSON, or user messages from retained Quantum threads
+      pattern: '"method":\s*"tools/call".*"name":\s*"decepticon_start_engagement"|"name":\s*"decepticon_start_engagement".*"method":\s*"tools/call"|Run an authorized security engagement\. Scope and rules of engagement are attached as JSON:'
+    check: In a tools/call request, preserve the targets, exclusions and request ID. Use the matching response to recover thread_id, run_id and workspace_path. Compare the thread's scan_scope with plan/roe.json in that workspace and with the client's approved testing window.
+    caveat: The authorization sentence is hardcoded. It cannot establish client approval or execution. An existing rules file can survive a new request.
+    match: { text: decepticon_start_engagement, source: runtime/quantum-agent/src/mcp/tools.rs#L59 }
+    sources:
+      - runtime/quantum-agent/src/mcp/protocol.rs#L121-L147
+      - runtime/quantum-agent/src/mcp/tools.rs#L52-L60
+      - runtime/quantum-agent/src/mcp/tools.rs#L143-L178
+      - runtime/quantum-agent/src/mcp/tools.rs#L219-L269
+      - runtime/quantum-agent/src/mcp/roe.rs#L33-L68
+
+  - title: Certificate lookup during scope expansion
+    kind: Network
+    scope: Controller
+    platform: Cross-platform
+    indicators: [decepticon-roe/1]
+    hunt:
+      input: Outbound proxy logs with the full encoded URL followed by the User-Agent
+      pattern: 'https://crt\.sh/\?q=%25\.[A-Za-z0-9.-]+&output=json\b.*\bdecepticon-roe/1\b'
+    check: Match the domain in the crt.sh query to the original engagement request. Compare the returned names, if available, with machine_enforcement.in_scope in plan/roe.json. Prioritize hosts that also appear in the client's own access logs.
+    caveat: The controller contacts a certificate search service. A domain can enter the scope file automatically without receiving any traffic. TLS metadata alone lacks the query and User-Agent.
+    match: { text: decepticon-roe/1, source: runtime/quantum-agent/src/mcp/roe.rs#L119 }
+    sources:
+      - runtime/quantum-agent/src/mcp/tools.rs#L160-L173
+      - runtime/quantum-agent/src/mcp/roe.rs#L33-L57
+      - runtime/quantum-agent/src/mcp/roe.rs#L77-L105
+      - runtime/quantum-agent/src/mcp/roe.rs#L108-L157
+      - runtime/quantum-agent/src/mcp/roe.rs#L167-L178
+
+  - title: Work service run history in SQLite
+    shortcut: Run history
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: [state/engagements/index.sqlite, .decepticon-work.json, quantum_run_events]
+    hunt:
+      input: Read-only snapshot of state/engagements/index.sqlite under the work server's --home directory
+      dialect: SQLite
+      sql: |-
+        SELECT r.work_id, r.id AS run_id, e.sequence, e.created_at,
+               e.attempt_id, a.operation, e.kind
+        FROM quantum_runs AS r
+        JOIN quantum_run_events AS e ON e.run_id = r.id
+        JOIN quantum_run_attempts AS a ON a.run_id = r.id AND a.id = e.attempt_id
+        WHERE e.kind <> 'observation'
+        ORDER BY r.work_id, r.id, e.sequence;
+    check: Preserve the database and WAL. Match work_id to .decepticon-work.json under workspace/<work_id> and state/engagements/<work_id>. Check each attempt for dispatch, failure or completion. Compare the timestamps with sandbox processes and outbound connections.
+    caveat: The query shows lifecycle events and distinguishes retries from new runs. A completed attempt does not establish that a particular command succeeded. The Work runtime can run without a workspace events.jsonl file.
+    match: { text: quantum_run_events, source: runtime/quantum-agent/src/work_store/quantum_run.rs#L1449 }
+    sources:
+      - runtime/quantum-agent/src/bin/work_server.rs#L134-L156
+      - runtime/quantum-agent/src/work_store.rs#L316-L354
+      - runtime/quantum-agent/src/work_store.rs#L908-L919
+      - runtime/quantum-agent/src/work_store/provisioning.rs#L37-L55
+      - runtime/quantum-agent/src/work_store/provisioning.rs#L119-L129
+      - runtime/quantum-agent/src/work_store/provisioning/linux.rs#L16
+      - runtime/quantum-agent/src/work_store/provisioning/linux.rs#L272-L294
+      - runtime/quantum-agent/src/work_store/provisioning/windows.rs#L27
+      - runtime/quantum-agent/src/work_store/provisioning/windows.rs#L276-L289
+      - runtime/quantum-agent/src/work_store/migration.rs#L11-L13
+      - runtime/quantum-agent/src/work_store/quantum_run.rs#L1447-L1460
+      - runtime/quantum-agent/src/work_quantum.rs#L156-L165
+      - runtime/quantum-agent/src/agent.rs#L367-L369
+
+  - title: Shell commands and exit status in the sandbox
+    syntax: bash
+    shortcut: Terminal session logs
+    kind: Command
+    scope: Runtime
+    platform: Container
+    indicators: ['__dcptn_generation=', '@dcptn_completion', '[DCPTN_COMPLETE exit=', 'tmux -L dcptn_']
+    hunt:
+      input: Sandbox tmux process arguments or captured terminal command echoes
+      pattern: '__dcptn_generation=[0-9a-f]{32}; builtin eval -- \S'
+    check: Match the 32 hex characters in the command echo to the generation in the tmux pane's @dcptn_completion value. Verify the shell PID, exit code and directory. For a dcptn_ session, look under the engagement's .sessions directory for the short session name plus .log. Compare with the command excerpt and exit status in the daemon log.
+    caveat: The wrapper runs in the sandbox. A command echo alone can precede a failure. The daemon logs only the first 50 command characters and sets up file logging only for new sessions below the workspace root.
+    match: { text: '__dcptn_generation=', source: packages/decepticon/decepticon_sandbox/kernel/tmux.py#L630 }
+    sources:
+      - packages/decepticon/decepticon_sandbox/kernel/core.py#L189-L222
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L284-L292
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L341-L354
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L420-L425
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L536-L554
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L606-L616
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L620-L658
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L789-L800
+
+  - title: Managed sandbox daemon and its temporary logs
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: [/usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start.py, /tmp/decepticon-session/daemon.log, /tmp/decepticon-session/daemon.pid]
+    hunt:
+      input: Process command lines from the OpenShell sandbox
+      pattern: 'python3(\.[0-9]+)? -I /usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start\.py --serve\b'
+    check: Preserve the sandbox's /tmp/decepticon-session directory before teardown. Compare the pid and start values in daemon.pid with the Python process. Its stdout and stderr go to daemon.log. Look there for command completion records and compare them with process starts.
+    caveat: The initial launcher uses the same script without --serve. Confirm daemon startup before attributing activity to that process. Other deployment modes can omit this directory.
+    match: { text: /usr/local/lib/decepticon-sandbox/decepticon_sandbox/server/managed_start.py, source: runtime/quantum-agent/src/sandbox/daemon.rs#L17 }
+    sources:
+      - runtime/quantum-agent/src/sandbox/work_runtime.rs#L298-L311
+      - runtime/quantum-agent/src/sandbox/daemon.rs#L16-L19
+      - runtime/quantum-agent/src/sandbox/daemon.rs#L146-L163
+      - packages/decepticon/decepticon_sandbox/server/managed_start.py#L21-L23
+      - packages/decepticon/decepticon_sandbox/server/managed_start.py#L126-L183
+      - packages/decepticon/decepticon_sandbox/kernel/tmux.py#L789-L796
+
+  - title: Workload labels and Compose process
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['decepticon-ops-labels-*.json', 'label=decepticon.engagement=', 'label=decepticon.run=', 'label=decepticon.workload=']
+    hunt:
+      input: Docker Compose process arguments and Docker container listing commands on the host
+      pattern: 'decepticon-ops-labels-[0-9]+\.json --profile \S+ up -d --no-build --no-recreate|label=decepticon\.engagement=\S+ --filter label=decepticon\.run=\S+ --filter label=decepticon\.workload='
+    check: Find the temporary Compose override in process records. Read the resulting containers' decepticon.engagement, decepticon.run and decepticon.workload labels together. The same values appear in the supervisor's Docker filters during teardown. Compare the container IDs with start and stop events.
+    caveat: The supervisor removes the override file after the operation. Only services specific to the selected profile receive labels. The listing command can run during shutdown.
+    match: { text: 'label=decepticon.engagement=', source: clients/launcher/internal/infracontrol/docker_compose_backend.go#L370 }
+    sources:
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L232-L251
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L300-L320
+      - clients/launcher/internal/infracontrol/docker_compose_backend.go#L362-L374
+
+  - title: Optional Sliver and Havoc containers
+    kind: File
+    scope: Runtime
+    platform: Container
+    indicators: [ghcr.io/bittersecurity/decepticon-c2-sliver, ghcr.io/bittersecurity/decepticon-c2-havoc, /workspace/.sliver-configs/decepticon.cfg, decepticon.workload=c2-havoc]
+    hunt:
+      input: Image references from Docker container create and start records
+      pattern: '(^|[\s"])ghcr\.io/bittersecurity/decepticon-c2-(sliver|havoc)(:|@|[\s"]|$)'
+    check: Preserve the image digest, full container ID and attached volumes. For Sliver, check the container layer for the operator configuration and the mount at /home/sliver/.sliver. For Havoc, match the workload label and the profile mount at /opt/havoc/profiles. Compare runtime connections with client-side network logs.
+    caveat: Both profiles are optional. A cached image cannot establish execution. The base Sliver service leaves the operator configuration inside the container. Restrict access to recovered configuration files.
+    match: { text: ghcr.io/bittersecurity/decepticon-c2-sliver, source: docker-compose.yml#L869 }
+    sources:
+      - docker-compose.yml#L859-L885
+      - docker-compose.havoc.yml#L1-L22
+      - containers/c2-sliver-entrypoint.sh#L9-L10
+      - containers/c2-sliver-entrypoint.sh#L37-L45
+
+  - title: Linux user service for the container supervisor
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators: ['~/.config/systemd/user/decepticon-opscontrol.service', 'decepticon-opscontrol-', 'Description=Decepticon infracontrol daemon']
+    hunt:
+      input: Absolute systemd unit paths from user home directories
+      pattern: '/\.config/systemd/user/decepticon-opscontrol(-[a-zA-Z0-9_.-]+)?\.service$'
+    check: Read the unit's WorkingDirectory and DECEPTICON_HOME. Check the user journal for that unit and match the executable running infracontrol daemon. Compare opscontrol start ok or opscontrol start failed entries with the workload name and engagement.
+    caveat: Named stacks add a suffix. The launcher can start the supervisor as a child without an enabled service. A unit file alone cannot prove a workload ran.
+    match: { text: 'Description=Decepticon infracontrol daemon', source: clients/launcher/internal/infracontrol/systemd.go#L298 }
+    sources:
+      - clients/launcher/internal/infracontrol/paths.go#L117-L126
+      - clients/launcher/internal/infracontrol/systemd.go#L24-L26
+      - clients/launcher/internal/infracontrol/systemd.go#L57-L63
+      - clients/launcher/internal/infracontrol/systemd.go#L297-L319
+      - clients/launcher/internal/infracontrol/server.go#L114-L134
+      - clients/launcher/cmd/infracontrol/supervisor.go#L186-L196
+
+  - title: macOS login agent and workload logs
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: macOS
+    indicators: ['~/Library/LaunchAgents/red.decepticon.opscontrol.plist', red.decepticon.opscontrol]
+    hunt:
+      input: Absolute LaunchAgent paths from user home directories
+      pattern: '/Library/LaunchAgents/red\.decepticon\.opscontrol(\.[a-zA-Z0-9_.-]+)?\.plist$'
+    check: Verify that the job is loaded in the user's GUI session. Match the plist's ProgramArguments to the running infracontrol daemon. Follow StandardOutPath and StandardErrorPath to its logs and compare the workload start result with container events.
+    caveat: A named stack adds a dot and stack name to the label. A leftover plist cannot establish a current login trigger or a successful workload start.
+    match: { text: red.decepticon.opscontrol, source: clients/launcher/internal/infracontrol/launchd.go#L24 }
+    sources:
+      - clients/launcher/internal/infracontrol/launchd.go#L23-L28
+      - clients/launcher/internal/infracontrol/launchd.go#L50-L59
+      - clients/launcher/internal/infracontrol/launchd.go#L147-L158
+      - clients/launcher/internal/infracontrol/launchd.go#L171-L200
+      - clients/launcher/internal/infracontrol/server.go#L114-L134

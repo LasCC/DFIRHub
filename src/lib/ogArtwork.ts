@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { referenceIcon } from "./applicationIcons";
+import { referenceIcon, sourceImage } from "./applicationIcons";
 import { categoryImage } from "./categoryArtwork";
 
 export const WIDTH = 1200;
@@ -18,6 +18,7 @@ const tints = {
   containers: "#38daba",
   kubernetes: "#738eff",
   cloud: "#ad8aff",
+  "ai-framework": "#ff5147",
   collections: "#ffbe39",
   converter: "#37dbb8",
 } as const;
@@ -83,6 +84,7 @@ function layers(art: Artwork, category?: string, icon?: string): Layer[] {
     case "containers":
     case "kubernetes":
     case "cloud":
+    case "ai-framework":
     case "eventlogs":
     case "artifacts": {
       return [
@@ -122,7 +124,7 @@ function applicationTile(path: string) {
 async function renderLayer([name, x, y, size, angle = 0]: Layer) {
   const path = name.startsWith("/")
     ? `public${name}`
-    : `public/sources/${name}.svg`;
+    : `public${sourceImage(name)}`;
   const source = name.startsWith("/apps/")
     ? applicationTile(path)
     : readFileSync(path);

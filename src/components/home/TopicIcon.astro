@@ -7,14 +7,19 @@ interface Props {
 }
 
 const { id, icon } = Astro.props;
-// The homepage topics point to local SVGs. Inline them at build time so an
-// individual part can move, and prefix shared paint and symbol names.
-const drawing = readFileSync(`public${icon}`, "utf8")
-  .replace(/(id="|href="#|url\(#)/g, `$1detail-${id}-`)
-  .replace("<svg ", `<svg aria-hidden="true" data-detail="${id}" `);
+// Inline vector artwork so individual parts can move. Reuse raster icons as-is.
+const drawing = icon.endsWith(".svg")
+  ? readFileSync(`public${icon}`, "utf8")
+      .replace(/(id="|href="#|url\(#)/g, `$1detail-${id}-`)
+      .replace("<svg ", `<svg aria-hidden="true" data-detail="${id}" `)
+  : undefined;
 ---
 
-<Fragment set:html={drawing} />
+{drawing ? (
+  <Fragment set:html={drawing} />
+) : (
+  <img data-detail={id} src={icon} width="384" height="384" alt="" />
+)}
 {id === "featured" && (
   <img class="lens" alt="" width="80" height="80" src="/sources/loupe.svg" />
 )}
@@ -23,6 +28,7 @@ const drawing = readFileSync(`public${icon}`, "utf8")
   .art [data-detail] {
     display: block;
     width: 100%;
+    height: auto;
     overflow: visible;
   }
   .art .lens {
@@ -91,6 +97,19 @@ const drawing = readFileSync(`public${icon}`, "utf8")
 
       [data-detail="cloud"] > path {
         animation: cloud-glint 0.92s ease-in-out;
+      }
+      [data-detail="ai-framework"] {
+        animation: robot-nod 0.76s ease-in-out;
+      }
+    }
+    @keyframes robot-nod {
+      32% {
+        translate: 0 -7%;
+        rotate: -7deg;
+      }
+      64% {
+        translate: 0 2%;
+        rotate: 3deg;
       }
     }
     @keyframes inspect-print {

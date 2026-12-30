@@ -1,0 +1,134 @@
+slug: cairn
+name: Cairn
+repo: oritera/Cairn
+revision: 8e7e0ea67552383851dfcabfba0c4e9c8d007878
+summary: If you recovered a Cairn deployment, search its project database and graph snapshots for the client's hostnames. Use the project ID to find the worker and compare its connections with the client's logs.
+limits: The dispatcher passes prompts to configurable workers. The reviewed adapters supply no reliable marker for a remote victim. A project can name a system that no worker contacted.
+findings:
+  - title: Project assignments and reported results in SQLite
+    shortcut: Project database
+    kind: File
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['~/.local/share/cairn/cairn.db', './datas/cairn/cairn.db', cairn.db]
+    hunt:
+      input: Read-only snapshot of the Cairn server's SQLite database
+      dialect: SQLite
+      sql: |-
+        SELECT i.project_id, i.id, i.worker, i.created_at, i.concluded_at,
+               i.description AS assignment, f.description AS report
+        FROM intents AS i
+        LEFT JOIN facts AS f ON f.project_id = i.project_id AND f.id = i.to_fact_id
+        ORDER BY i.created_at, i.project_id, i.id;
+    check: Check the server's --db-path or the default user path. Compose mounts ./datas/cairn/ there. Preserve the database and WAL together. Search the assignment and report columns for the client's hostnames. Compare worker, created_at and concluded_at with dispatcher logs for the same project and intent.
+    caveat: Intent and fact numbers repeat across projects. The server stores the worker's submitted description. Verify any claimed access against independent client logs.
+    match: { text: cairn.db, source: cairn/src/cairn/server/db.py#L8 }
+    sources:
+      - cairn/src/cairn/server/db.py#L8-L10
+      - cairn/src/cairn/server/db.py#L32-L50
+      - cairn/src/cairn/server/db.py#L106-L112
+      - cairn/src/cairn/server/routers/intents.py#L119-L142
+      - cairn/src/cairn/server/services.py#L20-L44
+      - cairn/src/cairn/cli.py#L19-L30
+      - docker-compose.yaml#L1-L11
+
+  - title: Worker copies of the project graph
+    shortcut: Graph snapshots
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators:
+      - /tmp/cairn-prompts
+      - /tmp/cairn-prompts/explore_execute-*/graph.yaml
+      - /tmp/cairn-prompts/explore_conclude-*/graph.yaml
+      - /tmp/cairn-prompts/reason_execute-*/graph.yaml
+    hunt:
+      input: Worker file paths or captured prompt arguments
+      pattern: '/tmp/cairn-prompts/(explore_execute|explore_conclude|reason_execute)-[a-f0-9]{12}/graph\.yaml\b'
+    check: On the local worker or in its container layer, look for a phase name followed by 12 hex characters. Match the exact path to the prompt in process arguments. Recover the project title, origin, goal and prior results from graph.yaml.
+    caveat: Cairn writes the snapshot before launching the step. The export omits the project and intent IDs. A path in the prompt does not prove the worker read the file.
+    match: { text: /tmp/cairn-prompts, source: cairn/src/cairn/dispatcher/tasks/common.py#L17 }
+    sources:
+      - cairn/src/cairn/dispatcher/tasks/common.py#L17-L18
+      - cairn/src/cairn/dispatcher/tasks/common.py#L56-L70
+      - cairn/src/cairn/dispatcher/tasks/explore.py#L89-L115
+      - cairn/src/cairn/dispatcher/tasks/explore.py#L292-L305
+      - cairn/src/cairn/dispatcher/tasks/reason.py#L103-L115
+      - cairn/src/cairn/dispatcher/runtime/local_backend.py#L58-L63
+      - cairn/src/cairn/dispatcher/runtime/containers.py#L197-L205
+      - cairn/src/cairn/server/routers/export.py#L50-L98
+
+  - title: Per-project worker containers
+    shortcut: Worker containers
+    kind: Process
+    scope: Runtime
+    platform: Container
+    indicators: [cairn-dispatch-, cairn-dispatch-proj_, 'starting container exec container=cairn-dispatch-']
+    hunt:
+      input: Dispatcher logs with container name, worker and phase
+      pattern: 'starting container exec container=cairn-dispatch-proj_[0-9]{3,} worker=\S+ phase='
+    check: Match the numeric suffix of a cairn-dispatch-proj_ container to projects.id. Use its full container ID to line up Docker exec events with the worker and phase in dispatcher logs. Compare connections from that container with the client's access logs.
+    caveat: The dispatcher reuses containers and may stop or remove one after completion. A start event alone cannot establish that a worker ran.
+    match: { text: cairn-dispatch-, source: cairn/src/cairn/dispatcher/runtime/containers.py#L20 }
+    sources:
+      - cairn/src/cairn/server/services.py#L14-L17
+      - cairn/src/cairn/dispatcher/runtime/containers.py#L19-L59
+      - cairn/src/cairn/dispatcher/runtime/containers.py#L93-L119
+      - cairn/src/cairn/dispatcher/runtime/process.py#L60-L72
+      - cairn/src/cairn/dispatcher/tasks/common.py#L84-L96
+
+  - title: Codex provider settings in process arguments
+    syntax: bash
+    kind: Tool
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators: ['model_provider="cairn"', 'model_providers.cairn.wire_api="responses"', 'model_providers.cairn.name="cairn"']
+    hunt:
+      input: Codex command lines with literal double quotes in provider settings
+      pattern: '\bcodex exec .*model_provider="cairn".*model_providers\.cairn\.wire_api="responses"'
+    check: Require both the provider selection and its wire_api setting in the same Codex process. Match the Docker exec time to the project container. For a resumed session, keep the ID after exec resume and compare it with the original session.
+    caveat: Local mode omits these overrides. Codex can also use a manually configured provider with this name. Preserve the parent and container identity before attributing the session.
+    match: { text: 'model_providers.cairn.wire_api="responses"', source: cairn/src/cairn/dispatcher/workers/adapters/codex.py#L61 }
+    sources:
+      - cairn/src/cairn/dispatcher/workers/adapters/codex.py#L37-L71
+      - cairn/src/cairn/dispatcher/workers/adapters/codex.py#L73-L106
+      - cairn/src/cairn/dispatcher/tasks/explore.py#L103-L115
+      - cairn/src/cairn/dispatcher/tasks/explore.py#L292-L306
+
+  - title: Pi worker model and session directories
+    syntax: bash
+    kind: File
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['/tmp/cairn-pi', '--session-dir /tmp/cairn-pi/', '/tmp/cairn-pi/*/models.json', 'PI_CODING_AGENT_DIR="$agent_dir" pi']
+    hunt:
+      input: Worker file and directory paths, one per line
+      pattern: '^/tmp/cairn-pi/[^/]+/(models\.json$|sessions(/|$))'
+    check: Match the worker name between /tmp/cairn-pi/ and /sessions to the Pi process and dispatcher assignment. In container mode, check for --provider cairn and a sibling models.json with a cairn provider. Restrict access to the file and wrapper arguments because they contain an API key.
+    caveat: Local Pi uses the session directory without generating the provider file. One worker can reuse the directory for several tasks.
+    match: { text: /tmp/cairn-pi, source: cairn/src/cairn/dispatcher/workers/adapters/pi.py#L193 }
+    sources:
+      - cairn/src/cairn/dispatcher/workers/adapters/pi.py#L57-L74
+      - cairn/src/cairn/dispatcher/workers/adapters/pi.py#L96-L117
+      - cairn/src/cairn/dispatcher/workers/adapters/pi.py#L161-L197
+      - cairn/src/cairn/dispatcher/workers/adapters/pi.py#L214-L232
+
+  - title: Dispatcher assignment and result timestamps
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['dispatched explore project=', 'explore command failed project=', 'intent concluded project=', 'conclude write failed project=']
+    hunt:
+      input: Dispatcher stderr or captured cairn-dispatcher container logs
+      pattern: '(dispatched explore|explore command failed|intent concluded|conclude write failed) project=proj_[0-9]{3,} intent=i[0-9]{3,} worker=\S+'
+    check: Search captured dispatcher stderr for the same project, intent and worker. Match the dispatch line to the outcome. A failed command can leave stdout_preview and stderr_preview in the warning. Compare those excerpts with the worker's process and network records.
+    caveat: A conclusion means the server accepted a report. A failed write can follow a completed action. The supplied Compose configuration disables the server's access log, so check the dispatcher container separately.
+    match: { text: 'dispatched explore project=', source: cairn/src/cairn/dispatcher/scheduler/loop.py#L544 }
+    sources:
+      - cairn/src/cairn/dispatcher/scheduler/loop.py#L536-L545
+      - cairn/src/cairn/dispatcher/tasks/common.py#L179-L225
+      - cairn/src/cairn/dispatcher/tasks/explore.py#L220-L231
+      - cairn/src/cairn/dispatcher/logging.py#L19-L30
+      - docker-compose.yaml#L22-L37

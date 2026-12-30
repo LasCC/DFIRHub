@@ -367,10 +367,6 @@
   overflow-wrap: anywhere;
   color: color-mix(in srgb, var(--foreground) 83%, var(--card));
 }
-.inspect-meta > span + span::before {
-  content: "·";
-  padding-right: 0.55rem;
-}
 .inspect-code {
   margin-top: 1.35rem;
   padding: 0.8rem 0.9rem;

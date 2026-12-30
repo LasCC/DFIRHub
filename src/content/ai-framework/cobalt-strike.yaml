@@ -1,0 +1,139 @@
+slug: cobalt-strike
+name: Cobalt Strike MCP
+repo: Cobalt-Strike/cobaltstrike-mcp-server
+revision: 267a9cad5af0219764a0761d690aca47d51785b6
+summary: On a recovered operator workstation, match an accepted cs_execute_command receipt to the team server task ID. Resolve the Beacon ID to a host and process, then verify activity against that client's endpoint logs.
+limits: This repository implements the MCP bridge on the team server. It supplies no fixed Beacon filename, startup key or target-side User-Agent. A Beacon on the client cannot identify which interface submitted the task. Check the client's authorized testing records.
+findings:
+  - title: Command submission receipts and task IDs
+    shortcut: Command receipts
+    kind: Tool
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - cs_execute_command
+      - '"submission_outcome": "accepted"'
+      - command_execution_id
+    hunt:
+      input: Saved MCP tool results as compact JSON, one result per line
+      pattern: '"submission_outcome":\s*"accepted".*"command_execution_id":\s*"[0-9a-fA-F]+-[0-9]+"|"command_execution_id":\s*"[0-9a-fA-F]+-[0-9]+".*"submission_outcome":\s*"accepted"'
+    check: Match command_execution_id to taskId in the team server history. The portion after the hyphen is the decimal Beacon ID. Compare submitted_arguments in the client receipt with taskCommand on the server. Use the same ID to locate saved cs_read_command_output results and compare the reported effect with client logs.
+    caveat: An accepted receipt records submission. Even completed tasks can report errors. An uncertain outcome may still have queued work, so review task history for the same Beacon and time.
+    match: { text: cs_execute_command, source: src/cs_server_mcp/server.py#L793 }
+    sources:
+      - src/cs_server_mcp/server.py#L785-L821
+      - src/cs_server_mcp/server.py#L213-L243
+      - src/cs_server_mcp/server.py#L888-L916
+      - src/cs_server_mcp/command_lifecycle.py#L78-L79
+      - src/cs_server_mcp/command_lifecycle.py#L249-L273
+      - src/cs_server_mcp/command_lifecycle.py#L929-L964
+      - src/cs_server_mcp/agent_text.py#L104-L138
+
+  - title: Beacon session lookups and check-in records
+    kind: Process
+    scope: Controller
+    platform: Cross-platform
+    indicators: [cs_list_beacons, parent_beacon_id]
+    hunt:
+      input: Decoded JSON objects from saved cs_list_beacons results, one Beacon per line
+      pattern: '"beacon_id":\s*"[0-9]+".*"parent_beacon_id":\s*(null|"[0-9]+")|"parent_beacon_id":\s*(null|"[0-9]+").*"beacon_id":\s*"[0-9]+"'
+    check: Use the receipt's beacon_id to find hostname, username, process_name and process_id. Compare last_seen_at with the lifetime of that process on the client and check its network activity. Follow parent_beacon_id to related sessions separately from the OS process tree.
+    caveat: A saved list normally excludes dead sessions after 120 seconds without a check-in. A matching PID can belong to a different process outside the recorded interval.
+    match: { text: cs_list_beacons, source: src/cs_server_mcp/server.py#L730 }
+    sources:
+      - src/cs_server_mcp/server.py#L724-L745
+      - src/cs_server_mcp/resource_views.py#L26-L62
+      - src/cs_server_mcp/resource_views.py#L77-L100
+      - src/cs_server_mcp/resource_views.py#L103-L142
+
+  - title: Console submissions in team server HTTP logs
+    shortcut: Console requests
+    kind: Network
+    also: [Command]
+    scope: Controller
+    platform: Cross-platform
+    indicators:
+      - cobaltstrike-mcp-server/
+      - '/api/v1/beacons/{bid}/consoleCommand'
+    hunt:
+      input: Team server REST access logs with the HTTP request line followed by User-Agent
+      pattern: '\bPOST /api/v1/beacons/[0-9]+/consoleCommand\s.*\bcobaltstrike-mcp-server/[0-9][0-9a-zA-Z.+_-]*'
+    check: On the team server, match the numeric ID in the POST path to a Beacon and compare the time with the MCP receipt. Confirm the local process behind the request. The bridge sets its User-Agent from its installed version, with 0+unknown as a fallback.
+    caveat: This request goes from the bridge to the REST API, normally over HTTPS on localhost. A perimeter flow log cannot show it. A matching request may be rejected, and other clients can copy the User-Agent.
+    match: { text: cobaltstrike-mcp-server/, source: src/cs_server_mcp/client.py#L146 }
+    sources:
+      - pyproject.toml#L9-L13
+      - src/cs_server_mcp/config.py#L40-L44
+      - src/cs_server_mcp/__init__.py#L3-L8
+      - src/cs_server_mcp/client.py#L141-L154
+      - src/cs_server_mcp/client.py#L327-L334
+      - src/cs_server_mcp/server.py#L358-L374
+      - https://github.com/outflanknl/cs-sdk-python/blob/19b755bca18db6a157955fd4fd7d17a3243ef2b4/src/cs_sdk_python/api_client/api/console_command_api.py#L277-L290
+      - https://github.com/outflanknl/cs-sdk-python/blob/19b755bca18db6a157955fd4fd7d17a3243ef2b4/src/cs_sdk_python/api_client/api_client.py#L101-L108
+      - https://github.com/outflanknl/cs-sdk-python/blob/19b755bca18db6a157955fd4fd7d17a3243ef2b4/src/cs_sdk_python/api_client/api_client.py#L178-L185
+      - https://github.com/outflanknl/cs-sdk-python/blob/19b755bca18db6a157955fd4fd7d17a3243ef2b4/src/cs_sdk_python/api_client/api_client.py#L250-L259
+
+  - title: Temporary files for downloads and screenshots
+    shortcut: Transfer staging
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [cs-mcp-transfer-, cs_fetch_download, cs_fetch_screenshot]
+    hunt:
+      input: File creation and deletion events from the MCP bridge host, with unescaped paths
+      pattern: '[/\\]cs-mcp-transfer-[a-zA-Z0-9_-]+[/\\][0-9a-f]{32}($|["\s,])'
+    check: Match the staged file's size and SHA-256 to a saved transfer response. For downloads, follow beacon_id, remote_directory and remote_file_name back to the client's file access events. For screenshots, use the capture time. Check for a successful GET on the bridge's /mcp/files/ route before claiming the operator retrieved a copy. Redact link tokens.
+    caveat: The bridge creates the directory at startup. A file can disappear after a fetch, after the five-minute link expires or when the bridge stops. Deletion alone cannot tell those cases apart.
+    match: { text: cs-mcp-transfer-, source: src/cs_server_mcp/file_transfer.py#L82 }
+    sources:
+      - src/cs_server_mcp/file_transfer.py#L30-L32
+      - src/cs_server_mcp/file_transfer.py#L75-L134
+      - src/cs_server_mcp/server.py#L401-L402
+      - src/cs_server_mcp/server.py#L529-L546
+      - src/cs_server_mcp/server.py#L608-L624
+      - src/cs_server_mcp/server.py#L712-L722
+      - src/cs_server_mcp/server.py#L1101-L1126
+      - src/cs_server_mcp/server.py#L1167-L1188
+
+  - title: Artifact directory and partial writes
+    kind: File
+    scope: Runtime
+    platform: Cross-platform
+    indicators:
+      - '../server/rest-server/restapi/artifacts'
+      - CS_MCP_ARTIFACTS_DIRECTORY
+      - cs_upload_artifact
+    hunt:
+      input: Team server file creation and rename records for the default artifact directory
+      pattern: '[/\\]rest-server[/\\]restapi[/\\]artifacts[/\\]\.[0-9a-f]{16}\.part($|[\s",])'
+    check: Resolve the directory from the bridge's working directory or its configured override. Follow the temporary file through its rename. Compare the final hash with the SHA-256 in the PUT response and look for the @artifacts/ reference in accepted task receipts. Search the client for the same file hash.
+    caveat: A cs_upload_artifact call issues a link. A later PUT stores the bytes or returns 201 for an identical existing file. Neither proves a Beacon received the file.
+    match: { text: '../server/rest-server/restapi/artifacts', source: src/cs_server_mcp/config.py#L45 }
+    sources:
+      - README.md#L59-L62
+      - src/cs_server_mcp/config.py#L40-L46
+      - src/cs_server_mcp/config.py#L234-L240
+      - src/cs_server_mcp/resource_views.py#L145-L153
+      - src/cs_server_mcp/server.py#L548-L588
+      - src/cs_server_mcp/server.py#L949-L965
+      - src/cs_server_mcp/artifact_upload.py#L134-L164
+
+  - title: Bridge process and listener
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: [cobaltstrike-mcp-server, cs_server_mcp.__main__, CS_MCP_CONFIG]
+    hunt:
+      input: Process start records with executable paths and command lines on the team server
+      pattern: '(^|[/\\\s"])cobaltstrike-mcp-server(\.exe)?($|["\s])|\s-m\s+cs_server_mcp\.__main__\b'
+    check: Match the process start to its listening socket and a Serving MCP at message on stderr. The default is 127.0.0.1 on port 50051. Check the command line and environment for a different port or MCP path, then look for a corresponding MCP session.
+    caveat: The launcher also handles help and version checks. It prints the address before starting the listener. Only a recorded session can tie the bridge to a client.
+    match: { text: cobaltstrike-mcp-server, source: pyproject.toml#L31 }
+    sources:
+      - pyproject.toml#L30-L32
+      - src/cs_server_mcp/__main__.py#L10-L37
+      - src/cs_server_mcp/config.py#L40-L48
+      - src/cs_server_mcp/app.py#L26-L30
+      - src/cs_server_mcp/server.py#L1230-L1244

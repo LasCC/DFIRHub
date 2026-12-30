@@ -320,6 +320,27 @@ Sources include vendor websites, official store listings and public icon collect
 | `zoom.png` | [raw.githubusercontent.com](<https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/zoom.png>) |
 | `zscaler.png` | [zscaler.com](<https://www.zscaler.com/favicons/apple-touch-icon.png>) |
 
+## AI Framework
+
+The red section icon and PentestGPT illustration come from ImageGen. The evidence types reuse DFIRHub’s category and source icons. The project cards use the artwork below. Cobalt Strike MCP uses the publisher’s GitHub avatar.
+
+| File | Source |
+| --- | --- |
+| `artex.png` | [ARTEX](<https://raw.githubusercontent.com/BaaRai/ARTEX/bed6181f68300238318418bae1a17aa342115b1a/web/src/app/icon.png>) |
+| `cai.png` | [CAI](<https://raw.githubusercontent.com/aliasrobotics/cai/6dc79257777f5f1c9500b4d2319935d34a47412e/docs/assets/imago.png>) |
+| `cairn.png` | [Cairn](<https://raw.githubusercontent.com/oritera/Cairn/8e7e0ea67552383851dfcabfba0c4e9c8d007878/cairn/src/cairn/server/static/favicon.svg>) |
+| `cobalt-strike.png` | [Cobalt Strike MCP](<https://avatars.githubusercontent.com/u/84079569?v=4>) |
+| `cyberstrikeai.png` | [CyberStrikeAI](<https://raw.githubusercontent.com/starscow/CyberStrikeAI/6edc70f3fc6ece3678009b58c1900de02832690d/plugins/browser-extension/cyberstrikeai-browser-extension/icons/icon128.png>) |
+| `decepticon.png` | [Decepticon](<https://raw.githubusercontent.com/BitterSecurity/Decepticon/a2b83cc3acfe2be96b1b4e2a3fb588fd2cb9b829/clients/desktop/src-tauri/icons/128x128@2x.png>) |
+| `hexstrike-ai.png` | [HexStrike AI](<https://raw.githubusercontent.com/0x4m4/hexstrike-ai/d689933ff579d839c676c82b231f8e98326c5f04/assets/hexstrike-logo.png>) |
+| `openhack.png` | [OpenHack](<https://openhack.com/apple-touch-icon.png>) |
+| `pentagi.png` | [PentAGI](<https://raw.githubusercontent.com/vxcontrol/pentagi/bfe9bf15a5748c71d265cad6c1ef8eab293ce98b/frontend/public/favicon/web-app-manifest-192x192.png>) |
+| `pentest-swarm.png` | [Pentest Swarm AI](<https://raw.githubusercontent.com/Armur-Ai/Pentest-Swarm-AI/39b7a918a13d98678037732db5d8bae79e28bdf8/website/static/img/logo.svg>) |
+| `pentestgpt.png` | PentestGPT illustration by ImageGen |
+| `redamon.png` | [RedAmon](<https://raw.githubusercontent.com/samugit83/redamon/00d4005daa25dbf332bf800aa110eee29b5caf48/webapp/public/favicon.png>) |
+| `shannon.png` | [Shannon](<https://raw.githubusercontent.com/KeygraphHQ/shannon/d557fb80c5380bba4a099f001d990a0ff7bd044f/plugins/shannon/assets/icon.png>) |
+| `strix.png` | [Strix](<https://strix.ai/apple-touch-icon.png>) |
+
 ## AI tools category
 
 Linux and Windows share the [robot icon](../public/categories/ai-tools.webp). The built-in ImageGen tool generated it from the Apps, Terminal, Browsers and Server illustrations in `public/categories/`. The 384 px WebP retains transparency for light and dark themes.

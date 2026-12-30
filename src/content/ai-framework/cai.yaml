@@ -1,0 +1,140 @@
+slug: cai
+name: CAI
+repo: aliasrobotics/cai
+revision: 6dc79257777f5f1c9500b4d2319935d34a47412e
+summary: On a Linux host with unexpected SSH activity, check for CAI's three-step packet capture sequence. If you have the operator's host, match the interface, target and time to a capture_remote_traffic tool call.
+limits: This sequence belongs to an optional tool. Network administrators and incident responders can produce the same activity. CAI can also pass arbitrary commands through SSH without adding a distinctive prefix. The service, logs and worker paths below stay on the system running CAI.
+findings:
+  - title: Packet capture sequence over one SSH connection
+    syntax: bash
+    shortcut: SSH capture sequence
+    kind: Command
+    scope: Target
+    platform: Linux
+    indicators: ['ip link show', 'which tcpdump', 'tcpdump -U -i']
+    hunt:
+      input: SSH exec commands in time order, tab-separated on one line per connection with original quoting
+      pattern: >-
+        (^|\t)ip link show [a-zA-Z0-9_.:@-]+\twhich tcpdump\ttcpdump -U -i [a-zA-Z0-9_.:@-]+ -w -( | \x27[^\x27\t]+\x27)?($|\t)
+    check: Require all three commands in order under one SSH connection and account. Manually compare the interface names in the first and last commands. Discard mismatches. Check session byte counts and approved capture windows. The tool streams packets to the caller over stdout, so there may be no capture file on the host.
+    caveat: Each command is common on its own. Even the full sequence can come from an administrator. A process start alone cannot tell you whether packets left the host. A login record without command lines cannot support this hunt.
+    match: { text: 'tcpdump -U -i', source: src/cai/tools/network/capture_traffic.py#L56 }
+    sources:
+      - src/cai/agents/network_traffic_analyzer.py#L50-L64
+      - src/cai/agents/network_traffic_analyzer.py#L69-L82
+      - src/cai/tools/network/capture_traffic.py#L13-L16
+      - src/cai/tools/network/capture_traffic.py#L36-L69
+      - src/cai/tools/network/capture_traffic.py#L71-L101
+      - src/cai/tools/network/capture_traffic.py#L165-L168
+
+  - title: Session records for a remote capture request
+    shortcut: Capture requests
+    kind: Log
+    scope: Controller
+    platform: Cross-platform
+    indicators: ['~/.cai/logs/*cai_*.jsonl', capture_remote_traffic, 'Capture running. Data available at:']
+    hunt:
+      input: CAI session JSONL with argument values redacted
+      pattern: '"event":\s*"assistant_message".*"tool_calls":\s*\[.*"function":\s*\{\s*"name":\s*"capture_remote_traffic"'
+    check: Search the operator's session files for assistant_message events with tool_calls[].function.name equal to capture_remote_traffic. The call ID stays on the controller. Match the destination host, timestamp, account and interface to SSH records. In captured console output, the named pipe path can link a request to a local tshark process.
+    caveat: The function also appears in lists of available tools. Only a call records a request. Restrict access to the original files because session headers and arguments can include secrets. The IP in the filename comes from a startup check and may be a fallback.
+    match: { text: capture_remote_traffic, source: src/cai/tools/network/capture_traffic.py#L167 }
+    sources:
+      - src/cai/sdk/agents/run_to_jsonl.py#L89-L91
+      - src/cai/sdk/agents/run_to_jsonl.py#L106-L157
+      - src/cai/sdk/agents/run_to_jsonl.py#L171-L184
+      - src/cai/sdk/agents/run_to_jsonl.py#L354-L363
+      - src/cai/sdk/agents/models/openai_chatcompletions.py#L1402-L1415
+      - src/cai/sdk/agents/models/openai_chatcompletions.py#L2990-L2996
+      - src/cai/tools/network/capture_traffic.py#L13-L26
+      - src/cai/tools/network/capture_traffic.py#L71-L101
+      - src/cai/tools/network/capture_traffic.py#L165-L168
+
+  - title: Local command fragments in terminal debug logs
+    shortcut: Local command logs
+    kind: Log
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators:
+      - ~/.cai/debug/cai_live_capture_debug.log
+      - ~/.cai/debug/cai_timeout_debug.log
+      - TUI mode check in _run_local_async
+      - TUI mode check in _run_local (SYNC)
+    hunt:
+      input: Lines from cai_live_capture_debug.log
+      pattern: 'TUI mode check in _run_local(_async| \(SYNC\))$'
+    check: In the CAI user's debug directory, match the timestamp, tool name and first 100 command characters in the live capture log to a local child process. The asynchronous streaming path can also log the first 50 characters and timeout in the second file. Check for a later timeout entry.
+    caveat: These writes depend on terminal UI mode. The first log can precede process creation, and different commands can share the same truncated text. Remote SSH execution follows a separate path.
+    match: { text: TUI mode check in _run_local_async, source: src/cai/tools/executor.py#L611 }
+    sources:
+      - src/cai/tools/executor.py#L14
+      - src/cai/tools/executor.py#L603-L627
+      - src/cai/tools/executor.py#L692-L715
+      - src/cai/tools/executor.py#L758-L774
+      - src/cai/tools/executor.py#L1042-L1050
+      - src/cai/tools/executor.py#L1388-L1408
+
+  - title: External worker arguments and saved history
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Cross-platform
+    indicators: ['-m cai.parallel_worker', 'cai_parallel_', 'cai_parallel_*/mcp_bootstrap.json', '[CAI worker] failed to write result file']
+    hunt:
+      input: Worker command lines with the prompt value redacted
+      pattern: '-m cai\.parallel_worker --agent .*--result-file .*cai_parallel_[^/\\\s]+[/\\][^/\\\s]+\.json\b'
+    check: In Python process arguments, find the worker module and follow --result-file into the temporary cai_parallel_ directory. Match the filename to --agent-id. A successful worker can save its history and final_output there. Check the status field and correlate commands with child processes.
+    caveat: A cancelled or failed worker can leave an error report at the same path. The bootstrap file is optional. Protect the arguments and history because they may contain the full prompt.
+    match: { text: '-m cai.parallel_worker', source: src/cai/cli_headless.py#L2153 }
+    sources:
+      - src/cai/cli_headless.py#L2123-L2140
+      - src/cai/cli_headless.py#L2143-L2176
+      - src/cai/parallel_worker.py#L91-L107
+      - src/cai/parallel_worker.py#L111-L138
+
+  - title: Continuous Ops systemd user unit
+    kind: Persistence
+    also: [Command]
+    scope: Runtime
+    platform: Linux
+    indicators:
+      - ~/.config/systemd/user/cai-cops-run_*.service
+      - Description=CAI Continuous Ops worker (
+      - '-m cai.continuous_ops.loop_runner --run-dir'
+      - Environment=CAI_CONTINUOUS_OPS_SYSTEMD_PLAIN_LOG=1
+    hunt:
+      input: ExecStart lines from systemd user unit files
+      pattern: '^ExecStart=.* -m cai\.continuous_ops\.loop_runner --run-dir .*/\.cai/continuous_ops/run_[a-f0-9]{12}\b'
+    check: Match the 12 hex characters after run_ to the unit's WorkingDirectory and the Python process's --run-dir argument. Check the user's enabled units and journal for starts. Use that directory to recover the schedule, prompt and iteration logs.
+    caveat: The wizard writes a copy in the run directory before it attempts installation. That copy alone cannot show whether systemd enabled or started the worker. Confirm who authorized the deployment.
+    match: { text: 'Description=CAI Continuous Ops worker (', source: src/cai/continuous_ops/systemd_unit.py#L61 }
+    sources:
+      - src/cai/continuous_ops/systemd_unit.py#L52-L78
+      - src/cai/continuous_ops/systemd_unit.py#L88-L111
+      - src/cai/continuous_ops/wizard.py#L853-L866
+      - src/cai/continuous_ops/wizard.py#L886-L898
+      - src/cai/continuous_ops/scriptgen.py#L46-L60
+
+  - title: Continuous Ops run times and child output
+    kind: Log
+    scope: Runtime
+    platform: Cross-platform
+    indicators:
+      - ~/.cai/continuous_ops/run_*/run_loop_config.json
+      - ~/.cai/continuous_ops/run_*/logs/full/iter_*.log
+      - '[CAI continuous ops] tick START iter='
+      - '[CAI continuous ops] tick END   iter='
+    hunt:
+      input: CAI worker stderr or systemd user journal messages
+      pattern: '\[CAI continuous ops\] tick (START|END) +iter=[0-9]+ ts='
+    check: Use the START line in the journal or captured stderr to locate the child output file. Compare the matching END exit code and timestamps with the worker's process and network events. Check run_loop_config.json for the configured interval and prompt. Include older .gz logs.
+    caveat: Iteration numbers restart at one. Use the run directory and timestamp together. The exit code belongs to the CAI process, and individual actions can fail even on a clean exit. Log maintenance can remove older runs' output.
+    match: { text: '[CAI continuous ops] tick START iter=', source: src/cai/continuous_ops/loop_runner.py#L609 }
+    sources:
+      - src/cai/continuous_ops/wizard.py#L853-L866
+      - src/cai/continuous_ops/scriptgen.py#L46-L60
+      - src/cai/continuous_ops/loop_runner.py#L285-L311
+      - src/cai/continuous_ops/loop_runner.py#L575-L621
+      - src/cai/continuous_ops/loop_runner.py#L663
+      - src/cai/continuous_ops/log_maintenance.py#L30-L46

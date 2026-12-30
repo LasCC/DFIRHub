@@ -3,11 +3,13 @@ import type { APIRoute } from "astro";
 import { catalogs } from "../lib/evidence";
 import { eventLogPages } from "../lib/families/eventLog";
 import { evidencePages } from "../lib/families/evidence";
+import { frameworkPages } from "../lib/families/framework";
 import { artifactPages } from "../lib/families/kape";
 import type { ReferencePage } from "../lib/families/page";
 import { registryPages } from "../lib/families/registry";
 import {
   ARTIFACTS_PATH,
+  AI_FRAMEWORK_PATH,
   CLOUD_PATH,
   COLLECTIONS_PATH,
   CONVERTER_PATH,
@@ -21,7 +23,7 @@ import {
 import { SITE_URL } from "../lib/site";
 
 const SITE_SUMMARY =
-  "DFIRHub is a free digital forensics and incident response reference for Windows, Linux, containers, Kubernetes and cloud services. It explains evidence locations, log fields and collection limits, with PowerShell and shell queries for analysis.";
+  "DFIRHub is a free digital forensics and incident response reference for Windows, Linux, containers, Kubernetes, cloud services and AI frameworks. It explains evidence locations, log fields and collection limits, with PowerShell and shell queries for analysis.";
 
 const TOOLS = [
   {
@@ -62,6 +64,12 @@ const TOOLS = [
     path: CLOUD_PATH,
     description:
       "Trace sign-ins, resource changes and data access with offline jq queries.",
+  },
+  {
+    name: "AI framework artifacts",
+    path: AI_FRAMEWORK_PATH,
+    description:
+      "Match startup entries, registry values and process records to versioned framework sources.",
   },
   {
     description: "Find collections by name or included artifact.",
@@ -122,6 +130,10 @@ function buildLlmsText(): string {
       ...listPages(evidence.filter(({ params }) => params.platform === id)),
       "",
     ]),
+    "",
+    "## AI framework profiles",
+    "",
+    ...listPages(frameworkPages()),
     "",
     "## Optional",
     "",

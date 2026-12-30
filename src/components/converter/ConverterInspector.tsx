@@ -119,9 +119,6 @@ export const ConverterInspector = ({
               open ? "rotate-180" : ""
             }`}
           />
-          <span aria-hidden="true" className="text-muted-foreground/60">
-            ·
-          </span>
           {StatusIcon && (
             <StatusIcon
               aria-hidden="true"
@@ -132,7 +129,7 @@ export const ConverterInspector = ({
         </button>
 
         <span className="pr-2 text-muted-foreground text-xs tabular-nums">
-          YAML · {lineCount} {lineCount === 1 ? "line" : "lines"}
+          {lineCount} {lineCount === 1 ? "line" : "lines"} of YAML
         </span>
       </div>
       {open && (

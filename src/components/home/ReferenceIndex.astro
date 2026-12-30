@@ -1,9 +1,12 @@
 ---
 import { ArrowRight } from "lucide-react";
 
+import { LANDING_NAV_ITEMS } from "../../lib/navigation";
 import { DASHBOARD_PATH } from "../../lib/routes";
 import { getSiteCounts } from "../../lib/siteCounts";
 import { AccessCards, sourceCards } from "../dashboard/AccessCards";
+
+const cards = sourceCards(getSiteCounts(), LANDING_NAV_ITEMS);
 ---
 
 <section aria-labelledby="reference-heading" data-reveal>
@@ -15,5 +18,5 @@ import { AccessCards, sourceCards } from "../dashboard/AccessCards";
       Open dashboard <ArrowRight size={16} aria-hidden="true" />
     </a>
   </div>
-  <AccessCards cards={sourceCards(getSiteCounts())} />
+  <AccessCards cards={cards} />
 </section>

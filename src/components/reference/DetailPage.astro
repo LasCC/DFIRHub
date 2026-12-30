@@ -33,7 +33,7 @@ interface Props {
   breadcrumbs: { name: string; path: string }[];
   summary?: string;
   artworkCategory?: string;
-  sidebarLabel: string;
+  sidebarLabel?: string;
 }
 
 const {
@@ -177,41 +177,49 @@ const crumb =
         </div>
       </header>
 
-      <div class="detail-bar" data-pagefind-ignore>
-        <nav class="detail-sections" aria-label="On this page">
-          <ol role="list" id="section-links"></ol>
-        </nav>
-        <button
-          type="button"
-          class="section-toggle chrome-action"
-          aria-controls="section-links"
-          aria-expanded="false"
-          aria-label="Show all sections"
-          title="Show all sections"
-        >
-          <List aria-hidden="true" size={18} />
-          <X aria-hidden="true" size={18} />
-        </button>
-      </div>
+      {Astro.slots.has("explorer") ? (
+        <slot name="explorer" />
+      ) : (
+        <Fragment>
+          <div class="detail-bar" data-pagefind-ignore>
+            <nav class="detail-sections" aria-label="On this page">
+              <ol role="list" id="section-links"></ol>
+            </nav>
+            <button
+              type="button"
+              class="section-toggle chrome-action"
+              aria-controls="section-links"
+              aria-expanded="false"
+              aria-label="Show all sections"
+              title="Show all sections"
+            >
+              <List aria-hidden="true" size={18} />
+              <X aria-hidden="true" size={18} />
+            </button>
+          </div>
 
-      <div class="detail-grid">
-        <div class="detail-article">
-          <div class="detail-evidence">
-            <slot name="evidence" />
+          <div class="detail-grid">
+            <div class="detail-article">
+              <div class="detail-evidence">
+                <slot name="evidence" />
+              </div>
+              <slot />
+            </div>
+            <aside
+              aria-label={sidebarLabel}
+              class="detail-sidebar scrollbar-thin"
+            >
+              <slot name="interpretation" />
+              <div class="detail-tool" data-pagefind-ignore>
+                <slot name="tool" />
+              </div>
+              <div class="detail-extras" data-pagefind-ignore>
+                <slot name="sidebar" />
+              </div>
+            </aside>
           </div>
-          <slot />
-        </div>
-        <aside aria-label={sidebarLabel} class="detail-sidebar scrollbar-thin">
-          <slot name="interpretation" />
-          <div class="detail-tool" data-pagefind-ignore>
-            <slot name="tool" />
-          </div>
-          <div class="detail-extras" data-pagefind-ignore>
-            <slot name="sidebar" />
-          </div>
-        </aside>
-      </div>
-
+        </Fragment>
+      )}
       {Astro.slots.has("related") && (
         <div class="detail-related" data-pagefind-ignore>
           <slot name="related" />

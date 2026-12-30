@@ -266,7 +266,7 @@ const jsonLd = buildArticleJsonLd(page, {
         class="event-sample"
         data-outline-title={
           hasSeveralProviders
-            ? `Sample ${mapIndex + 1} · ${map.provider}`
+            ? `Sample ${mapIndex + 1} from ${map.provider}`
             : undefined
         }
       >
@@ -326,7 +326,7 @@ const jsonLd = buildArticleJsonLd(page, {
         <>
           {hasSeveralProviders && (
             <p class="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
-              {map.description} · {map.provider}
+              {map.description} ({map.provider})
             </p>
           )}
           <ul class="divide-y divide-border">

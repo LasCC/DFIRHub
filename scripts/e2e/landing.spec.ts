@@ -61,7 +61,7 @@ test("the featured icons update examples without replacing the search query", as
   const examples = page.locator("[data-examples]:visible");
   const linux = arc.getByRole("link", { name: "Linux artifacts" });
   await expect(page.locator(".motion")).toBeHidden();
-  await expectLargerIcon(page, "featured");
+  await expectLargerIcon(page, "ai-framework");
   await linux.hover();
   await expectLargerIcon(page, "linux");
   await expect(examples.getByRole("link")).toHaveText([
@@ -96,6 +96,42 @@ test("the featured icons update examples without replacing the search query", as
   await arc.getByRole("link", { name: "Kubernetes artifacts" }).hover();
   await examples.getByRole("link", { name: "API audit logs" }).click();
   await expect(page).toHaveURL("/kubernetes/api-audit");
+});
+
+test("the AI Framework hero icon links to the directory and suggests real profiles", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+  const robot = arc.getByRole("link", { name: "AI Framework" });
+  await expect(robot).toHaveAttribute("href", "/ai-framework");
+  await expect
+    .poll(() =>
+      robot
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+  await expectLargerIcon(page, "ai-framework");
+  await robot.focus();
+  const examples = page.getByRole("navigation", {
+    name: "Examples for AI Framework",
+  });
+  await expect(examples.getByRole("link")).toHaveText([
+    "CyberStrikeAI",
+    "PentAGI",
+    "RedAmon",
+    "OpenHack",
+  ]);
+  await expect(page.locator("#home-search")).toHaveAttribute(
+    "placeholder",
+    /CyberStrikeAI/u
+  );
+  await robot.press("Enter");
+  await expect(page).toHaveURL("/ai-framework");
+  await expect(
+    page.getByRole("link", { name: /Browse \d+ target hunts/u })
+  ).toBeVisible();
 });
 
 for (const renderer of ["default", "CSS fallback"]) {
@@ -141,10 +177,10 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   const arc = page.locator(".arc");
   const icons = arc.locator("[data-topic]");
   await expect(arc).toHaveAttribute("data-playing", "");
-  await expectLargerIcon(page, "featured");
-  const lens = arc.locator(".lens");
-  await expect(lens).not.toHaveCSS("animation-name", "none");
-  await expect(lens).toHaveCSS("animation-iteration-count", "1");
+  await expectLargerIcon(page, "ai-framework");
+  const robot = arc.locator('[data-detail="ai-framework"]');
+  await expect(robot).not.toHaveCSS("animation-name", "none");
+  await expect(robot).toHaveCSS("animation-iteration-count", "1");
   const topics = () =>
     icons.evaluateAll((items) => items.map((item) => item.dataset.topic));
   // The links change slots. The arc, suggestions and pause button stay put.
@@ -161,9 +197,9 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   const order = await topics();
   await pause.click();
   await expect(arc).not.toHaveAttribute("data-playing", "");
-  await expect(lens).toHaveCSS("animation-name", "none");
+  await expect(robot).toHaveCSS("animation-name", "none");
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "featured");
+  await expect(active).toHaveAttribute("data-examples", "ai-framework");
   expect(await topics()).toEqual(order);
   await page.getByRole("button", { name: "Play animation" }).click();
   await expect(arc).toHaveAttribute("data-playing", "");
@@ -221,8 +257,8 @@ test.describe("mobile carousel", () => {
     const arc = page.locator(".arc");
     const active = page.locator("[data-examples]:visible");
     await expect(arc).toHaveAttribute("data-playing", "");
-    await expect(arc.locator(".art")).toHaveCount(7);
-    await expectLargerIcon(page, "featured");
+    await expect(arc.locator(".art")).toHaveCount(8);
+    await expectLargerIcon(page, "ai-framework");
     // Let selection transitions finish naturally while rejecting endless motion.
     expect(
       await arc.evaluate((el) =>
@@ -234,9 +270,12 @@ test.describe("mobile carousel", () => {
       )
     ).toBe(false);
     await page.getByRole("button", { name: "Open navigation menu" }).tap();
+    await expect(
+      page.locator(".nav-drawer .nav-entry a").first()
+    ).toHaveAttribute("href", "/ai-framework");
     await expect(arc).not.toHaveAttribute("data-playing", "");
     await page.clock.fastForward(6000);
-    await expect(active).toHaveAttribute("data-examples", "featured");
+    await expect(active).toHaveAttribute("data-examples", "ai-framework");
     await page.getByRole("button", { name: "Close navigation menu" }).tap();
     await expect(arc).toHaveAttribute("data-playing", "");
     await page.clock.fastForward(5100);
@@ -259,7 +298,7 @@ test("global search suspends the spotlight until the dialog closes", async ({
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.clock.fastForward(6000);
-  await expect(active).toHaveAttribute("data-examples", "featured");
+  await expect(active).toHaveAttribute("data-examples", "ai-framework");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.clock.fastForward(5100);
@@ -273,6 +312,10 @@ test("the library links published sources and the cloud storage guide", async ({
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const library = nav.getByRole("button", { name: "Library" });
   await library.press("Enter");
+  await expect(nav.getByRole("link").first()).toHaveAttribute(
+    "href",
+    "/ai-framework"
+  );
   const linux = nav.getByRole("link", { name: "Linux artifacts" });
   await expect(linux).toHaveAttribute("href", "/linux");
   await expect(linux).toBeVisible();
@@ -330,7 +373,7 @@ for (const width of [1440, 768, 393, 320]) {
     const initial = await slots();
     const steps = initial.slice(1).map((x, i) => x - initial[i]);
     expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
-    await expectLargerIcon(page, "featured");
+    await expectLargerIcon(page, "ai-framework");
     await link.hover();
     await expectLargerIcon(page, "kubernetes");
     expect(await slots()).toEqual(initial);
@@ -346,7 +389,7 @@ for (const width of [1440, 768, 393, 320]) {
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON())
       );
-    expect(icons).toHaveLength(7);
+    expect(icons).toHaveLength(8);
     const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
     for (const icon of icons) {
@@ -368,7 +411,9 @@ for (const width of [1440, 768, 393, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const cards = page.locator(".landing-cards a");
-    await expect(cards).toHaveCount(9);
+    await expect(cards).toHaveCount(10);
+    await expect(cards.first()).toHaveAttribute("href", "/ai-framework");
+    await expect(cards.first()).toContainText(/\d+ target hunts/u);
     const boxes = await cards.evaluateAll((links) =>
       links.map((link) => link.getBoundingClientRect().toJSON())
     );
@@ -446,9 +491,13 @@ test.describe("mobile landing page without JavaScript", () => {
       "/linux"
     );
     await expect(page.locator(".motion")).toBeHidden();
+    const suggestions = page.getByRole("navigation", {
+      name: "Examples for AI Framework",
+    });
+    await expect(suggestions.getByRole("link")).toHaveCount(4);
     await expect(
-      page.getByRole("link", { name: "SSH logins" })
-    ).toHaveAttribute("href", "/linux/ssh-logins");
+      suggestions.getByRole("link", { name: "PentAGI" })
+    ).toHaveAttribute("href", "/ai-framework/pentagi");
     const guide = page.getByRole("group", {
       name: "Find evidence by activity",
     });

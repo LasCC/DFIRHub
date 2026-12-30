@@ -8,7 +8,7 @@ import { filterDirectory, initialQuery, parseQuery } from "../directory";
 const event: Reference = {
   kind: "EventLog",
   category: "Security",
-  name: "4624 · Successful logon",
+  name: "4624 Successful logon",
   url: "/eventlogs/security/4624",
   location: "Security.evtx",
   description: "A successful logon.",
@@ -22,7 +22,12 @@ const artifact: Reference = {
   description: "Program execution.",
 };
 const rows = [
-  { ...event, name: "4625 · Failed logon", description: "Compare to 4624." },
+  {
+    ...event,
+    name: "4625 Failed logon",
+    url: "/eventlogs/security/4625",
+    description: "Compare to 4624.",
+  },
   artifact,
   event,
 ];
@@ -37,6 +42,42 @@ describe("dashboard directory", () => {
     expect(
       filterDirectory(rows, { ...initialQuery, type: "Registry", q: "Windows" })
     ).toEqual([]);
+  });
+  it("matches complete event IDs across channels and sorts them numerically", () => {
+    const sysmon = {
+      ...event,
+      name: "1 Process creation",
+      category: "Sysmon",
+      url: "/eventlogs/sysmon/1",
+    };
+    const file = {
+      ...sysmon,
+      name: "11 File creation",
+      url: "/eventlogs/sysmon/11",
+    };
+    const other = {
+      ...event,
+      name: "1 Clock",
+      category: "System",
+      url: "/eventlogs/system/1",
+    };
+    const events = [file, sysmon, other];
+    expect(
+      filterDirectory(events, { ...initialQuery, q: "Event ID 1" })
+    ).toEqual([sysmon, other]);
+    expect(
+      filterDirectory(events, { ...initialQuery, q: "Sysmon EID 1" })
+    ).toEqual([sysmon]);
+    expect(filterDirectory(events, { ...initialQuery, q: "1" })).toEqual([
+      sysmon,
+      other,
+      file,
+    ]);
+    expect(filterDirectory(events, { ...initialQuery, sort: "name" })).toEqual([
+      other,
+      sysmon,
+      file,
+    ]);
   });
   it("only accepts known sorts, types and positive page numbers", () => {
     expect(

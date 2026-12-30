@@ -1,4 +1,5 @@
 ---
+import { sourceImage } from "../../lib/applicationIcons";
 interface Props {
   source: string;
   size?: number;
@@ -14,5 +15,5 @@ const icon = source === "compound" ? "collections" : source;
   alt=""
   width={size}
   height={size}
-  src={`/sources/${icon}.svg`}
+  src={sourceImage(icon)}
 />

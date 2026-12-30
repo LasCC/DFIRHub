@@ -1,0 +1,318 @@
+slug: redamon
+name: RedAmon
+repo: samugit83/redamon
+revision: 00d4005daa25dbf332bf800aa110eee29b5caf48
+summary: Start with the site's CDN and origin logs. Look for RedAmon's cache markers, unusual HTTP method and paired requests. Check application audit records to establish whether anyone accessed private data or changed state.
+limits: These markers identify particular checks in the reviewed code. Operators can disable modules, change some headers or run authorized assessments. The Docker labels, command logs and capture database belong to a recovered RedAmon deployment.
+findings:
+  - title: Cache canary and repeated request key
+    shortcut: Cache canary
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - redamon-poc.invalid
+      - rdmncb=cb
+      - RedAmon-CachePoison/1.0
+    hunt:
+      input: Individual incoming header lines, GET request lines or raw GET targets from CDN logs
+      pattern: '^(?:(?:(?i:X-[\w-]*Host(?:-Override)?|X-Forwarded-Server):\s*|(?i:Forwarded):\s*host=)?rdmn[0-9a-f]{10}\.redamon-poc\.invalid(?:;proto=https)?|(?:GET )?/[^?\s]*\?(?:[^&\s]+&)*rdmncb=cb[0-9a-f]{12}(?:&\S*)?(?: HTTP/[12](?:\.[01])?)?)$'
+    check: In headers such as X-Forwarded-Host, look for the canary hostname. Pair the request with a later GET carrying the same rdmncb value but no canary. Check whether a cache hit on that second request returned the token in the body or Location header.
+    caveat: The hostname is test data. Seeing it only in the first response establishes reflection. The query key is configurable and the scanner also repeats it to check cache behavior before testing any header.
+    match: { text: redamon-poc.invalid, source: recon/cache_scan/safety.py#L25 }
+    sources:
+      - recon/main.py#L2875-L2877
+      - recon/cache_scan/scanner.py#L93-L109
+      - recon/cache_scan/scanner.py#L317-L333
+      - recon/cache_scan/scanner.py#L350-L382
+      - recon/cache_scan/safety.py#L25-L49
+      - recon/cache_scan/buster.py#L70-L88
+      - recon/cache_scan/hypotheses.py#L34-L43
+      - recon/cache_scan/confirm.py#L99-L110
+      - recon/cache_scan/confirm.py#L315-L322
+      - recon/cache_scan/confirm.py#L371-L384
+
+  - title: Authenticated and anonymous reads of the same cache URL
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - RedAmon-CachePoison/1.0
+      - rdmncb
+    hunt:
+      input: GET request lines or extracted GET targets including the raw query string from CDN logs
+      pattern: '^(?:GET )?/(?:[^?\s]*[/;])?rdmn[0-9a-f]{6}\.(?:css|js|jpg)\?(?:[^&\s]+&)*rdmncb=[0-9a-f]{8}(?:&\S*)?(?: HTTP/[12](?:\.[01])?)?$'
+    check: Group hits by full URL. Look for a request with an authenticated session followed by an anonymous GET for the identical URL. Compare cache status, account context and response body hashes to determine whether the anonymous response contained the private page.
+    caveat: The scanner needs an in-scope session for this check. It can stop after the first request. Two successful status codes alone cannot establish that the responses contained the same data.
+    match: { text: RedAmon-CachePoison/1.0, source: recon/cache_scan/scanner.py#L103 }
+    sources:
+      - recon/cache_scan/scanner.py#L98-L110
+      - recon/cache_scan/scanner.py#L325-L347
+      - recon/cache_scan/scanner.py#L410-L420
+      - recon/cache_scan/deception.py#L22-L29
+      - recon/cache_scan/deception.py#L62-L89
+      - recon/cache_scan/deception.py#L96-L120
+      - recon/cache_scan/buster.py#L26-L32
+
+  - title: RDMNNOOP in HTTP method logs
+    shortcut: RDMNNOOP method
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [RDMNNOOP]
+    hunt:
+      input: Web or cache logs containing the HTTP method followed by the request path
+      pattern: '(?:^|[\s"])RDMNNOOP\s+/(?:$|[\s"])'
+    check: Look for RDMNNOOP on the root path. If it returned a non-2xx response, check the same peer and host for PURGE or BAN immediately afterward. Compare timestamps with the cache's invalidation log.
+    caveat: RedAmon skips PURGE and BAN on that listener when the control method succeeds. Cache administrators also use those methods. A successful response alone cannot establish that an object was evicted.
+    match: { text: RDMNNOOP, source: recon/helpers/security_checks.py#L951 }
+    sources:
+      - recon/helpers/security_checks.py#L141-L150
+      - recon/helpers/security_checks.py#L933-L964
+      - recon/helpers/security_checks.py#L1173-L1176
+      - recon/helpers/security_checks.py#L4374-L4385
+
+  - title: Paired WAF checks by hostname and IP
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: [rdmnwafprobe]
+    hunt:
+      input: GET request lines or extracted GET targets from edge and origin access logs
+      pattern: '^(?:GET )?/\?rdmnwafprobe=[^&\s"]+(?: HTTP/[12](?:\.[01])?)?$'
+    check: Pair root-path GETs with the same query and Host. The scanner contacts the hostname first, then an IP from DNS. Compare destination IPs, TLS server names, connection peers and CDN request IDs to establish where each request went.
+    caveat: Both connections can reach the same edge. Different status codes alone cannot establish that traffic bypassed the WAF. Check the origin and application logs for the second request.
+    match: { text: rdmnwafprobe, source: recon/helpers/security_checks.py#L847 }
+    sources:
+      - recon/helpers/security_checks.py#L117-L126
+      - recon/helpers/security_checks.py#L842-L847
+      - recon/helpers/security_checks.py#L880-L908
+      - recon/helpers/security_checks.py#L1000-L1004
+      - recon/helpers/security_checks.py#L1190-L1198
+      - recon/helpers/security_checks.py#L4277-L4287
+
+  - title: RedAmon client name in an MCP handshake
+    shortcut: MCP handshake
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - RedAmon-AISurfaceRecon
+      - RedAmon-AISurfaceRecon/1.0
+    hunt:
+      input: Single-line JSON request bodies, User-Agent values or User-Agent header lines from the MCP gateway
+      pattern: '"clientInfo"\s*:\s*\{[^{}]*"name"\s*:\s*"RedAmon-AISurfaceRecon"|^(?:(?i:User-Agent):\s*)?RedAmon-AISurfaceRecon/1\.0\s*$'
+    check: Look for an initialize request with the client name, version 1.0 and protocolVersion 2025-06-18. The optional SDK check initializes again to list tools, resources and prompts. Look separately for tools/call and its result in server audit logs before reporting tool use.
+    caveat: A 401 can end discovery after the first handshake. The configurable User-Agent also appears on other discovery requests. Neither initialization nor a listing establishes that a tool ran.
+    match: { text: RedAmon-AISurfaceRecon, source: recon/main_recon_modules/ai_surface_recon.py#L221 }
+    sources:
+      - recon/main_recon_modules/ai_surface_recon.py#L216-L247
+      - recon/main_recon_modules/ai_surface_recon.py#L283-L299
+      - recon/main_recon_modules/ai_surface_recon.py#L402-L421
+      - recon/main_recon_modules/ai_surface_recon.py#L845-L852
+      - recon/main_recon_modules/ai_surface_recon.py#L885-L914
+      - recon/helpers/ai_signal_catalog.py#L1503-L1512
+      - recon/main.py#L1177-L1182
+
+  - title: JavaScript downloads and endpoint checks in web logs
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - 'Mozilla/5.0 (compatible; RedAmon-JsRecon/1.0)'
+      - 'Mozilla/5.0 (compatible; RedAmon/1.0)'
+    hunt:
+      input: Incoming User-Agent values or individual User-Agent header lines from the web server or CDN
+      pattern: '^(?:(?i:User-Agent):\s*)?Mozilla/5\.0 \(compatible; RedAmon(?:-JsRecon)?/1\.0\)\s*$'
+    check: Pair a script download under RedAmon/1.0 with a GET, HEAD or OPTIONS request under RedAmon-JsRecon/1.0 for a route in that script. A follow-up request in the same directory can end in rdm- and 12 lowercase hex digits. It checks how the server handles a nonexistent path.
+    caveat: Endpoint checks are optional and same-origin requests can use custom headers. A successful response to the random path can be the application's standard page.
+    match: { text: 'Mozilla/5.0 (compatible; RedAmon-JsRecon/1.0)', source: recon/main_recon_modules/js_recon.py#L226 }
+    sources:
+      - recon/main_recon_modules/js_recon.py#L223-L245
+      - recon/main_recon_modules/js_recon.py#L467-L485
+      - recon/main_recon_modules/js_recon.py#L720-L737
+      - recon/main_recon_modules/js_recon.py#L1386-L1396
+      - recon/main_recon_modules/js_recon.py#L1483-L1496
+      - recon/main_recon_modules/js_recon.py#L1513-L1534
+      - recon/helpers/catchall.py#L28
+      - recon/helpers/catchall.py#L296-L300
+      - recon/helpers/catchall.py#L358-L373
+
+  - title: RedAmon domain ownership and wildcard checks
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - _redamon-verify
+      - 'redamon-verify='
+    hunt:
+      input: Authoritative DNS query logs for the affected zone or a zone change history
+      pattern: '(?i)(?:^|[\s"])_redamon-verify\.[a-z0-9-]+\.|\bredamon-verify=[a-z0-9-]+'
+    check: Look for a TXT lookup under _redamon-verify and check who published any matching record. If subdomain discovery followed, look for A queries for rdm- and 12 hex digits under the same zone. Compare the time window with the HTTP findings.
+    caveat: Ownership checks are optional and the name prefix can change. A failed check can stop a scan. DNS logs may identify a recursive resolver, and wildcard checks alone cannot identify RedAmon.
+    match: { text: 'redamon-verify=', source: recon/main_recon_modules/domain_recon.py#L1200 }
+    sources:
+      - recon/project_settings.py#L65-L70
+      - recon/main.py#L133-L162
+      - recon/main.py#L3758-L3768
+      - recon/main_recon_modules/domain_recon.py#L1155-L1168
+      - recon/main_recon_modules/domain_recon.py#L1199-L1215
+      - recon/main_recon_modules/domain_recon.py#L1233-L1241
+      - recon/main_recon_modules/domain_recon.py#L1663-L1673
+      - recon/helpers/wildcard_control.py#L191-L216
+
+  - title: Root request during a subdomain check
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators: ['Mozilla/5.0 (compatible; RedAmon/4.7)']
+    hunt:
+      input: User-Agent values or User-Agent header lines for GET requests to the root path
+      pattern: '^(?:(?i:User-Agent):\s*)?Mozilla/5\.0 \(compatible; RedAmon/4\.7\)\s*$'
+    check: Check the requested hostname against DNS history and compare the first response with the host's provider records. When HTTPS fails, the module can try HTTP. Check both listeners.
+    caveat: The module inspects a candidate hostname and stops at the first response, including a redirect. Receiving this request does not mean someone took control of the hostname.
+    match: { text: 'Mozilla/5.0 (compatible; RedAmon/4.7)', source: recon/main_recon_modules/subdomain_takeover.py#L1189 }
+    sources:
+      - recon/main_recon_modules/subdomain_takeover.py#L443-L459
+      - recon/main_recon_modules/subdomain_takeover.py#L1167-L1182
+      - recon/main_recon_modules/subdomain_takeover.py#L1188-L1211
+      - recon/main_recon_modules/subdomain_takeover.py#L1236-L1248
+
+  - title: Workspace import and Tradecraft page reads
+    kind: Network
+    scope: Target
+    platform: Cross-platform
+    indicators:
+      - RedAmon-WorkspaceImport/1.0
+      - RedAmon-Tradecraft/1.0
+    hunt:
+      input: Incoming User-Agent values or individual User-Agent header lines from the CDN or web server
+      pattern: '^(?:(?i:User-Agent):\s*)?RedAmon-(?:WorkspaceImport|Tradecraft)/1\.0\s*$'
+    check: Group GETs under each User-Agent separately. Compare the redirect chain, URL list and response sizes with application audit records to determine which resources the server returned. Check any authenticated reads against the account's normal activity.
+    caveat: Importing public pages or collecting reference material can produce these requests. Tradecraft allows a custom User-Agent. The header alone cannot show whether a response was saved.
+    match: { text: RedAmon-WorkspaceImport/1.0, source: agentic/workspace_import/fetch.py#L36 }
+    sources:
+      - agentic/workspace_import/fetch.py#L33-L38
+      - agentic/workspace_import/fetch.py#L148-L179
+      - agentic/tradecraft/settings_spec.json#L31
+      - agentic/tradecraft/ingest/fetch.py#L265-L271
+      - agentic/tradecraft/ingest/fetch.py#L334-L360
+      - agentic/tradecraft/net.py#L296-L318
+
+  - title: Scan worker commands and run IDs
+    syntax: bash
+    kind: Process
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - python /app/recon/partial_recon.py
+      - python /app/recon/main.py
+      - redamon.run_id
+      - redamon.project_id
+      - redamon.run_kind
+    hunt:
+      input: Docker container metadata with the command and labels on one line per container
+      pattern: 'python(?:\s+|",\s*")/app/recon/(?:partial_recon|main)\.py.*redamon\.run_id|redamon\.run_id.*python(?:\s+|",\s*")/app/recon/(?:partial_recon|main)\.py'
+    check: Find the command and RedAmon labels in the same container's configuration. Confirm the start time in Docker events. Use the full run and project IDs to locate matching capture records. Partial worker names contain only the first eight characters of the run ID.
+    caveat: A full worker name can recur across runs. Keep the container ID and start time. A start event cannot establish that a scan reached a particular host.
+    match: { text: 'python /app/recon/partial_recon.py', source: recon_orchestrator/container_manager.py#L3024 }
+    sources:
+      - recon_orchestrator/container_manager.py#L303-L323
+      - recon_orchestrator/container_manager.py#L1293-L1297
+      - recon_orchestrator/container_manager.py#L1462-L1467
+      - recon_orchestrator/container_manager.py#L1590-L1598
+      - recon_orchestrator/container_manager.py#L2768-L2771
+      - recon_orchestrator/container_manager.py#L3022-L3031
+
+  - title: Recorded command arguments and exit status
+    kind: Log
+    also: [Command]
+    scope: Runtime
+    platform: Container
+    indicators:
+      - 'REDAMON_DETAIL_DIR=/app/run-logs'
+      - /app/run-logs/tools.jsonl
+      - REDAMON_DETAIL_DIR
+    hunt:
+      input: Worker environment entries or full paths from the mounted run archive
+      pattern: '\bREDAMON_DETAIL_DIR=/app/run-logs\b|/redamon-logs/projects/[A-Za-z0-9_-]{1,64}/(?:recon|partial_recon)/[A-Za-z0-9_-]{1,160}\.detail/tools\.jsonl\b'
+    check: Resolve the worker's detail mount on the Docker host. In tools.jsonl, match the tool and masked argv to process events. Read timed_out alongside rc. Debug logs use the five-digit sequence number and tool name to identify the corresponding .out file.
+    caveat: Normal logging omits the detail files. A timeout can leave rc null, and file or run limits can truncate captured output.
+    match: { text: REDAMON_DETAIL_DIR, source: recon_orchestrator/log_archive/archiver.py#L206 }
+    sources:
+      - recon_orchestrator/log_archive/archiver.py#L58-L61
+      - recon_orchestrator/log_archive/archiver.py#L201-L214
+      - recon_orchestrator/log_archive/archiver.py#L358-L366
+      - recon_orchestrator/log_archive/layout.py#L35-L41
+      - recon_orchestrator/log_archive/layout.py#L58-L59
+      - recon_orchestrator/log_archive/layout.py#L67-L73
+      - recon_orchestrator/log_archive/layout.py#L307-L309
+      - recon/helpers/tool_log.py#L1-L17
+      - recon/helpers/tool_log.py#L31-L40
+      - recon/helpers/tool_log.py#L439-L463
+      - recon/helpers/subprocess_helpers.py#L69-L91
+
+  - title: Captured transactions and replay history
+    kind: Log
+    scope: Controller
+    platform: Container
+    indicators:
+      - redamon-capture-proxy
+      - redamon-traffic-ingest
+      - X-Redamon-Ctx
+    hunt:
+      input: Read-only copy of RedAmon's PostgreSQL database
+      dialect: PostgreSQL
+      sql: |-
+        SELECT started_at, response_time_ms, id, project_id, run_id,
+               session_id, source, tool, method, host, target_ip,
+               path, query, had_auth, status_code, resp_body_sha256,
+               blocked, error_text, is_replay, origin_id
+        FROM captured_http_transactions
+        ORDER BY started_at, id;
+    check: The proxy sets started_at while processing the response. Allow for response_time_ms and clock differences when matching the site's access logs by host, IP, method, path and query. Group by project and run or session. Check is_replay and origin_id before counting repeat visits.
+    caveat: The proxy strips X-Redamon-Ctx before forwarding. Check blocked and error_text before treating a request as delivered. The had_auth flag cannot prove a successful login. Protect query strings as they may contain secrets.
+    match: { text: redamon-capture-proxy, source: docker-compose.yml#L1335 }
+    sources:
+      - docker-compose.yml#L1329-L1348
+      - docker-compose.yml#L1385-L1396
+      - scanners/capture_proxy/capture_addon.py#L688-L690
+      - scanners/capture_proxy/capture_addon.py#L921-L925
+      - scanners/capture_proxy/capture_addon.py#L1141-L1145
+      - scanners/capture_proxy/capture_addon.py#L1150-L1166
+      - scanners/capture_proxy/capture_addon.py#L1196-L1217
+      - scanners/capture_proxy/ingest_worker.py#L112-L140
+      - scanners/capture_proxy/ingest_worker.py#L146-L150
+      - scanners/capture_proxy/ingest_worker.py#L154-L167
+      - scanners/capture_proxy/ingest_worker.py#L180-L190
+      - webapp/prisma/schema.prisma#L2590-L2614
+      - webapp/prisma/schema.prisma#L2621-L2655
+      - webapp/prisma/schema.prisma#L2670-L2686
+
+  - title: Chat session behind a sandbox process
+    kind: Tool
+    scope: Runtime
+    platform: Container
+    indicators:
+      - REDAMON_RUN
+      - _redamon_run_key
+    hunt:
+      input: Worker process telemetry with environment entries in NAME=value format
+      pattern: '\bREDAMON_RUN=[A-Za-z0-9._:-]{1,128}(?:$|[\s",])'
+    check: Extract REDAMON_RUN from the process environment. Match it to session_id in meta.json under the project's agent folder in /redamon-logs. Compare TOOL_ARGS in session.log with the tool_result event for the same iteration in events.jsonl. Confirm the process tree and network destination.
+    caveat: Only selected tools pass the tag, and descendants can inherit it. The agent logs arguments before it can refuse a call. The event stream can be disabled.
+    match: { text: REDAMON_RUN, source: mcp/servers/_run_registry.py#L35 }
+    sources:
+      - agentic/sandbox_runs.py#L51-L83
+      - mcp/servers/_run_registry.py#L34-L46
+      - mcp/servers/_run_registry.py#L63-L66
+      - mcp/servers/_run_registry.py#L73-L102
+      - mcp/servers/_safe_env.py#L35-L43
+      - agentic/logging_config.py#L101-L104
+      - agentic/logging_config.py#L691-L696
+      - agentic/logging_config.py#L752-L757
+      - agentic/logging_config.py#L1314-L1319
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L81-L94
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L120-L131
+      - agentic/orchestrator_helpers/nodes/execute_tool_node.py#L281-L284

@@ -1,5 +1,6 @@
 import {
   Blocks,
+  BrainCircuit,
   Cloud,
   Container,
   ShipWheel,
@@ -27,5 +28,6 @@ export const NAV_ICONS = {
   containers: Container,
   kubernetes: ShipWheel,
   cloud: Cloud,
+  "ai-framework": BrainCircuit,
   registry: Blocks,
 } satisfies Record<NavShortcut["key"], ComponentType<{ className?: string }>>;
