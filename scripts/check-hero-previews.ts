@@ -7,6 +7,23 @@ import { designs, previewPath } from "../src/components/hero-preview/designs";
 
 const baseURL = process.env.BASE_URL ?? "http://127.0.0.1:4321";
 
+// Start on the homepage. Visiting a hydrated page first can hide a missing
+// Fast Refresh runtime when Quick find is the first React component loaded.
+async function checkQuickFind(page: Page) {
+  await page.goto("/");
+  await page.keyboard.press("Meta+k");
+  const dialog = page.getByRole("dialog", { name: "Search DFIRHub" });
+  const input = dialog.getByRole("combobox").first();
+  await expect(input).toBeFocused();
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+  await input.fill("Prefetch");
+  await expect(
+    dialog.getByRole("option", { name: /Prefetch/u }).first()
+  ).toBeVisible();
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
 async function checkLayout(page: Page, index: number) {
   const { name } = designs[index];
   const picker = page.getByLabel("Choose a design");
@@ -100,6 +117,7 @@ try {
         reducedMotion: "reduce",
         viewport: { width, height: 900 },
       });
+      await checkQuickFind(page);
       await page.goto(previewPath(0));
       await expect(
         page.getByLabel("Choose a design").locator("option")
@@ -115,7 +133,7 @@ try {
       await page.close();
     })
   );
-  console.log("Hero previews passed on desktop and mobile.");
+  console.log("Quick find and hero previews passed on desktop and mobile.");
 } finally {
   await browser.close();
 }

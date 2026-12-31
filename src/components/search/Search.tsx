@@ -1,3 +1,6 @@
+// Quick find can be the first React UI on an otherwise static Astro page.
+// Initialize Fast Refresh before Vite evaluates the lazy component tree.
+import "@vitejs/plugin-react/preamble";
 import { navigate } from "astro:transitions/client";
 import { ArrowRight, Search as SearchIcon } from "lucide-react";
 import {
