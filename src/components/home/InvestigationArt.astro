@@ -3,7 +3,7 @@ import { ArrowUpRight, Pause, Play } from "lucide-react";
 
 import { referenceImage } from "../../lib/applicationIcons";
 import type { getHomepageData } from "../../lib/homepage";
-import ShaderBackground from "../layout/ShaderBackground.astro";
+import HeroGlow from "./HeroGlow.astro";
 import TopicIcon from "./TopicIcon.astro";
 
 interface Props {
@@ -22,7 +22,7 @@ const middle = Math.round(center);
     "--secondary-tint": topics[middle].secondaryTint,
   }}
 >
-  <ShaderBackground />
+  <HeroGlow />
   <div class="hero-inner mx-auto px-4">
     <nav
       class="arc"
@@ -123,25 +123,26 @@ const middle = Math.round(center);
 
 <style>
   .arc {
-    --selected-scale: 1.38;
+    --selected-scale: 1.8;
     position: relative;
     container-type: size;
     margin-inline: auto;
-    width: min(100%, 61rem);
+    width: min(100%, var(--track-width));
     aspect-ratio: 6;
     isolation: isolate;
   }
   .marker {
     /* Normalize to the original three steps from the peak to either end. */
     --distance: calc(abs(var(--position)) * 6 / (var(--count) - 1));
-    --x: calc(100cqw / var(--count) * var(--position));
+    --slot: calc(100cqw / var(--count));
+    --x: calc(var(--slot) * var(--position));
     --y: calc(4cqh * var(--distance) * var(--distance));
     position: absolute;
     top: 38%;
     left: 50%;
-    width: calc(100% / var(--count));
-    min-height: 2.75rem;
-    aspect-ratio: 1;
+    /* A minimum touch height must not widen the slots on narrow screens. */
+    width: var(--slot);
+    height: max(2.75rem, var(--slot));
     translate: calc(-50% + var(--x)) calc(-50% + var(--y));
     display: grid;
     place-items: center;
@@ -149,7 +150,7 @@ const middle = Math.round(center);
   }
   .art {
     position: relative;
-    width: 68%;
+    width: 67%;
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
@@ -160,14 +161,17 @@ const middle = Math.round(center);
   }
   .marker:focus-visible {
     z-index: 1;
-    outline: 2px solid var(--foreground);
+    outline: none;
+  }
+  .marker:focus-visible .art {
+    border-radius: 22%;
+    outline: 1px solid var(--foreground);
     box-shadow: 0 0 0 2px var(--background);
-    outline-offset: -2px;
   }
   .topic-label {
     position: absolute;
     left: 50%;
-    bottom: calc(100% + 10px);
+    bottom: calc(112% + 10px);
     translate: clamp(
         calc(10px - 50vw - var(--x)),
         -50%,
@@ -250,13 +254,10 @@ const middle = Math.round(center);
   }
   @media (max-width: 760px) {
     .arc {
-      --selected-scale: 1.26;
-      width: calc(100% + 30px);
-      margin-inline: -15px;
+      --selected-scale: 1.67;
+      width: calc(100% + 24px);
+      margin-inline: -12px;
       aspect-ratio: 4.3;
-    }
-    .art {
-      width: 74%;
     }
     .topic-label {
       bottom: calc(110% + 4px + 0.93cqw * var(--distance) * var(--distance));

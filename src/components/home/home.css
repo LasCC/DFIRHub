@@ -3,6 +3,7 @@
   overflow-x: clip;
 }
 .landing .hero {
+  --track-width: 65rem;
   --hero-top: clamp(3.75rem, 4vw, 4.5rem);
   z-index: 1;
 }
@@ -219,14 +220,20 @@
     --motion-size: 2.75rem;
   }
 }
-[data-reveal][data-armed] {
-  transition:
-    opacity 0.3s var(--ease-out),
-    transform 0.3s var(--ease-out);
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    [data-reveal]:not(:focus-within) {
+      animation: reveal-section auto var(--ease-out) backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 24px;
+    }
+  }
 }
-[data-reveal][data-armed]:not([data-revealed], :focus-within) {
-  opacity: 0;
-  transform: translateY(6px);
+@keyframes reveal-section {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 .landing .sources-heading,
 .landing .sources-heading a {

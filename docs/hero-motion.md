@@ -1,6 +1,6 @@
 # DFIRHub hero studies
 
-Run `bun run dev` and open [the gallery](http://127.0.0.1:4321/heroes) on the port Astro prints. The numbered routes are available in development only. The homepage, its shader, its links and its search provide the baseline for each study.
+Run `bun run dev` and open [the gallery](http://127.0.0.1:4321/heroes) on the port Astro prints. The numbered routes are available in development only. The homepage, its CSS glow, its links and its search provide the baseline for each study.
 
 Use the picker or **← / →** to switch designs. While an icon has keyboard focus the arrows move between artifacts. Tab or hover to try each drawing's own motion. Select **×** for the original homepage.
 

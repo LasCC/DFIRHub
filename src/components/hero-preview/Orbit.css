@@ -5,7 +5,7 @@
   inherits: true;
 }
 
-/* The taller track otherwise carries the shader's horizon across the title. */
+/* The taller track otherwise carries the glow's horizon across the title. */
 [data-arrangement="Orbit"] evidence-field {
   transform-origin: top;
   scale: 1 0.82;

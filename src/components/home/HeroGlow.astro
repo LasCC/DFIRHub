@@ -1,0 +1,141 @@
+<evidence-field aria-hidden="true"></evidence-field>
+
+<style>
+  @property --glow-primary {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+  @property --glow-secondary {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+  }
+  @property --glow-focus {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  evidence-field {
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    /* The horizon sits just below the icons. Match the width and aspect
+       ratio of the track, including its taller proportions on phones. */
+    --header-height: 78px;
+    --track: min(var(--track-width), 100vw - 2rem);
+    --rise: calc(var(--track) * 0.156);
+    --radius: calc(var(--track) * 1.88);
+    --horizon: calc(var(--header-height) + var(--hero-top) + var(--rise));
+    --arc: circle at 50% calc(var(--horizon) + var(--radius));
+    --glow-primary: var(--tint);
+    --glow-secondary: var(--secondary-tint);
+    --glow-focus: var(--focus, 0);
+    --x: calc(50% + var(--glow-focus) * var(--track));
+    --spread: calc(var(--track) * 0.2);
+    --rim: white;
+    inset: calc(-1 * var(--header-height)) 0 0;
+    background:
+      radial-gradient(
+        var(--arc),
+        transparent calc(var(--radius) - 1.5rem),
+        color-mix(in oklab, var(--rim) 42%, transparent)
+          calc(var(--radius) - 3px),
+        var(--rim) var(--radius),
+        color-mix(in oklab, var(--glow-primary), var(--rim) 48%)
+          calc(var(--radius) + 3px),
+        transparent calc(var(--radius) + 10px)
+      ),
+      linear-gradient(
+        90deg,
+        var(--glow-primary) var(--x),
+        var(--glow-secondary) calc(var(--x) + var(--spread) * 1.5)
+      );
+    /* Fade the rim into the page below, and taper both ends on wide displays. */
+    mask-image:
+      radial-gradient(
+        var(--arc),
+        transparent calc(var(--radius) - 2rem),
+        #0004 calc(var(--radius) - 0.6rem),
+        black var(--radius),
+        #000d calc(var(--radius) + var(--rise) * 0.15),
+        #0005 calc(var(--radius) + var(--rise) * 0.65),
+        transparent calc(var(--radius) + var(--rise) * 1.7)
+      ),
+      radial-gradient(
+        ellipse calc(0.82 * var(--track)) 100% at var(--x) var(--horizon),
+        black 18%,
+        #0004
+      ),
+      linear-gradient(
+        90deg,
+        transparent calc(50% - 51rem),
+        black calc(50% - 35rem) calc(50% + 35rem),
+        transparent calc(50% + 51rem)
+      );
+    mask-composite: intersect;
+  }
+  evidence-field::before,
+  evidence-field::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  evidence-field::before {
+    background:
+      radial-gradient(
+        ellipse var(--spread) var(--rise) at var(--x) var(--horizon),
+        var(--glow-primary),
+        transparent
+      ),
+      radial-gradient(
+        ellipse var(--spread) var(--rise) at calc(var(--x) + var(--spread))
+          var(--horizon),
+        var(--glow-secondary),
+        transparent
+      );
+    mix-blend-mode: overlay;
+  }
+  evidence-field::after {
+    background: url("../../assets/grain.png");
+    mix-blend-mode: overlay;
+    opacity: 0.58;
+  }
+  :global(.light) evidence-field {
+    --rim: color-mix(in oklab, var(--glow-primary) 87%, black);
+  }
+  :global(.light) evidence-field::after {
+    filter: invert(1);
+  }
+  @media (max-width: 760px) {
+    evidence-field {
+      --header-height: 64px;
+      --track: calc(100vw - 18px);
+      --rise: calc(var(--track) * 0.217);
+      --radius: calc(var(--track) * 1.32);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.hero:not(:has(.marker:focus-visible)))
+      evidence-field[data-running] {
+      transition:
+        --glow-primary 600ms var(--ease-out),
+        --glow-secondary 600ms var(--ease-out),
+        --glow-focus 600ms var(--ease-out);
+    }
+    evidence-field::before {
+      animation: drift 7s ease-in-out infinite alternate paused;
+    }
+    evidence-field[data-running]::before {
+      animation-play-state: running;
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translateX(calc(-0.6 * var(--spread)));
+    }
+    to {
+      transform: translateX(calc(0.6 * var(--spread)));
+    }
+  }
+</style>

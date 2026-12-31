@@ -18,7 +18,20 @@ async function expectLargerIcon(page: Page, topic: string) {
         );
       })
     )
-    .toBeGreaterThan(1.2);
+    .toBeGreaterThan(1.6);
+}
+
+async function expectCenteredIcon(page: Page) {
+  await expect
+    .poll(() =>
+      page.locator(".arc [data-active] .art").evaluate((icon) => {
+        const { left, width } = icon.getBoundingClientRect();
+        return Math.abs(
+          left + width / 2 - document.documentElement.clientWidth / 2
+        );
+      })
+    )
+    .toBeLessThan(1);
 }
 
 test("the homepage opens a natural event query and Linux log questions on mobile", async ({
@@ -134,35 +147,45 @@ test("the AI Framework hero icon links to the directory and suggests real profil
   ).toBeVisible();
 });
 
-for (const renderer of ["default", "CSS fallback"]) {
-  test(`the ${renderer} glow follows the focused icon with reduced motion`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    if (renderer === "CSS fallback") {
-      await page.addInitScript(() => {
-        HTMLCanvasElement.prototype.getContext = () => null;
-      });
-    }
-    await page.goto("/");
-    const arc = page.getByRole("navigation", { name: "Featured artifacts" });
-    const warmth = async () => {
-      // Sample the same area without the icons or labels tinting the result.
-      const field = await arc.screenshot({
-        style: ".hero-inner { opacity: 0 }",
-      });
-      const [red, , blue] = await sharp(field)
-        .resize(1, 1, { fit: "fill" })
-        .raw()
-        .toBuffer();
-      return red - blue;
-    };
-    await arc.getByRole("link", { name: "Windows artifacts" }).focus();
-    await expect.poll(warmth).toBeLessThan(0);
-    await arc.getByRole("link", { name: "Prefetch" }).focus();
-    await expect.poll(warmth).toBeGreaterThan(0);
-  });
-}
+test("the glow follows the focused icon with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const arc = page.getByRole("navigation", { name: "Featured artifacts" });
+  const warmth = async () => {
+    // Sample the same area without the icons or labels tinting the result.
+    const field = await arc.screenshot({
+      style: ".hero-inner { opacity: 0 }",
+    });
+    const [red, , blue] = await sharp(field)
+      .resize(1, 1, { fit: "fill" })
+      .raw()
+      .toBuffer();
+    return red - blue;
+  };
+  await arc.getByRole("link", { name: "Windows artifacts" }).focus();
+  await expect.poll(warmth).toBeLessThan(0);
+  await arc.getByRole("link", { name: "Prefetch" }).focus();
+  await expect.poll(warmth).toBeGreaterThan(0);
+});
+
+test("below-the-fold sections reveal on entry and stay visible with reduced motion", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1350, height: 700 });
+  await page.goto("/");
+  const activities = page.locator("#activities");
+  await expect(activities).not.toBeInViewport();
+  await expect(activities).toHaveCSS("opacity", "1");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const supportsReveal = await page.evaluate(() =>
+    CSS.supports("(animation-timeline: view()) and (animation-range: entry)")
+  );
+  await expect(activities).toHaveCSS("opacity", supportsReveal ? "0" : "1");
+  await activities.scrollIntoViewIfNeeded();
+  await expect(activities).toHaveCSS("opacity", "1");
+});
 
 test("the icons rotate left and pause for reading, input and reduced motion", async ({
   page,
@@ -174,6 +197,10 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   const heading = page.locator(".hero h1");
   const pause = page.getByRole("button", { name: "Pause animation" });
   await expect(pause).toBeVisible();
+  const glow = page.locator("evidence-field");
+  await expect(glow).toHaveCSS("animation-play-state", "running", {
+    pseudo: "before",
+  });
   const arc = page.locator(".arc");
   const icons = arc.locator("[data-topic]");
   await expect(arc).toHaveAttribute("data-playing", "");
@@ -196,6 +223,9 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   const initial = await targets();
   const order = await topics();
   await pause.click();
+  await expect(glow).toHaveCSS("animation-play-state", "paused", {
+    pseudo: "before",
+  });
   await expect(arc).not.toHaveAttribute("data-playing", "");
   await expect(robot).toHaveCSS("animation-name", "none");
   await page.clock.fastForward(6000);
@@ -211,6 +241,7 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   );
   expect(await topics()).toEqual([...order.slice(1), ...order.slice(0, 1)]);
   await expect.poll(targets).toEqual(initial);
+  await expectCenteredIcon(page);
   await expectLargerIcon(page, "linux");
   await active.getByRole("link", { name: "SSH logins" }).hover();
   await expect(arc).not.toHaveAttribute("data-playing", "");
@@ -220,6 +251,7 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
   await page.clock.fastForward(5100);
   await expect(active).toHaveAttribute("data-examples", "containers");
   await expect.poll(targets).toEqual(initial);
+  await expectCenteredIcon(page);
   await expectLargerIcon(page, "containers");
   await page.locator("#home-search").click();
   await expect(arc).not.toHaveAttribute("data-playing", "");
@@ -232,6 +264,7 @@ test("the icons rotate left and pause for reading, input and reduced motion", as
     )
     .toBe(0);
   await expect(pause).toBeHidden();
+  await expect(glow).toHaveCSS("animation-name", "none", { pseudo: "before" });
   await heading.click();
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "containers");
@@ -257,7 +290,7 @@ test.describe("mobile carousel", () => {
     const arc = page.locator(".arc");
     const active = page.locator("[data-examples]:visible");
     await expect(arc).toHaveAttribute("data-playing", "");
-    await expect(arc.locator(".art")).toHaveCount(8);
+    await expect(arc.locator(".art")).toHaveCount(9);
     await expectLargerIcon(page, "ai-framework");
     // Let selection transitions finish naturally while rejecting endless motion.
     expect(
@@ -281,6 +314,7 @@ test.describe("mobile carousel", () => {
     await page.clock.fastForward(5100);
     await expect(active).toHaveAttribute("data-examples", "linux");
     await expectLargerIcon(page, "linux");
+    await expectCenteredIcon(page);
   });
 });
 
@@ -363,7 +397,7 @@ for (const width of [1440, 768, 393, 320]) {
     const heading = page.getByRole("heading", {
       name: "Digital forensics, explained.",
     });
-    const link = arc.getByRole("link", { name: "Kubernetes artifacts" });
+    const link = arc.getByRole("link", { name: "Windows registry" });
     const slots = () =>
       arc
         .locator("[data-topic]")
@@ -374,8 +408,9 @@ for (const width of [1440, 768, 393, 320]) {
     const steps = initial.slice(1).map((x, i) => x - initial[i]);
     expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
     await expectLargerIcon(page, "ai-framework");
+    await expectCenteredIcon(page);
     await link.hover();
-    await expectLargerIcon(page, "kubernetes");
+    await expectLargerIcon(page, "registry");
     expect(await slots()).toEqual(initial);
     const label = link.locator(".topic-label");
     await expect(label).toHaveCSS("opacity", "1");
@@ -389,7 +424,7 @@ for (const width of [1440, 768, 393, 320]) {
       .evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().toJSON())
       );
-    expect(icons).toHaveLength(8);
+    expect(icons).toHaveLength(9);
     const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
     for (const icon of icons) {
@@ -440,23 +475,28 @@ test("the hero pattern fades before both edges on an ultrawide display", async (
   await page.setViewportSize({ width: 3440, height: 1440 });
   await page.goto("/");
 
-  // A solid fill makes the actual mask measurable independently of the GPU,
-  // dot positions, theme and the availability of WebGL.
+  // Measure the brightest part of the curved horizon in each column.
   const field = await page.locator("evidence-field").screenshot({
     style: `
-      .hero { background: black }
-      .hero-inner, evidence-field canvas { visibility: hidden }
+      body, .hero { background: black !important }
+      .hero-inner, evidence-field::before, evidence-field::after { visibility: hidden }
       evidence-field { background: white !important; opacity: 1 !important }
     `,
   });
-  const columns = await sharp(field)
-    .resize(100, 1, { fit: "fill" })
+  const { data, info } = await sharp(field)
     .greyscale()
     .raw()
-    .toBuffer();
-  expect(columns[0]).toBeLessThan(5);
-  expect(columns.at(-1)).toBeLessThan(5);
-  expect(Math.max(...columns)).toBeGreaterThan(80);
+    .toBuffer({ resolveWithObject: true });
+  const peak = (column: number) => {
+    let brightest = 0;
+    for (let i = column; i < data.length; i += info.width) {
+      brightest = Math.max(brightest, data[i]);
+    }
+    return brightest;
+  };
+  expect(peak(0)).toBeLessThan(5);
+  expect(peak(info.width - 1)).toBeLessThan(5);
+  expect(peak(Math.floor(info.width / 2))).toBeGreaterThan(200);
 });
 
 test("arrow keys select an activity and Tab reaches its evidence", async ({

@@ -10,6 +10,7 @@ import {
   CONTAINERS_PATH,
   KUBERNETES_PATH,
   LINUX_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
 } from "../routes";
 
 describe("Featured artifacts", () => {
@@ -27,6 +28,7 @@ describe("Featured artifacts", () => {
         CONTAINERS_PATH,
         KUBERNETES_PATH,
         LINUX_INDEX_PATH,
+        REGISTRY_INDEX_PATH,
         links[0].href,
       ]).toContain(href);
       expect(links).toHaveLength(4);

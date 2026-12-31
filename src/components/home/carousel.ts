@@ -1,5 +1,4 @@
 import { hasOpenDialog } from "../layout/keyboardNavigation";
-import { startShaderBackground } from "./shader";
 
 const ROTATE_MS = 5000;
 
@@ -16,11 +15,9 @@ export function startCarousel(root: HTMLElement) {
   }
   const defaultHint = input.placeholder;
   const searchIsland = input.closest("astro-island");
-  const shader = startShaderBackground(field, arc);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
-  // An even row straddles the center. Keep the glow on the selected icon.
   const center = (markers.length - 1) / 2;
   const middle = Math.round(center);
   const preview = import.meta.env.DEV && root.closest("[data-arrangement]");
@@ -55,7 +52,7 @@ export function startCarousel(root: HTMLElement) {
     { once: true, signal }
   );
 
-  const select = (marker: HTMLAnchorElement, animate = true) => {
+  const select = (marker: HTMLAnchorElement) => {
     current.removeAttribute("data-active");
     marker.dataset.active = "";
     current = marker;
@@ -75,18 +72,9 @@ export function startCarousel(root: HTMLElement) {
       position =
         (target.left + target.width / 2 - track.left) / track.width - 0.5;
     }
-    if (shader) {
-      shader.highlight(
-        tint,
-        secondary,
-        position,
-        animate && !motion.matches && !paused
-      );
-    } else {
-      field.style.setProperty("--tint", tint);
-      field.style.setProperty("--secondary-tint", secondary);
-      field.style.setProperty("--focus", String(position));
-    }
+    field.style.setProperty("--tint", tint);
+    field.style.setProperty("--secondary-tint", secondary);
+    field.style.setProperty("--focus", String(position));
   };
 
   const rotate = () => {
@@ -122,7 +110,7 @@ export function startCarousel(root: HTMLElement) {
       !motion.matches &&
       !dialogOpen &&
       !lookup.matches(":focus-within");
-    shader?.setRunning(running);
+    field.toggleAttribute("data-running", running);
     const playing = running && !pointing && !root.querySelector("a:focus");
     arc.toggleAttribute("data-playing", playing);
     if (playing) {
@@ -143,7 +131,7 @@ export function startCarousel(root: HTMLElement) {
       },
       { signal }
     );
-    marker.addEventListener("focus", () => select(marker, false), { signal });
+    marker.addEventListener("focus", () => select(marker), { signal });
     const finishWrap = (event: AnimationEvent) => {
       if (event.target === marker) {
         marker.removeAttribute("data-wrapping");
@@ -203,10 +191,8 @@ export function startCarousel(root: HTMLElement) {
     }
   };
   document.addEventListener("toggle", syncDialogs, { capture: true, signal });
-  // Search mounts in a body portal. The header can remove the navigation or
-  // shortcuts dialog before its closing toggle event reaches the document.
+  // The header can unmount a dialog before its closing toggle event bubbles.
   const dialogs = new MutationObserver(syncDialogs);
-  dialogs.observe(document.body, { childList: true });
   const header = document
     .querySelector(".landing-bar")
     ?.closest("astro-island");
@@ -219,7 +205,7 @@ export function startCarousel(root: HTMLElement) {
     schedule();
   });
   visibility.observe(arc);
-  select(current, false);
+  select(current);
   schedule();
 
   return () => {
@@ -228,6 +214,6 @@ export function startCarousel(root: HTMLElement) {
     arc.removeAttribute("data-playing");
     dialogs.disconnect();
     visibility.disconnect();
-    shader?.stop();
+    field.removeAttribute("data-running");
   };
 }

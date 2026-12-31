@@ -13,6 +13,7 @@ import {
   eventLogPath,
   CONTAINERS_PATH,
   KUBERNETES_PATH,
+  REGISTRY_INDEX_PATH,
   registryPath,
 } from "./routes";
 
@@ -173,6 +174,21 @@ const TOPICS: Topic[] = [
       { evidence: "kubernetes/pod-status" },
       { evidence: "kubernetes/owner-chain", label: "Owners" },
       { evidence: "kubernetes/cri-logs", label: "CRI logs" },
+    ],
+  },
+  {
+    id: "registry",
+    title: "Windows registry",
+    example: "UserAssist",
+    icon: "/sources/registry.svg",
+    tint: "#b077fe",
+    secondaryTint: "#749aff",
+    catalog: REGISTRY_INDEX_PATH,
+    examples: [
+      { registry: "userassist" },
+      { registry: "recentdocs", label: "RecentDocs" },
+      { registry: "appcompatcache", label: "AppCompatCache" },
+      { registry: "background-activity-moderator-bam", label: "BAM" },
     ],
   },
 ];
