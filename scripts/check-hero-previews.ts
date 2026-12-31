@@ -66,7 +66,7 @@ async function checkControls(page: Page) {
   await markers.first().press("ArrowLeft");
   await expect(markers.last()).toBeFocused();
   await expect(page).toHaveURL(previewPath(0));
-  const input = page.locator("astro-island:not([ssr]) #home-search");
+  const input = page.locator("#home-search");
   await input.fill("Event 4688");
   await expect(page.locator("#home-search-option-0")).toHaveAttribute(
     "href",

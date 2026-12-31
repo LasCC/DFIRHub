@@ -1,12 +1,22 @@
 import { navigate } from "astro:transitions/client";
 import { ArrowRight, Search as SearchIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ComponentProps } from "react";
-
-import { useSearchShortcut } from "@/components/layout/useSearchShortcut";
-import { toggleBookmark } from "@/components/reference/library";
 import {
-  CommandDialog,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+
+import {
+  readLibraryState,
+  toggleBookmark,
+} from "@/components/reference/library";
+import {
+  CommandPalette,
   CommandEmpty,
   CommandGroup,
   CommandInput,
@@ -14,7 +24,7 @@ import {
   CommandLoading,
   CommandSuggestions,
 } from "@/components/ui/command";
-import { ShortcutModifier } from "@/components/ui/ShortcutModifier";
+import { useLibraryState } from "@/hooks/useLibraryState";
 import {
   createSearchTracker,
   trackCategoryFilterUsed,
@@ -41,38 +51,21 @@ import { SearchResultItem } from "./SearchResultItem";
 import { PageIcon, SearchSources } from "./SearchSources";
 import { usePagefindSearch } from "./usePagefindSearch";
 
-const SearchTrigger = (props: ComponentProps<"button">) => (
-  <button
-    {...props}
-    aria-keyshortcuts="Control+K Meta+K"
-    aria-label="Open search dialog"
-    className="focus-ring inline-flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors sm:h-[34px] sm:w-auto sm:border sm:bg-card sm:px-2.5"
-    data-search-trigger
-    type="button"
-  >
-    <SearchIcon aria-hidden="true" className="size-4" />
-    <span className="hidden sm:inline">Quick find</span>
-    <kbd aria-hidden="true" className="kbd ml-1 shrink-0 gap-1 max-sm:hidden!">
-      <ShortcutModifier />
-      <span>K</span>
-    </kbd>
-  </button>
-);
-
 interface SearchProps {
   currentPath: string;
-  bookmarks: string[];
-  recent: SearchSummary[];
+  initialQuery: string;
+  library: ReturnType<typeof readLibraryState>;
+  dialog: HTMLDialogElement;
 }
 
-export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
+function Search({ currentPath, initialQuery, library, dialog }: SearchProps) {
+  const { bookmarks, recent } = useLibraryState(library);
   const tracking = useMemo(() => createSearchTracker("global"), []);
   const handleCopied = tracking.flush;
-  const [open, setOpen] = useState(false);
   const [selectedValue, setSelectedValue] = useState("");
   // Keep the list in place when saving a suggestion. The preview and bookmark
   // icon update immediately. Regroup on open, scope change or clearing a query.
-  const [initialBookmarks, setInitialBookmarks] = useState<string[]>([]);
+  const [initialBookmarks, setInitialBookmarks] = useState(bookmarks);
   const [quickFind, setQuickFind] = useState<QuickFindIndex>();
   const [pendingPreview, setPendingPreview] = useState<SearchSummary>();
   const {
@@ -82,7 +75,6 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     kind,
     kindCounts,
     query,
-    reset,
     search,
     status,
     total,
@@ -90,9 +82,6 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
     let cancelled = false;
     loadQuickFind(initialBookmarks, (index) => {
       if (!cancelled) {
@@ -102,21 +91,20 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     return () => {
       cancelled = true;
     };
-  }, [open, initialBookmarks]);
+  }, [initialBookmarks]);
 
   const trimmedQuery = query.trim();
   const hasQuery = trimmedQuery.length > 0;
   const isLoading = status === "loading";
   const hasHits = hits.length > 0;
-  const groups =
-    open && !hasQuery
-      ? quickFindGroups(
-          quickFind,
-          kind,
-          recent,
-          initialBookmarks.filter((url) => bookmarks.includes(url))
-        )
-      : [];
+  const groups = hasQuery
+    ? []
+    : quickFindGroups(
+        quickFind,
+        kind,
+        recent,
+        initialBookmarks.filter((url) => bookmarks.includes(url))
+      );
   const references = groups.flatMap((group) => group.items);
   const waiting = !hasQuery && !quickFind && !references.length;
   const destinations =
@@ -157,26 +145,6 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     (link) => link.href === selectedValue
   );
 
-  const changeOpen = useCallback(
-    (nextOpen: boolean) => {
-      setOpen(nextOpen);
-      reset();
-      setPendingPreview(undefined);
-      setSelectedValue("");
-      if (!nextOpen) {
-        tracking.flush();
-        return;
-      }
-      setInitialBookmarks(bookmarks);
-      announce(
-        "Search dialog opened. Type an artifact, path, registry key or event ID."
-      );
-    },
-    [bookmarks, reset, tracking]
-  );
-
-  useSearchShortcut({ open, onOpenChange: changeOpen });
-
   const runSearch = async (
     nextQuery: string,
     nextCategory: string | null,
@@ -210,6 +178,22 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
   const handleQueryChange = (nextQuery: string) =>
     runSearch(nextQuery, nextQuery.trim() ? category : null, kind);
 
+  const resumeQuery = useEffectEvent(() => {
+    if (searchInputRef.current) {
+      handleQueryChange(initialQuery);
+    }
+  });
+  useLayoutEffect(() => {
+    searchInputRef.current?.focus({ preventScroll: true });
+    if (initialQuery) {
+      queueMicrotask(resumeQuery);
+    }
+    announce(
+      "Search dialog opened. Type an artifact, path, registry key or event ID."
+    );
+    return tracking.flush;
+  }, [initialQuery, tracking]);
+
   const handleCategoryChange = (nextCategory: string | null) => {
     trackCategoryFilterUsed(nextCategory ?? "all", "global");
     return runSearch(query, nextCategory, null, true);
@@ -220,7 +204,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     if (hasQuery) {
       tracking.select(url, typeof selection === "string" ? "browse" : "result");
     }
-    setOpen(false);
+    dialog.close();
     announce("Navigating to result");
     navigate(
       typeof selection === "string"
@@ -261,12 +245,11 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     };
   };
 
-  const palette = open && (
-    <CommandDialog
+  return (
+    <CommandPalette
       accent={kind ? `var(--${RESULT_KINDS[kind].nav})` : undefined}
       className={hasQuery ? undefined : "quick-find"}
       label="Search DFIRHub"
-      onClose={() => changeOpen(false)}
       onSelectionChange={setSelectedValue}
       selectedValue={selectedValue}
     >
@@ -481,22 +464,31 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
       </CommandResults>
 
       <SearchFooter
-        reference={open ? previewHit : undefined}
+        reference={previewHit}
         onCopied={handleCopied}
         pending={isLoading && !selectedQuickLink}
         {...primaryAction()}
       />
-    </CommandDialog>
+    </CommandPalette>
   );
+}
 
-  return (
-    <>
-      <SearchTrigger
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={() => changeOpen(true)}
+export function mountSearch(
+  dialog: HTMLDialogElement,
+  currentPath: string,
+  initialQuery: string
+) {
+  const root = createRoot(dialog);
+  const library = readLibraryState();
+  flushSync(() => {
+    root.render(
+      <Search
+        currentPath={currentPath}
+        initialQuery={initialQuery}
+        library={library}
+        dialog={dialog}
       />
-      {palette}
-    </>
-  );
-};
+    );
+  });
+  return () => root.unmount();
+}

@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
-
 import { announce } from "@/lib/announce";
-import { applicationIconForPath } from "@/lib/applicationIcons";
+import { frameworkTints } from "@/lib/frameworkArtwork";
 import { recentArtifacts, clearRecentArtifacts } from "@/lib/recentReferences";
 import { isSearchHitKind } from "@/lib/references";
-import type { SearchSummary } from "@/lib/references";
 import { stripHtmlExtension } from "@/lib/routes";
 
 const BOOKMARK_PREFIX = "dfirhub-bookmark:";
@@ -15,7 +12,8 @@ const REFERENCE =
 function isReference(url: string) {
   return (
     REFERENCE.test(url) &&
-    (!url.startsWith("/ai-framework/") || !!applicationIconForPath(url))
+    (!url.startsWith("/ai-framework/") ||
+      frameworkTints.has(url.slice("/ai-framework/".length)))
   );
 }
 function readBookmarks(): string[] {
@@ -65,7 +63,7 @@ export function toggleBookmark(url: string) {
   }
 }
 
-function subscribe(update: () => void) {
+export function subscribeLibrary(update: () => void) {
   window.addEventListener("storage", update);
   window.addEventListener(CHANGE, update);
   return () => {
@@ -74,25 +72,12 @@ function subscribe(update: () => void) {
   };
 }
 
-export function useLibraryState() {
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
-  const [recent, setRecent] = useState<SearchSummary[]>([]);
-  const [view, setView] = useState<string | null>(null);
-  useEffect(() => {
-    const update = () => {
-      setBookmarks(readBookmarks());
-      setRecent(recentArtifacts().filter((item) => isReference(item.url)));
-      setView(new URLSearchParams(location.search).get("view"));
-    };
-    update();
-    const unsubscribe = subscribe(update);
-    document.addEventListener("astro:page-load", update);
-    return () => {
-      unsubscribe();
-      document.removeEventListener("astro:page-load", update);
-    };
-  }, []);
-  return { bookmarks, recent, view };
+export function readLibraryState() {
+  return {
+    bookmarks: readBookmarks(),
+    recent: recentArtifacts().filter((item) => isReference(item.url)),
+    view: new URLSearchParams(location.search).get("view"),
+  };
 }
 
 export function installReferenceActions() {
@@ -142,7 +127,7 @@ export function installReferenceActions() {
         label.textContent = "Storage unavailable";
       }
     };
-    document.addEventListener("astro:before-swap", subscribe(update), {
+    document.addEventListener("astro:before-swap", subscribeLibrary(update), {
       once: true,
     });
   });

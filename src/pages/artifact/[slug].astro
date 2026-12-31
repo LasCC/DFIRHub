@@ -265,9 +265,11 @@ const jsonLd = buildArticleJsonLd(page, {
   </Fragment>
 
   <Fragment slot="evidence">
-    <div data-pagefind-ignore={target.isCompound ? "all" : undefined}>
+    <div
+      data-copy-artifact={target.name}
+      data-pagefind-ignore={target.isCompound ? "all" : undefined}
+    >
       <PathBrowser
-        client:load
         target={{
           name: target.name,
           slug: target.slug,
@@ -587,3 +589,7 @@ const jsonLd = buildArticleJsonLd(page, {
     ]}
   />
 </DetailPage>
+
+<script>
+  import "../../components/artifact/pathFilters";
+</script>

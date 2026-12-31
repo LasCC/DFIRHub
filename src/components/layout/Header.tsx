@@ -8,37 +8,29 @@ import {
   LayoutGrid,
   Menu,
   PanelLeft,
+  Search as SearchIcon,
   X,
 } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, RefObject } from "react";
+import type { CSSProperties } from "react";
 
-import { useModalDialog } from "@/hooks/useModalDialog";
 import { referenceImage, sourceImage } from "@/lib/applicationIcons";
-import {
-  CATALOG_CATEGORY_CHANGE,
-  DASHBOARD_ITEM,
-  LANDING_NAV_ITEMS,
-  NAV_ITEMS,
-} from "@/lib/navigation";
-import { RESULT_KINDS } from "@/lib/references";
+import { DASHBOARD_ITEM, LANDING_NAV_ITEMS, NAV_ITEMS } from "@/lib/navigation";
 import {
   ARTIFACTS_PATH,
-  categoryPath,
   DASHBOARD_PATH,
-  filteredListPath,
   HOME_PATH,
+  SEARCH_QUERY_PARAM,
 } from "@/lib/routes";
 import { GITHUB_URL } from "@/lib/site";
 
-import { useLibraryState } from "../reference/library";
-import { Search } from "../search/Search";
 import { GitHubMark } from "../ui/GitHubMark";
+import { ShortcutModifier } from "../ui/ShortcutModifier";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { librarySections } from "./librarySections";
 import { ThemeToggle } from "./ThemeToggle";
 
 import "./shell.css";
+import "../search/palette.css";
 
 interface HeaderProps {
   currentPath: string;
@@ -88,9 +80,6 @@ interface NavigationProps {
   sectionCounts: HeaderProps["sectionCounts"];
   active: ReturnType<typeof section>;
   currentSection?: { name: string; path: string };
-  library: ReturnType<typeof useLibraryState>;
-  onNavigate?: () => void;
-  expandable?: boolean;
 }
 
 const libraryViews = [
@@ -101,100 +90,49 @@ const libraryViews = [
 
 function LibraryLinks({
   active,
-  library,
-  onNavigate,
   mobile = false,
-}: NavigationProps & { mobile?: boolean }) {
-  const view =
-    library.view === "saved" || library.view === "recent"
-      ? `?view=${library.view}`
-      : "";
+}: Pick<NavigationProps, "active"> & { mobile?: boolean }) {
   return libraryViews.map(({ href, label, Icon }) => {
     const name = mobile && label === "Dashboard" ? "Library" : label;
     return (
       <a
         key={href}
         aria-current={
-          active === "dashboard" && href === DASHBOARD_PATH + view
-            ? "page"
-            : undefined
+          active === "dashboard" && href === DASHBOARD_PATH ? "page" : undefined
         }
         aria-label={name}
+        data-view-link={label.toLowerCase()}
         href={href}
-        onClick={onNavigate}
         title={name}
       >
         <Icon aria-hidden="true" className="nav-glyph" />
         <span className="nav-text">{name}</span>
-        {!mobile && label === "Saved" && library.bookmarks.length > 0 && (
-          <span className="rail-count">{library.bookmarks.length}</span>
-        )}
+        {!mobile && label === "Saved" && <span className="rail-count" />}
       </a>
     );
   });
 }
 
-function useCurrentSection({
-  breadcrumbs,
-  currentPath,
-  collection,
-}: HeaderProps) {
-  const [filter, setFilter] = useState<{ name: string; path: string }>();
-  useEffect(() => {
-    const select = document.querySelector<HTMLSelectElement>(
-      "[data-category-select]"
-    );
-    if (!select) {
-      return;
-    }
-    const update = () => {
-      const name = select.selectedOptions[0]?.dataset.label;
-      setFilter(
-        name
-          ? {
-              name,
-              path:
-                currentPath === ARTIFACTS_PATH
-                  ? categoryPath(select.value)
-                  : filteredListPath(currentPath, select.value),
-            }
-          : undefined
-      );
-    };
-    update();
-    window.addEventListener(CATALOG_CATEGORY_CHANGE, update);
-    return () => window.removeEventListener(CATALOG_CATEGORY_CHANGE, update);
-  }, [currentPath]);
+function getCurrentSection({ breadcrumbs, collection }: HeaderProps) {
   if (collection) {
     return breadcrumbs?.at(-1);
   }
-  return (
-    filter ??
-    breadcrumbs?.find(
-      ({ path }) => path.startsWith("/category/") || path.includes("?category=")
-    )
+  return breadcrumbs?.find(
+    ({ path }) => path.startsWith("/category/") || path.includes("?category=")
   );
-}
-
-function revealSection(node: HTMLDivElement | null) {
-  node?.scrollIntoView({ block: "nearest" });
 }
 
 function LibrarySection({
   item,
   active,
-  onNavigate,
   currentSection,
   currentPath,
   sectionCounts,
-  expandable = true,
 }: NavigationProps & { item: typeof DASHBOARD_ITEM }) {
   const { key, label, href } = item;
   const selected = active === key;
   const current = selected ? currentSection : undefined;
-  const [expanded, setExpanded] = useState(selected);
-  const id = useId();
-  const links = selected || expandable ? librarySections(item, current) : [];
+  const links = librarySections(item, current);
   const isIndex = currentPath === href;
   const sectionState = isIndex && !current ? "page" : "location";
   const unit =
@@ -208,7 +146,7 @@ function LibrarySection({
   return (
     <div
       className="nav-section"
-      ref={expanded ? revealSection : undefined}
+      data-source={key}
       style={{ "--nav-accent": `var(--${key})` } as CSSProperties}
     >
       <div className="nav-entry" data-active={selected || undefined}>
@@ -216,7 +154,6 @@ function LibrarySection({
           aria-current={selected ? sectionState : undefined}
           aria-label={label}
           href={href}
-          onClick={onNavigate}
           title={label}
         >
           <img
@@ -229,23 +166,18 @@ function LibrarySection({
           />
           <span className="nav-text">{label}</span>
         </a>
-        {expandable && links.length > 0 && (
-          <button
-            type="button"
-            className="nav-disclosure"
-            aria-label={`${expanded ? "Collapse" : "Expand"} ${label}`}
-            aria-controls={id}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <ChevronRight aria-hidden="true" size={14} />
-          </button>
-        )}
       </div>
       {links.length > 0 && (
-        <div className="nav-children" id={id} hidden={!expanded}>
-          {expanded &&
-            links.map(({ name, path }) => {
+        <details open={selected}>
+          <summary className="nav-disclosure">
+            <span className="sr-only">
+              <span className="expand">Expand</span>
+              <span className="collapse-section">Collapse</span> {label}
+            </span>
+            <ChevronRight aria-hidden="true" size={14} />
+          </summary>
+          <div className="nav-children">
+            {links.map(({ name, path }) => {
               const count = sectionCounts[path];
               const description = `${count} ${unit}${count === 1 ? "" : "s"}`;
               return (
@@ -253,7 +185,6 @@ function LibrarySection({
                   key={path}
                   href={path}
                   title={`${name} (${description})`}
-                  onClick={onNavigate}
                   aria-current={
                     current?.path === path
                       ? currentPath === path || isIndex
@@ -276,21 +207,16 @@ function LibrarySection({
                 </a>
               );
             })}
-        </div>
+          </div>
+        </details>
       )}
     </div>
   );
 }
 
 function Navigation(props: NavigationProps) {
-  const { active, currentPath, library, onNavigate } = props;
-  const sources = currentPath === HOME_PATH ? landingSources : workspaceSources;
-  const { recent, view } = library;
-  const personal =
-    active === "dashboard" && (view === "recent" || view === "saved");
-  const previous = personal
-    ? []
-    : recent.filter(({ url }) => url !== currentPath).slice(0, 3);
+  const sources =
+    props.currentPath === HOME_PATH ? landingSources : workspaceSources;
   return (
     <nav aria-label="Main navigation" className="rail-links">
       <div className="rail-list fade-y">
@@ -300,23 +226,9 @@ function Navigation(props: NavigationProps) {
         {sources.map((item) => (
           <LibrarySection key={item.key} item={item} {...props} />
         ))}
-        {previous.length > 0 && (
-          <div className="rail-recent">
-            <h2>Recently viewed</h2>
-            {previous.map(({ kind, url, title }) => (
-              <a key={url} href={url} title={title} onClick={onNavigate}>
-                <img
-                  alt=""
-                  loading="lazy"
-                  src={referenceImage(url, RESULT_KINDS[kind].nav)}
-                  width="16"
-                  height="16"
-                />
-                <span>{title}</span>
-              </a>
-            ))}
-          </div>
-        )}
+        <div className="rail-recent" hidden>
+          <h2>Recently viewed</h2>
+        </div>
       </div>
       <div className="rail-base">
         {converter && (
@@ -345,53 +257,72 @@ const drawerId = "navigation-menu";
 // React's button types do not yet include the HTML invoker attributes.
 const openMenu = { command: "show-modal", commandfor: drawerId };
 
-function DrawerBehavior({
-  dialog,
-  onClose,
-}: {
-  dialog: RefObject<HTMLDialogElement | null>;
-  onClose: () => void;
-}) {
-  const modalRef = useModalDialog(onClose);
-  // The dialog already exists in the HTML. Attach the normal modal behavior
-  // to that same element so an early tap keeps its focus and animation.
-  useLayoutEffect(() => {
-    modalRef.current = dialog.current;
-  }, [dialog, modalRef]);
-  useEffect(() => {
-    const wide = matchMedia("(min-width: 1000px)");
-    const close = () => {
-      if (wide.matches) {
-        dialog.current?.close();
-      }
-    };
-    close();
-    wide.addEventListener("change", close);
-    return () => wide.removeEventListener("change", close);
-  }, [dialog]);
-  return null;
+const openSearch = { command: "show-modal", commandfor: "quick-find" };
+
+function SearchTrigger() {
+  return (
+    <>
+      <button
+        {...openSearch}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K Meta+K"
+        aria-label="Open search dialog"
+        className="focus-ring inline-flex size-9 items-center justify-center gap-2 rounded-lg text-muted-foreground text-sm transition-colors sm:h-[34px] sm:w-auto sm:border sm:bg-card sm:px-2.5"
+        data-search-trigger
+        type="button"
+      >
+        <SearchIcon aria-hidden="true" className="size-4" />
+        <span className="hidden sm:inline">Quick find</span>
+        <kbd
+          aria-hidden="true"
+          className="kbd ml-1 shrink-0 gap-1 max-sm:hidden!"
+        >
+          <ShortcutModifier />
+          <span>K</span>
+        </kbd>
+      </button>
+      <dialog
+        id="quick-find"
+        aria-label="Search DFIRHub"
+        className="palette-dialog flex-col overflow-hidden text-foreground"
+        closedby="any"
+      >
+        <form
+          className="command-field flex shrink-0 items-center"
+          action={ARTIFACTS_PATH}
+        >
+          <SearchIcon
+            aria-hidden="true"
+            className="size-5 shrink-0 text-console-accent"
+          />
+          <input
+            aria-label="Search DFIRHub"
+            autoComplete="off"
+            name={SEARCH_QUERY_PARAM}
+            className="min-w-0 flex-1 bg-transparent caret-console-accent outline-none!"
+            placeholder="Artifacts, paths or IDs"
+          />
+          <button
+            type="submit"
+            className="focus-ring rounded-sm px-2 py-1 text-sm"
+          >
+            Search
+          </button>
+        </form>
+      </dialog>
+    </>
+  );
 }
 
 export function Header(props: HeaderProps) {
   const { currentPath, breadcrumbs } = props;
-  const dialog = useRef<HTMLDialogElement>(null);
-  // Until React takes over, let the browser own the open state. The HTML
-  // must include the links even if the dialog has not been opened yet.
-  const [drawer, setDrawer] = useState<boolean>();
-  const closeDrawer = () => setDrawer(false);
-  useLayoutEffect(() => {
-    setDrawer(dialog.current?.open ?? false);
-  }, []);
-  const [compact, setCompact] = useState(false);
-  const library = useLibraryState();
   const landing = currentPath === HOME_PATH;
   const active = section(props);
   const title = NAV_ITEMS.find((item) => item.key === active)?.label;
-  const currentSection = useCurrentSection(props);
+  const currentSection = getCurrentSection(props);
   const nav = {
     active,
     currentPath,
-    library,
     currentSection,
     sectionCounts: props.sectionCounts,
   };
@@ -399,25 +330,6 @@ export function Header(props: HeaderProps) {
     { name: "Workspace", path: DASHBOARD_PATH },
     { name: title ?? "Page not found", path: currentPath },
   ];
-  useEffect(() => {
-    const update = () =>
-      setCompact(document.documentElement.hasAttribute("data-rail"));
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, {
-      attributeFilter: ["data-rail"],
-    });
-    return () => observer.disconnect();
-  }, []);
-  const resize = () => {
-    const collapsed = document.documentElement.toggleAttribute("data-rail");
-    setCompact(collapsed);
-    try {
-      localStorage.setItem("dfirhub-rail", collapsed ? "compact" : "expanded");
-    } catch {
-      /* Still usable without storage. */
-    }
-  };
   return (
     <>
       {!landing && (
@@ -433,8 +345,6 @@ export function Header(props: HeaderProps) {
         className="nav-drawer scrollbar-thin"
         closedby="any"
         id={drawerId}
-        ref={dialog}
-        suppressHydrationWarning
       >
         <div className="rail-brand">
           <Brand lazy />
@@ -448,21 +358,13 @@ export function Header(props: HeaderProps) {
             </button>
           </form>
         </div>
-        {drawer && <DrawerBehavior dialog={dialog} onClose={closeDrawer} />}
-        {drawer !== false && (
-          <>
-            <div className="drawer-theme" inert={!drawer}>
-              <ThemeToggle />
-            </div>
-            <Navigation
-              {...nav}
-              expandable={!!drawer}
-              onNavigate={closeDrawer}
-            />
-          </>
-        )}
+        <div className="drawer-theme">
+          <ThemeToggle />
+        </div>
+        <Navigation {...nav} />
       </dialog>
       <header
+        data-path={currentPath}
         className={
           landing
             ? "landing-bar"
@@ -477,13 +379,8 @@ export function Header(props: HeaderProps) {
             type="button"
             aria-label="Open navigation menu"
             aria-controls={drawerId}
-            aria-expanded={drawer}
             aria-haspopup="dialog"
             className="chrome-action open-drawer"
-            onClick={(event) => {
-              event.preventDefault();
-              setDrawer(true);
-            }}
           >
             <Menu size={19} />
           </button>
@@ -517,10 +414,9 @@ export function Header(props: HeaderProps) {
               <button
                 type="button"
                 className="chrome-action resize-rail"
-                onClick={resize}
-                aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
-                title={compact ? "Expand sidebar" : "Collapse sidebar"}
-                aria-expanded={!compact}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                aria-expanded="true"
               >
                 <PanelLeft size={17} />
               </button>
@@ -554,11 +450,7 @@ export function Header(props: HeaderProps) {
             </>
           )}
           <div className="bar-tools">
-            <Search
-              currentPath={currentPath}
-              bookmarks={library.bookmarks}
-              recent={library.recent}
-            />
+            <SearchTrigger />
             <KeyboardShortcuts showButton={!landing} />
             <ThemeToggle />
             {landing && (

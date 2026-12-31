@@ -1,4 +1,4 @@
-import { trackReferenceCopy } from "../../lib/analytics";
+import { trackCopyPath, trackReferenceCopy } from "../../lib/analytics";
 import { announce } from "../../lib/announce";
 
 const COPIED_MS = 1500;
@@ -22,10 +22,19 @@ document.addEventListener("click", async (event) => {
     return;
   }
   button.dataset.copied = "";
-  trackReferenceCopy(
-    button.dataset.copyKind ?? "single",
-    button.dataset.copyFormat
-  );
+  const artifact = button.closest<HTMLElement>("[data-copy-artifact]")?.dataset
+    .copyArtifact;
+  if (artifact) {
+    trackCopyPath(
+      artifact,
+      button.dataset.copyKind === "all" ? "all" : "single"
+    );
+  } else {
+    trackReferenceCopy(
+      button.dataset.copyKind ?? "single",
+      button.dataset.copyFormat
+    );
+  }
   setTimeout(() => {
     delete button.dataset.copied;
   }, COPIED_MS);

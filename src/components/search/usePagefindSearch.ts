@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { SearchHitKind } from "@/lib/references";
 
@@ -33,10 +33,12 @@ export function usePagefindSearch() {
   const [state, setState] = useState<SearchState>(EMPTY_STATE);
   const latestRequestRef = useRef(0);
 
-  const reset = useCallback(() => {
-    latestRequestRef.current += 1;
-    setState(EMPTY_STATE);
-  }, []);
+  useEffect(
+    () => () => {
+      latestRequestRef.current += 1;
+    },
+    []
+  );
 
   const search = useCallback(
     async (
@@ -102,5 +104,5 @@ export function usePagefindSearch() {
     []
   );
 
-  return { ...state, reset, search };
+  return { ...state, search };
 }

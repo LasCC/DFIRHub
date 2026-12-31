@@ -12,10 +12,16 @@ interface Props {
 export function InfoHint({ id, label, text }: Props) {
   return (
     <span className="info-hint" data-pagefind-ignore="">
-      <button type="button" aria-label={label} aria-describedby={id}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        popoverTarget={id}
+        {...{ interestfor: id }}
+      >
         <Info size={15} aria-hidden="true" />
       </button>
-      <span role="tooltip" popover="manual" id={id}>
+      <span role="tooltip" popover="auto" id={id}>
         {text}
       </span>
     </span>

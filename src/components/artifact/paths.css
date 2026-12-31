@@ -1,0 +1,151 @@
+.path-browser:not(:has(#path-types :checked))
+  input:placeholder-shown
+  ~ .clear-paths,
+.path-browser.short-list .panel-toolbar,
+.path-browser .type-count:empty,
+.path-browser:has([name="compact"]:checked) .path-entry :is(p, .path-name),
+.path-browser .path-entry[hidden],
+.no-js .path-browser .panel-toolbar {
+  display: none;
+}
+.path-browser .panel-toolbar {
+  container: path-controls / inline-size;
+}
+.path-browser .detail-search {
+  position: relative;
+  padding-right: 0;
+  flex-basis: 6rem;
+}
+.path-browser input[type="search"] {
+  padding-right: 2rem;
+}
+.path-browser input::-webkit-search-cancel-button {
+  display: none;
+}
+.path-browser label {
+  cursor: pointer;
+}
+.path-browser label:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+#path-types {
+  display: none;
+}
+.path-browser:has([name="show-types"]:checked) #path-types {
+  display: flex;
+}
+.path-group details[open] > summary svg {
+  transform: rotate(90deg);
+}
+.path-browser .type-count {
+  min-width: 1.15rem;
+  padding: 0 0.2rem;
+  border-radius: 4px;
+  color: var(--console-accent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.72rem;
+}
+@container path-controls (max-width: 21rem) {
+  .path-browser .path-types-toggle span:not(.type-count) {
+    display: none;
+  }
+  .path-browser .panel-action {
+    min-width: 2.25rem;
+  }
+}
+@container reference (max-width: 23rem) {
+  .path-browser .panel-header .panel-title > img {
+    display: none;
+  }
+  .path-browser .panel-header .panel-title {
+    white-space: nowrap;
+  }
+  .path-browser .panel-header .trace-count {
+    padding-inline: 0.24rem;
+  }
+}
+@media (pointer: coarse) {
+  .path-browser .detail-search input {
+    min-height: 2.4rem;
+  }
+  .path-browser .panel-toolbar .panel-action {
+    min-height: 2.4rem;
+  }
+  .path-browser .detail-search input::placeholder {
+    font-size: 0.82rem;
+  }
+}
+.path-entry {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms;
+}
+.path-entry:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.path-entry::before {
+  content: "";
+  flex: none;
+  width: 17px;
+  height: 20px;
+  margin-top: 2px;
+  background: url("/sources/document.svg") center/contain no-repeat;
+}
+@media (width < 40rem) {
+  .path-entry::before {
+    display: none;
+  }
+}
+.path-entry > svg {
+  flex: none;
+  color: var(--muted-foreground);
+  opacity: 0.6;
+  margin: 6px 6px 0 auto;
+}
+.path-entry:is(:hover, :focus-visible, [data-copied]) > svg {
+  opacity: 1;
+}
+.path-entry[data-copied] > svg {
+  color: var(--primary);
+}
+.path-entry :is(.path-name, p) {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--muted-foreground);
+}
+.path-entry .path-name:not([hidden]) {
+  display: block;
+}
+.reference-detail .path-entry code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.855rem;
+  line-height: 1.65;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+.reference-detail .path-entry code span {
+  white-space: normal;
+}
+.path-entry code .folder {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.path-entry code :is(.envvar, .mask) {
+  color: var(--detail-color);
+}
+@container reference (max-width: 28rem) {
+  .reference-detail .path-entry {
+    padding: 0.7rem 0.75rem;
+  }
+  .reference-detail .path-entry code {
+    font-size: 0.825rem;
+  }
+}

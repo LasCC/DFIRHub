@@ -1,18 +1,8 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  Command,
-  CornerDownLeft,
-  Keyboard,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, CornerDownLeft, Keyboard, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 
-import { useIsMac } from "../../hooks/useIsMac";
-import { useModalDialog } from "../../hooks/useModalDialog";
 import { NAV_SHORTCUTS } from "../../lib/navigation";
-import { hasOpenDialog, plainShortcutKey } from "./keyboardNavigation";
+import { ShortcutModifier } from "../ui/ShortcutModifier";
 
 interface ShortcutGroup {
   title: string;
@@ -26,7 +16,6 @@ const keyIcons: Record<string, LucideIcon> = {
   "↑": ArrowUp,
   "↓": ArrowDown,
   "↵": CornerDownLeft,
-  "⌘": Command,
 };
 
 const shortcutGroups: ShortcutGroup[] = [
@@ -62,34 +51,34 @@ const shortcutGroups: ShortcutGroup[] = [
   },
 ];
 
-const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
-  const dialogRef = useModalDialog(onClose);
-  const mac = useIsMac();
+const help = { command: "show-modal", commandfor: "keyboard-shortcuts" };
 
+function KeyboardShortcutsDialog() {
   return (
     <dialog
       aria-labelledby="keyboard-shortcuts-title"
       className="w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-background/80"
       closedby="any"
-      ref={dialogRef}
+      id={help.commandfor}
     >
       <div className="flex items-center justify-between border-border border-b px-5 py-4">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-primary/10 p-2 text-primary">
             <Keyboard aria-hidden="true" className="h-4 w-4" />
           </div>
-          <h1 className="font-medium text-sm" id="keyboard-shortcuts-title">
+          <h2 className="font-medium text-sm" id="keyboard-shortcuts-title">
             Keyboard Shortcuts
-          </h1>
+          </h2>
         </div>
-        <button
-          aria-label="Close keyboard shortcuts"
-          className="focus-ring rounded-sm p-2 text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
-          onClick={onClose}
-          type="button"
-        >
-          <X aria-hidden="true" className="h-4 w-4" />
-        </button>
+        <form method="dialog">
+          <button
+            aria-label="Close keyboard shortcuts"
+            className="focus-ring rounded-sm p-2 text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
+            type="submit"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </form>
       </div>
 
       <div className="scrollbar-thin fade-y max-h-[60vh] overflow-y-auto p-5">
@@ -110,8 +99,7 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
                     </span>
                     <div className="flex items-center gap-1">
                       {shortcut.keys.map((key, keyIndex) => {
-                        const label = key === "⌘" && !mac ? "Ctrl" : key;
-                        const KeyIcon = keyIcons[label];
+                        const KeyIcon = keyIcons[key];
                         return (
                           <span
                             className="flex items-center gap-1"
@@ -127,13 +115,12 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
                               </span>
                             )}
                             <kbd className="kbd flex min-w-[24px] items-center justify-center text-center">
-                              {KeyIcon ? (
-                                <KeyIcon
-                                  aria-label={label}
-                                  className="h-3 w-3"
-                                />
+                              {key === "⌘" ? (
+                                <ShortcutModifier />
+                              ) : KeyIcon ? (
+                                <KeyIcon aria-label={key} className="h-3 w-3" />
                               ) : (
-                                label
+                                key
                               )}
                             </kbd>
                           </span>
@@ -155,22 +142,9 @@ const KeyboardShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
       </div>
     </dialog>
   );
-};
+}
 
 export function KeyboardShortcuts({ showButton }: { showButton: boolean }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    const toggle = (event: KeyboardEvent) => {
-      if (plainShortcutKey(event) === "?" && (isOpen || !hasOpenDialog())) {
-        event.preventDefault();
-        setIsOpen(!isOpen);
-      }
-    };
-    document.addEventListener("keydown", toggle);
-    return () => document.removeEventListener("keydown", toggle);
-  }, [isOpen]);
-
   return (
     <>
       {showButton && (
@@ -179,13 +153,14 @@ export function KeyboardShortcuts({ showButton }: { showButton: boolean }) {
           className="chrome-action shortcut-action"
           aria-label="Keyboard shortcuts"
           title="Keyboard shortcuts (?)"
-          onClick={() => setIsOpen(true)}
+          {...help}
+          aria-haspopup="dialog"
         >
           <Keyboard size={18} />
           <span>Shortcuts</span>
         </button>
       )}
-      {isOpen && <KeyboardShortcutsDialog onClose={() => setIsOpen(false)} />}
+      <KeyboardShortcutsDialog />
     </>
   );
 }

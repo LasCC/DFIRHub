@@ -18,17 +18,13 @@ export function bindPathPreview(viewport: HTMLElement) {
       ? target.closest<HTMLElement>("[data-full-path]")
       : null;
 
-  function clearTrigger() {
+  function dismiss() {
+    clearTimeout(timer);
     active?.removeAttribute("aria-describedby");
     if (active instanceof HTMLButtonElement) {
       active.setAttribute("aria-expanded", "false");
     }
     active = null;
-  }
-
-  function dismiss() {
-    clearTimeout(timer);
-    clearTrigger();
     if (hint.matches(":popover-open")) {
       hint.hidePopover();
     }
@@ -53,7 +49,8 @@ export function bindPathPreview(viewport: HTMLElement) {
       return;
     }
     if (active !== trigger) {
-      clearTrigger();
+      // Reopen the shared popover to give it the new row as its anchor.
+      dismiss();
     }
     active = trigger;
     trigger.setAttribute("aria-describedby", hint.id);
@@ -66,27 +63,14 @@ export function bindPathPreview(viewport: HTMLElement) {
         .split(AFTER_SEPARATOR)
         .flatMap((part) => [part, document.createElement("wbr")])
     );
-    if (!hint.matches(":popover-open")) {
-      hint.showPopover();
-    }
-
-    const rect = row.getBoundingClientRect();
-    const start = cell?.getBoundingClientRect().left || rect.left;
-    const left = Math.min(
-      start - 12,
-      document.documentElement.clientWidth - hint.offsetWidth - 10
-    );
-    const above = rect.top - hint.offsetHeight - 3;
-    const below = rect.bottom + 3;
-    const bottom = innerHeight - hint.offsetHeight - 10;
     // A tap on the last result can use the blank space below the list.
-    const useBelow =
-      trigger !== link &&
-      !row.parentElement?.nextElementSibling &&
-      below <= bottom;
-    const top = above < 10 || useBelow ? below : above;
-    hint.style.left = `${Math.max(10, left)}px`;
-    hint.style.top = `${Math.max(10, Math.min(top, bottom))}px`;
+    hint.toggleAttribute(
+      "data-below",
+      trigger !== link && !row.parentElement?.nextElementSibling
+    );
+    if (!hint.matches(":popover-open")) {
+      hint.showPopover({ source: row });
+    }
   }
 
   document.addEventListener(
@@ -169,7 +153,8 @@ export function bindPathPreview(viewport: HTMLElement) {
     },
     { signal, capture: true }
   );
-  document.addEventListener("scroll", dismiss, { signal, capture: true });
+  // Focusing a tapped button can also scroll the page. The preview follows it.
+  viewport.addEventListener("scroll", dismiss, { signal });
   window.addEventListener("resize", dismiss, { signal });
   return () => {
     controller.abort();

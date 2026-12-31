@@ -18,6 +18,8 @@ import type {
 
 import { useModalDialog } from "@/hooks/useModalDialog";
 
+import { focusPopoverInvoker } from "./dialog";
+
 import "@/components/search/palette.css";
 
 // On phones the keyboard can cover part of the layout viewport.
@@ -57,7 +59,7 @@ function optionId(listId: string, value: string) {
 // Only the text field drives the list. Filters, buttons and the scrollable
 // preview keep their native keys, including Escape for the enclosing dialog.
 function navigateOptions(
-  event: KeyboardEvent<HTMLDialogElement>,
+  event: KeyboardEvent<HTMLDivElement>,
   select: (value: string) => void
 ) {
   if (
@@ -101,26 +103,49 @@ function navigateOptions(
   }
 }
 
-interface CommandDialogProps {
+interface CommandPaletteProps {
   accent?: string;
   children: ReactNode;
   label: string;
   className?: string;
-  onClose: () => void;
   onSelectionChange: (value: string) => void;
   selectedValue: string;
 }
 
 const CommandDialog = ({
+  onClose,
+  className,
+  ...props
+}: CommandPaletteProps & { onClose: () => void }) => {
+  const dialog = useModalDialog(onClose);
+
+  useLayoutEffect(() => {
+    focusPopoverInvoker();
+    const node = dialog.current;
+    return () => node?.close();
+  }, [dialog]);
+
+  return (
+    <dialog
+      aria-label={props.label}
+      closedby="any"
+      ref={dialog}
+      className={`palette-dialog flex-col overflow-hidden text-foreground ${className ?? ""}`}
+    >
+      <CommandPalette {...props} />
+    </dialog>
+  );
+};
+
+const CommandPalette = ({
   accent,
   children,
   className,
   label,
-  onClose,
   onSelectionChange,
   selectedValue,
-}: CommandDialogProps) => {
-  const dialog = useModalDialog(onClose);
+}: CommandPaletteProps) => {
+  const body = useRef<HTMLDivElement>(null);
   const listId = useId();
   const context = useMemo(
     () => ({ label, listId, selectedValue }),
@@ -133,27 +158,15 @@ const CommandDialog = ({
   );
   useEffect(() => cancelHover, [cancelHover]);
 
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    // Opening a modal hides the popover. Make its invoker the return target.
-    const popover = document.activeElement?.closest("[popover]")?.id;
-    if (popover) {
-      document
-        .querySelector<HTMLElement>(`[popovertarget="${CSS.escape(popover)}"]`)
-        ?.focus({ preventScroll: true });
-    }
-    const cleanup = fitKeyboard(node);
-    return () => {
-      cleanup?.();
-      // A shortcut can unmount the dialog before the browser closes it.
-      node?.close();
-    };
-  }, [dialog]);
+  useLayoutEffect(
+    () => fitKeyboard(body.current?.closest("dialog") ?? null),
+    []
+  );
 
   // A later batch of results may insert new groups before the selected item.
   // Choose the first enabled option only if the previous one is gone.
   useLayoutEffect(() => {
-    const root = dialog.current;
+    const root = body.current;
     if (!root || root.querySelector('[role="option"][aria-selected="true"]')) {
       return;
     }
@@ -165,12 +178,11 @@ const CommandDialog = ({
   });
 
   return (
-    <dialog
-      aria-label={label}
-      closedby="any"
-      ref={dialog}
+    <div
+      ref={body}
+      role="presentation"
       style={{ "--console-accent": accent } as CSSProperties}
-      className={`palette-dialog flex-col overflow-hidden text-foreground ${className ?? ""}`}
+      className={`contents ${className ?? ""}`}
       onPointerMove={(event) => {
         // Crossing the list to reach a footer action must not change its target.
         cancelHover();
@@ -197,7 +209,7 @@ const CommandDialog = ({
       }}
     >
       <CommandContext value={context}>{children}</CommandContext>
-    </dialog>
+    </div>
   );
 };
 
@@ -383,6 +395,7 @@ const CommandSuggestions = ({
 
 export {
   CommandDialog,
+  CommandPalette,
   CommandInput,
   CommandList,
   CommandEmpty,

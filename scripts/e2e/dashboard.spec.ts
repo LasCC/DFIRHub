@@ -327,7 +327,7 @@ test("home and the library open the same secondary file, including its original 
   await expect(preview.locator("code")).toHaveText(location);
   await preview.getByRole("link").click();
   await expect(page).toHaveURL(href);
-  await expect(page.locator(".path-entry")).toHaveCount(2);
+  await expect(page.locator(".path-entry:visible")).toHaveCount(2);
 });
 
 test("expanded previews keep names visible and actions at the table edge across widths", async ({
@@ -434,9 +434,9 @@ test("library shortcuts follow catalog filters, including back and reset", async
   await page.setViewportSize({ width: 1180, height: 720 });
   await dashboard(page);
   const nav = navigation(page);
-  const toggle = nav.getByRole("button", { name: /Kubernetes/u });
+  const toggle = nav.locator('[data-source="kubernetes"] summary');
   await toggle.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle.locator("..")).toHaveAttribute("open", "");
   await expect(page).toHaveURL("/dashboard");
   const workloads = nav.getByRole("link", { name: "Workloads" });
   await workloads.click();
@@ -457,7 +457,7 @@ test("library shortcuts follow catalog filters, including back and reset", async
     )
   );
   const branches = () =>
-    nav.locator(".nav-children a").evaluateAll((links) =>
+    nav.locator("details[open] .nav-children a").evaluateAll((links) =>
       links.map((link) => ({
         curve: getComputedStyle(link, "::before").borderBottomColor,
         stem: getComputedStyle(link, "::after").borderLeftColor,
@@ -504,16 +504,18 @@ test("an active library keeps its color and shortcuts across the rail and drawer
   const tint = await active.evaluate(
     (node) => getComputedStyle(node).backgroundColor
   );
-  await page.locator("astro-island:not([ssr]) .resize-rail").click();
+  await page.locator(".resize-rail").click();
   await expect(child).toBeHidden();
   await expect(active).toHaveCSS("background-color", tint);
-  await expect(active.getByRole("button")).toBeHidden();
+  await expect(
+    nav.locator(".nav-entry[data-active] + details summary")
+  ).toBeHidden();
   await nav.getByRole("link", { name: "Cloud", exact: true }).click();
   await expect(page).toHaveURL("/cloud");
   await expect(active).not.toHaveCSS("background-color", tint);
   await page.setViewportSize({ width: 390, height: 770 });
   await page.getByRole("button", { name: "Open navigation menu" }).click();
-  await nav.getByRole("button", { name: "Expand Windows artifacts" }).click();
+  await nav.locator('[data-source="artifacts"] summary').click();
   await nav.getByRole("link", { name: "Apps", exact: true }).click();
   await expect(page).toHaveURL("/category/apps");
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -539,7 +541,7 @@ test.describe("mobile menu", () => {
     const recent = drawer.getByRole("link", { name: "SSH authentication" });
     const close = drawer.getByRole("button", { name: "Close navigation menu" });
     await expect(github).toBeInViewport({ ratio: 1 });
-    await drawer.getByRole("button", { name: "Expand Linux artifacts" }).tap();
+    await drawer.locator('[data-source="linux"] summary').tap();
     const checkFooter = async (width: number, height: number) => {
       await page.setViewportSize({ width, height });
       await expect(converter).toBeInViewport({ ratio: 1 });
@@ -696,7 +698,7 @@ test("home search opens events and finds collections by name", async ({
   page,
 }) => {
   await page.goto("/");
-  const search = page.locator("astro-island:not([ssr]) #home-search");
+  const search = page.locator("#home-search");
   await expect(search).toBeVisible();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();

@@ -28,6 +28,35 @@ export function hasOpenDialog() {
   return Boolean(document.querySelector("dialog[open]"));
 }
 
+export function onSearchShortcut(
+  isOpen: () => boolean,
+  toggle: () => void,
+  shiftKey = false
+) {
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.shiftKey !== shiftKey ||
+      !(event.metaKey || event.ctrlKey) ||
+      event.key.toLowerCase() !== "k"
+    ) {
+      return;
+    }
+
+    // Capture before Monaco handles Cmd+Shift+K as Delete Line.
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat || (!isOpen() && hasOpenDialog())) {
+      return;
+    }
+    toggle();
+  };
+  document.addEventListener("keydown", handleKeyDown, true);
+  return () => document.removeEventListener("keydown", handleKeyDown, true);
+}
+
 export function installKeyboardNavigation() {
   const destinationByKey = new Map(
     NAV_SHORTCUTS.map(({ href, keys }) => [keys[1], href])
@@ -49,6 +78,21 @@ export function installKeyboardNavigation() {
   document.addEventListener("keydown", (e) => {
     const key = plainShortcutKey(e);
     if (!key && e.key !== "Escape") {
+      return;
+    }
+
+    if (key === "?") {
+      const help = document.querySelector<HTMLDialogElement>(
+        "#keyboard-shortcuts"
+      );
+      if (help && (help.open || !hasOpenDialog())) {
+        e.preventDefault();
+        if (help.open) {
+          help.close();
+        } else {
+          help.showModal();
+        }
+      }
       return;
     }
 
@@ -88,13 +132,10 @@ export function installKeyboardNavigation() {
       });
     }
 
-    if (e.key === "Escape") {
-      const activeElement = document.activeElement as HTMLElement;
-      const nativeOverlayHandlesEscape = activeElement?.closest(
-        "[popover], dialog[open]"
-      );
-      if (!nativeOverlayHandlesEscape && activeElement?.blur) {
-        activeElement.blur();
+    if (e.key === "Escape" && !document.querySelector(":popover-open")) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) {
+        active.blur();
       }
     }
 

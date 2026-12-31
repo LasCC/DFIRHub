@@ -26,6 +26,7 @@ import {
 import type { CSSProperties } from "react";
 
 import { useCopyFeedbackKeyed } from "@/hooks/useCopyFeedback";
+import { useLibraryState } from "@/hooks/useLibraryState";
 import { announce } from "@/lib/announce";
 import { referenceImage } from "@/lib/applicationIcons";
 import type { Reference } from "@/lib/dashboard";
@@ -36,12 +37,8 @@ import { SITE_URL } from "@/lib/site";
 import type { getSiteCounts } from "@/lib/siteCounts";
 import { locationLink } from "@/lib/windowsPath";
 
-import {
-  clearHistory,
-  toggleBookmark,
-  useLibraryState,
-} from "../reference/library";
-import { observeScrollFrame } from "../ui/scrollFrame";
+import { clearHistory, toggleBookmark } from "../reference/library";
+import { observeTableFrame } from "../ui/tableFrame";
 import {
   filterDirectory,
   initialQuery,
@@ -531,7 +528,7 @@ export function ReferenceTable({
               </div>
             )}
             {visible.length > 0 && (
-              <div className="scroll-frame" ref={observeScrollFrame}>
+              <div className="scroll-frame" ref={observeTableFrame}>
                 <section
                   className="scroll-viewport"
                   ref={viewport}
@@ -562,7 +559,11 @@ export function ReferenceTable({
                               aria-sort={order}
                             >
                               <span className="directory-static">{name}</span>
-                              <button type="button" onClick={() => sortBy(key)}>
+                              <button
+                                type="button"
+                                disabled={!ready}
+                                onClick={() => sortBy(key)}
+                              >
                                 {name} <Icon aria-hidden="true" size={13} />
                               </button>
                             </th>

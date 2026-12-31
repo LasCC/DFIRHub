@@ -127,6 +127,7 @@ const fullTitle =
           const root = doc.documentElement;
           // Keep the visitor's layout when a replay restores the DOM without scripts.
           root.classList.remove("no-js");
+          root.toggleAttribute("data-mac", navigator.userAgent.includes("Mac"));
           root.classList.toggle("dark", mode === "dark");
           root.classList.toggle("light", mode === "light");
           root.style.colorScheme = mode;
@@ -289,7 +290,6 @@ const fullTitle =
       ]}
     >
       <Header
-        client:load
         currentPath={landing ? HOME_PATH : canonicalPath}
         sectionCounts={sectionCounts}
         breadcrumbs={Astro.props.breadcrumbs}
@@ -300,11 +300,13 @@ const fullTitle =
     </div>
 
     <script>
+      import { installHeader } from "../components/layout/headerControls";
       import { installKeyboardNavigation } from "../components/layout/keyboardNavigation";
       import { installReferenceActions } from "../components/reference/library";
 
       installKeyboardNavigation();
       installReferenceActions();
+      installHeader();
     </script>
 
     <style is:global>

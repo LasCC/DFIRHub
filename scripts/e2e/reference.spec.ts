@@ -232,7 +232,7 @@ test("collection filters reveal matching paths and copy only those paths", async
   page,
 }) => {
   await page.goto("/artifact/kapetriage");
-  const paths = page.locator("astro-island:not([ssr])").getByRole("region", {
+  const paths = page.getByRole("region", {
     name: /Paths on disk/u,
   });
   const script = page.locator("astro-island:not([ssr]) #command-output pre");
@@ -701,14 +701,14 @@ for (const width of [1280, 320]) {
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/artifact/chrome");
-    const paths = page.locator("astro-island:not([ssr]) .path-browser");
+    const paths = page.locator(".path-browser");
     const filter = paths.getByRole("searchbox", { name: "Filter paths" });
-    const compact = paths.getByRole("button", { name: "Compact paths" });
+    const compact = paths.getByRole("checkbox", { name: "Compact paths" });
     await expect(filter).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const before = await compact.boundingBox();
     await filter.fill("Cookies");
-    const rows = paths.locator(".path-entry code");
+    const rows = paths.locator(".path-entry:visible code");
     await expect(rows).toHaveCount(3);
     expect(await compact.boundingBox()).toEqual(before);
     await paths
@@ -725,11 +725,39 @@ for (const width of [1280, 320]) {
   });
 }
 
+test("path type controls work without loading the collection script editor", async ({
+  page,
+}) => {
+  await page.goto("/artifact/chrome");
+  const browser = page.locator(".path-browser");
+  const rows = browser.getByRole("button", { name: /^Copy path:/u });
+  const all = await rows.count();
+  expect(all).toBeGreaterThan(1);
+  const types = browser.getByRole("checkbox", { name: "Show path types" });
+  await types.press("Space");
+  const filters = browser.getByRole("group", { name: "Path types" });
+  await expect(filters).toBeVisible();
+  await filters.getByRole("checkbox").first().press("Space");
+  await expect(browser.locator(".type-count")).toHaveText("1");
+  const matches = await rows.locator("code").allTextContents();
+  expect(matches.length).toBeLessThan(all);
+  expect(matches.length).toBeGreaterThan(0);
+  await types.press("Space");
+  await expect(filters).toBeHidden();
+  await browser
+    .getByRole("button", { name: "Copy matching paths to clipboard" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe(matches.join("\n"));
+  await browser.getByRole("button", { name: "Clear path filters" }).click();
+  await expect(rows).toHaveCount(all);
+  await expect(page.locator("astro-island:not([ssr])")).toHaveCount(0);
+});
+
 test("compact mode keeps matching paths, copy and wrapping independent", async ({
   page,
 }) => {
   await page.goto("/artifact/anydesk");
-  const paths = page.locator("astro-island:not([ssr])").getByRole("region", {
+  const paths = page.getByRole("region", {
     name: /Paths on disk/u,
   });
   await paths.getByRole("searchbox").fill(".trace");
@@ -737,9 +765,9 @@ test("compact mode keeps matching paths, copy and wrapping independent", async (
   const first = rows.first();
   const values = await rows.locator("code").allTextContents();
   await expect(first.locator("p")).toBeVisible();
-  const compact = paths.getByRole("button", { name: "Compact paths" });
-  await compact.click();
-  await expect(compact).toHaveAttribute("aria-pressed", "true");
+  const compact = paths.getByRole("checkbox", { name: "Compact paths" });
+  await compact.press("Space");
+  await expect(compact).toBeChecked();
   await expect(first.locator("p")).toBeHidden();
   await expect(rows.locator("code")).toHaveText(values);
   await first.click();
@@ -754,6 +782,39 @@ test("compact mode keeps matching paths, copy and wrapping independent", async (
     .getByRole("button", { name: "Copy command to clipboard" })
     .click();
   await expect.poll(() => clipboard(page)).toBe(original);
+});
+
+test.describe("touch references without JavaScript", () => {
+  test.use({
+    hasTouch: true,
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 740 },
+  });
+
+  test("a closed collection group exposes its paths without JavaScript", async ({
+    page,
+  }) => {
+    await page.goto("/artifact/basiccollection");
+    const group = page.locator(".path-group details").nth(1);
+    const path = group.locator(".path-entry code").first();
+    await expect(path).toBeHidden();
+    await group.locator("summary").tap();
+    await expect(path).toBeVisible();
+    await expect(path).not.toBeEmpty();
+  });
+
+  test("query hints open and dismiss inside a narrow viewport", async ({
+    page,
+  }) => {
+    await page.goto("/artifact/anydesk");
+    const help = page.getByRole("button", { name: "About query methods" });
+    const tip = page.getByRole("tooltip");
+    await help.tap();
+    await expect(tip).toContainText("Offline");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await help.tap();
+    await expect(tip).toBeHidden();
+  });
 });
 
 test.describe("touch references", () => {

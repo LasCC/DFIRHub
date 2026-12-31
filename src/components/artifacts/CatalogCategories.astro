@@ -38,6 +38,8 @@ const selected = categories.find((category) => category.label === current);
         {categories.map((category) => (
           <option
             value={category.id}
+            data-count={category.count}
+            data-image={categoryImage(category.label)}
             data-label={category.id ? category.label : undefined}
           >
             {category.label}

@@ -1,0 +1,114 @@
+---
+import { ArrowRight, Search } from "lucide-react";
+
+import { ARTIFACTS_PATH, SEARCH_QUERY_PARAM } from "../../lib/routes";
+
+import "./palette.css";
+---
+
+<search class="relative">
+  <form action={ARTIFACTS_PATH} method="get">
+    <label for="home-search" class="sr-only">
+      Search artifacts, registry keys and event IDs
+    </label>
+    <div class="landing-query flex h-14 items-center gap-3 rounded-xl border border-overlay/20 bg-card px-3.5 sm:px-4">
+      <Search
+        aria-hidden="true"
+        className="size-5 shrink-0 text-console-accent"
+      />
+      <input
+        id="home-search"
+        name={SEARCH_QUERY_PARAM}
+        type="search"
+        data-search-input
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Find artifacts, paths or IDs"
+        aria-expanded="false"
+        aria-autocomplete="list"
+        role="combobox"
+        class="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground max-sm:placeholder:text-sm"
+      />
+      <button
+        type="button"
+        disabled
+        aria-label="Open result"
+        class="focus-ring grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground hover:brightness-110"
+      >
+        <ArrowRight aria-hidden="true" size={16} />
+      </button>
+      <kbd class="kbd max-sm:hidden!" aria-hidden="true">
+        /
+      </kbd>
+    </div>
+
+    <template>
+      <div
+        id="home-search-results"
+        class="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-xl"
+      >
+        <output class="block px-4 py-5 text-sm text-muted-foreground">
+          Suggestions are unavailable. Press Enter to search artifacts.
+        </output>
+        <p class="px-4 py-5 text-sm text-muted-foreground">
+          Nothing matches “<span></span>”. Try a file name like amcache, a key
+          like UserAssist, or an event ID like 4624.
+        </p>
+        <div
+          aria-label="Search results"
+          class="scrollbar-thin max-h-[min(45dvh,24rem)] overflow-y-auto overscroll-contain scroll-py-1.5 p-1.5"
+          id="home-search-options"
+          role="listbox"
+        >
+          <a
+            aria-selected="false"
+            class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-lg px-2.5 py-2"
+            tabindex="-1"
+            role="option"
+          >
+            <img
+              alt=""
+              width="28"
+              height="28"
+              class="row-span-2 size-7 object-contain"
+            />
+            <span
+              data-name
+              class="truncate text-sm font-medium text-foreground"
+            ></span>
+            <span data-kind class="text-xs text-muted-foreground"></span>
+            <span
+              data-path
+              class="col-span-2 mt-0.5 truncate font-mono font-normal text-xs text-muted-foreground"
+            ></span>
+          </a>
+        </div>
+      </div>
+    </template>
+  </form>
+</search>
+
+<script>
+  // A fast Back navigation can finish two page loads on the same form.
+  const fields = new WeakSet<HTMLInputElement>();
+  document.addEventListener("astro:page-load", () => {
+    const input = document.querySelector<HTMLInputElement>("#home-search");
+    if (!input || fields.has(input)) return;
+    fields.add(input);
+
+    const start = async () => {
+      const suggestions = await import("./homeSuggestions").catch(() => null);
+      if (!input.isConnected) return;
+      if (suggestions) {
+        suggestions.bindHomeSearch(input);
+      } else {
+        // The form still searches the catalog if the enhancement cannot load.
+        input.removeAttribute("role");
+        input.removeAttribute("aria-expanded");
+        input.removeAttribute("aria-autocomplete");
+      }
+    };
+    if (input === document.activeElement) start();
+    else input.addEventListener("focus", start, { once: true });
+  });
+</script>

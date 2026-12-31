@@ -3,7 +3,9 @@ import type { Page, Route } from "@playwright/test";
 
 async function openSearch(page: Page, sigma = false) {
   await page.goto(sigma ? "/converter" : "/");
-  const trigger = page.locator("astro-island:not([ssr])").getByRole("button", {
+  const trigger = (
+    sigma ? page.locator("astro-island:not([ssr])") : page
+  ).getByRole("button", {
     name: sigma ? "Search SigmaHQ rules" : "Open search dialog",
   });
   await trigger.focus();
@@ -15,6 +17,83 @@ async function openSearch(page: Page, sigma = false) {
   const selected = list.getByRole("option", { selected: true });
   return { dialog, input, list, selected, trigger };
 }
+
+test("Quick find loads on demand and keeps early typing in the same dialog", async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<null>();
+  let requested = false;
+  await page.route("**/_astro/Search.*.js", async (route) => {
+    requested = true;
+    await gate.promise;
+    await route.continue();
+  });
+  const trigger = page.getByRole("button", { name: "Open search dialog" });
+  const dialog = page.getByRole("dialog", { name: "Search DFIRHub" });
+  try {
+    await page.goto("/eventlogs/system/20003");
+    await expect(page.locator("astro-island")).toHaveCount(0);
+    expect(requested).toBe(false);
+    await trigger.click();
+    await expect.poll(() => requested).toBe(true);
+    await expect(dialog.getByRole("textbox")).toBeFocused();
+    await dialog.getByRole("textbox").fill("discard me");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await trigger.press("Control+k");
+    const field = dialog.getByRole("textbox");
+    await expect(field).toHaveValue("");
+    await field.fill("Prefetch");
+  } finally {
+    gate.resolve(null);
+  }
+  const input = dialog.getByRole("combobox").first();
+  await expect(input).toHaveValue("Prefetch");
+  await expect(input).toBeFocused();
+  await expect(
+    dialog.getByRole("option", { name: /Prefetch/u }).first()
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("dismissing Quick find before its code arrives does not reopen it", async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<null>();
+  await page.route("**/_astro/Search.*.js", async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Open search dialog" });
+  const loaded = page.waitForResponse("**/_astro/Search.*.js");
+  try {
+    await trigger.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  } finally {
+    gate.resolve(null);
+  }
+  await (await loaded).finished();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("#quick-find form input")).toHaveValue("");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("a missing Quick find chunk leaves a working catalog search", async ({
+  page,
+}) => {
+  await page.route("**/_astro/Search.*.js", (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open search dialog" }).click();
+  const field = page.getByPlaceholder("Search Windows artifacts");
+  await field.fill("Prefetch");
+  await field.press("Enter");
+  await expect(page).toHaveURL("/artifacts?q=Prefetch");
+  await expect(page.locator("#artifacts-search")).toHaveValue("Prefetch");
+});
 
 test("Quick find keeps focus in the search field while navigating and returns it on dismissal", async ({
   page,
@@ -70,9 +149,7 @@ for (const [platform, modifier] of [
     }, platform);
     const checkShortcut = async (path: string) => {
       await page.goto(path);
-      const trigger = page.locator(
-        "astro-island:not([ssr]) [data-search-trigger]"
-      );
+      const trigger = page.locator("[data-search-trigger]");
       const cap = trigger.locator("kbd");
       const key =
         modifier === "Meta" ? cap.locator("svg") : cap.getByText("Ctrl");
@@ -384,7 +461,7 @@ test("a filename search previews and opens the matching locations while saving t
   ).toBeVisible();
   await input.press("Enter");
   await expect(page).toHaveURL(`/artifact/anydesk?path=${query}`);
-  await expect(page.locator(".path-entry")).toHaveCount(2);
+  await expect(page.locator(".path-entry:visible")).toHaveCount(2);
   await page.goto("/dashboard?view=saved");
   const saved = page.getByRole("table").getByRole("link");
   await expect(saved).toHaveCount(1);

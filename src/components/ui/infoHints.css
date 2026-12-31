@@ -1,10 +1,13 @@
 .info-hint {
+  anchor-scope: --hint;
   display: inline-flex;
   position: relative;
   vertical-align: middle;
   color: var(--muted-foreground);
 }
 .info-hint button {
+  anchor-name: --hint;
+  interest-delay: 220ms 160ms;
   display: grid;
   place-items: center;
   cursor: help;
@@ -14,6 +17,9 @@
   transition:
     background-color 140ms,
     color 140ms;
+}
+.info-hint button:focus-visible {
+  interest-delay-start: 0s;
 }
 .info-hint button:is(:hover, :focus-visible, :has(+ :popover-open)) {
   background: color-mix(
@@ -25,8 +31,8 @@
 }
 .info-hint [role="tooltip"] {
   position: fixed;
-  inset: auto;
-  margin: 0;
+  inset: 0;
+  margin: auto;
   padding: 0.6rem 0.75rem;
   width: max-content;
   max-width: min(17rem, 100vw - 20px);
@@ -43,6 +49,17 @@
     inset 0 1px var(--hairline);
   text-align: left;
   text-wrap: pretty;
+}
+/* Keep the browser's centered popover where anchoring isn't supported. */
+@supports (position-area: top) and (position-try-fallbacks: flip-block) {
+  .info-hint [role="tooltip"] {
+    inset: auto;
+    margin: 4px 10px;
+    position-anchor: --hint;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    position-visibility: anchors-visible;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .info-hint :popover-open {
@@ -62,8 +79,10 @@
     cursor: pointer;
   }
 }
-.no-js .info-hint {
-  display: none;
+@supports not selector(:popover-open) {
+  .info-hint {
+    display: none;
+  }
 }
 @media print {
   .info-hint {

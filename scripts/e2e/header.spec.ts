@@ -6,7 +6,7 @@ test.use({
   viewport: { width: 390, height: 844 },
 });
 
-test("the first tap opens navigation while the header module is pending", async ({
+test("the first tap opens navigation before any scripts load", async ({
   page,
 }) => {
   const gate = Promise.withResolvers<null>();
@@ -17,7 +17,7 @@ test("the first tap opens navigation while the header module is pending", async 
       icons.push(path);
     }
   });
-  await page.route("**/_astro/Header.*.js", async (route) => {
+  await page.route("**/_astro/*.js", async (route) => {
     await gate.promise;
     await route.continue();
   });
@@ -29,7 +29,7 @@ test("the first tap opens navigation while the header module is pending", async 
   let initialTop: number;
   try {
     await page.goto("/artifact/prefetch", { waitUntil: "commit" });
-    await expect(page.locator("astro-island[ssr] .open-drawer")).toBeVisible();
+    await expect(page.locator(".open-drawer")).toBeVisible();
     await expect(page.locator("main h1").first()).toBeVisible();
     expect(icons).toEqual([]);
     await menu.tap();
@@ -45,11 +45,13 @@ test("the first tap opens navigation while the header module is pending", async 
   } finally {
     gate.resolve(null);
   }
-  const expand = drawer.getByRole("button", { name: "Expand Linux artifacts" });
+  const expand = drawer.locator('[data-source="linux"] summary');
+  await expect(expand).toHaveAccessibleName("Expand Linux artifacts");
   await expect(expand).toBeVisible();
   await expect(linux).toBeFocused();
   expect(await linkTop()).toBeCloseTo(initialTop, 0);
   await expand.tap();
+  await expect(expand).toHaveAccessibleName("Collapse Linux artifacts");
   await expect(
     drawer.getByRole("link", { name: "Shell activity" })
   ).toBeVisible();

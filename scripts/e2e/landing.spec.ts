@@ -39,7 +39,7 @@ test("the homepage opens a natural event query and Linux log questions on mobile
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const input = page.locator("astro-island:not([ssr]) #home-search");
+  const input = page.locator("#home-search");
   const first = page.locator("#home-search-option-0");
   await input.fill("Event 4688");
   await expect(first).toHaveAttribute("href", "/eventlogs/security/4688");
@@ -70,7 +70,7 @@ test("the featured icons update examples without replacing the search query", as
 }) => {
   await page.goto("/");
   const arc = page.getByRole("navigation", { name: "Featured artifacts" });
-  const input = page.locator("astro-island:not([ssr]) #home-search");
+  const input = page.locator("#home-search");
   const examples = page.locator("[data-examples]:visible");
   const linux = arc.getByRole("link", { name: "Linux artifacts" });
   await expect(page.locator(".motion")).toBeHidden();
@@ -368,10 +368,7 @@ test("global search suspends the spotlight until the dialog closes", async ({
   const arc = page.locator(".arc");
   const active = page.locator("[data-examples]:visible");
   await expect(page.locator(".motion")).toBeVisible();
-  await page
-    .locator("astro-island:not([ssr])")
-    .getByRole("button", { name: "Open search dialog" })
-    .click();
+  await page.getByRole("button", { name: "Open search dialog" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(arc).not.toHaveAttribute("data-playing", "");
   await page.clock.fastForward(6000);
@@ -411,7 +408,10 @@ test("the library links published sources and the cloud storage guide", async ({
   await expect(
     page.getByRole("heading", { name: "Find evidence by activity" })
   ).toBeInViewport();
-  await page.getByText("Cloud storage", { exact: true }).click();
+  await page
+    .getByRole("group", { name: "Find evidence by activity" })
+    .getByText("Cloud storage", { exact: true })
+    .click();
   await expect(
     page.locator('#guide-cloud-storage a[href="/cloud/gcp-storage"]')
   ).toBeVisible();

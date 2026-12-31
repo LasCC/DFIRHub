@@ -14,7 +14,6 @@ export function startCarousel(root: HTMLElement) {
     return;
   }
   const defaultHint = input.placeholder;
-  const searchIsland = input.closest("astro-island");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;
@@ -32,25 +31,10 @@ export function startCarousel(root: HTMLElement) {
   );
   let dialogOpen = hasOpenDialog();
 
-  // Astro signals hydration as React schedules its first render. Give that
-  // render a paint before changing the server-rendered placeholder.
-  let searchReady = !searchIsland?.hasAttribute("ssr");
   const updateHint = () => {
-    if (!searchReady || signal.aborted) {
-      return;
-    }
     const example = current.dataset.example;
     input.placeholder = example ? `Search for ${example}` : defaultHint;
   };
-  const searchHydrated = () => {
-    searchReady = true;
-    updateHint();
-  };
-  searchIsland?.addEventListener(
-    "astro:hydrate",
-    () => requestAnimationFrame(() => window.setTimeout(searchHydrated, 0)),
-    { once: true, signal }
-  );
 
   const select = (marker: HTMLAnchorElement) => {
     current.removeAttribute("data-active");
@@ -191,14 +175,6 @@ export function startCarousel(root: HTMLElement) {
     }
   };
   document.addEventListener("toggle", syncDialogs, { capture: true, signal });
-  // The header can unmount a dialog before its closing toggle event bubbles.
-  const dialogs = new MutationObserver(syncDialogs);
-  const header = document
-    .querySelector(".landing-bar")
-    ?.closest("astro-island");
-  if (header) {
-    dialogs.observe(header, { childList: true, subtree: true });
-  }
   motion.addEventListener("change", schedule, { signal });
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -212,7 +188,6 @@ export function startCarousel(root: HTMLElement) {
     controller.abort();
     window.clearInterval(timer);
     arc.removeAttribute("data-playing");
-    dialogs.disconnect();
     visibility.disconnect();
     field.removeAttribute("data-running");
   };

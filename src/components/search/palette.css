@@ -73,6 +73,9 @@ html:has(.palette-dialog:modal) {
     0 4px 12px #0002,
     0 30px 100px -15px #0006;
 }
+.palette-dialog > [role="presentation"] {
+  --tint: var(--console-accent);
+}
 .palette-dialog:modal {
   display: flex;
   margin: 0 auto;
@@ -104,7 +107,7 @@ html:has(.palette-dialog:modal) {
   border-color: color-mix(in srgb, var(--tint) 55%, var(--border));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 9%, transparent);
 }
-.palette-dialog input[role="combobox"] {
+.palette-dialog .command-field input {
   height: 3rem;
   font-size: 1.06rem;
   letter-spacing: -0.01em;
@@ -684,7 +687,7 @@ html:has(.palette-dialog:modal) {
     margin: 0.6rem;
     padding: 0 0.65rem;
   }
-  .palette-dialog input[role="combobox"] {
+  .palette-dialog .command-field input {
     height: 2.75rem;
     font-size: 1rem;
   }

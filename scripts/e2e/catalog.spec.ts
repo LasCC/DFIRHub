@@ -660,7 +660,7 @@ test("a shortened location finds the same file in Apps and on the artifact", asy
   await expect(
     page.getByRole("searchbox", { name: "Filter paths" })
   ).toHaveValue(query);
-  const result = page.locator(".path-entry code");
+  const result = page.locator(".path-entry:visible code");
   await expect(result).toHaveCount(1);
   await expect(result).toHaveText(
     String.raw`C:\Users\%user%\AppData\Roaming\AnyDesk\connection_trace.txt`
@@ -699,9 +699,11 @@ test.describe("touch path previews", () => {
       const toggle = last.locator("..").locator(".path-toggle");
       await expect(toggle.locator("svg")).toBeVisible();
       await toggle.tap();
-      await expect(page.getByRole("tooltip")).toHaveText(
+      const tip = page.getByRole("tooltip");
+      await expect(tip).toHaveText(
         (await last.getAttribute("data-copy")) ?? ""
       );
+      await expect(tip).toBeInViewport({ ratio: 1 });
     });
   }
 
@@ -738,7 +740,7 @@ test.describe("touch path previews", () => {
     await expect(
       page.getByRole("searchbox", { name: "Filter paths" })
     ).toHaveValue("connection_trace.txt");
-    await expect(page.locator(".path-entry")).toHaveCount(2);
+    await expect(page.locator(".path-entry:visible")).toHaveCount(2);
   });
 });
 

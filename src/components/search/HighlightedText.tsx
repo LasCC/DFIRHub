@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-import { escapeRegExp } from "@/lib/escapeRegExp";
-import { referenceQuery } from "@/lib/referenceQuery";
+import { splitByQueryTerms } from "./querySegments";
 
 interface HighlightedTextProps {
   query: string;
@@ -9,13 +8,6 @@ interface HighlightedTextProps {
   wrapPath?: boolean;
 }
 
-interface TextSegment {
-  isMatch: boolean;
-  offset: number;
-  text: string;
-}
-
-const TERM_SEPARATORS = /[\s.\\/_-]+/u;
 const PATH_PARTS = /[^/\\]+|[/\\]/gu;
 
 // Keep directory names intact where possible without adding characters to
@@ -32,27 +24,6 @@ function pathParts(text: string) {
     )
   );
 }
-
-const splitByQueryTerms = (text: string, query: string): TextSegment[] => {
-  const terms = referenceQuery(query)
-    .needle.split(TERM_SEPARATORS)
-    .filter(Boolean)
-    .map(escapeRegExp);
-  if (terms.length === 0) {
-    return [{ isMatch: false, offset: 0, text }];
-  }
-
-  const pattern = new RegExp(`(${terms.join("|")})`, "giu");
-  const segments: TextSegment[] = [];
-  let offset = 0;
-  for (const [index, part] of text.split(pattern).entries()) {
-    if (part) {
-      segments.push({ isMatch: index % 2 === 1, offset, text: part });
-    }
-    offset += part.length;
-  }
-  return segments;
-};
 
 export function HighlightedText({
   query,

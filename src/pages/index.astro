@@ -2,7 +2,7 @@
 import InvestigationArt from "../components/home/InvestigationArt.astro";
 import QuestionIndex from "../components/home/QuestionIndex.astro";
 import ReferenceIndex from "../components/home/ReferenceIndex.astro";
-import { HomeSearch } from "../components/search/HomeSearch";
+import HomeSearch from "../components/search/HomeSearch.astro";
 import Layout from "../layouts/Layout.astro";
 import { getHomepageData } from "../lib/homepage";
 import { SITE_NAME } from "../lib/site";
@@ -45,7 +45,7 @@ const heroTopics = preview
         Find an artifact, see what it records and copy a command to inspect it.
       </p>
       <div class="lookup">
-        <HomeSearch client:load />
+        <HomeSearch />
         <noscript>
           <p class="text-center text-muted-foreground">
             Search needs JavaScript.{" "}

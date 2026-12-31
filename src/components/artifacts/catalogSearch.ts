@@ -18,7 +18,7 @@ import {
   matchLocation,
   shortenWindowsPath,
 } from "../../lib/windowsPath";
-import { observeScrollFrame } from "../ui/scrollFrame";
+import { observeTableFrame } from "../ui/tableFrame";
 import { catalogMatches } from "./catalogMatches";
 import { scenarios } from "./scenarios";
 
@@ -771,7 +771,7 @@ function bindSearch(root: HTMLElement) {
   }
   refresh();
   // Measure only after the filtered table has replaced the category grid.
-  const disconnect = observeScrollFrame(find(root, ".scroll-frame"));
+  const disconnect = observeTableFrame(find(root, ".scroll-frame"));
   document.addEventListener(
     "astro:before-swap",
     (event) => {

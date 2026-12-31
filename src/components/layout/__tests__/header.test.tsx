@@ -1,11 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
 
 import { Header } from "../Header";
-
-vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
 
 describe.each(["/", "/artifact/prefetch"])("initial header at %s", (path) => {
   const html = renderToStaticMarkup(
@@ -25,7 +23,8 @@ describe.each(["/", "/artifact/prefetch"])("initial header at %s", (path) => {
     expect(drawer).toContain('aria-label="Navigation"');
     expect(drawer).toContain('<form method="dialog">');
     expect(drawer).toContain('aria-label="Close navigation menu"');
-    expect(drawer).not.toContain('class="nav-disclosure"');
+    expect(drawer).toContain('<summary class="nav-disclosure">');
+    expect(drawer).toContain("Shell activity");
     for (const { href } of [DASHBOARD_ITEM, ...NAV_ITEMS]) {
       expect(drawer).toContain(`href="${href}"`);
     }

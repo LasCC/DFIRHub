@@ -60,8 +60,8 @@
 }
 .path-preview {
   position: fixed;
-  inset: auto;
-  margin: 0;
+  inset: 0;
+  margin: auto;
   padding: 9px 12px;
   max-width: min(78ch, 100vw - 20px);
   border-radius: var(--radius-control);
@@ -73,4 +73,17 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   pointer-events: none;
+}
+/* Center the preview in the viewport when the row can't be used as an anchor. */
+@supports (position-area: top) and (position-try-fallbacks: flip-block) {
+  .path-preview {
+    inset: auto;
+    margin: 3px 10px;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    position-visibility: anchors-visible;
+  }
+  .path-preview[data-below] {
+    position-area: bottom;
+  }
 }

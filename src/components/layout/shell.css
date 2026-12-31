@@ -89,7 +89,7 @@
 .nav-section {
   margin-block: 2px;
 }
-.rail-links :is(a, button):focus-visible {
+.rail-links :is(a, summary):focus-visible {
   outline-offset: -2px !important;
 }
 .rail-links a:hover,
@@ -115,8 +115,18 @@
 .nav-entry:not([data-active]):has(a:hover) {
   background-color: var(--hairline);
 }
+.nav-section {
+  position: relative;
+}
+.nav-entry:has(+ details) a {
+  margin-inline-end: var(--row);
+}
 .nav-disclosure {
-  align-self: stretch;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  height: var(--row);
+  cursor: pointer;
   display: grid;
   place-items: center;
   width: var(--row);
@@ -131,7 +141,15 @@
   stroke-width: 2.25;
   transition: transform 160ms var(--ease-out);
 }
-.nav-disclosure[aria-expanded="true"] svg {
+.nav-disclosure::-webkit-details-marker,
+details[open] > .nav-disclosure .expand,
+details:not([open]) > .nav-disclosure .collapse-section,
+.rail-count:empty,
+:root:not([data-mac]) .modifier-mac,
+[data-mac] .modifier-ctrl {
+  display: none;
+}
+details[open] > .nav-disclosure svg {
   transform: rotate(90deg);
 }
 .nav-children {
@@ -139,7 +157,7 @@
   --active-branch: color-mix(in srgb, var(--nav-accent) 84%, var(--branch));
   margin: 3px 0 6px 31px;
 }
-.nav-children:not([hidden]) {
+details[open] > .nav-children {
   animation: links-in 150ms var(--ease-out);
 }
 @keyframes links-in {
@@ -225,7 +243,8 @@ img.nav-glyph {
   background-color: color-mix(in srgb, var(--nav-accent) 15%, transparent);
 }
 .rail-list > a[aria-current],
-.nav-entry[data-active] :is(a, button) {
+.nav-entry[data-active] a,
+.nav-entry[data-active] + details > .nav-disclosure {
   color: color-mix(in srgb, var(--nav-accent) 88%, var(--foreground));
   font-weight: 635;
 }
@@ -361,7 +380,7 @@ img.nav-glyph {
   box-shadow: var(--control-shadow);
 }
 .bar-tools [data-search-trigger] kbd {
-  /* Reserve the same space for Ctrl and Command during hydration. */
+  /* Reserve the same space for Ctrl and Command. */
   width: 46px;
   padding-inline: 5px;
   color: color-mix(in srgb, var(--foreground) 25%, var(--muted-foreground));
@@ -487,6 +506,7 @@ img.nav-glyph {
     font-size: 0;
   }
   [data-rail] .workspace-rail .rail-links a {
+    margin-inline-end: 0;
     justify-content: center;
     width: 40px;
     padding: 0;
@@ -643,9 +663,7 @@ img.nav-glyph {
   backdrop-filter: blur(3px);
 }
 /* WebKit marks the drawer’s first link as focus-visible even after a tap. */
-body:not(.keyboard-navigation)
-  .nav-drawer:has(.drawer-theme:not([inert]))
-  .brand-link:focus {
+body:not(.keyboard-navigation) .nav-drawer .brand-link:focus {
   outline: none;
 }
 html:has(.nav-drawer[open]) {
@@ -863,9 +881,6 @@ html:has(.nav-drawer[open]) {
     display: block;
     margin-top: 6px;
   }
-  .drawer-theme[inert] {
-    opacity: 0.5;
-  }
   .drawer-theme [role="radiogroup"] {
     padding: 4px;
     gap: 2px;
@@ -897,12 +912,10 @@ html:has(.nav-drawer[open]) {
   .workspace-rail .rail-brand {
     margin-bottom: 0;
   }
-  .bar-tools :is(button, [role="radiogroup"]),
+  .bar-tools :is([data-search-trigger], [role="radiogroup"]),
   .open-drawer,
   .resize-rail,
   .bar-rule,
-  .nav-disclosure,
-  .nav-children,
   .rail-links a[href*="?view="],
   [data-save-reference] {
     display: none;
@@ -923,6 +936,12 @@ html:has(.nav-drawer[open]) {
     order: 1;
     width: 100%;
     margin-left: 0;
+  }
+  .no-js .workspace-rail .nav-section details {
+    display: none;
+  }
+  .no-js .workspace-rail .nav-entry a {
+    margin-inline-end: 0;
   }
   .no-js .workspace-rail {
     display: block;
