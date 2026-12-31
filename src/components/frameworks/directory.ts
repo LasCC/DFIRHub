@@ -73,7 +73,6 @@ function setup(root: HTMLElement) {
     const terms = queryTerms(input.value);
     const filtered = controls.some((control) => control.value.trim());
     root.toggleAttribute("data-filtering", filtered);
-    clear.classList.toggle("hidden", !input.value);
     reset.hidden = !filtered;
     const targetOnly = scope.value === "target";
     targetExport.hidden = !targetOnly;

@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Bookmark,
   Clock3,
+  LayoutGrid,
   MessageSquareWarning,
 } from "lucide-react";
 
@@ -11,9 +12,9 @@ import { EVENTLOG_MAPS_URL } from "../../lib/eventlogs";
 import { DASHBOARD_ITEM, NAV_ITEMS } from "../../lib/navigation";
 import { CONVERTER_PATH, DASHBOARD_PATH, HOME_PATH } from "../../lib/routes";
 import { GITHUB_URL, KAPEFILES_REPO_URL, SITE_NAME } from "../../lib/site";
+import { ConverterIcon } from "../ui/ConverterIcon";
 import { GitHubMark } from "../ui/GitHubMark";
 import SourceIcon from "../ui/SourceIcon.astro";
-import { NAV_ICONS } from "./navigationIcons";
 
 interface Props {
   canonicalUrl: string;
@@ -29,10 +30,10 @@ reportUrl.searchParams.set(
 
 const references = NAV_ITEMS.filter(({ key }) => key !== "converter");
 const workspace = [
-  { ...DASHBOARD_ITEM, Icon: NAV_ICONS.dashboard },
+  { ...DASHBOARD_ITEM, Icon: LayoutGrid },
   { label: "Saved", href: `${DASHBOARD_PATH}?view=saved`, Icon: Bookmark },
   { label: "Recent", href: `${DASHBOARD_PATH}?view=recent`, Icon: Clock3 },
-  { label: "Sigma converter", href: CONVERTER_PATH, Icon: NAV_ICONS.converter },
+  { label: "Sigma converter", href: CONVERTER_PATH, Icon: ConverterIcon },
 ];
 const sources = [
   { label: "KapeFiles", href: KAPEFILES_REPO_URL },

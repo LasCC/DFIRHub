@@ -545,10 +545,6 @@ function bindSearch(root: HTMLElement) {
     );
   }
 
-  function syncClear() {
-    clear.classList.toggle("hidden", !input.value);
-  }
-
   function refresh() {
     window.clearTimeout(timer);
     tracking.cancel();
@@ -556,7 +552,6 @@ function bindSearch(root: HTMLElement) {
     const query = params.get(SEARCH_QUERY_PARAM) ?? "";
     input.value = query;
     appliedQuery = query.trim();
-    syncClear();
     apply(query, params);
   }
 
@@ -609,7 +604,6 @@ function bindSearch(root: HTMLElement) {
 
   function reset() {
     input.value = "";
-    syncClear();
     submit();
     input.focus();
   }
@@ -677,7 +671,6 @@ function bindSearch(root: HTMLElement) {
     "input",
     () => {
       tracking.cancel();
-      syncClear();
       window.clearTimeout(timer);
       timer = window.setTimeout(submit, 90);
     },

@@ -95,9 +95,6 @@ function setup(root: HTMLElement) {
     }
   };
   const filter = () => {
-    root
-      .querySelector("[data-clear]")
-      ?.classList.toggle("hidden", !search.value);
     const terms = queryTerms(search.value);
     results = items.filter((item) => {
       item.link.hidden = !!(

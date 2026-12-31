@@ -672,6 +672,9 @@
   font-size: 0.81rem;
   color: var(--foreground);
 }
+.detail-search input:placeholder-shown ~ [data-clear] {
+  display: none;
+}
 .detail-search input::placeholder {
   color: var(--muted-foreground);
 }

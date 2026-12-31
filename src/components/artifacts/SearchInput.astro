@@ -31,13 +31,7 @@ const { id, name, label, placeholder, controls } = Astro.props;
   <kbd aria-hidden="true" class="kbd">
     /
   </kbd>
-  <button
-    id={`${id}-clear`}
-    type="button"
-    data-clear
-    aria-label="Clear search"
-    class="hidden"
-  >
+  <button id={`${id}-clear`} type="button" data-clear aria-label="Clear search">
     <X aria-hidden="true" className="size-4" />
   </button>
 </div>

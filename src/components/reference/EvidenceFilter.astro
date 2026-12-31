@@ -30,7 +30,7 @@ const { label, controls, noun } = Astro.props;
       class="clear-paths"
       aria-label="Clear filter"
       title="Clear filter"
-      hidden
+      data-clear
     >
       <X size={15} aria-hidden="true" />
     </button>
@@ -153,7 +153,6 @@ const { label, controls, noun } = Astro.props;
 
       list.scrollTop = 0;
       active = Boolean(term);
-      clear.hidden = !input.value;
       empty.hidden = matches.length > 0;
       empty.textContent = loading
         ? "Searching known values…"

@@ -45,6 +45,7 @@
   right: 0.65rem;
   pointer-events: none;
 }
+.catalog-search input:placeholder-shown ~ [data-clear],
 .catalog-search input:not(:placeholder-shown) + .kbd {
   display: none;
 }

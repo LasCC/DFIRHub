@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ArrowUpRight,
   Clock3,
+  LayoutGrid,
   Menu,
   PanelLeft,
   X,
@@ -35,7 +36,6 @@ import { Search } from "../search/Search";
 import { GitHubMark } from "../ui/GitHubMark";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { librarySections } from "./librarySections";
-import { NAV_ICONS } from "./navigationIcons";
 import { ThemeToggle } from "./ThemeToggle";
 
 import "./shell.css";
@@ -94,7 +94,7 @@ interface NavigationProps {
 }
 
 const libraryViews = [
-  { href: DASHBOARD_PATH, label: "Dashboard", Icon: NAV_ICONS.dashboard },
+  { href: DASHBOARD_PATH, label: "Dashboard", Icon: LayoutGrid },
   { href: `${DASHBOARD_PATH}?view=saved`, label: "Saved", Icon: Bookmark },
   { href: `${DASHBOARD_PATH}?view=recent`, label: "Recent", Icon: Clock3 },
 ];

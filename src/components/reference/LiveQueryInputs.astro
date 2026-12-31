@@ -95,7 +95,6 @@ const numeric = new Set(["PGPORT", "PID"]);
             aria-label={`Clear ${label.toLowerCase()}`}
             title="Restore Bash variable"
             data-clear
-            hidden
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -117,12 +116,11 @@ const numeric = new Set(["PGPORT", "PID"]);
 
     for (const input of root.querySelectorAll("input")) {
       const field = input.closest(".live-field");
-      const clear = field?.querySelector<HTMLButtonElement>("[data-clear]");
       const restore = field?.querySelector<HTMLButtonElement>("[data-restore]");
       const presets =
         field?.querySelectorAll<HTMLButtonElement>("[data-preset]");
       const error = field?.querySelector("p");
-      if (!field || !clear || !error) continue;
+      if (!field || !error) continue;
       const slots = [
         ...code.querySelectorAll<HTMLElement>(
           `[data-argument="${input.name}"]`
@@ -135,7 +133,6 @@ const numeric = new Set(["PGPORT", "PID"]);
       const update = () => {
         const value = input.value;
         const message = argumentError(input.name, value);
-        clear.hidden = !value;
         if (restore) restore.hidden = value === input.defaultValue;
         for (const button of presets ?? []) {
           button.setAttribute(
