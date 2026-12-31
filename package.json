@@ -23,8 +23,6 @@
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@monaco-editor/react": "^4.7.0",
-    "@radix-ui/react-context-menu": "^2.5.1",
-    "@radix-ui/react-dropdown-menu": "^2.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
     "fflate": "^0.8.4",

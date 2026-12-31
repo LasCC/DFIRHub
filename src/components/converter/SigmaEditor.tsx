@@ -1,6 +1,5 @@
 import type { EditorProps, Monaco, OnMount } from "@monaco-editor/react";
 import Editor, { loader } from "@monaco-editor/react";
-import * as Menu from "@radix-ui/react-context-menu";
 import {
   ClipboardPaste,
   Copy,
@@ -9,6 +8,7 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
+import type { RefObject } from "react";
 import {
   useCallback,
   useEffect,
@@ -24,6 +24,7 @@ import type { ParsedRule } from "@/lib/sigma/parse-rule";
 import type { SigmaDiagnostic } from "@/lib/sigma/validate";
 import { validateSigmaRule, validateYamlSyntax } from "@/lib/sigma/validate";
 
+import { ConverterMenu, MenuItem } from "./ConverterPicker";
 import { registerEditorThemes } from "./editorTheme";
 
 const EDITOR_OPTIONS = {
@@ -100,11 +101,98 @@ function useEditorOptions() {
 
 function EditorMenu({
   editor,
+  trigger,
   onManualPaste,
 }: {
   editor: CodeEditor;
+  trigger: RefObject<HTMLDivElement | null>;
   onManualPaste: () => void;
 }) {
+  const menu = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const host = trigger.current;
+    const popover = menu.current;
+    const pointer = anchor.current;
+    if (!(host && popover && pointer)) {
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number | undefined;
+    let held = false;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      held = false;
+    };
+    const open = (x: number, y: number) => {
+      pointer.style.left = `${x}px`;
+      pointer.style.top = `${y}px`;
+      popover.showPopover();
+    };
+
+    // Firefox and WebKit dismiss popovers on pointerup, after contextmenu.
+    host.addEventListener("contextmenu", (event) => event.preventDefault(), {
+      signal,
+    });
+    host.addEventListener(
+      "pointerup",
+      (event) => {
+        if (
+          event.button === 2 ||
+          (event.ctrlKey && detectMacPlatform()) ||
+          held
+        ) {
+          open(event.clientX, event.clientY);
+        }
+        cancel();
+      },
+      { signal }
+    );
+    host.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.key === "ContextMenu" ||
+          (event.shiftKey && event.key === "F10")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          const rect = host.getBoundingClientRect();
+          const position = editor.getPosition();
+          const caret = position && editor.getScrolledVisiblePosition(position);
+          open(
+            rect.left + (caret?.left ?? 0),
+            rect.top + (caret?.top ?? 0) + (caret?.height ?? 0)
+          );
+        }
+      },
+      { capture: true, signal }
+    );
+    // Touch and pen don't always dispatch a contextmenu event.
+    host.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.pointerType !== "mouse") {
+          cancel();
+          timer = window.setTimeout(() => {
+            held = true;
+            open(event.clientX, event.clientY);
+          }, 700);
+        }
+      },
+      { signal }
+    );
+    for (const type of ["pointermove", "pointercancel"]) {
+      host.addEventListener(type, cancel, { signal });
+    }
+    return () => {
+      cancel();
+      controller.abort();
+    };
+  }, [editor, trigger]);
+
   function run(command: string) {
     editor.focus();
     editor.trigger("keyboard", command, null);
@@ -133,40 +221,40 @@ function EditorMenu({
   }
 
   return (
-    <Menu.Portal>
-      <Menu.Content
+    <>
+      <span className="converter-context-anchor" ref={anchor} />
+      <ConverterMenu
+        ref={menu}
         aria-label="Rule editor"
-        className="converter-menu converter-picker converter-context"
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        loop
+        className="converter-picker converter-context"
       >
-        <Menu.Item onSelect={() => run("editor.action.clipboardCutAction")}>
+        <MenuItem onClick={() => run("editor.action.clipboardCutAction")}>
           <Scissors size={15} aria-hidden="true" />
           Cut
-        </Menu.Item>
-        <Menu.Item onSelect={() => run("editor.action.clipboardCopyAction")}>
+        </MenuItem>
+        <MenuItem onClick={() => run("editor.action.clipboardCopyAction")}>
           <Copy size={15} aria-hidden="true" />
           Copy
-        </Menu.Item>
-        <Menu.Item onSelect={paste}>
+        </MenuItem>
+        <MenuItem onClick={paste}>
           <ClipboardPaste size={15} aria-hidden="true" />
           Paste
-        </Menu.Item>
-        <Menu.Separator className="picker-divider" />
-        <Menu.Item onSelect={() => run("editor.action.selectAll")}>
+        </MenuItem>
+        <hr className="picker-divider" />
+        <MenuItem onClick={() => run("editor.action.selectAll")}>
           <TextSelect size={15} aria-hidden="true" />
           Select all
-        </Menu.Item>
-        <Menu.Item onSelect={() => run("editor.action.changeAll")}>
+        </MenuItem>
+        <MenuItem onClick={() => run("editor.action.changeAll")}>
           <TextSelect size={15} aria-hidden="true" />
           Change all occurrences
-        </Menu.Item>
-        <Menu.Item onSelect={() => run("editor.action.quickCommand")}>
+        </MenuItem>
+        <MenuItem onClick={() => run("editor.action.quickCommand")}>
           <SquareTerminal size={15} aria-hidden="true" />
           Command palette
-        </Menu.Item>
-      </Menu.Content>
-    </Menu.Portal>
+        </MenuItem>
+      </ConverterMenu>
+    </>
   );
 }
 
@@ -196,6 +284,7 @@ export const SigmaEditor = ({
 }: SigmaEditorProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
+  const editorHost = useRef<HTMLDivElement>(null);
   const [instance, setInstance] = useState<{
     editor: CodeEditor;
     monaco: Monaco;
@@ -344,34 +433,35 @@ export const SigmaEditor = ({
           <span className="text-sm text-primary">Drop .yml file here</span>
         </div>
       )}
-      <Menu.Root modal={false}>
-        <Menu.Trigger asChild disabled={!instance || editingPlainText}>
-          <div className="h-full">
-            {/* Sending an older render back to Monaco during fast typing can
+      <div
+        className="h-full"
+        ref={editorHost}
+        style={{ WebkitTouchCallout: "none" }}
+      >
+        {/* Sending an older render back to Monaco during fast typing can
                 overwrite newer edits. Only replace text from outside the editor. */}
-            {options && (
-              <Editor
-                defaultValue={rule.text}
-                beforeMount={registerEditorThemes}
-                defaultLanguage="yaml"
-                height="100%"
-                loading={null}
-                onChange={(val) => onChange(val ?? "", "monaco")}
-                onMount={handleEditorMount}
-                options={options}
-                theme={`dfirhub-${theme}`}
-                value={fromMonaco ? undefined : rule.text}
-              />
-            )}
-          </div>
-        </Menu.Trigger>
-        {instance && (
-          <EditorMenu
-            editor={instance.editor}
-            onManualPaste={() => setManualPaste(true)}
+        {options && (
+          <Editor
+            defaultValue={rule.text}
+            beforeMount={registerEditorThemes}
+            defaultLanguage="yaml"
+            height="100%"
+            loading={null}
+            onChange={(val) => onChange(val ?? "", "monaco")}
+            onMount={handleEditorMount}
+            options={options}
+            theme={`dfirhub-${theme}`}
+            value={fromMonaco ? undefined : rule.text}
           />
         )}
-      </Menu.Root>
+      </div>
+      {instance && !editingPlainText && (
+        <EditorMenu
+          trigger={editorHost}
+          editor={instance.editor}
+          onManualPaste={() => setManualPaste(true)}
+        />
+      )}
       {manualPaste && instance && (
         <div className="converter-paste">
           <label htmlFor="native-rule-paste">

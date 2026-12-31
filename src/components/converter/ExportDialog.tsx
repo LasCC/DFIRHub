@@ -1,4 +1,3 @@
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   Check,
   ChevronDown,
@@ -8,14 +7,14 @@ import {
   Link,
   SquareTerminal,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { trackConverterExport, trackConverterShareLink } from "@/lib/analytics";
 import { getBackend, queryFileName } from "@/lib/sigma/backends";
 import type { ParsedRule } from "@/lib/sigma/parse-rule";
 
-import { ConverterMenu } from "./ConverterPicker";
+import { ConverterMenu, MenuItem, MenuTrigger } from "./ConverterPicker";
 
 interface ExportDialogProps {
   rule: ParsedRule;
@@ -42,7 +41,8 @@ export const ExportDialog = ({
   conversions,
   shareUrl,
 }: ExportDialogProps) => {
-  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [copied, triggerCopied] = useCopyFeedback();
@@ -62,7 +62,7 @@ export const ExportDialog = ({
       const { buildDownload } = await loadExporter();
       const { blob, filename } = buildDownload(rule, conversions);
       downloadFile(filename, blob);
-      setOpen(false);
+      menu.current?.hidePopover();
       trackConverterExport("zip", conversions.size);
     } catch {
       setError("Could not create the ZIP file. Try again.");
@@ -83,29 +83,23 @@ export const ExportDialog = ({
   }
 
   const queryFiles = [...conversions].map(([id, query]) => (
-    <Menu.Item
+    <MenuItem
       key={id}
       className={itemClass}
-      onSelect={() => saveFile(queryFileName(id), query, "query")}
+      onClick={() => saveFile(queryFileName(id), query, "query")}
     >
       <SquareTerminal aria-hidden="true" size={16} />
       {getBackend(id)?.name ?? id} query
       <span className="ml-auto font-mono text-muted-foreground text-xs">
         .{getBackend(id)?.extension ?? "txt"}
       </span>
-    </Menu.Item>
+    </MenuItem>
   ));
 
   return (
-    <Menu.Root
-      modal={false}
-      open={open}
-      onOpenChange={(next) => {
-        setError("");
-        setOpen(next);
-      }}
-    >
-      <Menu.Trigger
+    <>
+      <MenuTrigger
+        popoverTarget={menuId}
         className="converter-utility"
         aria-label="Export"
         title="Export"
@@ -117,18 +111,21 @@ export const ExportDialog = ({
           className="converter-action-label"
           size={13}
         />
-      </Menu.Trigger>
+      </MenuTrigger>
       <ConverterMenu
+        id={menuId}
+        ref={menu}
+        onBeforeToggle={() => setError("")}
         align="end"
         aria-label="Export rule and queries"
         className="w-80"
       >
         {conversions.size === 1 && queryFiles}
         {conversions.size > 0 && (
-          <Menu.Item
+          <MenuItem
             className={itemClass}
             disabled={exporting}
-            onSelect={(event) => {
+            onClick={(event) => {
               event.preventDefault();
               savePackage();
             }}
@@ -145,23 +142,23 @@ export const ExportDialog = ({
             <span className="ml-auto font-mono text-muted-foreground text-xs">
               .zip
             </span>
-          </Menu.Item>
+          </MenuItem>
         )}
-        <Menu.Item
+        <MenuItem
           className={itemClass}
-          onSelect={() => saveFile("rule.yml", rule.text, "yaml")}
+          onClick={() => saveFile("rule.yml", rule.text, "yaml")}
         >
           <FileCode2 aria-hidden="true" size={16} />
           Sigma rule
           <span className="ml-auto font-mono text-muted-foreground text-xs">
             .yml
           </span>
-        </Menu.Item>
+        </MenuItem>
         {conversions.size > 1 && queryFiles}
-        <Menu.Separator className="picker-divider" />
-        <Menu.Item
+        <hr className="picker-divider" />
+        <MenuItem
           className={itemClass}
-          onSelect={(event) => {
+          onClick={(event) => {
             event.preventDefault();
             copyLink();
           }}
@@ -175,13 +172,13 @@ export const ExportDialog = ({
           <span aria-live="polite">
             {copied ? "Link copied" : "Copy rule link"}
           </span>
-        </Menu.Item>
+        </MenuItem>
         {error && (
           <p className="px-3 py-2 text-destructive text-xs" role="alert">
             {error}
           </p>
         )}
       </ConverterMenu>
-    </Menu.Root>
+    </>
   );
 };

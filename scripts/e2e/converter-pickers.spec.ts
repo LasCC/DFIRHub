@@ -11,7 +11,7 @@ test("the converter only auto-collapses the sidebar before a width is chosen", a
 }) => {
   await page.setViewportSize({ width: 1060, height: 800 });
   await page.goto("/converter");
-  const rail = page.locator("astro-island:not([ssr]) .resize-rail");
+  const rail = page.locator(".resize-rail");
   await expect(rail).toHaveAccessibleName("Collapse sidebar");
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(rail).toHaveAccessibleName("Expand sidebar");
@@ -74,6 +74,31 @@ test("the keyboard selects targets and built-in pipelines", async ({
   await pipeline.click();
   await menu.getByRole("menuitemradio", { name: "None" }).click();
   await expect(pipeline).toHaveAccessibleName("Pipeline: None");
+});
+
+test("target typeahead and wrapping move focus without changing the selection", async ({
+  page,
+}) => {
+  await page.goto("/converter");
+  const trigger = page.getByRole("button", { name: /^Target:/u });
+  await trigger.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Targets" });
+  const selected = menu.getByRole("menuitemradio", { checked: true });
+  await expect(selected).toBeFocused();
+  await page.keyboard.type("cort");
+  await expect(
+    menu.getByRole("menuitemradio", { name: "Cortex XDR" })
+  ).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(
+    menu.getByRole("menuitem", { name: "Request a target" })
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(selected).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAccessibleName("Target: Splunk");
 });
 
 test("a small screen shows the last selected target and keeps Compare open", async ({

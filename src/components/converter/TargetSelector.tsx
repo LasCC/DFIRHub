@@ -1,4 +1,3 @@
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Columns, ExternalLink } from "lucide-react";
 
 import {
@@ -87,43 +86,33 @@ export const TargetSelector = ({
   const groups = groupBackends(correlationTypes).map(
     ({ label, items, disabled }) =>
       items.length > 0 ? (
-        <Menu.Group aria-label={label} className="picker-group" key={label}>
-          <Menu.Label className="picker-label">{label}</Menu.Label>
+        <fieldset aria-label={label} className="picker-group" key={label}>
+          <div className="picker-label">{label}</div>
           {items.map((backend) => {
             const { id, name } = backend;
-            const choice = (
-              <PickerChoice icon={<TargetIcon id={id} />} name={name} />
-            );
-            const reason = disabled
-              ? describeCorrelationLimit(backend, correlationTypes)
-              : undefined;
-            if (multiSelect) {
-              const checked = selectedMulti.includes(id);
-              return (
-                <Menu.CheckboxItem
-                  checked={checked}
-                  disabled={disabled && !checked}
-                  key={id}
-                  onCheckedChange={(next) => toggle(id, next)}
-                  onSelect={(event) => event.preventDefault()}
-                  title={reason}
-                >
-                  {choice}
-                </Menu.CheckboxItem>
-              );
-            }
+            const checked = multiSelect
+              ? selectedMulti.includes(id)
+              : selected === id;
             return (
-              <Menu.RadioItem
-                disabled={disabled}
+              <PickerChoice
+                checked={checked}
+                disabled={disabled && !(multiSelect && checked)}
+                icon={<TargetIcon id={id} />}
                 key={id}
-                title={reason}
-                value={id}
-              >
-                {choice}
-              </Menu.RadioItem>
+                multiple={multiSelect}
+                name={name}
+                onClick={() =>
+                  multiSelect ? toggle(id, !checked) : choose(id)
+                }
+                title={
+                  disabled
+                    ? describeCorrelationLimit(backend, correlationTypes)
+                    : undefined
+                }
+              />
             );
           })}
-        </Menu.Group>
+        </fieldset>
       ) : null
   );
 
@@ -139,26 +128,20 @@ export const TargetSelector = ({
       label="Target"
       value={targetName}
     >
-      {multiSelect ? (
-        groups
-      ) : (
-        <Menu.RadioGroup onValueChange={choose} value={selected}>
-          {groups}
-        </Menu.RadioGroup>
-      )}
-      <Menu.Separator className="picker-divider" />
-      <Menu.Item asChild>
-        <a
-          className="picker-request"
-          href={BACKEND_REQUEST_URL}
-          onClick={trackConverterBackendRequest}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          Request a target
-          <ExternalLink aria-hidden="true" size={13} />
-        </a>
-      </Menu.Item>
+      {groups}
+      <hr className="picker-divider" />
+      <a
+        role="menuitem"
+        tabIndex={-1}
+        className="picker-request"
+        href={BACKEND_REQUEST_URL}
+        onClick={trackConverterBackendRequest}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Request a target
+        <ExternalLink aria-hidden="true" size={13} />
+      </a>
     </ConverterPicker>
   );
 };

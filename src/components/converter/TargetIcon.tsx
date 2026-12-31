@@ -53,6 +53,7 @@ export const TargetIcon = ({ id }: { id: string }) => {
       alt=""
       className={`size-4 rounded-[3px] object-contain dark:brightness-125${id === "datadog" ? " bg-white p-px" : ""}`}
       height={16}
+      loading="lazy"
       src={marks[id]}
       width={16}
     />

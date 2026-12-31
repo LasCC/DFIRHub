@@ -1,4 +1,3 @@
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import { CircleSlash, LockKeyhole } from "lucide-react";
 
 import { presetLabel, sharedPipelines } from "@/lib/sigma/pipelines";
@@ -27,6 +26,7 @@ function PipelineIcon({ name }: { name: string }) {
   return (
     <img
       alt=""
+      loading="lazy"
       height={18}
       src={PIPELINES[name]?.icon ?? "/sources/collections.svg"}
       width={18}
@@ -74,6 +74,18 @@ export const PipelineSelector = ({
     ? availablePipelines
     : sharedPipelines;
 
+  function choice(id: string, name: string) {
+    return (
+      <PickerChoice
+        checked={selectedPipeline === id}
+        icon={<PipelineIcon name={id} />}
+        key={id}
+        name={name}
+        onClick={() => onPipelineChange(id)}
+      />
+    );
+  }
+
   return (
     <ConverterPicker
       icon={<PipelineIcon name={selectedPipeline} />}
@@ -86,7 +98,7 @@ export const PipelineSelector = ({
     >
       {fixed.length > 0 && (
         <>
-          <Menu.Label className="picker-label">Set by target</Menu.Label>
+          <div className="picker-label">Set by target</div>
           {fixed.map((name) => (
             <div
               className="flex items-center gap-2 px-2.5 py-1.5 text-muted-foreground"
@@ -96,39 +108,23 @@ export const PipelineSelector = ({
               {name}
             </div>
           ))}
-          <Menu.Separator className="picker-divider" />
-          <Menu.Label className="picker-label">Other targets</Menu.Label>
+          <hr className="picker-divider" />
+          <div className="picker-label">Other targets</div>
         </>
       )}
-      <Menu.RadioGroup
-        onValueChange={onPipelineChange}
-        value={selectedPipeline}
-      >
-        <Menu.RadioItem value="">
-          <PickerChoice icon={<PipelineIcon name="" />} name="None" />
-        </Menu.RadioItem>
-        {names.map((name) => (
-          <Menu.RadioItem key={name} value={name}>
-            <PickerChoice
-              icon={<PipelineIcon name={name} />}
-              name={PIPELINES[name]?.label ?? name}
-            />
-          </Menu.RadioItem>
-        ))}
-        {Object.keys(providerPipelines).length > 0 && (
-          <>
-            <Menu.Separator className="picker-divider" />
-            <Menu.Label className="px-2.5 py-1.5 text-xs text-muted-foreground">
-              Target pipelines
-            </Menu.Label>
-            {Object.entries(providerPipelines).map(([id, name]) => (
-              <Menu.RadioItem value={id} key={id}>
-                <PickerChoice name={name} icon={<PipelineIcon name={id} />} />
-              </Menu.RadioItem>
-            ))}
-          </>
-        )}
-      </Menu.RadioGroup>
+      {choice("", "None")}
+      {names.map((name) => choice(name, PIPELINES[name]?.label ?? name))}
+      {Object.keys(providerPipelines).length > 0 && (
+        <>
+          <hr className="picker-divider" />
+          <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
+            Target pipelines
+          </div>
+          {Object.entries(providerPipelines).map(([id, name]) =>
+            choice(id, name)
+          )}
+        </>
+      )}
     </ConverterPicker>
   );
 };

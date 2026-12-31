@@ -169,7 +169,7 @@
   text-align: left;
 }
 
-.converter-select + .converter-select::before {
+.converter-select ~ .converter-select::before {
   content: "";
   position: absolute;
   left: -0.5rem;
@@ -268,7 +268,7 @@
 
 button.converter-select:hover,
 .converter-icon:hover,
-.converter-select[aria-expanded="true"] {
+.converter-select:has(+ :popover-open) {
   background: var(--muted);
   color: var(--foreground);
 }
@@ -277,15 +277,16 @@ button.converter-select:hover,
   border-color: var(--edge-hover);
 }
 
-.converter-select[aria-expanded="true"] > svg {
+.converter-select:has(+ :popover-open) > svg {
   transform: rotate(180deg);
 }
 
 .converter-menu {
   --menu-shadow: color-mix(in srgb, var(--scroll-shadow) 56%, transparent);
-  z-index: 50;
+  --available-height: calc(100dvh - 1.5rem);
+  margin: auto;
   max-width: calc(100vw - 1.5rem);
-  max-height: min(27rem, var(--radix-dropdown-menu-content-available-height));
+  max-height: min(27rem, var(--available-height));
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 0.25rem;
@@ -308,6 +309,8 @@ button.converter-select:hover,
 }
 
 .converter-menu [role^="menuitem"] {
+  width: 100%;
+  text-align: start;
   cursor: pointer;
   border-radius: var(--radius-control);
   outline: none;
@@ -315,8 +318,37 @@ button.converter-select:hover,
 
 .converter-picker {
   font: 450 0.84375rem / 1.25rem var(--font-sans);
-  width: max(15rem, var(--radix-dropdown-menu-trigger-width));
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  width: 15rem;
+  max-height: var(--available-height);
+}
+
+/* When neither edge of the trigger leaves enough room, center the menu
+   across the viewport. Older browsers keep the default centered popover. */
+@position-try --converter-narrow {
+  position-area: block-end span-all;
+  justify-self: center;
+}
+
+@supports (position-area: block-end span-inline-end) {
+  .converter-menu {
+    --available-height: calc(100% - 1.125rem);
+    inset: auto;
+    margin: 0.375rem 0;
+    position-area: block-end span-inline-end;
+    position-try-order: most-height;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-block flip-inline,
+      --converter-narrow,
+      --converter-narrow flip-block;
+  }
+  .converter-menu[data-align="end"] {
+    position-area: block-end span-inline-start;
+  }
+  .converter-picker {
+    width: max(15rem, anchor-size(width));
+  }
 }
 
 .picker-label {
@@ -330,6 +362,7 @@ button.converter-select:hover,
 .picker-divider {
   content: "";
   display: block;
+  border: none;
   margin: 0.25rem 0.625rem;
   height: 1px;
   background: color-mix(in srgb, var(--overlay) 12%, transparent);
@@ -352,7 +385,7 @@ button.converter-select:hover,
   font-weight: 560;
 }
 
-.converter-menu [data-highlighted]:not([aria-checked="true"]) {
+.converter-menu [role^="menuitem"]:focus:not([aria-checked="true"]) {
   background: color-mix(in srgb, var(--overlay) 8%, transparent);
   color: var(--foreground);
 }
@@ -363,18 +396,18 @@ button.converter-select:hover,
 }
 
 @media (forced-colors: active) {
-  .converter-menu [data-highlighted] {
+  .converter-menu [role^="menuitem"]:focus {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
 }
 
-.converter-menu [data-disabled] {
+.converter-menu :disabled {
   color: var(--muted-foreground);
   cursor: not-allowed;
 }
 
-.converter-menu [data-disabled] img {
+.converter-menu :disabled img {
   opacity: 0.55;
 }
 
@@ -671,14 +704,19 @@ button.converter-select:hover,
   min-height: 100%;
 }
 
+.converter-context-anchor {
+  position: fixed;
+  pointer-events: none;
+  anchor-name: --converter-pointer;
+}
 .converter-context {
+  position-anchor: --converter-pointer;
   width: 14rem;
-  max-height: var(--radix-context-menu-content-available-height);
 }
 .converter-context svg {
   color: var(--muted-foreground);
 }
-.converter-context [data-highlighted] svg {
+.converter-context :focus svg {
   color: var(--converter);
 }
 
