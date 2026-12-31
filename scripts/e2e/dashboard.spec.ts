@@ -428,6 +428,29 @@ test("bookmark and pin a reference, open it from Saved and clear history indepen
   ).toHaveCount(0);
 });
 
+test("recent sidebar links stay visible across dashboard views until history is cleared", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.goto("/linux/ssh-logins");
+  const nav = navigation(page);
+  const shortcut = nav.getByRole("link", { name: "SSH authentication" });
+  const checkView = async (name: string) => {
+    const view = nav.getByRole("link", { name, exact: true });
+    await view.click();
+    await expect(view).toHaveAttribute("aria-current", "page");
+    await expect(shortcut).toBeVisible();
+  };
+  await checkView("Dashboard");
+  await checkView("Saved");
+  await checkView("Recent");
+  await page.getByRole("button", { name: "Clear history" }).click();
+  await expect(shortcut).toBeHidden();
+  await expect(
+    nav.getByRole("heading", { name: "Recently viewed" })
+  ).toBeHidden();
+});
+
 test("library shortcuts follow catalog filters, including back and reset", async ({
   page,
 }) => {

@@ -37,24 +37,19 @@ function recentLink({ url, title, kind }: SearchSummary) {
 
 function updateLibrary(path: string) {
   const { bookmarks, recent, view } = readLibraryState();
-  const personal =
-    path === DASHBOARD_PATH && (view === "recent" || view === "saved");
   if (path === DASHBOARD_PATH) {
+    const activeView =
+      view === "recent" || view === "saved" ? view : "dashboard";
     for (const link of document.querySelectorAll<HTMLAnchorElement>(
       "[data-view-link]"
     )) {
-      link.ariaCurrent =
-        link.dataset.viewLink === (personal ? view : "dashboard")
-          ? "page"
-          : null;
+      link.ariaCurrent = link.dataset.viewLink === activeView ? "page" : null;
     }
   }
   for (const count of document.querySelectorAll(".rail-count")) {
     count.textContent = bookmarks.length ? String(bookmarks.length) : "";
   }
-  const previous = personal
-    ? []
-    : recent.filter(({ url }) => url !== path).slice(0, 3);
+  const previous = recent.filter(({ url }) => url !== path).slice(0, 3);
   for (const list of document.querySelectorAll<HTMLElement>(".rail-recent")) {
     list.hidden = !previous.length;
     for (const link of list.querySelectorAll("a")) {
