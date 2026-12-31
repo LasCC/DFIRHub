@@ -571,6 +571,24 @@ test("arrow keys select an activity and Tab reaches its evidence", async ({
   await expect(link).toBeVisible();
 });
 
+test("the desktop footer balances reference links across two columns", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1255, height: 800 });
+  await page.goto("/");
+  const links = page
+    .getByRole("contentinfo")
+    .getByRole("navigation", { name: "Reference" })
+    .getByRole("link");
+  await expect(links).toHaveCount(9);
+  const columns = await links.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().left)
+  );
+  expect(new Set(columns.slice(0, 5)).size).toBe(1);
+  expect(new Set(columns.slice(5)).size).toBe(1);
+  expect(columns[5]).toBeGreaterThan(columns[0]);
+});
+
 test.describe("mobile landing page without JavaScript", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
 
