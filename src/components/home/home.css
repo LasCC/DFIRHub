@@ -70,7 +70,7 @@
 .landing .suggestions {
   --motion-size: 2rem;
   margin: 1.35rem auto 0;
-  max-width: 38rem;
+  max-width: 41rem;
   display: grid;
   /* The button is hidden until the carousel connects. Keep its track reserved. */
   grid-template-columns: minmax(0, 1fr) var(--motion-size);
@@ -81,7 +81,7 @@
 }
 .landing .suggestions nav:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 0.5rem;
 }
 @media (prefers-reduced-motion: reduce), (scripting: none) {
@@ -106,9 +106,8 @@
   background-color: var(--rail);
   border: 1px solid var(--border);
   color: color-mix(in srgb, var(--foreground) 76%, var(--muted-foreground));
-  padding: 0.23rem 0.45rem;
+  padding: 0.23rem 0.25rem;
   line-height: 1.25;
-  overflow-wrap: anywhere;
   font-weight: 490;
 }
 .landing .suggestions img {
@@ -194,11 +193,11 @@
     --motion-size: 2.25rem;
   }
   .landing .suggestions nav:not([hidden]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
   }
   .landing .suggestions a {
     justify-content: flex-start;
-    padding-inline: clamp(0.375rem, 2.4vw, 0.875rem);
+    padding-inline: clamp(5px, 1.65vw, 8px);
     text-align: left;
   }
 }

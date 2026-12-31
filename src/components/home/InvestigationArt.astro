@@ -154,6 +154,21 @@ const middle = Math.round(center);
     filter: drop-shadow(0 8px 8px #12092033);
     pointer-events: none;
   }
+  /* Make room for the enlarged artwork without moving the links under the pointer. */
+  :global(.landing:not([data-arrangement])) {
+    .marker:has(+ .marker + [data-active]) .art {
+      translate: -12%;
+    }
+    .marker:has(+ [data-active]) .art {
+      translate: -24%;
+    }
+    .marker[data-active] + .marker .art {
+      translate: 24%;
+    }
+    .marker[data-active] + .marker + .marker .art {
+      translate: 12%;
+    }
+  }
   .marker[data-active] .art {
     scale: var(--selected-scale);
     filter: drop-shadow(0 6px 6px #12092033)
@@ -208,6 +223,7 @@ const middle = Math.round(center);
        trade scale at the same pace as the row travels one slot. */
     .art {
       transition:
+        translate var(--shift, 320ms var(--ease-out)),
         scale var(--shift, 320ms var(--ease-out)),
         filter var(--shift, 280ms var(--ease-out));
     }

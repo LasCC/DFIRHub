@@ -122,13 +122,13 @@ const TOPICS: Topic[] = [
     icon: sourceImage("ai-framework"),
     tint: "#ff524d",
     secondaryTint: "#ff9761",
-    example: "CyberStrikeAI",
+    example: "ARTEX",
     catalog: AI_FRAMEWORK_PATH,
     examples: [
-      { framework: "cyberstrikeai" },
+      { framework: "artex" },
+      { framework: "strix" },
+      { framework: "cairn" },
       { framework: "pentagi" },
-      { framework: "redamon" },
-      { framework: "openhack" },
     ],
   },
   {

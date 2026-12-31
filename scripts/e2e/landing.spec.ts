@@ -131,14 +131,22 @@ test("the AI Framework hero icon links to the directory and suggests real profil
     name: "Examples for AI Framework",
   });
   await expect(examples.getByRole("link")).toHaveText([
-    "CyberStrikeAI",
+    "ARTEX",
+    "Strix",
+    "Cairn",
     "PentAGI",
-    "RedAmon",
-    "OpenHack",
   ]);
+  await expect(examples.getByRole("link").first()).toHaveAttribute(
+    "href",
+    "/ai-framework/artex"
+  );
+  await expect(examples.getByRole("link", { name: "Cairn" })).toHaveAttribute(
+    "href",
+    "/ai-framework/cairn"
+  );
   await expect(page.locator("#home-search")).toHaveAttribute(
     "placeholder",
-    /CyberStrikeAI/u
+    /ARTEX/u
   );
   await robot.press("Enter");
   await expect(page).toHaveURL("/ai-framework");
@@ -146,6 +154,39 @@ test("the AI Framework hero icon links to the directory and suggests real profil
     page.getByRole("link", { name: /Browse \d+ target hunts/u })
   ).toBeVisible();
 });
+
+for (const width of [1255, 641, 375, 320]) {
+  test(`registry suggestions fit beside the pause button at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: "Pause animation" })
+    ).toBeVisible();
+    await page.locator('[data-topic="registry"]').focus();
+    const examples = page.getByRole("navigation", {
+      name: "Examples for Windows registry",
+    });
+    const link = examples.getByRole("link", { name: "AppCompatCache" });
+    await expect(link).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await examples.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)
+    ).toBe(true);
+    expect(
+      await link.evaluate((item) => {
+        const text = document.createRange();
+        text.selectNodeContents(item.lastChild ?? item);
+        return (
+          text.getClientRects().length === 1 &&
+          item.scrollWidth <= item.clientWidth
+        );
+      })
+    ).toBe(true);
+  });
+}
 
 test("the glow follows the focused icon with reduced motion", async ({
   page,
@@ -324,6 +365,7 @@ test("global search suspends the spotlight until the dialog closes", async ({
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
   await page.goto("/");
+  const arc = page.locator(".arc");
   const active = page.locator("[data-examples]:visible");
   await expect(page.locator(".motion")).toBeVisible();
   await page
@@ -331,10 +373,13 @@ test("global search suspends the spotlight until the dialog closes", async ({
     .getByRole("button", { name: "Open search dialog" })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(arc).not.toHaveAttribute("data-playing", "");
   await page.clock.fastForward(6000);
   await expect(active).toHaveAttribute("data-examples", "ai-framework");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
+  // The dialog becomes hidden before its close event restarts the carousel.
+  await expect(arc).toHaveAttribute("data-playing", "");
   await page.clock.fastForward(5100);
   await expect(active).toHaveAttribute("data-examples", "linux");
 });
@@ -409,6 +454,18 @@ for (const width of [1440, 768, 393, 320]) {
     expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
     await expectLargerIcon(page, "ai-framework");
     await expectCenteredIcon(page);
+    const checkSpacing = async () => {
+      const boxes = await arc
+        .locator(".art")
+        .evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().toJSON())
+        );
+      expect(boxes).toHaveLength(9);
+      const gaps = boxes.slice(1).map((box, i) => box.left - boxes[i].right);
+      expect(Math.min(...gaps)).toBeGreaterThan(steps[0] / 5);
+      return boxes;
+    };
+    await checkSpacing();
     await link.hover();
     await expectLargerIcon(page, "registry");
     expect(await slots()).toEqual(initial);
@@ -419,14 +476,7 @@ for (const width of [1440, 768, 393, 320]) {
     );
     const top = await heading.evaluate((el) => el.getBoundingClientRect().top);
     expect(caption.bottom).toBeLessThan(top);
-    const icons = await arc
-      .locator(".art")
-      .evaluateAll((items) =>
-        items.map((item) => item.getBoundingClientRect().toJSON())
-      );
-    expect(icons).toHaveLength(9);
-    const gaps = icons.slice(1).map((icon, i) => icon.left - icons[i].right);
-    expect(Math.min(...gaps)).toBeGreaterThan(0);
+    const icons = await checkSpacing();
     for (const icon of icons) {
       expect(icon.left).toBeGreaterThanOrEqual(0);
       expect(icon.right).toBeLessThanOrEqual(width);
