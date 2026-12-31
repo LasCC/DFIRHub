@@ -20,28 +20,42 @@
     background: var(--table-heading);
     box-shadow: 0 1px var(--border);
   }
-  .scroll-frame::before,
-  .scroll-frame::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    inset-inline: 0;
-    height: 1.5rem;
-    pointer-events: none;
-    opacity: 0;
-    background: linear-gradient(var(--scroll-shadow), transparent);
-    transition: opacity 140ms ease;
+  /* A non-scrolling list has an inactive timeline and no shadows. Negative
+     margins keep the sticky overlays out of the measured content height. */
+  @supports (animation-timeline: scroll()) and (animation-range: 0px 2px) {
+    .scroll-viewport::before,
+    .scroll-viewport::after {
+      content: "";
+      display: block;
+      position: sticky;
+      z-index: 2;
+      left: 0;
+      height: 1.5rem;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(var(--scroll-shadow), transparent);
+      animation-name: show-shadow;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: scroll();
+      animation-range: 0px 2px;
+    }
+    .scroll-viewport::before {
+      top: var(--scroll-header, 0px);
+      margin-bottom: -1.5rem;
+    }
+    .scroll-viewport::after {
+      bottom: 0;
+      margin-top: -1.5rem;
+      transform: scaleY(-1);
+      animation-direction: reverse;
+      animation-range: calc(100% - 2px) 100%;
+    }
   }
-  .scroll-frame::before {
-    top: var(--scroll-header, 0px);
-  }
-  .scroll-frame::after {
-    bottom: 0;
-    transform: scaleY(-1);
-  }
-  .scroll-frame[data-above]::before,
-  .scroll-frame[data-below]::after {
-    opacity: 1;
+  @keyframes show-shadow {
+    to {
+      opacity: 1;
+    }
   }
 }
 .path-preview {

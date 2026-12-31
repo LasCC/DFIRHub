@@ -16,6 +16,45 @@ async function openSearch(page: Page, sigma = false) {
   return { dialog, input, list, selected, trigger };
 }
 
+test("Quick find keeps focus in the search field while navigating and returns it on dismissal", async ({
+  page,
+}) => {
+  const { dialog, input, list, trigger } = await openSearch(page);
+  const options = list.getByRole("option");
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await input.press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await expect(options.last()).toBeInViewport({ ratio: 1 });
+  await input.press("ArrowDown");
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await expect(options.first()).toBeInViewport({ ratio: 1 });
+  await input.press("Alt+ArrowDown");
+  await expect(
+    list.getByRole("group", { name: "Go to" }).getByRole("option").first()
+  ).toHaveAttribute("aria-selected", "true");
+  await input.press("Home");
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await expect(input).toBeFocused();
+
+  const clear = dialog.getByRole("button", { name: "Clear search" });
+  await expect(clear).toBeHidden();
+  await input.fill("Chrome");
+  await clear.click();
+  await expect(input).toHaveValue("");
+  await expect(clear).toBeHidden();
+  await input.press("Control+k");
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  await trigger.press("Enter");
+  await dialog.getByRole("button", { name: "Esc to close search" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(input).toBeFocused();
+  await page.mouse.click(2, 2);
+  await expect(trigger).toBeFocused();
+});
+
 for (const [platform, modifier] of [
   ["Macintosh; Intel Mac OS X 10_15_7", "Meta"],
   ["Windows NT 10.0; Win64; x64", "Control"],
@@ -274,7 +313,7 @@ for (const width of [1440, 320]) {
     await page.evaluate(() => document.fonts.ready);
     // Sample the busy render itself. It may be gone by the next Playwright poll.
     const snapshots = await dialog.evaluateHandle((root) => {
-      const results = root.querySelector<HTMLElement>("[cmdk-list]");
+      const results = root.querySelector<HTMLElement>('[role="listbox"]');
       if (!results) {
         throw new Error("Missing search results");
       }
@@ -401,10 +440,10 @@ test("SigmaHQ filters, previews and pages through matches on a phone", async ({
   await dialog.getByRole("button", { name: "Reset filters" }).click();
   await expect(dialog.getByLabel("Platform", { exact: true })).toHaveValue("");
   await expect(dialog.getByLabel("Severity", { exact: true })).toHaveValue("");
-  const id = await selected.getAttribute("data-value");
+  const id = await selected.getAttribute("value");
   await input.fill(id ?? "");
   await expect(list.getByRole("option")).toHaveCount(1);
-  await expect(selected).toHaveAttribute("data-value", id ?? "");
+  await expect(selected).toHaveAttribute("value", id ?? "");
   await expect(
     dialog.getByRole("button", { name: "Copy rule ID" })
   ).toBeVisible();
@@ -427,7 +466,7 @@ for (const [query, url] of [
     const { input, list } = await openSearch(page);
     const first = list.getByRole("option").first();
     await input.fill(query);
-    await expect(first).toHaveAttribute("data-value", url);
+    await expect(first).toHaveAttribute("value", url);
   });
 }
 

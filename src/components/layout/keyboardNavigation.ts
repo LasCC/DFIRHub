@@ -25,9 +25,7 @@ export function plainShortcutKey(event: KeyboardEvent): string {
 }
 
 export function hasOpenDialog() {
-  return Boolean(
-    document.querySelector('dialog[open], [role="dialog"][data-state="open"]')
-  );
+  return Boolean(document.querySelector("dialog[open]"));
 }
 
 export function installKeyboardNavigation() {

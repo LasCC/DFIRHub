@@ -529,12 +529,11 @@ test("event 20003 keeps field names and status definitions in one scroll area", 
     .getByRole("navigation", { name: "On this page" })
     .locator('[aria-current="location"]');
   await expect(current).toHaveText("Event fields");
-  const frame = page.locator(".event-fields [data-evidence-frame]");
   const list = page.locator("#fields-heading-list");
   await expect(list).not.toContainText("7045");
-  await expect(frame).toHaveAttribute("data-below", "");
+  await expect(list).toHaveCSS("opacity", "1", { pseudo: "after" });
   await list.press("End");
-  await expect(frame).toHaveAttribute("data-above", "");
+  await expect(list).toHaveCSS("opacity", "1", { pseudo: "before" });
   await list.locator("summary").click();
   await expect(
     list.getByText("Installation Successful", { exact: true })
@@ -552,8 +551,8 @@ test("event 20003 keeps field names and status definitions in one scroll area", 
   await filter.clear();
   await expect(list.locator("dd:visible")).toHaveCount(13);
   await expect(
-    page.locator(".event-sample [data-evidence-frame]").first()
-  ).toHaveAttribute("data-below", "");
+    page.locator(".event-sample .scroll-viewport").first()
+  ).toHaveCSS("opacity", "1", { pseudo: "after" });
 });
 
 test("the CyberChef panel renders its icon", async ({ page }) => {

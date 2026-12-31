@@ -545,32 +545,27 @@ for (const path of [
     const frame = page.locator(".scroll-frame:has([data-scroll-heading])");
     const viewport = frame.locator(".scroll-viewport");
     const headers = frame.locator("[data-scroll-heading]");
-    const opacity = (part: string) =>
-      frame.evaluate(
-        (el, pseudo) => getComputedStyle(el, pseudo).opacity,
-        part
-      );
-    await expect.poll(() => opacity("::after")).toBe("1");
-    await expect.poll(() => opacity("::before")).toBe("0");
+    await expect(viewport).toHaveCSS("opacity", "1", { pseudo: "after" });
+    await expect(viewport).toHaveCSS("opacity", "0", { pseudo: "before" });
     const start = await headers.evaluate(
       (el) => el.getBoundingClientRect().top
     );
     await viewport.evaluate((el) => {
       el.scrollTop = 90;
     });
-    await expect.poll(() => opacity("::before")).toBe("1");
-    await expect.poll(() => opacity("::after")).toBe("1");
+    await expect(viewport).toHaveCSS("opacity", "1", { pseudo: "before" });
+    await expect(viewport).toHaveCSS("opacity", "1", { pseudo: "after" });
     await viewport.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
-    await expect.poll(() => opacity("::after")).toBe("0");
-    await expect.poll(() => opacity("::before")).toBe("1");
+    await expect(viewport).toHaveCSS("opacity", "0", { pseudo: "after" });
+    await expect(viewport).toHaveCSS("opacity", "1", { pseudo: "before" });
     expect(
       await headers.evaluate((el) => el.getBoundingClientRect().top)
     ).toBeCloseTo(start, 0);
     await headers.getByRole("button").first().click();
-    await expect.poll(() => opacity("::before")).toBe("0");
-    await expect.poll(() => opacity("::after")).toBe("1");
+    await expect(viewport).toHaveCSS("opacity", "0", { pseudo: "before" });
+    await expect(viewport).toHaveCSS("opacity", "1", { pseudo: "after" });
   });
 }
 
@@ -608,7 +603,9 @@ test("a shortened Windows location reveals the original path on hover and keyboa
   await page.setViewportSize({ width: 390, height: 760 });
   expect(await frame.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(390);
   await page.locator("main").getByRole("searchbox").fill("1password");
-  await expect(frame).not.toHaveAttribute("data-below");
+  await expect(frame.locator(".scroll-viewport")).toHaveCSS("opacity", "0", {
+    pseudo: "after",
+  });
 });
 
 test("a filename search uses the matching path and restores the original result", async ({

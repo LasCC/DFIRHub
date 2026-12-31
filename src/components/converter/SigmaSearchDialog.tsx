@@ -111,8 +111,8 @@ const RuleItem = ({
       onSelect={() => onSelect(entry)}
       value={entry.id}
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex items-center gap-2">
+      <span className="min-w-0 flex-1 space-y-0.5">
+        <span className="flex items-center gap-2">
           {isLoading && (
             <Loader2
               aria-label="Importing rule"
@@ -125,8 +125,8 @@ const RuleItem = ({
           >
             <HighlightedText query={query} text={entry.title} />
           </span>
-        </div>
-        <div className="flex items-center gap-2 text-muted-foreground text-xs">
+        </span>
+        <span className="flex items-center gap-2 text-muted-foreground text-xs">
           <Severity level={entry.level} />
           {source && (
             <span className="truncate" title={source}>
@@ -147,8 +147,8 @@ const RuleItem = ({
               )}
             </span>
           )}
-        </div>
-      </div>
+        </span>
+      </span>
     </CommandItem>
   );
 };
@@ -255,13 +255,6 @@ export const SigmaSearchDialog = ({
     setSelection(null);
   }
 
-  function changeOpen(next: boolean) {
-    if (!next) {
-      cancelSelection();
-    }
-    onOpenChange(next);
-  }
-
   function changeQuery(value: string) {
     searchInputRef.current?.focus();
     cancelSelection();
@@ -310,8 +303,10 @@ export const SigmaSearchDialog = ({
       label="Search SigmaHQ rules"
       onSelectionChange={setActiveId}
       selectedValue={activeRule?.id ?? activeId}
-      onOpenChange={changeOpen}
-      open
+      onClose={() => {
+        cancelSelection();
+        onOpenChange(false);
+      }}
     >
       <CommandInput
         ref={searchInputRef}

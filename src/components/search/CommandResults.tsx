@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
 import { CommandList } from "@/components/ui/command";
-import { observeScrollFrame } from "@/components/ui/scrollFrame";
 
 interface CommandResultsProps {
   input: RefObject<HTMLInputElement | null>;
@@ -22,7 +21,7 @@ interface CommandResultsProps {
 }
 
 // On small screens the same inspector becomes a page within the dialog.
-// Keep the list mounted so cmdk retains its selection and keyboard bindings.
+// Keep the list mounted so it retains its scroll position behind the preview.
 export function CommandResults({
   input,
   previewOnTap,
@@ -41,6 +40,7 @@ export function CommandResults({
   const [reading, setReading] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const position = values.indexOf(selection);
   const inspect = Boolean(preview && reading);
   const Toggle = inspect ? List : Eye;
@@ -58,16 +58,23 @@ export function CommandResults({
     }
   }, [selection]);
 
-  function backToList() {
-    setReading(false);
-    // cmdk cannot scroll to a selected option while the mobile inspector covers the list.
-    requestAnimationFrame(() => {
-      input.current
-        ?.closest("[cmdk-root]")
-        ?.querySelector('[cmdk-item][aria-selected="true"]')
-        ?.scrollIntoView({ block: "nearest" });
-    });
-  }
+  // The selected row may have changed while the mobile preview hid the list.
+  useLayoutEffect(() => {
+    const results = list.current;
+    if (!results || inspect) {
+      return;
+    }
+    if (!selection) {
+      results.scrollTop = 0;
+      return;
+    }
+    const selected = results.querySelector('[aria-selected="true"]');
+    const groupHeading = selected?.previousElementSibling;
+    if (groupHeading?.classList.contains("command-group-heading")) {
+      groupHeading.scrollIntoView({ block: "nearest" });
+    }
+    selected?.scrollIntoView({ block: "nearest" });
+  }, [inspect, selection]);
 
   return (
     <div
@@ -88,15 +95,16 @@ export function CommandResults({
             disabled={busy && !inspect}
             className="inspect-toggle focus-ring"
             aria-label={inspect ? "Back to results" : "Show preview"}
-            onClick={() => (inspect ? backToList() : setReading(true))}
+            onClick={() => setReading(!inspect)}
           >
             <Toggle size={15} aria-hidden="true" />
             {inspect ? "Results" : "Preview"}
           </button>
         )}
       </div>
-      <div className="scroll-frame" ref={observeScrollFrame}>
+      <div className="scroll-frame">
         <CommandList
+          ref={list}
           aria-busy={busy}
           label={label}
           onClickCapture={(event) => {
@@ -109,8 +117,9 @@ export function CommandResults({
             ) {
               return;
             }
-            const value =
-              event.target.closest<HTMLElement>("[cmdk-item]")?.dataset.value;
+            const value = event.target.closest<HTMLButtonElement>(
+              '[role="option"]:enabled'
+            )?.value;
             if (value && values.includes(value)) {
               event.stopPropagation();
               onSelect(value);

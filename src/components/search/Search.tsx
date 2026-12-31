@@ -261,16 +261,14 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
     };
   };
 
-  return (
+  const palette = open && (
     <CommandDialog
       accent={kind ? `var(--${RESULT_KINDS[kind].nav})` : undefined}
       className={hasQuery ? undefined : "quick-find"}
       label="Search DFIRHub"
-      onOpenChange={changeOpen}
+      onClose={() => changeOpen(false)}
       onSelectionChange={setSelectedValue}
-      open={open}
       selectedValue={selectedValue}
-      trigger={<SearchTrigger />}
     >
       <CommandInput
         aria-describedby="search-instructions"
@@ -474,7 +472,7 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
                 <span>{browse.label}</span>
                 <ArrowRight
                   aria-hidden="true"
-                  className="ml-auto size-4 transition-transform group-data-[selected=true]:translate-x-0.5"
+                  className="ml-auto size-4 transition-transform group-aria-selected:translate-x-0.5"
                 />
               </CommandItem>
             )}
@@ -489,5 +487,16 @@ export const Search = ({ currentPath, bookmarks, recent }: SearchProps) => {
         {...primaryAction()}
       />
     </CommandDialog>
+  );
+
+  return (
+    <>
+      <SearchTrigger
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => changeOpen(true)}
+      />
+      {palette}
+    </>
   );
 };

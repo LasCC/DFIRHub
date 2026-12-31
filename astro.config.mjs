@@ -57,11 +57,7 @@ export default defineConfig({
     },
     optimizeDeps: {
       // Avoid a second optimization pass that invalidates modules on first load.
-      include: [
-        "lucide-react",
-        "cmdk",
-        "astro/virtual-modules/transitions-*.js",
-      ],
+      include: ["lucide-react", "astro/virtual-modules/transitions-*.js"],
     },
     plugins: [tailwindcss()],
     worker: { format: "es" },
