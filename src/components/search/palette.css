@@ -263,6 +263,7 @@ html:has(.palette-dialog:modal) {
 }
 .command-results [role="listbox"] {
   --list-gutter: 0.65rem;
+  --scroll-shadow: var(--card);
   max-height: none;
   scroll-padding-block: 1.5rem;
 }
