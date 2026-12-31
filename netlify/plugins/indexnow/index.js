@@ -1,14 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 const SITE_URL = "https://dfirhub.com";
 const INDEXNOW_KEY = "001d2ebbb34791c87caaf2bb9481fb44";
 const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
-// A shared template edit can advance lastmod for hundreds of pages at once.
-// Use the sitemap for bulk changes rather than flooding IndexNow on deploy.
-const MAX_NOTIFICATIONS = 20;
-const NOTIFICATION_INTERVAL_MS = 1000;
+// IndexNow limits each POST. The next deploy won't rediscover skipped changes.
+const MAX_URLS_PER_REQUEST = 10_000;
 let liveEntries;
 const SITEMAP_FILE_PATTERN = /^sitemap-\d+\.xml$/u;
 const SITEMAP_LOC_PATTERN = /<sitemap>\s*<loc>(?<loc>[^<]+)<\/loc>/gu;
@@ -76,17 +73,28 @@ function selectChangedUrls(builtEntries, liveEntries) {
   }
   // Removed URLs no longer have a sitemap entry to prompt a recrawl.
   const removed = [...liveEntries.keys()].filter((url) => !builtEntries.has(url));
-  return [...removed, ...added, ...updated];
+  return { removed, added, updated };
 }
 
-async function submitToIndexNow(url) {
-  const endpoint = new URL(INDEXNOW_ENDPOINT);
-  endpoint.searchParams.set("url", url);
-  endpoint.searchParams.set("key", INDEXNOW_KEY);
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
-  if (!response.ok) {
-    throw new Error(`IndexNow answered ${response.status}`);
+async function submitToIndexNow(urlList) {
+  const response = await fetch(INDEXNOW_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify({
+      host: new URL(SITE_URL).host,
+      key: INDEXNOW_KEY,
+      keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`,
+      urlList,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  console.log(
+    `IndexNow POST returned HTTP ${response.status} for ${urlList.length} URLs\n${urlList.join("\n")}`
+  );
+  if (response.status !== 200 && response.status !== 202) {
+    throw new Error(`HTTP ${response.status}`);
   }
+  return response.status;
 }
 
 export const onPreBuild = async () => {
@@ -112,26 +120,29 @@ export const onSuccess = async ({ constants, utils }) => {
       utils.status.show({ summary: "IndexNow: skipped (live sitemap unavailable)" });
       return;
     }
-    const changedUrls = selectChangedUrls(
+    const { removed, added, updated } = selectChangedUrls(
       await readSitemap((file) =>
         readFile(path.join(constants.PUBLISH_DIR, file), "utf-8")
       ),
       liveEntries
     );
+    const changedUrls = [...removed, ...added, ...updated];
     if (changedUrls.length === 0) {
       utils.status.show({ summary: "IndexNow: no URL changes" });
       return;
     }
-    for (const url of changedUrls.slice(0, MAX_NOTIFICATIONS)) {
-      if (sent > 0) {
-        await delay(NOTIFICATION_INTERVAL_MS);
+    let pending = 0;
+    while (sent < changedUrls.length) {
+      const batch = changedUrls.slice(sent, sent + MAX_URLS_PER_REQUEST);
+      const status = await submitToIndexNow(batch);
+      if (status === 202) {
+        pending += batch.length;
       }
-      await submitToIndexNow(url);
-      sent++;
+      sent += batch.length;
     }
-    const remaining = changedUrls.length - sent;
-    const fallback = remaining ? `; ${remaining} over notification budget` : "";
-    utils.status.show({ summary: `IndexNow: sent ${sent} URL changes${fallback}` });
+    const counts = `${added.length} new, ${updated.length} updated, ${removed.length} removed`;
+    const validation = pending ? ` (${pending} pending key validation)` : "";
+    utils.status.show({ summary: `IndexNow: sent ${sent} URLs — ${counts}${validation}` });
   } catch (error) {
     utils.status.show({ summary: `IndexNow: stopped after ${sent} URLs (${error.message})` });
   }

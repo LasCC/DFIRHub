@@ -1,9 +1,8 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   onPreBuild,
@@ -11,13 +10,17 @@ import {
 } from "../../../netlify/plugins/indexnow/index.js";
 import { SITE_URL } from "../../lib/site";
 
-vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn() }));
-
 const index = `<sitemapindex><sitemap><loc>${SITE_URL}/sitemap-0.xml</loc></sitemap></sitemapindex>`;
 
 function page(route: string, date?: string) {
   const lastmod = date ? `<lastmod>${date}</lastmod>` : "";
   return `<url><loc>${SITE_URL}/${route}</loc>${lastmod}</url>`;
+}
+
+function newPages(count: number) {
+  return Array.from({ length: count }, (_, i) => page(`linux/new-${i}`)).join(
+    ""
+  );
 }
 
 async function deploy(
@@ -58,14 +61,18 @@ async function deploy(
   }
 }
 
+beforeEach(() => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("production IndexNow notifications", () => {
-  it("sends new and newer URLs individually, ignoring date format changes", async () => {
+  it("posts unique new and newer URLs, ignoring date format changes", async () => {
     const live =
       page("changed", "2026-11-02") +
       page("same", "2026-11-02") +
@@ -78,18 +85,47 @@ describe("production IndexNow notifications", () => {
       page("missing", "2026-11-02") +
       page("new") +
       page("new");
-    const { requests } = await deploy(`<urlset>${live}</urlset>`, built, 202);
-    const urls = requests.map((request) => {
-      const url = new URL(request.url);
-      expect(request.method).toBe("GET");
-      expect(url.origin + url.pathname).toBe(
-        "https://api.indexnow.org/indexnow"
-      );
-      expect(url.searchParams.get("key")).toBeTruthy();
-      return url.searchParams.get("url");
+    const { requests, show } = await deploy(
+      `<urlset>${live}</urlset>`,
+      built,
+      202
+    );
+    expect(requests).toHaveLength(1);
+    const [request] = requests;
+    expect(request.url).toBe("https://api.indexnow.org/indexnow");
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("content-type")).toContain("application/json");
+    const body = await request.json();
+    expect(body).toEqual({
+      host: new URL(SITE_URL).host,
+      key: expect.any(String),
+      keyLocation: `${SITE_URL}/${body.key}.txt`,
+      urlList: [`${SITE_URL}/new`, `${SITE_URL}/changed`],
     });
-    expect(urls).toEqual([`${SITE_URL}/new`, `${SITE_URL}/changed`]);
-    expect(delay).toHaveBeenCalledOnce();
+    expect(await readFile(`public/${body.key}.txt`, "utf-8")).toBe(body.key);
+    expect(show).toHaveBeenCalledWith({
+      summary: expect.stringContaining("2 pending key validation"),
+    });
+  });
+
+  it("skips unchanged sitemaps", async () => {
+    const same = page("artifact/blooddesk", "2026-12-30");
+    const { requests } = await deploy(`<urlset>${same}</urlset>`, same);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("does not fetch or notify outside production", async () => {
+    vi.stubEnv("CONTEXT", "deploy-preview");
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const show = vi.fn();
+    await onPreBuild();
+    await onSuccess({
+      constants: { PUBLISH_DIR: "dist" },
+      utils: { status: { show } },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
   });
 
   it("does not treat an unusable live sitemap as a new site", async () => {
@@ -102,9 +138,10 @@ describe("production IndexNow notifications", () => {
       `<urlset>${page("")}${page("old")}</urlset>`,
       page("") + page("new")
     );
-    expect(
-      requests.map(({ url }) => new URL(url).searchParams.get("url"))
-    ).toEqual([`${SITE_URL}/old`, `${SITE_URL}/new`]);
+    expect(requests).toHaveLength(1);
+    await expect(requests[0].json()).resolves.toMatchObject({
+      urlList: [`${SITE_URL}/old`, `${SITE_URL}/new`],
+    });
   });
 
   it("skips the whole change set if a built sitemap is missing", async () => {
@@ -127,24 +164,46 @@ describe("production IndexNow notifications", () => {
   it("stops on rate limiting without failing the deploy", async () => {
     const { requests, show } = await deploy(
       `<urlset>${page("")}</urlset>`,
-      page("new") + page("next"),
+      page("") + newPages(10_001),
       429
     );
     expect(requests).toHaveLength(1);
     expect(show).toHaveBeenCalledWith({
-      summary: expect.stringContaining("429"),
+      summary: expect.stringContaining("stopped after 0 URLs (HTTP 429)"),
     });
   });
 
-  it("leaves bulk changes to the sitemap after the notification budget", async () => {
-    const changes = Array.from({ length: 25 }, (_, i) => page(`new-${i}`));
+  it("includes every new guide even when a deploy adds more than 20", async () => {
+    const { requests, show } = await deploy(
+      `<urlset>${page("old")}${page("", "2026-12-29")}</urlset>`,
+      page("", "2026-12-30") + newPages(164)
+    );
+    expect(requests).toHaveLength(1);
+    const { urlList } = await requests[0].json();
+    expect(urlList).toEqual([
+      `${SITE_URL}/old`,
+      ...Array.from({ length: 164 }, (_, i) => `${SITE_URL}/linux/new-${i}`),
+      `${SITE_URL}/`,
+    ]);
+    expect(show).toHaveBeenCalledWith({
+      summary: expect.stringContaining("164 new, 1 updated, 1 removed"),
+    });
+  });
+
+  it("splits a large change set at the IndexNow POST limit", async () => {
     const { requests, show } = await deploy(
       `<urlset>${page("")}</urlset>`,
-      page("") + changes.join("")
+      page("") + newPages(10_001)
     );
-    expect(requests).toHaveLength(20);
+    expect(requests).toHaveLength(2);
+    const { urlList } = await requests[0].json();
+    expect(urlList).toHaveLength(10_000);
+    expect(urlList.at(-1)).toBe(`${SITE_URL}/linux/new-9999`);
+    await expect(requests[1].json()).resolves.toMatchObject({
+      urlList: [`${SITE_URL}/linux/new-10000`],
+    });
     expect(show).toHaveBeenCalledWith({
-      summary: expect.stringContaining("5 over notification budget"),
+      summary: expect.stringContaining("sent 10001 URLs"),
     });
   });
 });
