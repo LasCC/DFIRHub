@@ -10,6 +10,43 @@ const dashboard = async (page: Page) => {
   await expect(toolbar(page)).toBeVisible();
 };
 
+test("workspace motion follows navigation and stays still during filtering", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/artifacts");
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (
+        event.animationName === "workspace-enter" &&
+        event.target instanceof HTMLElement
+      ) {
+        const { target } = event;
+        target.dataset.entrances = String(
+          Number(target.dataset.entrances ?? 0) + 1
+        );
+      }
+    });
+  });
+  await navigation(page)
+    .getByRole("link", { name: "Dashboard", exact: true })
+    .click();
+  const content = page.locator("main.dashboard");
+  await expect(content).toHaveAttribute("data-entrances", "1");
+  await expect(page.locator(".workspace-rail")).not.toHaveAttribute(
+    "data-entrances"
+  );
+  await toolbar(page).getByRole("searchbox").fill("4624");
+  await expect(page.locator(".directory-row").first()).toContainText("4624");
+  await expect(content).toHaveAttribute("data-entrances", "1");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await navigation(page)
+    .getByRole("link", { name: "Saved", exact: true })
+    .click();
+  await expect(page).toHaveURL("/dashboard?view=saved");
+  await expect(content).toHaveCSS("animation-name", "none");
+});
+
 test.describe("opening the library on a slow connection", () => {
   test.use({ serviceWorkers: "block" });
 
