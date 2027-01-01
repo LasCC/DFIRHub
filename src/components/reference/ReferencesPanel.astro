@@ -1,8 +1,9 @@
 ---
-import { ArrowUpRight, BookOpen } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 import { parseReferenceLink, uniqueReferences } from "../../lib/referenceLinks";
 import type { SourceReference } from "../../lib/referenceLinks";
+import { IconRef } from "../ui/IconRef";
 import Panel from "../ui/Panel.astro";
 
 interface Props {
@@ -40,8 +41,8 @@ const links = uniqueReferences(Astro.props.references).map(({ url, label }) =>
                 </span>
               )}
             </span>
-            <ArrowUpRight
-              aria-hidden="true"
+            <IconRef
+              name="external"
               className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
             />
             <span class="sr-only" data-pagefind-ignore>

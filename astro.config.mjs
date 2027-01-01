@@ -7,6 +7,7 @@ import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+import pkg from "./package.json" with { type: "json" };
 import { applicationIcons } from "./src/integrations/applicationIcons.ts";
 import { eventLogRedirects } from "./src/integrations/eventLogRedirects.ts";
 import { serializePage } from "./src/integrations/sitemap.ts";
@@ -49,11 +50,46 @@ export default defineConfig({
 
   site: SITE_URL,
 
+  // A single catalog can contain hundreds of links. Avoid preloading full
+  // documents as the pointer crosses those rows or keyboard focus moves.
+  prefetch: false,
+  scopedStyleStrategy: "class",
   trailingSlash: "never",
 
   vite: {
+    // Keep the CDN and offline editor on the same release without shipping
+    // the whole dependency manifest to the converter.
+    define: {
+      "import.meta.env.MONACO_VERSION": JSON.stringify(
+        pkg.dependencies["monaco-editor"]
+      ),
+    },
     build: {
       reportCompressedSize: false,
+    },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              // Group the header's static imports, leaving Quick find and
+              // the app icon index behind their dynamic imports.
+              codeSplitting: {
+                groups: [
+                  { name: "shell", test: /\/layout\/headerControls\.ts$/u },
+                  // Both are tiny shared dependencies of the table and copy
+                  // controls. Avoid an extra round trip after loading the table.
+                  {
+                    name: "actions",
+                    test: /\/(?:lib\/analytics|ui\/scrollFrame)\.ts$/u,
+                  },
+                  { name: "react", test: /\/node_modules\/react(?:-dom)?\//u },
+                ],
+              },
+            },
+          },
+        },
+      },
     },
     optimizeDeps: {
       // Avoid a second optimization pass that invalidates modules on first load.

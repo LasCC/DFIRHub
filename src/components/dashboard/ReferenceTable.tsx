@@ -1,14 +1,9 @@
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
-  Bookmark,
-  Check,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   ChevronsUpDown,
-  Copy,
   Link2,
   ListFilter,
   Search,
@@ -38,6 +33,7 @@ import type { getSiteCounts } from "@/lib/siteCounts";
 import { locationLink } from "@/lib/windowsPath";
 
 import { clearHistory, toggleBookmark } from "../reference/library";
+import { IconRef } from "../ui/IconRef";
 import { observeTableFrame } from "../ui/tableFrame";
 import {
   filterDirectory,
@@ -110,7 +106,7 @@ function Pager({
           aria-label="Next page"
           onClick={() => onPage(page + 1)}
         >
-          <ChevronRight size={15} />
+          <IconRef name="chevron" size={15} />
         </button>
       </nav>
     </div>
@@ -382,7 +378,7 @@ export function ReferenceTable({
             className="panel-action panel-action-primary"
             href={DASHBOARD_PATH}
           >
-            Browse all references <ArrowUpRight size={15} aria-hidden="true" />
+            Browse all references <IconRef name="external" size={15} />
           </a>
         </div>
       ) : (
@@ -620,10 +616,7 @@ export function ReferenceTable({
                                     aria-label={`Preview ${name}`}
                                     onClick={() => setExpanded(open ? "" : url)}
                                   >
-                                    <ChevronRight
-                                      aria-hidden="true"
-                                      size={15}
-                                    />
+                                    <IconRef name="chevron" size={15} />
                                   </button>
                                   <a
                                     href={href}
@@ -709,11 +702,15 @@ export function ReferenceTable({
                                       onClick={() => copy(row)}
                                     >
                                       {copied === url ? (
-                                        <Check size={16} className="copied" />
+                                        <IconRef
+                                          name="check"
+                                          size={16}
+                                          className="copied"
+                                        />
                                       ) : kind === "Collection" ? (
                                         <Link2 size={15} />
                                       ) : (
-                                        <Copy size={15} />
+                                        <IconRef name="copy" size={15} />
                                       )}
                                     </button>
                                   )}
@@ -730,7 +727,8 @@ export function ReferenceTable({
                                       )
                                     }
                                   >
-                                    <Bookmark
+                                    <IconRef
+                                      name="bookmark"
                                       size={16}
                                       fill={saved ? "currentColor" : "none"}
                                     />
@@ -757,10 +755,7 @@ export function ReferenceTable({
                                     {description && <p>{description}</p>}
                                     <a href={href} onClick={rememberPosition}>
                                       Open {name}{" "}
-                                      <ArrowUpRight
-                                        aria-hidden="true"
-                                        size={14}
-                                      />
+                                      <IconRef name="external" size={14} />
                                     </a>
                                   </div>
                                 </td>

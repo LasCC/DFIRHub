@@ -1,5 +1,3 @@
-import type { EditorProps, Monaco, OnMount } from "@monaco-editor/react";
-import Editor, { loader } from "@monaco-editor/react";
 import {
   ClipboardPaste,
   Copy,
@@ -8,6 +6,7 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
+import type { editor as MonacoEditor } from "monaco-editor";
 import type { RefObject } from "react";
 import {
   useCallback,
@@ -26,6 +25,8 @@ import { validateSigmaRule, validateYamlSyntax } from "@/lib/sigma/validate";
 
 import { ConverterMenu, MenuItem } from "./ConverterPicker";
 import { registerEditorThemes } from "./editorTheme";
+import { loadMonaco } from "./monaco";
+import type { Monaco } from "./monaco";
 
 const EDITOR_OPTIONS = {
   automaticLayout: true,
@@ -62,42 +63,7 @@ export interface LineRevealRequest {
   requestId: number;
 }
 
-type CodeEditor = Parameters<OnMount>[0];
-
-// Monaco's loader appends its stylesheet just before it resolves. Mounting
-// before that stylesheet loads paints the native IME field above the YAML.
-function useEditorOptions() {
-  const [options, setOptions] = useState<EditorProps["options"]>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    async function prepare() {
-      // The native editor stays usable if the CDN is unavailable.
-      const monaco = await loader.init().catch(() => null);
-      if (!monaco || signal.aborted) {
-        return;
-      }
-      // Wrap hyphenated rule IDs like the native textarea on phones.
-      const breaks = monaco.editor.EditorOptions.wordWrapBreakAfterCharacters;
-      const ready = () =>
-        setOptions({
-          ...EDITOR_OPTIONS,
-          wordWrapBreakAfterCharacters: `${breaks.defaultValue}-`,
-        });
-      const styles = document.head.querySelector<HTMLLinkElement>(
-        'link[rel="stylesheet"][href$="/vs/editor/editor.main.css"]'
-      );
-      if (styles && !styles.sheet) {
-        styles.addEventListener("load", ready, { once: true, signal });
-      } else {
-        ready();
-      }
-    }
-    prepare();
-    return () => controller.abort();
-  }, []);
-  return options;
-}
+type CodeEditor = MonacoEditor.IStandaloneCodeEditor;
 
 function EditorMenu({
   editor,
@@ -290,7 +256,6 @@ export const SigmaEditor = ({
     monaco: Monaco;
   } | null>(null);
   const theme = useResolvedTheme();
-  const options = useEditorOptions();
   const [editingPlainText, setEditingPlainText] = useState(false);
   const runConvert = useEffectEvent(() => onConvert?.());
 
@@ -407,9 +372,24 @@ export const SigmaEditor = ({
     [onChange]
   );
 
-  const handleEditorMount: OnMount = (editor, monaco) => {
-    // Monaco adds an unlabeled touch keyboard control on iOS. Initialize
-    // its lazy contribution now so we can name the native focus target.
+  const handleEdit = useEffectEvent((text: string) => {
+    if (text !== rule.text) {
+      onChange(text, "monaco");
+    }
+  });
+  const mount = useEffectEvent((host: HTMLDivElement, monaco: Monaco) => {
+    registerEditorThemes(monaco);
+    const breaks = monaco.editor.EditorOptions.wordWrapBreakAfterCharacters;
+    const editor = monaco.editor.create(host, {
+      ...EDITOR_OPTIONS,
+      value: rule.text,
+      language: "yaml",
+      theme: `dfirhub-${theme}`,
+      // Wrap hyphenated rule IDs like the native textarea on phones.
+      wordWrapBreakAfterCharacters: `${breaks.defaultValue}-`,
+    });
+    editor.onDidChangeModelContent(() => handleEdit(editor.getValue()));
+    // Monaco adds an unlabeled touch keyboard control on iOS.
     if (
       navigator.maxTouchPoints &&
       editor.getContribution("editor.contrib.iPadShowKeyboard")
@@ -418,7 +398,49 @@ export const SigmaEditor = ({
       keyboard?.setAttribute("aria-label", "Show keyboard for Sigma rule");
     }
     setInstance({ editor, monaco });
-  };
+    return editor;
+  });
+  useEffect(() => {
+    const host = editorHost.current;
+    if (!host) {
+      return;
+    }
+    let cancelled = false;
+    let editor: CodeEditor | undefined;
+    async function prepare(element: HTMLDivElement) {
+      // The native textarea remains usable when the CDN is unavailable.
+      const monaco = await loadMonaco().catch(() => null);
+      if (monaco && !cancelled) {
+        editor = mount(element, monaco);
+      }
+    }
+    prepare(host);
+    return () => {
+      cancelled = true;
+      editor?.dispose();
+    };
+  }, []);
+  useEffect(() => {
+    instance?.monaco.editor.setTheme(`dfirhub-${theme}`);
+  }, [instance, theme]);
+
+  // Only edits from outside Monaco (imports or the fallback textarea)
+  // should replace the model. Keep them undoable without replaying keystrokes.
+  useEffect(() => {
+    const editor = instance?.editor;
+    const model = editor?.getModel();
+    if (!editor || !model || fromMonaco || rule.text === editor.getValue()) {
+      return;
+    }
+    editor.executeEdits("import", [
+      {
+        range: model.getFullModelRange(),
+        text: rule.text,
+        forceMoveMarkers: true,
+      },
+    ]);
+    editor.pushUndoStop();
+  }, [instance, fromMonaco, rule.text]);
 
   return (
     <div
@@ -437,24 +459,7 @@ export const SigmaEditor = ({
         className="h-full"
         ref={editorHost}
         style={{ WebkitTouchCallout: "none" }}
-      >
-        {/* Sending an older render back to Monaco during fast typing can
-                overwrite newer edits. Only replace text from outside the editor. */}
-        {options && (
-          <Editor
-            defaultValue={rule.text}
-            beforeMount={registerEditorThemes}
-            defaultLanguage="yaml"
-            height="100%"
-            loading={null}
-            onChange={(val) => onChange(val ?? "", "monaco")}
-            onMount={handleEditorMount}
-            options={options}
-            theme={`dfirhub-${theme}`}
-            value={fromMonaco ? undefined : rule.text}
-          />
-        )}
-      </div>
+      />
       {instance && !editingPlainText && (
         <EditorMenu
           trigger={editorHost}

@@ -1,8 +1,7 @@
 import { codePalette } from "./highlightPalette";
-import type { CodeBlockProps } from "./highlightShared";
 import { SHIKI_THEMES } from "./highlightShared";
 import { BLOCK_LINES, tokenNames } from "./scriptBlocks";
-import { highlighterFor } from "./shikiClient";
+import { highlighterFor, highlightOnClient } from "./shikiClient";
 
 const colors = new Map(
   Object.entries(codePalette.dark)
@@ -11,7 +10,12 @@ const colors = new Map(
 );
 const keyword = tokenNames.indexOf("keyword");
 
-async function tokenize({ code, language }: CodeBlockProps) {
+interface HighlightRequest {
+  code: string;
+  language: string;
+}
+
+async function tokenize({ code, language }: HighlightRequest) {
   const { highlighter, lang } = await highlighterFor(language);
   // Scan the whole document once to preserve multiline syntax across blocks.
   const lines = highlighter.codeToTokensBase(code, {
@@ -48,7 +52,18 @@ async function tokenize({ code, language }: CodeBlockProps) {
   return blocks;
 }
 
-self.onmessage = async ({ data }: MessageEvent<CodeBlockProps>) => {
+self.onmessage = async ({ data, ports }: MessageEvent<HighlightRequest>) => {
+  // Converter panes share a worker and send a separate reply port per query.
+  // Collection scripts use a dedicated worker so edits can cancel a long scan.
+  const [reply] = ports;
+  if (reply) {
+    const html = await highlightOnClient(data.code, data.language).catch(
+      () => ""
+    );
+    reply.postMessage(html, []);
+    reply.close();
+    return;
+  }
   const blocks = await tokenize(data).catch(() => []);
   self.postMessage(blocks, { transfer: blocks.map((block) => block.buffer) });
 };

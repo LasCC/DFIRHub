@@ -1,8 +1,7 @@
 ---
-import { ChevronRight } from "lucide-react";
-
 import type { EventField } from "../../lib/eventFields";
 import CopyIcon from "../copy/CopyIcon.astro";
+import { IconRef } from "../ui/IconRef";
 import { eventLookupAsset } from "./eventLookupAsset";
 
 interface Props {
@@ -37,7 +36,7 @@ const example = lookup && field.values.find(([code]) => code === field.sample);
     {longSample ? (
       <details class="field-example" data-pagefind-ignore>
         <summary>
-          <ChevronRight size={14} aria-hidden="true" />
+          <IconRef name="chevron" size={14} />
           Example value
         </summary>
         <pre
@@ -66,7 +65,7 @@ const example = lookup && field.values.find(([code]) => code === field.sample);
       open={primary && field.values.length <= MAX_INLINE_VALUES}
     >
       <summary>
-        <ChevronRight size={14} aria-hidden="true" />
+        <IconRef name="chevron" size={14} />
         <span>
           <span data-value-count>{field.values.length}</span> known{" "}
           {field.values.length === 1 ? "value" : "values"}

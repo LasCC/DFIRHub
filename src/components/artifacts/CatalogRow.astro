@@ -14,19 +14,9 @@ const icon = referenceIcon(item.href, item.icon ?? item.category);
 const isWindows = item.href.startsWith("/artifact/");
 const location =
   item.path && isWindows ? shortenWindowsPath(item.path) : item.path;
-const search = [
-  item.name,
-  item.slug,
-  item.category,
-  item.detail === item.category ? undefined : item.detail,
-  item.description,
-  item.scope,
-  item.keywords,
-  item.caption,
-]
-  .filter(Boolean)
-  .join(" ")
-  .toLowerCase();
+// The list index reads displayed text from the row on first use. Only
+// abbreviated paths need a second, full copy for previews and the clipboard.
+const fullPath = item.path === location ? "" : item.path;
 ---
 
 <li
@@ -34,14 +24,14 @@ const search = [
   data-provider={item.provider}
   data-event-id={item.eventId}
   data-slug={item.slug}
-  data-search={search}
+  data-search={item.keywords}
   data-paths={item.otherPaths}
 >
   <a
     class="catalog-link"
     href={item.href}
     data-artifact-link
-    data-full-path={item.path || undefined}
+    data-full-path={item.path ? fullPath : undefined}
     title={item.path ? undefined : item.scope || item.name}
   >
     {item.eventId !== undefined && <span class="event-id">{item.eventId}</span>}

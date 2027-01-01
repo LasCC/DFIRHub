@@ -6,9 +6,10 @@ import { ClientRouter } from "astro:transitions";
 import Footer from "../components/layout/Footer.astro";
 import { Header } from "../components/layout/Header";
 import PostHog from "../components/PostHog.astro";
+import IconSymbols from "../components/ui/IconSymbols.astro";
 import { LIVE_ANNOUNCER_ID } from "../lib/announce";
 import { sectionMeta } from "../lib/ogSections";
-import { HOME_PATH, stripHtmlExtension } from "../lib/routes";
+import { DASHBOARD_PATH, HOME_PATH, stripHtmlExtension } from "../lib/routes";
 import { serializeJsonForScript } from "../lib/seo";
 import {
   GITHUB_URL,
@@ -98,9 +99,7 @@ const fullTitle =
     <meta name="theme-color" content="#101012" />
     <meta name="color-scheme" content="light dark" />
 
-    <!-- Theme bootstrap: resolve light/dark/auto and apply before first paint
-         so there is no flash. "auto" follows the browser's color-scheme
-         preference (matchMedia), which the user can set independently of the OS. -->
+    {/* Set the theme and rail width before first paint. */}
     <script
       is:inline
       define:vars={{ KEY: THEME_STORAGE_KEY, THEME_EVENT: THEME_CHANGE_EVENT }}
@@ -265,7 +264,7 @@ const fullTitle =
 
     <slot name="head" />
 
-    <ClientRouter />
+    <ClientRouter fallback="swap" />
   </head>
   <body
     id="top"
@@ -276,6 +275,7 @@ const fullTitle =
       Skip to main content{" "}
     </a>
 
+    <IconSymbols dashboard={canonicalPath === DASHBOARD_PATH} />
     <div
       id={LIVE_ANNOUNCER_ID}
       class="sr-only"
@@ -295,6 +295,27 @@ const fullTitle =
         breadcrumbs={Astro.props.breadcrumbs}
         collection={collection}
       />
+      {/* Keep one navigation tree. On phones the native dialog must work
+          even while the module scripts are still downloading. */}
+      <script is:inline data-astro-rerun>
+        (() => {
+          const wide = matchMedia("(min-width: 1000px)");
+          const drawer = document.getElementById("navigation-menu");
+          const rail = document.querySelector(".workspace-rail");
+          const links = document.querySelector(".rail-links");
+          const position = () => {
+            if (wide.matches) drawer.close();
+            if (rail) (wide.matches ? rail : drawer).append(links);
+          };
+          if (!wide.matches) position();
+          wide.addEventListener("change", position);
+          document.addEventListener(
+            "astro:before-swap",
+            () => wide.removeEventListener("change", position),
+            { once: true }
+          );
+        })();
+      </script>
       <slot />
       <Footer canonicalUrl={canonicalUrl} compact={!landing} />
     </div>

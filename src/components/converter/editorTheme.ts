@@ -1,6 +1,6 @@
-import type { Monaco } from "@monaco-editor/react";
-
 import { codePalette } from "@/lib/highlightPalette";
+
+import type { Monaco } from "./monaco";
 
 export function registerEditorThemes(monaco: Monaco) {
   for (const [mode, ink] of Object.entries(codePalette)) {

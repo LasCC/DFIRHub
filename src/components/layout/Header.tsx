@@ -2,8 +2,6 @@ import {
   ArrowRight,
   Bookmark,
   ChevronDown,
-  ChevronRight,
-  ArrowUpRight,
   Clock3,
   LayoutGrid,
   Menu,
@@ -24,6 +22,7 @@ import {
 import { GITHUB_URL } from "@/lib/site";
 
 import { GitHubMark } from "../ui/GitHubMark";
+import { IconRef } from "../ui/IconRef";
 import { ShortcutModifier } from "../ui/ShortcutModifier";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { librarySections } from "./librarySections";
@@ -174,7 +173,7 @@ function LibrarySection({
               <span className="expand">Expand</span>
               <span className="collapse-section">Collapse</span> {label}
             </span>
-            <ChevronRight aria-hidden="true" size={14} />
+            <IconRef name="chevron" size={14} />
           </summary>
           <div className="nav-children">
             {links.map(({ name, path }) => {
@@ -246,7 +245,7 @@ function Navigation(props: NavigationProps) {
         >
           <GitHubMark className="nav-glyph" />
           <span className="nav-text">GitHub</span>
-          <ArrowUpRight className="external" size={14} aria-hidden="true" />
+          <IconRef name="external" className="external" size={14} />
         </a>
       </div>
     </nav>
@@ -361,7 +360,7 @@ export function Header(props: HeaderProps) {
         <div className="drawer-theme">
           <ThemeToggle />
         </div>
-        <Navigation {...nav} />
+        {landing && <Navigation {...nav} />}
       </dialog>
       <header
         data-path={currentPath}
@@ -441,7 +440,7 @@ export function Header(props: HeaderProps) {
                         <a href={path} title={name}>
                           {label ?? name}
                         </a>
-                        <ChevronRight aria-hidden="true" size={13} />
+                        <IconRef name="chevron" size={13} />
                       </span>
                     )
                   )}

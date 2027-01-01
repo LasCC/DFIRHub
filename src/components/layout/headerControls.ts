@@ -140,12 +140,6 @@ export function installHeader() {
   new MutationObserver(syncRail).observe(document.documentElement, {
     attributeFilter: ["data-rail"],
   });
-  const wide = matchMedia("(min-width: 1000px)");
-  wide.addEventListener("change", () => {
-    if (wide.matches) {
-      document.querySelector<HTMLDialogElement>(".nav-drawer[open]")?.close();
-    }
-  });
   document.addEventListener("change", ({ target }) => {
     if (
       target instanceof HTMLInputElement &&

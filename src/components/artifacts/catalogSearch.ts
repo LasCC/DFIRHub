@@ -59,11 +59,15 @@ function showLocation(cell: HTMLElement, location: string) {
 }
 
 function readRows(container: HTMLElement) {
-  return [...container.querySelectorAll<HTMLLIElement>("li[data-search]")].map(
+  return [...container.querySelectorAll<HTMLLIElement>("li[data-slug]")].map(
     (row) => {
       const link = find<HTMLAnchorElement>(row, "[data-artifact-link]");
       const name = find(row, ".entry-name").textContent.trim();
-      const location = link.dataset.fullPath;
+      const path = find(link, ".entry-path").textContent;
+      const location =
+        link.dataset.fullPath === "" ? path : link.dataset.fullPath;
+      const category = row.parentElement?.dataset.categoryLabel;
+      const detail = find(link, ".entry-detail").textContent.trim();
       const paths = [location ?? "", ...(row.dataset.paths?.split("\n") ?? [])];
       const windows = link.pathname.startsWith("/artifact/");
       return {
@@ -76,10 +80,18 @@ function readRows(container: HTMLElement) {
         eventId: row.dataset.eventId,
         name: name.toLowerCase(),
         search: [
+          name,
+          row.dataset.slug,
+          category,
+          detail === category ? undefined : detail,
+          link.querySelector(".entry-summary")?.textContent,
+          location ? undefined : path,
           row.dataset.search,
+          link.querySelector(".caption")?.textContent,
           ...paths,
           ...(windows ? paths.map(shortenWindowsPath) : []),
         ]
+          .filter(Boolean)
           .join(" ")
           .toLowerCase(),
         slug: row.dataset.slug,
@@ -161,6 +173,7 @@ function locationActions(results: HTMLElement, signal: AbortSignal) {
   }
 
   function add(row: HTMLLIElement, link: HTMLAnchorElement, location: string) {
+    link.dataset.fullPath = location;
     const title = row.dataset.eventId
       ? `${find(link, ".entry-detail").textContent.trim()} event ${row.dataset.eventId}`
       : find(link, ".entry-name").textContent.trim();
@@ -370,20 +383,24 @@ function catalogFilter(
     ".catalog-categories .catalog-options"
   );
   const render = sortableResults(root, results, signal);
-  // Search and sort use source order. The grid retains its curated order.
-  const sections = [
-    ...root.querySelectorAll<HTMLElement>("[data-category]"),
-  ].map((section) => ({
-    section,
-    entries: readRows(section),
-  }));
-  const rows = groups
-    ? sections
-        .flatMap(({ entries }) => entries)
-        .toSorted(
-          (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
-        )
-    : readRows(results);
+  // The initial category grid already has its links in the right order.
+  // Wait for a list or filter before walking every cell and indexing paths.
+  const count = root.querySelectorAll("li[data-slug]").length;
+  let sections: { section: HTMLElement; entries: Rows }[] = [];
+  let rows: Rows | undefined;
+  function indexRows() {
+    if (!groups) {
+      return readRows(results);
+    }
+    sections = [...groups.querySelectorAll<HTMLElement>("[data-category]")].map(
+      (section) => ({ section, entries: readRows(section) })
+    );
+    return sections
+      .flatMap(({ entries }) => entries)
+      .toSorted(
+        (a, b) => Number(a.row.dataset.order) - Number(b.row.dataset.order)
+      );
+  }
   let previousCategory = "";
 
   function syncCategory() {
@@ -446,12 +463,14 @@ function catalogFilter(
         String(button.dataset.view === (list ? "list" : "grid"))
       );
     }
-    const scopedRows = provider?.value
-      ? rows.filter((entry) => entry.provider === provider.value)
-      : rows;
-    const matches = list
-      ? catalogMatches(scopedRows, query, category, scenario)
-      : [];
+    let matches: Rows = [];
+    if (list) {
+      rows ??= indexRows();
+      const scopedRows = provider?.value
+        ? rows.filter((entry) => entry.provider === provider.value)
+        : rows;
+      matches = catalogMatches(scopedRows, query, category, scenario);
+    }
     results.classList.toggle("hidden", !matches.length);
     empty.classList.toggle("hidden", !list || Boolean(matches.length));
     render(matches, query);
@@ -471,7 +490,7 @@ function catalogFilter(
       link.href = query ? searchListPath(link.pathname, query) : link.pathname;
     }
     if (total) {
-      total.textContent = String(filtering ? matches.length : rows.length);
+      total.textContent = String(filtering ? matches.length : count);
     }
     if (context) {
       context.toggleAttribute("data-scenario", Boolean(scenario));
@@ -479,8 +498,8 @@ function catalogFilter(
         scenario?.label ?? (category && !provider ? (categoryLabel ?? "") : "");
     }
     status.textContent = filtering
-      ? `${matches.length} of ${rows.length} ${root.dataset.noun}`
-      : `${rows.length} ${root.dataset.noun}`;
+      ? `${matches.length} of ${count} ${root.dataset.noun}`
+      : `${count} ${root.dataset.noun}`;
     find(results, "[data-result-label]").textContent = query
       ? `Results for “${query}”${suffix}`
       : scope || scenario?.label || "All results";

@@ -1,8 +1,9 @@
 ---
-import { ArrowUpRight, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 
 import { referenceImage } from "../../lib/applicationIcons";
 import type { getHomepageData } from "../../lib/homepage";
+import { IconRef } from "../ui/IconRef";
 import HeroGlow from "./HeroGlow.astro";
 import TopicIcon from "./TopicIcon.astro";
 
@@ -49,7 +50,7 @@ const middle = Math.round(center);
             </span>
             <span class="topic-label">
               {title}
-              <ArrowUpRight size={13} aria-hidden="true" />
+              <IconRef name="external" size={13} />
             </span>
           </a>
         )

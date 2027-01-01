@@ -136,7 +136,11 @@ const locationLabel =
             </button>
           ))}
         </div>
-        <ul id={listId} data-catalog-rows>
+        <ul
+          id={listId}
+          data-catalog-rows
+          data-category-label={variant === "collections" ? "Compound" : label}
+        >
           {items?.map((item) => (
             <CatalogRow item={item} />
           ))}

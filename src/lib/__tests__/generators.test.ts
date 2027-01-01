@@ -102,6 +102,16 @@ describe("collection script panel", () => {
     expect(markup).not.toContain("PowerShell Artifact Collection Script");
   });
 
+  it("keeps script-like names in the serialized target as plain data", () => {
+    const name = "A </script><b>name</b> & more";
+    const markup = renderGenerator([{ ...anyDesk.entries[0], name }]);
+    const json = markup.match(
+      /<script [^>]*data-command-target[^>]*>(?<data>.*?)<\/script>/su
+    )?.groups?.data;
+    expect(markup).not.toContain("</script><b>");
+    expect(JSON.parse(json ?? "null").entries[0][0]).toBe(name);
+  });
+
   it("renders no copy action for an unresolved collection", () => {
     expect(renderGenerator([])).toBe("");
   });

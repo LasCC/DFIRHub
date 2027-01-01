@@ -235,7 +235,7 @@ test("collection filters reveal matching paths and copy only those paths", async
   const paths = page.getByRole("region", {
     name: /Paths on disk/u,
   });
-  const script = page.locator("astro-island:not([ssr]) #command-output pre");
+  const script = page.locator("#command-output[aria-busy=false] pre");
   await script.focus();
   await expect(script).toBeFocused();
   await script.press("PageDown");
@@ -633,7 +633,11 @@ test("the outline opens collection scripts and the active query copies separatel
 }) => {
   await page.goto("/artifact/prefetch");
   await jump(page, "Collection scripts");
-  await page.locator("astro-island:not([ssr]) #source-input").fill("E:");
+  await page
+    .locator(
+      ".command-generator:has(#command-output[aria-busy=false]) #source-input"
+    )
+    .fill("E:");
   await page.getByRole("button", { name: "Copy command", exact: true }).click();
   await expect.poll(() => clipboard(page)).toContain("E:");
   await jump(page, "Artifact query");
@@ -728,6 +732,13 @@ for (const width of [1280, 320]) {
 test("path type controls work without loading the collection script editor", async ({
   page,
 }) => {
+  const chunks: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/_astro\/(?:commandControls|react)\./u.test(pathname)) {
+      chunks.push(pathname);
+    }
+  });
   await page.goto("/artifact/chrome");
   const browser = page.locator(".path-browser");
   const rows = browser.getByRole("button", { name: /^Copy path:/u });
@@ -750,7 +761,14 @@ test("path type controls work without loading the collection script editor", asy
   await expect.poll(() => clipboard(page)).toBe(matches.join("\n"));
   await browser.getByRole("button", { name: "Clear path filters" }).click();
   await expect(rows).toHaveCount(all);
-  await expect(page.locator("astro-island:not([ssr])")).toHaveCount(0);
+  expect(chunks).toEqual([]);
+  const panel = page.locator(".command-generator");
+  await page
+    .locator("summary")
+    .filter({ hasText: "Collection scripts" })
+    .click();
+  await expect(panel.getByRole("tab", { name: "Batch" })).toBeEnabled();
+  expect(chunks).toEqual([expect.stringContaining("/_astro/commandControls.")]);
 });
 
 test("compact mode keeps matching paths, copy and wrapping independent", async ({

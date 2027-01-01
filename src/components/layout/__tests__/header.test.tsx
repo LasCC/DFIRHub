@@ -23,10 +23,17 @@ describe.each(["/", "/artifact/prefetch"])("initial header at %s", (path) => {
     expect(drawer).toContain('aria-label="Navigation"');
     expect(drawer).toContain('<form method="dialog">');
     expect(drawer).toContain('aria-label="Close navigation menu"');
-    expect(drawer).toContain('<summary class="nav-disclosure">');
-    expect(drawer).toContain("Shell activity");
+  });
+
+  it("renders a single navigation tree for the sidebar and drawer", () => {
+    expect(html.match(/class="rail-links"/gu)).toHaveLength(1);
+    const navigation = html.match(
+      /<nav [^>]*class="rail-links".*?<\/nav>/su
+    )?.[0];
+    expect(navigation).toContain('<summary class="nav-disclosure">');
+    expect(navigation).toContain("Shell activity");
     for (const { href } of [DASHBOARD_ITEM, ...NAV_ITEMS]) {
-      expect(drawer).toContain(`href="${href}"`);
+      expect(navigation).toContain(`href="${href}"`);
     }
   });
 

@@ -355,6 +355,29 @@ img.nav-glyph {
 .shortcut-action {
   padding: 0 8px;
 }
+.shortcut-list {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.shortcut-list > div,
+.shortcut-list dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.shortcut-list > div {
+  justify-content: space-between;
+  padding-block: 6px;
+}
+.shortcut-list dd {
+  font-size: 0.75rem;
+}
+.shortcut-list kbd {
+  min-width: 24px;
+  justify-content: center;
+}
 .bar-tools [role="radiogroup"] {
   height: 32px;
   padding: 3px;

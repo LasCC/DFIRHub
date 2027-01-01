@@ -1,10 +1,11 @@
 ---
-import { ArrowRight, ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { referenceImage } from "../../lib/applicationIcons";
 import { categoryImage } from "../../lib/categoryArtwork";
 import type { getHomepageData } from "../../lib/homepage";
 import { DASHBOARD_PATH } from "../../lib/routes";
+import { IconRef } from "../ui/IconRef";
 
 interface Props {
   questions: ReturnType<typeof getHomepageData>["questions"];
@@ -37,9 +38,15 @@ const { questions } = Astro.props;
             aria-controls={`guide-${icon}`}
             class="sr-only"
           />
-          <img alt="" width="26" height="26" src={categoryImage(icon)} />
+          <img
+            loading="lazy"
+            alt=""
+            width="26"
+            height="26"
+            src={categoryImage(icon)}
+          />
           {topic}
-          <ChevronRight className="ml-auto size-4" aria-hidden="true" />
+          <IconRef name="chevron" className="ml-auto size-4" />
         </label>
         <section
           id={`guide-${icon}`}
@@ -68,7 +75,7 @@ const { questions } = Astro.props;
                       {name}
                     </span>
                     <span class="clue">{clue}</span>
-                    <ArrowUpRight aria-hidden="true" size={16} />
+                    <IconRef name="external" size={16} />
                   </a>
                 </li>
               ))}

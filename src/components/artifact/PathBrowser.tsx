@@ -1,17 +1,10 @@
-import {
-  Check,
-  ChevronRight,
-  Copy,
-  ListFilter,
-  Rows3,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, Copy, ListFilter, Rows3, Search, X } from "lucide-react";
 import { Fragment } from "react";
 
 import type { KapeTargetEntry } from "../../lib/kapeEntries";
 import { isPerUserEntry, pathParts } from "../../lib/kapeEntries";
 import { artifactPath } from "../../lib/routes";
+import { IconRef } from "../ui/IconRef";
 import { Panel } from "../ui/Panel";
 
 import "./paths.css";
@@ -81,8 +74,8 @@ function PathEntry({
         {entry.comment && <p>{entry.comment}</p>}
       </span>
       <svg aria-hidden="true" width="14" height="14">
-        <use className="copy-icon-idle" href="#path-copy" />
-        <use className="copy-icon-done" href="#path-check" />
+        <use className="copy-icon-idle" href="#copy-symbol" />
+        <use className="copy-icon-done" href="#check-symbol" />
       </svg>
     </button>
   );
@@ -207,12 +200,6 @@ export function PathBrowser({ target, groups }: PathBrowserProps) {
       }
       toolbar={<PathControls types={types} />}
     >
-      <svg className="absolute size-0" aria-hidden="true">
-        <defs>
-          <Copy id="path-copy" size={14} />
-          <Check id="path-check" size={14} />
-        </defs>
-      </svg>
       <div className="scroll-frame" data-evidence-frame="">
         <section
           className="scroll-viewport evidence-rows"
@@ -235,10 +222,7 @@ export function PathBrowser({ target, groups }: PathBrowserProps) {
                 >
                   <details open={index === 0}>
                     <summary className="focus-ring cursor-pointer list-none bg-overlay/[0.02] py-2.5 pr-16 pl-4 text-left font-medium text-sm transition-colors hover:bg-overlay/[0.04] [&::-webkit-details-marker]:hidden">
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="mr-1.5 inline-block h-3.5 w-3.5 align-middle text-(--detail-color) transition-transform"
-                      />
+                      <IconRef name="chevron" className="path-chevron" />
                       {name}
                       <span className="ml-2 whitespace-nowrap text-muted-foreground text-xs">
                         {items.length} {items.length === 1 ? "path" : "paths"}

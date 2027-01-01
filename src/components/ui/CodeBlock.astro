@@ -1,8 +1,7 @@
 ---
 import type { DecorationItem } from "shiki";
 
-// Build-time twin of CodeBlock.tsx for code that is known when the page is
-// built. It ships highlighted HTML and no JavaScript.
+// Static samples ship highlighted HTML without the browser highlighter.
 import { highlightCodeToHtml } from "../../lib/highlight";
 import type { CodeBlockProps } from "../../lib/highlightShared";
 

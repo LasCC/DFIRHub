@@ -1,132 +1,54 @@
 import { Check, Copy } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
 
-import { useCopyFeedbackKeyed } from "../../hooks/useCopyFeedback";
-import { trackCopyCommand } from "../../lib/analytics";
-import { announce } from "../../lib/announce";
 import { EVIDENCE_FOLDER } from "../../lib/commandText";
-import {
-  generateBatch,
-  generatePowerShell,
-  generateWsl,
-  hasInvalidScriptPath,
-} from "../../lib/generators";
-import type { PackedScriptEntry } from "../../lib/kapeEntries";
 import { unpackScriptEntry } from "../../lib/kapeEntries";
-import { CodeBlock } from "../ui/CodeBlock";
+import { serializeJsonForScript } from "../../lib/seo";
 import { Panel } from "../ui/Panel";
+import { commandFormats } from "./commandFormats";
+import type { CommandTarget } from "./commandFormats";
 
 const DEFAULT_SOURCE = "C:";
 const MAX_SSR_ENTRIES = 64;
-const subscribeToNothing = () => () => null;
-const clientReady = () => true;
-const COMMAND_FORMATS = ["powershell", "batch", "wsl"] as const;
-type CommandFormat = (typeof COMMAND_FORMATS)[number];
-
-const OUTPUT_DETAILS = {
-  powershell: {
-    label: "PowerShell",
-    language: "powershell",
-    filename: "collect.ps1",
-    generate: generatePowerShell,
-  },
-  batch: {
-    label: "Batch",
-    language: "batch",
-    filename: "collect.bat",
-    generate: generateBatch,
-  },
-  wsl: {
-    label: "WSL",
-    language: "bash",
-    filename: "collect.sh",
-    generate: generateWsl,
-  },
-} as const;
-
-interface CommandGeneratorProps {
-  target: { name: string; entries: PackedScriptEntry[] };
-}
-
 const inputClassName =
   "h-9 w-full rounded-md border border-border bg-sunken px-2.5 font-mono text-base outline-none focus:border-primary sm:text-[13px]";
 
-const FormatHint = ({ format }: { format: CommandFormat }) => {
-  switch (format) {
-    case "powershell": {
-      return (
-        <span>
-          Review the script before you run it. Save it as a .ps1 file and run it
-          in an administrator PowerShell window.
-        </span>
-      );
-    }
-    case "batch": {
-      return (
-        <span>
-          Save as .bat and run as Administrator (right-click → Run as
-          administrator).
-        </span>
-      );
-    }
-    case "wsl": {
-      return (
-        <span>
-          Save as .sh and run with{" "}
-          <code className="text-primary">
-            sudo bash {OUTPUT_DETAILS.wsl.filename}
-          </code>{" "}
-          from WSL.
-        </span>
-      );
-    }
-  }
-};
-
-export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
-  const [format, setFormat] = useState<CommandFormat>("powershell");
-  const [source, setSource] = useState(DEFAULT_SOURCE);
-  const [destination, setDestination] = useState(EVIDENCE_FOLDER);
-  const [copiedCommand, triggerCopied] = useCopyFeedbackKeyed<string>();
-
-  // Large collections already ship the paths as island props. Avoid duplicating
-  // hundreds of KB in the HTML while keeping the heading and controls in place.
-  const ready = useSyncExternalStore(
-    subscribeToNothing,
-    clientReady,
-    () => target.entries.length <= MAX_SSR_ENTRIES
-  );
-  const currentCommand = useMemo(() => {
-    if (!(ready && source.trim() && destination.trim())) {
-      return "";
-    }
-    return OUTPUT_DETAILS[format].generate(
-      { name: target.name, entries: target.entries.map(unpackScriptEntry) },
-      { destination, source }
-    );
-  }, [ready, format, target, destination, source]);
-
+// Render once at build time. The page enhances these native controls when
+// the panel becomes visible, without hydrating a React tree.
+export function CommandGenerator({ target }: { target: CommandTarget }) {
   if (!target.entries.length) {
     return null;
   }
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(currentCommand);
-      trackCopyCommand(format, target.name);
-      triggerCopied(currentCommand);
-      announce("Command copied to clipboard");
-    } catch {
-      announce("Could not copy the command");
-    }
-  };
-
-  const activeTab = OUTPUT_DETAILS[format];
-  const isCopied = copiedCommand === currentCommand;
+  const [initial] = commandFormats;
+  // Large collections already include the paths below. Keep the controls
+  // in place without sending hundreds of KB of generated text as well.
+  const preview =
+    target.entries.length <= MAX_SSR_ENTRIES
+      ? initial.generate(
+          { name: target.name, entries: target.entries.map(unpackScriptEntry) },
+          { destination: EVIDENCE_FOLDER, source: DEFAULT_SOURCE }
+        )
+      : "";
 
   return (
     <Panel
-      footer={<FormatHint format={format} />}
+      className="command-generator"
+      footer={
+        <>
+          <span data-hint="powershell">
+            Review the script before you run it. Save it as a .ps1 file and run
+            it in an administrator PowerShell window.
+          </span>
+          <span data-hint="batch" hidden>
+            Save as .bat and run as Administrator (right-click → Run as
+            administrator).
+          </span>
+          <span data-hint="wsl" hidden>
+            Save as .sh and run with{" "}
+            <code className="text-primary">sudo bash collect.sh</code> from WSL.
+          </span>
+        </>
+      }
       headingId="commands-heading"
       hint={{
         label: "About collection scripts",
@@ -139,123 +61,89 @@ export const CommandGenerator = ({ target }: CommandGeneratorProps) => {
         </>
       }
     >
+      <script
+        type="application/json"
+        data-command-target=""
+        dangerouslySetInnerHTML={{ __html: serializeJsonForScript(target) }}
+      />
       <div
         aria-label="Command format selection"
         className="detail-formats"
         role="tablist"
       >
-        {COMMAND_FORMATS.map((id, index) => (
+        {commandFormats.map(({ id, label }, index) => (
           <button
             aria-controls="command-output"
-            aria-selected={format === id}
+            aria-selected={index === 0}
             id={`format-${id}`}
             key={id}
-            onClick={() => setFormat(id)}
-            onKeyDown={(event) => {
-              const count = COMMAND_FORMATS.length;
-              const next = {
-                ArrowLeft: (index + count - 1) % count,
-                ArrowRight: (index + 1) % count,
-                Home: 0,
-                End: count - 1,
-              }[event.key];
-              if (next !== undefined) {
-                event.preventDefault();
-                setFormat(COMMAND_FORMATS[next]);
-                document
-                  .querySelector<HTMLButtonElement>(
-                    `#format-${COMMAND_FORMATS[next]}`
-                  )
-                  ?.focus();
-              }
-            }}
             role="tab"
-            tabIndex={format === id ? 0 : -1}
+            tabIndex={index === 0 ? 0 : -1}
             type="button"
+            disabled
           >
-            {OUTPUT_DETAILS[id].label}
+            {label}
           </button>
         ))}
       </div>
-
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 border-border border-b p-4 text-[13px]">
-        <div className="grid gap-1.5">
-          <label className="text-muted-foreground" htmlFor="source-input">
-            Source
-          </label>
-          <input
-            className={inputClassName}
-            id="source-input"
-            onChange={(e) => setSource(e.target.value)}
-            placeholder={DEFAULT_SOURCE}
-            spellCheck={false}
-            type="text"
-            value={source}
-          />
-        </div>
-
-        <div className="grid gap-1.5">
-          <label className="text-muted-foreground" htmlFor="dest-input">
-            Destination
-          </label>
-          <input
-            className={inputClassName}
-            id="dest-input"
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder={EVIDENCE_FOLDER}
-            spellCheck={false}
-            type="text"
-            value={destination}
-          />
-        </div>
+        {[
+          ["source-input", "Source", DEFAULT_SOURCE],
+          ["dest-input", "Destination", EVIDENCE_FOLDER],
+        ].map(([id, label, value]) => (
+          <div className="grid gap-1.5" key={id}>
+            <label className="text-muted-foreground" htmlFor={id}>
+              {label}
+            </label>
+            <input
+              className={inputClassName}
+              id={id}
+              placeholder={value}
+              spellCheck={false}
+              type="text"
+              defaultValue={value}
+            />
+          </div>
+        ))}
       </div>
-
       <div
-        aria-busy={!ready}
+        aria-busy="true"
         className="[&_pre]:max-h-72!"
         id="command-output"
-        aria-labelledby={`format-${format}`}
+        aria-labelledby={`format-${initial.id}`}
         role="tabpanel"
       >
         <div className="command-toolbar">
-          <span className="font-mono">{activeTab.filename}</span>
+          <span className="font-mono">{initial.filename}</span>
           <button
-            aria-label={isCopied ? "Copied to clipboard" : "Copy command"}
+            aria-label="Copy command"
             className="panel-action panel-action-primary command-copy focus-ring"
-            disabled={!currentCommand}
-            onClick={handleCopy}
+            disabled
             type="button"
           >
-            {isCopied ? (
-              <>
-                <Check size={13} aria-hidden="true" />
-                Copied
-              </>
-            ) : (
-              <>
-                <Copy size={13} aria-hidden="true" />
-                <span>
-                  Copy<span className="command-label"> command</span>
-                </span>
-              </>
-            )}
+            <span className="copy-action-idle">
+              <Copy size={13} aria-hidden="true" />
+              Copy<span className="command-label"> command</span>
+            </span>
+            <span className="copy-action-done">
+              <Check size={13} aria-hidden="true" /> Copied
+            </span>
           </button>
         </div>
-        {currentCommand ? (
-          <CodeBlock code={currentCommand} language={activeTab.language} />
-        ) : ready ? (
-          <output className="block p-4 text-muted-foreground text-sm">
-            {hasInvalidScriptPath({ source, destination })
-              ? "Remove double quotes and line breaks from the paths. The script adds its own quotes."
-              : "Enter a source and destination to preview the script."}
-          </output>
-        ) : (
-          <div className="grid h-72 place-content-center bg-sunken p-4 text-muted-foreground text-sm">
-            {activeTab.label} script for{" "}
-            {target.entries.length.toLocaleString("en")} paths
-          </div>
-        )}
+        <div className="shiki-wrapper" hidden={!preview}>
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Let keyboard users scroll the script. */}
+          <pre className="shiki" tabIndex={0}>
+            <code className="tok-text block">{preview}</code>
+          </pre>
+        </div>
+        <output
+          hidden={!!preview}
+          className="grid h-72 place-content-center bg-sunken p-4 text-muted-foreground text-sm"
+        >
+          {initial.label} script for{" "}
+          {target.entries.length.toLocaleString("en")} paths
+        </output>
       </div>
     </Panel>
   );
-};
+}

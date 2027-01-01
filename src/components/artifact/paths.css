@@ -35,6 +35,13 @@
 .path-browser:has([name="show-types"]:checked) #path-types {
   display: flex;
 }
+.path-chevron {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.375rem;
+  color: var(--detail-color);
+  transition: transform 150ms;
+}
 .path-group details[open] > summary svg {
   transform: rotate(90deg);
 }

@@ -60,6 +60,38 @@ test("the first tap opens navigation before any scripts load", async ({
   await expect(menu).toBeFocused();
 });
 
+test("one navigation tree follows the breakpoint across page swaps", async ({
+  page,
+}) => {
+  await page.goto("/artifact/prefetch");
+  const menu = page.getByRole("button", { name: "Open navigation menu" });
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  const rail = page.locator(".workspace-rail");
+  const linux = { name: "Linux artifacts" };
+  await menu.tap();
+  await drawer.locator('[data-source="linux"] summary').tap();
+  await expect(
+    drawer.getByRole("link", { name: "Shell activity" })
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(drawer).toBeHidden();
+  await expect(
+    rail.getByRole("link", { name: "Shell activity" })
+  ).toBeVisible();
+  await rail.getByRole("link", linux).click();
+  await expect(page).toHaveURL("/linux");
+  await expect(rail.getByRole("link", linux)).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await menu.tap();
+  await expect(drawer.getByRole("link", linux)).toBeVisible();
+  await expect(page.locator(".rail-links")).toHaveCount(1);
+});
+
 test.describe("static landing header", () => {
   test.use({ javaScriptEnabled: false });
 

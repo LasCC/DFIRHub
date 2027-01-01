@@ -10,8 +10,7 @@ export interface KapeTargetEntry extends ScriptEntry {
   comment?: string;
 }
 
-// Astro escapes each prop name in the HTML. Large collections can repeat
-// the same four keys more than a thousand times in the command island.
+// Avoid repeating the same keys thousands of times in a collection's JSON.
 export type PackedScriptEntry = [
   name: string,
   path: string,

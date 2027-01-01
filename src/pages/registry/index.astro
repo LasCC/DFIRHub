@@ -39,7 +39,6 @@ const groups = groupCatalog(
       .flatMap((entry) => [
         entry.hive,
         entry.keyPath,
-        toLivePath(entry),
         entry.valueName,
         entry.comment,
       ])

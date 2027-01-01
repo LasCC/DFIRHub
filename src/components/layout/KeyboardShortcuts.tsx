@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, CornerDownLeft, Keyboard, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Fragment } from "react";
 
 import { NAV_SHORTCUTS } from "../../lib/navigation";
 import { ShortcutModifier } from "../ui/ShortcutModifier";
@@ -88,25 +89,17 @@ function KeyboardShortcutsDialog() {
               <h2 className="mb-3 font-medium text-muted-foreground text-xs">
                 {group.title}
               </h2>
-              <div className="space-y-1">
-                {group.shortcuts.map((shortcut, index) => (
-                  <div
-                    className="flex items-center justify-between py-1.5"
-                    key={index}
-                  >
-                    <span className="text-muted-foreground text-sm">
-                      {shortcut.description}
-                    </span>
-                    <div className="flex items-center gap-1">
+              <dl className="shortcut-list">
+                {group.shortcuts.map((shortcut) => (
+                  <div key={shortcut.description}>
+                    <dt>{shortcut.description}</dt>
+                    <dd>
                       {shortcut.keys.map((key, keyIndex) => {
                         const KeyIcon = keyIcons[key];
                         return (
-                          <span
-                            className="flex items-center gap-1"
-                            key={keyIndex}
-                          >
+                          <Fragment key={key}>
                             {keyIndex > 0 && (
-                              <span className="text-muted-foreground text-xs">
+                              <span>
                                 {group.title === "Navigation"
                                   ? "then"
                                   : key === "↓"
@@ -114,7 +107,7 @@ function KeyboardShortcutsDialog() {
                                     : "+"}
                               </span>
                             )}
-                            <kbd className="kbd flex min-w-[24px] items-center justify-center text-center">
+                            <kbd className="kbd">
                               {key === "⌘" ? (
                                 <ShortcutModifier />
                               ) : KeyIcon ? (
@@ -123,13 +116,13 @@ function KeyboardShortcutsDialog() {
                                 key
                               )}
                             </kbd>
-                          </span>
+                          </Fragment>
                         );
                       })}
-                    </div>
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
           ))}
         </div>

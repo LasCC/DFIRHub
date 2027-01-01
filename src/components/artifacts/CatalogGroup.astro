@@ -1,12 +1,11 @@
 ---
-import { ChevronRight } from "lucide-react";
-
 import { categoryTint } from "../../lib/categoryArtwork";
 import {
   ARTIFACTS_PATH,
   categoryPath,
   filteredListPath,
 } from "../../lib/routes";
+import { IconRef } from "../ui/IconRef";
 import type { CatalogSection } from "./catalog";
 import CatalogRow from "./CatalogRow.astro";
 import CategoryArt from "./CategoryArt.astro";
@@ -44,11 +43,11 @@ const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
       </span>
       <span class="category-open" aria-hidden="true">
         <span>View all</span>
-        <ChevronRight size={15} />
+        <IconRef name="chevron" size={15} />
       </span>
     </a>
   </h2>
-  <ul data-category={id}>
+  <ul data-category={id} data-category-label={label}>
     {items.map((item) => (
       <CatalogRow item={item} />
     ))}

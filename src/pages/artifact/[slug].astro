@@ -391,7 +391,7 @@ const jsonLd = buildArticleJsonLd(page, {
         )}
       </QueryPanel>
     ) : pathCount > 0 ? (
-      <CommandGenerator client:idle target={commandTarget} />
+      <CommandGenerator target={commandTarget} />
     ) : (
       <Panel headingId="commands-heading">
         <Fragment slot="title">Collection scripts</Fragment>
@@ -407,7 +407,7 @@ const jsonLd = buildArticleJsonLd(page, {
         subtitle="Set the source and destination for PowerShell, batch or WSL"
       >
         <div class="detail-tool">
-          <CommandGenerator client:visible target={commandTarget} />
+          <CommandGenerator target={commandTarget} />
         </div>
       </SourcePanel>
     )}
@@ -592,4 +592,58 @@ const jsonLd = buildArticleJsonLd(page, {
 
 <script>
   import "../../components/artifact/pathFilters";
+
+  // Render the sample immediately. Load the controls and highlighter
+  // only when the panel becomes visible, including inside closed details.
+  const bound = new WeakSet<HTMLElement>();
+  document.addEventListener("astro:page-load", () => {
+    const panel = document.querySelector<HTMLElement>(".command-generator");
+    if (!panel || bound.has(panel)) {
+      return;
+    }
+    bound.add(panel);
+    let dispose: (() => void) | undefined;
+    let observer: IntersectionObserver | undefined;
+    const load = async () => {
+      observer?.disconnect();
+      const controls =
+        await import("../../components/artifact/commandControls").catch(
+          () => null
+        );
+      if (!panel.isConnected) {
+        return;
+      }
+      if (controls) {
+        dispose = controls.bindCommands(panel);
+      } else {
+        const output = panel.querySelector<HTMLElement>("#command-output");
+        const message = output?.querySelector("output");
+        if (output && message) {
+          output.ariaBusy = "false";
+          message.hidden = false;
+          message.className = "block p-4 text-sm";
+          message.textContent =
+            "Could not load script controls. Reload to try again.";
+        }
+      }
+    };
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          load();
+        }
+      });
+      observer.observe(panel);
+    } else {
+      load();
+    }
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        observer?.disconnect();
+        dispose?.();
+      },
+      { once: true }
+    );
+  });
 </script>

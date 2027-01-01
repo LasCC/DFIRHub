@@ -642,7 +642,7 @@
   animation: none !important;
 }
 
-/* Highlighted code blocks: CodeBlock.tsx (browser) and CodeBlock.astro (build time). */
+/* Generated scripts and build-time code samples. */
 .shiki-wrapper pre {
   margin: 0;
   padding: 1rem;

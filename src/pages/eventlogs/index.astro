@@ -36,7 +36,6 @@ const groups = groupCatalog(
       eventKeywords(event),
       event.title === eventMeaning(event) ? "" : event.title,
       event.channel,
-      event.logFile,
       ...event.maps.flatMap((map) => [
         map.provider,
         ...map.fields.map((field) => field.property),

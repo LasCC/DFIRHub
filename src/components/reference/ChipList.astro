@@ -1,7 +1,6 @@
 ---
-import { ChevronRight } from "lucide-react";
-
 import { referenceIcon, referenceImage } from "../../lib/applicationIcons";
+import { IconRef } from "../ui/IconRef";
 
 interface Props {
   links: {
@@ -68,10 +67,10 @@ const items = links.map((link) => ({
               )}
             </span>
             {events && (
-              <ChevronRight
+              <IconRef
+                name="chevron"
                 className="shrink-0 text-muted-foreground"
                 size={14}
-                aria-hidden="true"
               />
             )}
           </a>

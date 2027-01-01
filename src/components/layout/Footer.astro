@@ -1,7 +1,6 @@
 ---
 import {
   ArrowUp,
-  ArrowUpRight,
   Bookmark,
   Clock3,
   LayoutGrid,
@@ -14,6 +13,7 @@ import { CONVERTER_PATH, DASHBOARD_PATH, HOME_PATH } from "../../lib/routes";
 import { GITHUB_URL, KAPEFILES_REPO_URL, SITE_NAME } from "../../lib/site";
 import { ConverterIcon } from "../ui/ConverterIcon";
 import { GitHubMark } from "../ui/GitHubMark";
+import { IconRef } from "../ui/IconRef";
 import SourceIcon from "../ui/SourceIcon.astro";
 
 interface Props {
@@ -48,7 +48,7 @@ const sources = [
     <div class="workspace-page">
       <span>&copy; {currentYear} DFIRHub</span>
       <a href={reportUrl.href} rel="noopener noreferrer" target="_blank">
-        Report an error <ArrowUpRight aria-hidden="true" size={13} />
+        Report an error <IconRef name="external" size={13} />
       </a>
       <a href="#top">
         Back to top <ArrowUp size={13} aria-hidden="true" />
@@ -111,7 +111,7 @@ const sources = [
         {sources.map(({ label, href }) => (
           <a href={href} rel="noopener noreferrer" target="_blank">
             {label}
-            <ArrowUpRight aria-hidden="true" size={13} />
+            <IconRef name="external" size={13} />
             <span class="sr-only">(opens in new tab)</span>
           </a>
         ))}

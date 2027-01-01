@@ -2,6 +2,7 @@
 import { MonitorCheck } from "lucide-react";
 
 import { ConverterLayout } from "../components/converter/ConverterLayout";
+import { MONACO_LOADER } from "../components/converter/monaco";
 import { InfoHint } from "../components/ui/InfoHint";
 import SourceIcon from "../components/ui/SourceIcon.astro";
 import Layout from "../layouts/Layout.astro";
@@ -60,6 +61,7 @@ const applicationJsonLd = {
     href={new URL(PYODIDE_CDN_BASE).origin}
     crossorigin="anonymous"
   />
+  <link slot="head" rel="preload" href={MONACO_LOADER} as="script" />
   <main id="main-content" class="relative min-w-0 flex-1" tabindex="-1">
     <div class="workspace-page tool-page">
       <header class="converter-heading">

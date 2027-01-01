@@ -1,0 +1,26 @@
+---
+import {
+  ArrowUpRight,
+  Bookmark,
+  Check,
+  ChevronRight,
+  Copy,
+} from "lucide-react";
+
+interface Props {
+  dashboard: boolean;
+}
+---
+
+{/* Define repeated paths once. Each use inherits the surrounding text color. */}
+<svg class="absolute size-0" aria-hidden="true">
+  <defs>
+    <ChevronRight id="chevron-symbol" size="100%" />
+    <ArrowUpRight id="external-symbol" size="100%" />
+    <Copy id="copy-symbol" size="100%" />
+    <Check id="check-symbol" size="100%" />
+    {Astro.props.dashboard && (
+      <Bookmark id="bookmark-symbol" size="100%" fill="inherit" />
+    )}
+  </defs>
+</svg>

@@ -14,7 +14,6 @@ export function scriptBlocks(code: string) {
       i === code.length - 1
     ) {
       blocks.push({
-        firstLine: blocks.length * BLOCK_LINES,
         start,
         text: code.slice(start, i + 1),
       });

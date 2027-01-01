@@ -1,9 +1,10 @@
-import { ArrowUpRight } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { referenceImage } from "@/lib/applicationIcons";
 import { NAV_ITEMS } from "@/lib/navigation";
 import type { getSiteCounts } from "@/lib/siteCounts";
+
+import { IconRef } from "../ui/IconRef";
 
 import "./access.css";
 
@@ -122,7 +123,7 @@ export function AccessCards({ cards }: { cards: Shortcut[] }) {
           <div className="access-copy">
             <div className="access-name">
               <h3>{name}</h3>
-              <ArrowUpRight aria-hidden="true" size={15} />
+              <IconRef name="external" size={15} />
             </div>
             <p>
               <span>{caption}</span>
