@@ -34,7 +34,7 @@ export async function highlighterFor(language: string) {
   const highlighter = await getHighlighter();
   const lang = shikiLanguage(language);
   const loadLanguage = LANGUAGES.get(lang);
-  if (!loadLanguage) {
+  if (typeof loadLanguage !== "function") {
     return { highlighter, lang: "text" };
   }
   if (!highlighter.getLoadedLanguages().includes(lang)) {
