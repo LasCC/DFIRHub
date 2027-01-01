@@ -45,6 +45,16 @@ describe("code highlighting", () => {
     }
   });
 
+  it.each(["unknown", "constructor", "toString", "__proto__"])(
+    "renders unregistered language %s as plain text in the browser",
+    async (language) => {
+      const source = 'echo "<sample>"';
+      expect(await highlightOnClient(source, language)).toBe(
+        await highlightOnClient(source, "text")
+      );
+    }
+  );
+
   it("has one keyboard scroll target and escapes XML content", async () => {
     const xml = "<Event><Data>test</Data></Event>";
     const nested = await highlightCodeToHtml(xml, "xml", true);
