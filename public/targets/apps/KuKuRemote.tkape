@@ -1,0 +1,81 @@
+Description: KuKu Remote desktop sessions, MCP tool calls and Windows startup records
+Author: DFIRHub
+Version: 1.0
+Id: 973d9b15-5340-409e-a7d8-fb0193254302
+RecreateDirectories: true
+Targets:
+  - Name: Desktop host security audit
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Roaming\KuKuRemote\
+    FileMask: security_audit.jsonl*
+    Comment: 'Check security_audit.jsonl and security_audit.jsonl.1 for session_connected. The detail field can include the client name, platform, peer and relay flag.'
+  - Name: Pre-login host security audit
+    Category: Apps
+    Path: C:\ProgramData\KuKuRemote\SystemHost\
+    FileMask: security_audit.jsonl*
+    Comment: 'Check the pre-login host separately. It can accept a controller before anyone signs in to Windows.'
+  - Name: MCP gateway audit
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Roaming\KuKuRemote\
+    FileMask: mcp_audit.jsonl*
+    Comment: 'For each MCP tool call, check tool and host_id to identify the request. Read ok, error_code and delivery_state for the outcome.'
+  - Name: Desktop diagnostics
+    Category: Apps
+    Path: C:\Users\%user%\AppData\Roaming\KuKuRemote\diagnostics\
+    FileMask: kuku-diag*.log
+    Comment: 'Look for app.boot in kuku-diag.log and kuku-diag.1.log. The startup record includes the version and process ID.'
+  - Name: Pre-login host diagnostics
+    Category: Apps
+    Path: C:\ProgramData\KuKuRemote\SystemHost\diagnostics\
+    FileMask: kuku-diag*.log
+    Comment: 'Look for the product name kuku-remote-prelogin to place the host process on the timeline.'
+  - Name: Service supervisor log
+    Category: Apps
+    Path: C:\ProgramData\KuKuRemote\SystemHost\diagnostics\
+    FileMask: service-supervisor.log*
+    Comment: 'Compare the service process ID and startup time with Windows event logs. Check service-supervisor.log.prev for earlier entries.'
+  - Name: Service executable and version
+    Category: Apps
+    Path: C:\ProgramData\KuKuRemote\SystemHost\
+    FileMask: service_stamp.json
+    Comment: 'Compare exe and version with the binary on disk. A software update can replace this record.'
+  - Name: Source profile for the service
+    Category: Apps
+    Path: C:\ProgramData\KuKuRemote\SystemHost\
+    FileMask: source_user_data_dir.txt
+    Comment: 'Follow this path to the user data directory that supplied the service settings. It cannot identify the remote operator.'
+  - Name: Windows logon task
+    Category: Apps
+    Path: C:\Windows\System32\Tasks\
+    FileMask: KuKuRemoteAutostart
+    Comment: 'Check the task action for the executable path and --autostart. Compare it with the Run value in the user profile.'
+
+# Documentation
+# KuKu Remote v0.1.9.069 writes one JSON record per line. Read ts_ms as milliseconds since the Unix epoch. The host rotates security_audit.jsonl at 2 MiB. The in-app history reads only the current file.
+# A session_id such as krps_1 can recur after a process restart. Match records within one host process and time window. For trusted_controller_enrolled the same field holds a controller ID.
+# A peer value of cloud-relay or self-hosted-relay describes the route. Use network records to investigate the remote endpoint. A connection alone cannot establish that the controller sent input or transferred files.
+# The Windows installer can register KuKuRemoteService as LocalSystem before the first remote session. Check ImagePath under HKLM\SYSTEM\CurrentControlSet\Services\KuKuRemoteService for the executable and --windows-service. Compare the path with service_stamp.json.
+# For launches at sign-in, check the KuKuRemote value under HKCU\Software\Microsoft\Windows\CurrentVersion\Run and the KuKuRemoteAutostart task. The app can remove the Run value after it creates the task.
+# If the profile is empty, check the process command line for --data-dir and the environment for KUKU_REMOTE_DATA_DIR. Portable copies can use a kuku-data folder next to the executable. Check kuku-portable.toml for a different location.
+# This target covers the default Windows locations. It leaves out private keys, account files and transfer contents. Redact device names, network addresses and user paths before sharing logs.
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/portable.rs#L350-L469 - Default data directories and portable mode
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/src-tauri/src/lib.rs#L2742-L2757 - Portable and custom data directory arguments
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/e2ee.rs#L2191-L2270 - Security audit fields, rotation and history
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/agent_host.rs#L6332-L6400 - Desktop connection records
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L14969-L15014 - Authenticated sessions and relay labels
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L16947-L16968 - Failed authentication events
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L8998-L9003 - Session numbering within each process
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/agent_host.rs#L5593-L5627 - Trusted controller enrollment records
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/mcp_core.rs#L1664-L1763 - MCP audit files and tool results
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/src-tauri/windows/hooks.nsh#L45-L59 - Windows installer and service setup
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/win_service.rs#L12-L91 - SystemHost directory and source profile
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/win_service.rs#L468-L558 - Service account, command line and version stamp
+# https://learn.microsoft.com/en-us/windows-hardware/drivers/install/hklm-system-currentcontrolset-services-registry-tree - Windows service registry keys
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/win_service.rs#L2932-L2939 - Version stamp after a software update
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/win_service.rs#L1084-L1114 - Service supervisor log and rotation
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/win_service.rs#L1185-L1249 - Pre-login host data and diagnostics
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/src-tauri/src/lib.rs#L3191-L3204 - Desktop diagnostic log setup
+# https://github.com/kukuvm/kuku-proto/blob/8012bd65adfd1fa79cbc5b622a6ebc4e58be695a/src/diag.rs#L32-L36 - Current and rotated diagnostic filenames
+# https://github.com/kukuvm/kuku-proto/blob/8012bd65adfd1fa79cbc5b622a6ebc4e58be695a/src/diag.rs#L963-L1026 - Diagnostic folder and startup fields
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/autostart.rs#L234-L262 - Current user Run value
+# https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/autostart.rs#L498-L561 - Logon task and startup arguments

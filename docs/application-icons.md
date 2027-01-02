@@ -146,6 +146,7 @@ Sources include vendor websites, official store listings and public icon collect
 | `keepassxc.png` | [keepassxc.org](<https://keepassxc.org/assets/img/apple-touch-icon-precomposed.png>) |
 | `kiro.png` | [kiro.dev](<https://kiro.dev/icon.svg?fe599162bb293ea0>) |
 | `kopia.png` | [kopia.io](<https://kopia.io/favicons/apple-touch-icon.png>) |
+| `kukuremote.png` | [kukuvm/kuku-remote](<https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/src-tauri/icons/icon.png>) |
 | `level.png` | [level.io](<https://level.io/favicon.svg>) |
 | `lmstudio.png` | [lmstudio.ai](<https://lmstudio.ai/assets/marketing/lmstudio-app-logo.webp>) |
 | `localxpose.png` | [localxpose.io](<https://localxpose.io/favicon.ico>) |

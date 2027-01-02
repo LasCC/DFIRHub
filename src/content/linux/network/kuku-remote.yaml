@@ -1,0 +1,89 @@
+name: KuKu Remote agent sessions
+slug: kuku-remote
+category: Network services
+icon: remote-access
+order: 283
+
+summary: The headless KuKu Remote agent records connections, terminal requests and disconnects in audit.jsonl. Look for controller_connected to establish when a controller authenticated.
+format: JSON Lines
+keywords: RMM remote desktop remote access kuku-remote-agent.service KUKU_AGENT_DATA_DIR controller_connected controller_disconnected krps_ terminal_open exec_command file_download
+samples: [kuku-remote-audit.jsonl]
+
+paths:
+  - path: /etc/kuku-remote-agent/audit.jsonl
+    note: Default audit log for the agent running as root. If only the legacy root profile has agent_config.json, check /root/.config/kuku-remote-agent/ instead.
+  - path: ~/.config/kuku-remote-agent/audit.jsonl
+    note: Per-user agent log. Check XDG_CONFIG_HOME, KUKU_AGENT_DATA_DIR and the daemon’s --data-dir argument for another location.
+  - path: /etc/systemd/system/kuku-remote-agent.service
+    note: Check ExecStart for the data directory. Also look in /lib/systemd/system/ and ~/.config/systemd/user/ for the agent unit.
+  - path: ~/.config/kuku-remote/security_audit.jsonl
+    note: The desktop host records session_connected here. Keep the rotated security_audit.jsonl.1 file with it.
+  - path: /var/lib/kuku-remote/SystemHost/security_audit.jsonl
+    note: The separate kuku-remote.service runs the desktop host before login. Check its unit for KUKU_REMOTE_DATA_DIR.
+
+fields:
+  - name: ts_ms and session_id
+    meaning: Read ts_ms as Unix time in milliseconds. The process numbers connections from krps_1. Check for restarts before linking two rows with the same ID.
+  - name: controller_connected and controller_disconnected
+    meaning: The connection detail can include client, platform, peer and relay. A peer of cloud-relay or self-hosted-relay gives the route without identifying the controller’s IP.
+  - name: terminal_open, exec_command and file_download
+    meaning: The agent logs these requests before it knows the outcome. Use process or file records to check what happened next.
+
+limit: The headless agent can write the same security event to audit.jsonl and security_audit.jsonl. Count it once. A failed PIN check alone cannot establish access.
+observation: In the synthetic sample, krps_1 fails a PIN check. A different session, krps_2, opens about a minute later. The terminal request follows 333 milliseconds after the connection.
+
+live:
+  label: Locate agent audit logs
+  command: |-
+    for dir in /etc/kuku-remote-agent /root/.config/kuku-remote-agent \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/kuku-remote-agent"; do
+      if [ -f "$dir/audit.jsonl" ]; then
+        ls -l -- "$dir/audit.jsonl"
+      fi
+    done
+  note: This lists default paths visible to the current account. Check the running service for overrides before interpreting an empty result.
+
+offline:
+  label: Read the agent session timeline
+  command: |-
+    jq -r '
+      select(.session_id | strings
+        | test("^krps_[0-9]+$"))
+      | [(.ts_ms / 1000 | floor | todateiso8601),
+         .ts_ms, .session_id, .event] | @tsv
+    ' ./kuku-remote-audit.jsonl
+  note: Use the synthetic sample or a copy of audit.jsonl. Each row gives UTC time to the second, the original millisecond timestamp, session ID and event. The query skips daemon events and omits the detail field.
+
+related: [remote-support, systemd-journal, linux-audit, systemd-user-units]
+
+sources:
+  - label: KuKu Remote v0.1.9.069 agent data directories
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L316-L348
+  - label: Agent unit and data directory argument
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L2041-L2070
+  - label: System and user service locations
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L2118-L2134
+  - label: Agent audit format
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L457-L502
+  - label: Security events written to both logs
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L1149-L1152
+  - label: Agent connection, activity and disconnect events
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/agent-cli/src/main.rs#L1181-L1230
+  - label: Session numbering within each process
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L8998-L9003
+  - label: Authenticated peers and relay labels
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L14969-L15014
+  - label: File download request before validation
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L19326-L19355
+  - label: Terminal request before launch
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L20211-L20228
+  - label: Command request before execution
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/server.rs#L20392-L20408
+  - label: Desktop data directory
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/portable.rs#L350-L373
+  - label: Desktop connection event
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/agent_host.rs#L6392-L6400
+  - label: Desktop security log rotation
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/crate/src/e2ee.rs#L2213-L2229
+  - label: Pre-login service and data directory
+    url: https://github.com/kukuvm/kuku-remote/blob/a73a07d944c33a8da00d6a7425608bded763b979/backend/src/linux_service.rs#L25-L78

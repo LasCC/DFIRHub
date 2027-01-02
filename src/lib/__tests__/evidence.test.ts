@@ -40,25 +40,41 @@ describe("Synthetic evidence", () => {
     }
   );
 
+  function linuxTimeline(slug: string) {
+    const entry = evidence.find((item) => item.href === `/linux/${slug}`);
+    const filter = entry?.offline.command.split("'")[1];
+    if (!entry?.samples || !filter) {
+      throw new Error(`Missing timeline example for ${slug}`);
+    }
+    return execFileSync("jq", ["-r", filter, ...entry.samples], {
+      cwd: "public/samples/linux",
+      encoding: "utf-8",
+    })
+      .trim()
+      .split("\n");
+  }
+
   it.runIf(spawnSync("jq", ["--version"]).status === 0)(
     "keeps BloodDesk viewer events separate from startup output and other units",
     () => {
-      const entry = evidence.find(
-        (item) => item.href === "/linux/blooddesk-sessions"
-      );
-      const filter = entry?.offline.command.split("'")[1];
-      if (!entry?.samples || !filter) {
-        throw new Error("Missing BloodDesk journal example");
-      }
-      const output = execFileSync("jq", ["-r", filter, ...entry.samples], {
-        cwd: "public/samples/linux",
-        encoding: "utf-8",
-      });
       const sender = "1000\t11111111111141118111111111111111\t2810";
-      expect(output.trim().split("\n")).toEqual([
+      expect(linuxTimeline("blooddesk-sessions")).toEqual([
         `2025-01-01T00:01:00Z\t${sender}\tauthenticated`,
         `2025-01-01T00:03:00Z\t${sender}\ttook over session`,
         `2025-01-01T00:05:00Z\t${sender}\tdisconnected`,
+      ]);
+    }
+  );
+
+  it.runIf(spawnSync("jq", ["--version"]).status === 0)(
+    "keeps KuKu Remote session times and IDs without exposing paths or daemon events",
+    () => {
+      expect(linuxTimeline("kuku-remote")).toEqual([
+        "2025-01-01T00:00:00Z\t1735689600012\tkrps_1\tauth_pin_failed",
+        "2025-01-01T00:01:00Z\t1735689660123\tkrps_2\tcontroller_connected",
+        "2025-01-01T00:01:00Z\t1735689660456\tkrps_2\tterminal_open",
+        "2025-01-01T00:01:10Z\t1735689670000\tkrps_2\tfile_download",
+        "2025-01-01T00:02:00Z\t1735689720000\tkrps_2\tcontroller_disconnected",
       ]);
     }
   );

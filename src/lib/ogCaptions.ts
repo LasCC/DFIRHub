@@ -33,6 +33,7 @@ const ARTIFACT_CAPTIONS: Record<string, string> = {
   "eventlogs-rdp": "Remote Desktop sessions",
   j: "NTFS file changes",
   jumplists: "Recent files by application",
+  kukuremote: "Remote sessions and Windows startup",
   lnkfilesandjumplists: "File paths and timestamps",
   mft: "NTFS file and folder records",
   powershellconsole: "Command history",

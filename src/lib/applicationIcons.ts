@@ -132,6 +132,7 @@ const products = new Set([
   "keepassxc",
   "kiro",
   "kopia",
+  "kukuremote",
   "level",
   "lmstudio",
   "localxpose",
