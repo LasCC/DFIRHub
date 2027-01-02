@@ -4,8 +4,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import fsPath from "node:path";
 import { crc32 } from "node:zlib";
 
-import { CONVERTER_PATH } from "../src/lib/routes.ts";
-import { decodeShareState } from "../src/lib/sigma/share.ts";
 import { SITE_NAME, SITE_URL } from "../src/lib/site.ts";
 
 const dist = process.argv[2] ?? "dist";
@@ -401,12 +399,6 @@ for (const [target, source] of links) {
   if (!paths.has(path)) {
     if (!files.has(path.slice(1))) {
       errors.push(`${source}: unresolved internal link ${target}`);
-    }
-  } else if (path === CONVERTER_PATH && fragment?.startsWith("s=")) {
-    // The converter reads its rule from the fragment on startup.
-    const encoded = new URLSearchParams(fragment).get("s");
-    if (!encoded || !decodeShareState(encoded)?.rule.trim()) {
-      errors.push(`${source}: invalid converter share link`);
     }
   } else if (fragment && !anchors.get(path).has(decodeURIComponent(fragment))) {
     errors.push(`${source}: missing anchor ${target}`);

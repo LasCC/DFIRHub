@@ -1,7 +1,6 @@
 ---
 import { MonitorCheck } from "lucide-react";
 
-import ConversionExample from "../components/converter/ConversionExample.astro";
 import { ConverterLayout } from "../components/converter/ConverterLayout";
 import { MONACO_LOADER } from "../components/converter/monaco";
 import { InfoHint } from "../components/ui/InfoHint";
@@ -78,10 +77,7 @@ const applicationJsonLd = {
           </div>
           <p>
             Convert Sigma rules to {backends.length} targets including Splunk
-            SPL, KQL and Elastic.{" "}
-            <a class="underline underline-offset-4" href="#example">
-              See an example
-            </a>
+            SPL, KQL and Elastic.
           </p>
         </div>
         <span>
@@ -104,7 +100,6 @@ const applicationJsonLd = {
         </div>
       </ConverterLayout>
     </div>
-    <ConversionExample />
   </main>
   <script>
     import "../components/ui/infoHints";

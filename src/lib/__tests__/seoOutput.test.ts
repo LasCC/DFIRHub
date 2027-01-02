@@ -7,7 +7,6 @@ import { crc32, deflateSync } from "node:zlib";
 import type { TestContext } from "vitest";
 import { expect, it } from "vitest";
 
-import { encodeShareState } from "../sigma/share";
 import { SITE_NAME, SITE_URL } from "../site";
 
 // A real grayscale PNG with a single distinguishing pixel.
@@ -141,28 +140,6 @@ it("resolves links and deep links after reading all pages", (ctx) => {
   expect(stderr).toContain("2 SEO errors");
   expect(stderr).toContain("missing anchor /eventlogs/1#missing");
   expect(stderr).toContain("unresolved internal link /unpublished");
-});
-
-it("validates converter shares and still checks ordinary fragments", (ctx) => {
-  const { write, run } = fixture(ctx);
-  const share = encodeShareState({ rule: "title: Example", backend: "splunk" });
-  write("converter.html", html("/converter"));
-  write("sitemap-0.xml", sitemap("/", "/converter"));
-  write(
-    "index.html",
-    html("/").replace(
-      "</body>",
-      `
-      <a href="/converter#s=${share}">Try</a>
-      <a href="/converter#s=bad">Broken</a>
-      <a href="/converter#missing">Missing</a>
-      <a href="/eventlogs/1#s=${share}">Wrong page</a></body>`
-    )
-  );
-  const { stderr } = run();
-  expect(stderr.match(/invalid converter share link/gu)).toHaveLength(1);
-  expect(stderr).toContain("missing anchor /converter#missing");
-  expect(stderr).toContain("missing anchor /eventlogs/1#s=");
 });
 
 it("reports missing tags and duplicate or wrong canonicals, titles and descriptions", (ctx) => {
