@@ -1,5 +1,5 @@
 import { CATALOG_CATEGORY_CHANGE } from "../../lib/navigation";
-import { normalize, queryTerms } from "./search";
+import { findingQuery, indexFinding } from "./search";
 
 function setup(root: HTMLElement) {
   const form = root.querySelector("form");
@@ -48,17 +48,22 @@ function setup(root: HTMLElement) {
     const matches = [
       ...group.querySelectorAll<HTMLAnchorElement>("[data-kind]"),
     ].map((row) => {
-      const indicators = row.dataset.indicators?.split("\n") ?? [];
-      const haystack = normalize(
-        [
+      const data = row.dataset;
+      const indicators = data.indicators?.split("\n") ?? [];
+      const finding = indexFinding({
+        kinds: [data.kind, data.also].join(" "),
+        scope: data.scope,
+        platform: data.platform,
+        operation: data.operation,
+        text: [
           section.dataset.profile,
-          row.dataset.input,
+          data.input,
           row.querySelector(".shortcut")?.textContent,
           row.querySelector(".result")?.textContent,
           ...indicators,
-        ].join(" ")
-      );
-      return { row, indicators, haystack, code: row.querySelector("code") };
+        ],
+      });
+      return { row, indicators, finding, code: row.querySelector("code") };
     });
     const counter = section.querySelector<HTMLElement>("[data-count-label]");
     return {
@@ -70,7 +75,12 @@ function setup(root: HTMLElement) {
     };
   });
   const update = () => {
-    const terms = queryTerms(input.value);
+    const query = findingQuery(input.value, {
+      category: category.value,
+      scope: scope.value,
+      platform: platform.value,
+      operation: operation.value,
+    });
     const filtered = controls.some((control) => control.value.trim());
     root.toggleAttribute("data-filtering", filtered);
     reset.hidden = !filtered;
@@ -88,20 +98,8 @@ function setup(root: HTMLElement) {
       if (profile && profile.search !== scopeQuery) {
         profile.setAttribute("href", profile.pathname + scopeQuery);
       }
-      for (const { row, indicators, haystack, code } of matches) {
-        const data = row.dataset;
-        row.hidden = Boolean(
-          (category.value &&
-            category.value !== data.kind &&
-            !data.also?.split(" ").includes(category.value)) ||
-          (platform.value && platform.value !== data.platform) ||
-          (scope.value && scope.value !== data.scope) ||
-          (operation.value &&
-            (operation.value === "read"
-              ? data.operation !== "read"
-              : !data.operation?.includes(operation.value))) ||
-          !terms.every((term) => haystack.includes(term))
-        );
+      for (const { row, indicators, finding, code } of matches) {
+        row.hidden = !query.matches(finding);
         if (row.hidden) {
           continue;
         }
@@ -111,9 +109,7 @@ function setup(root: HTMLElement) {
         }
         if (filtered && code) {
           code.textContent =
-            indicators.find((s) =>
-              terms.some((term) => normalize(s).includes(term))
-            ) ?? indicators[0];
+            indicators.find(query.hitsIndicator) ?? indicators[0];
         }
       }
       if (counter) {

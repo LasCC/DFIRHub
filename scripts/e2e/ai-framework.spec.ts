@@ -532,6 +532,18 @@ test("The framework grid fills the last row and stacks shortcuts on mobile", asy
   }
 });
 
+test("a target-only link stays empty when a profile has no target findings", async ({
+  page,
+}) => {
+  await page.goto(directory + "/pentagi?scope=target");
+  const explorer = page.locator("[data-explorer][data-ready]");
+  await expect(explorer.locator("[data-total]")).toHaveText("0");
+  await expect(explorer.locator(".framework-finding:visible")).toHaveCount(0);
+  await explorer.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(directory + "/pentagi");
+  await expect(explorer.locator(".framework-finding:visible")).toHaveCount(1);
+});
+
 test("Target exports and deep links keep controller records out of the selected scope", async ({
   page,
 }) => {

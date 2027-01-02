@@ -1,12 +1,14 @@
-import { normalize, queryTerms } from "./search";
+import { findingQuery, indexFinding } from "./search";
 
 function setup(root: HTMLElement) {
   const search = root.querySelector<HTMLInputElement>("input");
   const type = root.querySelector("select");
   const targets = root.querySelector<HTMLButtonElement>("[data-target-only]");
-  const targetOnly = () => targets?.getAttribute("aria-pressed") === "true";
+  // Profiles without target findings have no toggle, but a saved link can
+  // still ask for target evidence.
+  const targetOnly = () =>
+    new URLSearchParams(location.search).get("scope") === "target";
   const showTargets = (only: boolean) => {
-    targets?.setAttribute("aria-pressed", String(only));
     const url = new URL(window.location.href);
     if (only) {
       url.searchParams.set("scope", "target");
@@ -48,11 +50,13 @@ function setup(root: HTMLElement) {
         '[data-copy-label="Indicator"]'
       ),
     ];
-    const types = link.dataset.types?.split(" ") ?? [];
-    const text = normalize(
-      [types.join(" "), link.textContent, article.textContent].join(" ")
-    );
-    return { link, article, title, types, text, values };
+    const kinds = link.dataset.types ?? "";
+    const finding = indexFinding({
+      kinds,
+      scope: link.dataset.scope,
+      text: [kinds, link.textContent, article.textContent],
+    });
+    return { link, article, title, finding, values };
   });
   let results = items;
   let active = items[0];
@@ -95,18 +99,18 @@ function setup(root: HTMLElement) {
     }
   };
   const filter = () => {
-    const terms = queryTerms(search.value);
+    const scoped = targetOnly();
+    targets?.setAttribute("aria-pressed", String(scoped));
+    const query = findingQuery(search.value, {
+      category: type.value,
+      scope: scoped ? "target" : "",
+    });
     results = items.filter((item) => {
-      item.link.hidden = !!(
-        (targetOnly() && item.link.dataset.scope !== "Target") ||
-        (type.value && !item.types.includes(type.value)) ||
-        !terms.every((term) => item.text.includes(term))
-      );
+      item.link.hidden = !query.matches(item.finding);
       for (const value of item.values) {
-        const text = normalize(value.dataset.copy ?? "");
         value.toggleAttribute(
           "data-hit",
-          terms.some((term) => !!term && text.includes(term))
+          query.hitsIndicator(value.dataset.copy ?? "")
         );
       }
       return !item.link.hidden;
@@ -134,13 +138,10 @@ function setup(root: HTMLElement) {
   };
   const restore = () => {
     const requested = items.find((item) => item.link.hash === location.hash);
-    const targetScope =
-      new URLSearchParams(location.search).get("scope") === "target";
-    targets?.setAttribute("aria-pressed", String(targetScope));
     if (requested) {
       search.value = "";
       type.value = "";
-      if (targetScope && requested.link.dataset.scope !== "Target") {
+      if (targetOnly() && requested.finding.scope !== "target") {
         showTargets(false);
       }
     }
