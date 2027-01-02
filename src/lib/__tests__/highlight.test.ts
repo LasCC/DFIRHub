@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { highlightCodeToHtml, tokenStyles } from "../highlight";
 import { codePalette } from "../highlightPalette";
-import { highlightOnClient } from "../shikiClient";
+import { SHIKI_THEMES } from "../highlightShared";
+import { scriptBlocks, scriptTokenRanges, tokenNames } from "../scriptBlocks";
+import { highlighterFor, highlightOnClient } from "../shikiClient";
 import { getBackend } from "../sigma/backends";
 
 function luminance(hex: string) {
@@ -43,6 +45,43 @@ describe("code highlighting", () => {
       expect(tokenStyles).toContain(`.tok-${token}{${colors}}`);
       expect(client).toContain(colors);
     }
+  });
+
+  it.each([
+    ["batch", "\r\n", "REM WARNING:"],
+    ["powershell", "\n", "# WARNING:"],
+  ])(
+    "keeps %s warning ranges local to the original script blocks",
+    async (language, eol, warning) => {
+      const first = `echo 🔎${eol.repeat(32)}`;
+      const blank = eol.repeat(32);
+      const last = `${eol}${warning} locked file${eol.repeat(31)}`;
+      const code = first + blank + last;
+      const { texts, blockEnds } = scriptBlocks(code);
+      expect(texts).toEqual([first, blank, last]);
+
+      const { highlighter, lang } = await highlighterFor(language);
+      const lines = highlighter.codeToTokensBase(code, {
+        lang,
+        theme: SHIKI_THEMES.dark,
+      });
+      const ranges = scriptTokenRanges(code, language, blockEnds, lines);
+      expect(ranges).toHaveLength(texts.length);
+      expect(ranges[1]).toHaveLength(0);
+      const [start, end, color, next] = ranges[2];
+      expect(texts[2].slice(start, end)).toBe(warning);
+      expect(tokenNames[color]).toBe("keyword");
+      expect(next).toBe(end);
+    }
+  );
+
+  it("preserves an unterminated final line without splitting long commands", () => {
+    const first = `echo ${"a".repeat(8192)}${"\n".repeat(32)}`;
+    expect(scriptBlocks(`${first}echo done`).texts).toEqual([
+      first,
+      "echo done",
+    ]);
+    expect(scriptBlocks("").texts).toEqual([]);
   });
 
   it.each(["unknown", "constructor", "toString", "__proto__"])(

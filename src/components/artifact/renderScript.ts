@@ -2,17 +2,12 @@ import type { CodeBlockProps } from "../../lib/highlightShared";
 import { createHighlightWorker } from "../../lib/highlightWorker";
 import { scriptBlocks, tokenNames } from "../../lib/scriptBlocks";
 
-function paintBlock(
-  node: HTMLElement,
-  start: number,
-  text: string,
-  ranges: Uint32Array
-) {
+function paintBlock(node: HTMLElement, text: string, ranges: Uint32Array) {
   const tokens: (Node | string)[] = [];
   let previous = 0;
   for (let i = 0; i < ranges.length; i += 3) {
-    const from = ranges[i] - start;
-    const to = ranges[i + 1] - start;
+    const from = ranges[i];
+    const to = ranges[i + 1];
     const token = document.createElement("span");
     token.className = `tok-${tokenNames[ranges[i + 2]]}`;
     token.textContent = text.slice(from, to);
@@ -30,14 +25,15 @@ export function renderScript(
   code: string,
   language: CodeBlockProps["language"]
 ) {
-  const blocks = scriptBlocks(code).map(({ start, text }) => {
+  const { texts, blockEnds } = scriptBlocks(code);
+  const nodes = texts.map((text) => {
     const node = document.createElement("span");
     // Inline blocks preserve the original line breaks in innerText.
     node.className = "inline-block w-full align-top";
     node.textContent = text;
-    return { node, start, text };
+    return node;
   });
-  pre.querySelector("code")?.replaceChildren(...blocks.map(({ node }) => node));
+  pre.querySelector("code")?.replaceChildren(...nodes);
   if (!("Worker" in window && "IntersectionObserver" in window)) {
     return;
   }
@@ -52,7 +48,7 @@ export function renderScript(
       worker.onmessage = ({ data }: MessageEvent<Uint32Array[]>) => {
         worker?.terminate();
         const indexes = new Map<Element, number>(
-          blocks.map(({ node }, index) => [node, index])
+          nodes.map((node, index) => [node, index])
         );
         const pending = new Map<Element, boolean>();
         const paint = () => {
@@ -74,11 +70,11 @@ export function renderScript(
             if (index === undefined || !data[index]) {
               continue;
             }
-            const { node, start, text } = blocks[index];
+            const node = nodes[index];
             if (visible) {
-              paintBlock(node, start, text, data[index]);
+              paintBlock(node, texts[index], data[index]);
             } else if (node.childElementCount) {
-              node.textContent = text;
+              node.textContent = texts[index];
             }
           }
           pending.clear();
@@ -92,11 +88,11 @@ export function renderScript(
           },
           { root: pre, rootMargin: "600px 0px" }
         );
-        for (const { node } of blocks) {
+        for (const node of nodes) {
           observer.observe(node);
         }
       };
-      worker.postMessage({ code, language }, []);
+      worker.postMessage({ code, language, blockEnds }, []);
     } catch {
       // The unstyled script remains readable and copyable.
       worker?.terminate();
