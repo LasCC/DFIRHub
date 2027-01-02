@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import CopyButton from "../copy/CopyButton.astro";
 import Panel from "../ui/Panel.astro";
 import EvidenceFilter from "./EvidenceFilter.astro";
+import { evidenceSelection } from "./evidenceSelection";
 
 const labels = {
   paths: { copy: "Paths", filter: "Filter paths" },
@@ -26,8 +27,7 @@ interface Props {
 const { headingId, noun, values, ...panel } = Astro.props;
 const label = labels[noun];
 const listId = `${headingId}-list`;
-// Several registry values can belong to the same key.
-const copies = noun === "key paths" ? [...new Set(values)] : values;
+const selection = evidenceSelection(noun, values);
 ---
 
 <Panel {headingId} {...panel}>
@@ -41,7 +41,7 @@ const copies = noun === "key paths" ? [...new Set(values)] : values;
     slot="actions"
     label={label.copy}
     kind="all"
-    text={copies.join("\n")}
+    text={selection.text}
     variant="action"
   >
     <Copy size={13} aria-hidden="true" />Copy <span data-copy-count>all</span>

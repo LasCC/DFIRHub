@@ -1,6 +1,7 @@
 import { matchesWindowsPath } from "@/lib/windowsPath";
 
 import "../copy/copy";
+import { bindEvidenceSelection } from "../reference/evidenceSelection";
 
 function pathRow(button: HTMLButtonElement) {
   const name = button.querySelector<HTMLElement>(".path-name");
@@ -11,7 +12,7 @@ function pathRow(button: HTMLButtonElement) {
   const type = button.dataset.type ?? "";
 
   return {
-    path,
+    value: path,
     match(term: string, types: Set<string>) {
       const match =
         !term ||
@@ -41,7 +42,7 @@ function pathGroup(group: HTMLElement, artifact: string) {
   ].map(pathRow);
   let beforeFilter: boolean | undefined;
   return {
-    rows,
+    size: rows.length,
     matchPaths(term: string, types: Set<string>) {
       const query = name.includes(term) ? "" : term;
       const matches = rows.filter((row) => row.match(query, types));
@@ -68,12 +69,9 @@ function pathGroup(group: HTMLElement, artifact: string) {
 
 function bindPathFilters(browser: HTMLElement, artifact: string) {
   const input = browser.querySelector<HTMLInputElement>('input[type="search"]');
-  const copy = browser.querySelector<HTMLButtonElement>(".copy-paths");
-  const count = copy?.querySelector("[data-copy-count]");
-  const total = browser.querySelector(".trace-count");
   const empty = browser.querySelector<HTMLElement>("[data-no-paths]");
   const list = browser.querySelector<HTMLElement>(".scroll-viewport");
-  if (!(input && copy && count && total && empty && list)) {
+  if (!(input && empty && list)) {
     return;
   }
 
@@ -81,7 +79,11 @@ function bindPathFilters(browser: HTMLElement, artifact: string) {
   const groups = (sections.length ? sections : [list]).map((group) =>
     pathGroup(group, artifact)
   );
-  const rows = groups.flatMap((group) => group.rows);
+  const total = groups.reduce((sum, group) => sum + group.size, 0);
+  const updateSelection = bindEvidenceSelection(browser, "paths", total);
+  if (!updateSelection) {
+    return;
+  }
   const types = [
     ...browser.querySelectorAll<HTMLInputElement>("#path-types input"),
   ];
@@ -98,14 +100,7 @@ function bindPathFilters(browser: HTMLElement, artifact: string) {
       // Keep broad searches over large collections scannable.
       group.reveal(active && matches.length <= 80);
     }
-    const label = active ? "Matching paths" : "All paths";
-    copy.dataset.copy = matches.map((row) => row.path).join("\n");
-    copy.dataset.copyLabel = label;
-    copy.ariaLabel = `Copy ${label.toLowerCase()} to clipboard`;
-    copy.disabled = !matches.length;
-    delete copy.dataset.copied;
-    count.textContent = active ? String(matches.length) : "all";
-    total.textContent = (active ? `${matches.length} / ` : "") + rows.length;
+    updateSelection({ matches, active });
     if (typeCount) {
       typeCount.textContent = selected.size ? String(selected.size) : "";
     }

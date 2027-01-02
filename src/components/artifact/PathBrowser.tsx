@@ -164,7 +164,7 @@ export function PathBrowser({ target, groups }: PathBrowserProps) {
       actions={
         <button
           aria-label="Copy all paths to clipboard"
-          className="panel-action focus-ring copy-paths"
+          className="panel-action focus-ring"
           type="button"
           data-copy-kind="all"
           data-copy-label="All paths"

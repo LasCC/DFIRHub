@@ -222,6 +222,10 @@ test("collection filters reveal matching paths and copy only those paths", async
     name: /Paths on disk/u,
   });
   const filter = paths.getByRole("searchbox", { name: "Filter paths" });
+  // Several targets contain the same path. Copy all includes every row,
+  // including those in groups that have not been opened.
+  const all = await paths.locator(".path-entry code").allTextContents();
+  expect(new Set(all).size).toBeLessThan(all.length);
   await filter.fill("Prefetch");
   const rows = page.getByRole("button", { name: /^Copy path:/u });
   await expect(rows.first()).toBeVisible();
@@ -235,9 +239,32 @@ test("collection filters reveal matching paths and copy only those paths", async
   await expect(copy).toBeDisabled();
   await paths.getByRole("button", { name: "Clear" }).click();
   await expect(filter).toHaveValue("");
-  await expect(
-    paths.getByRole("button", { name: "Copy all paths to clipboard" })
-  ).toBeEnabled();
+  await paths
+    .getByRole("button", { name: "Copy all paths to clipboard" })
+    .click();
+  expect(await clipboard(page)).toBe(all.join("\n"));
+});
+
+test("a slow clipboard write cannot mark a new selection as copied", async ({
+  page,
+}) => {
+  await page.goto("/linux/cron");
+  await page.evaluate(() => {
+    const changed = Promise.withResolvers<undefined>();
+    document.addEventListener("input", () => changed.resolve(undefined), {
+      once: true,
+    });
+    navigator.clipboard.writeText = () => changed.promise;
+  });
+  const copy = page.locator('[data-copy-kind="all"]');
+  await copy.click();
+  await page
+    .getByRole("searchbox", { name: "Filter paths" })
+    .fill("/var/spool");
+  await expect(page.locator("#live-announcer")).toHaveText(
+    "Paths copied to clipboard"
+  );
+  expect(await copy.getByText("Copied").isVisible()).toBe(false);
 });
 
 test("registry filters copy each matching key once", async ({ page }) => {
@@ -245,25 +272,36 @@ test("registry filters copy each matching key once", async ({ page }) => {
   const filter = page.getByRole("searchbox", {
     name: "Filter keys and values",
   });
-  await filter.fill("SpyNet");
   const keys = page.getByRole("button", { name: /^Copy key path:/u });
-  await expect(keys.first()).toBeVisible();
-  const unique = new Set(await keys.locator("code").allTextContents());
+  const all = await keys.locator("code").allTextContents();
+  const allKeys = [...new Set(all)];
+  const copyAll = page.getByRole("button", {
+    name: "Copy all key paths to clipboard",
+  });
+  await expect(copyAll).toHaveAttribute("data-copy", allKeys.join("\n"));
+  await filter.fill("SpyNet");
+  const matches = await keys.locator("code").allTextContents();
+  const unique = [...new Set(matches)];
+  expect(unique.length).toBeLessThan(matches.length);
+  expect(unique.length).toBeLessThan(allKeys.length);
+  await expect(page.locator("#keys-heading .trace-count")).toHaveText(
+    `${matches.length} / ${all.length}`
+  );
   const copy = page.getByRole("button", {
     name: "Copy matching key paths to clipboard",
   });
+  await expect(copy).toHaveText(`Copy ${unique.length}`, {
+    useInnerText: true,
+  });
   await copy.click();
-  await expect.poll(() => clipboard(page)).toBe([...unique].join("\n"));
+  await expect.poll(() => clipboard(page)).toBe(unique.join("\n"));
   await filter.fill("no-such-dfirhub-key");
   await expect(copy).toBeDisabled();
   await filter.press("Escape");
   await expect(filter).toBeFocused();
-  const allKeys = new Set(await keys.locator("code").allTextContents());
-  expect(allKeys.size).toBeGreaterThan(unique.size);
-  await page
-    .getByRole("button", { name: "Copy all key paths to clipboard" })
-    .click();
-  await expect.poll(() => clipboard(page)).toBe([...allKeys].join("\n"));
+  await expect(keys).toHaveCount(all.length);
+  await copyAll.click();
+  await expect.poll(() => clipboard(page)).toBe(allKeys.join("\n"));
 });
 
 for (const [path, noun, term, expected] of [

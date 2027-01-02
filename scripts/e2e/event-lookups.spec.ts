@@ -21,8 +21,13 @@ test("a delayed dictionary searches the latest term and keeps the copy list in s
   const copy = page.locator('.event-fields [data-copy-kind="all"]');
   await expect(lookup.locator("dd")).toHaveCount(0);
   expect(requests).toBe(0);
-  await filter.fill("3221225506");
+  // Two field names match immediately. Status also matches in the dictionary.
+  await filter.fill("address");
+  await expect(copy).toBeDisabled();
   await expect(page.getByText("Searching known values…")).toBeVisible();
+  await filter.clear();
+  await expect(copy).toBeEnabled();
+  await expect(copy).toHaveAccessibleName("Copy all field names to clipboard");
   await filter.fill("3225026585");
   await expect(copy).toBeDisabled();
   gate.resolve(undefined);
@@ -32,6 +37,11 @@ test("a delayed dictionary searches the latest term and keeps the copy list in s
   );
   await expect(copy).toBeEnabled();
   await expect(copy).toHaveAttribute("data-copy", "Status");
+  await filter.fill("address");
+  await expect(copy).toHaveAttribute(
+    "data-copy",
+    "Status\nAddressLength\nAddress"
+  );
   await filter.clear();
   await expect(lookup).not.toHaveAttribute("open");
   await lookup.locator("summary").click();
@@ -53,6 +63,17 @@ test("an unavailable dictionary leaves the text link usable and retries on expan
   const filter = page.getByRole("searchbox", {
     name: "Filter fields and values",
   });
+  await filter.fill("address");
+  const copy = page.getByRole("button", {
+    name: "Copy matching field names to clipboard",
+  });
+  await expect(
+    page.getByRole("button", { name: "Copy field name: AddressLength" })
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Some values could not be searched/u)
+  ).toBeVisible();
+  await expect(copy).toBeDisabled();
   await filter.fill("3225026585");
   await expect(
     page.getByText(/Some values could not be searched/u)
