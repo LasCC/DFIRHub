@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { decodeShareState } from "../../src/lib/sigma/share";
+import { clipboard, trackClipboard } from "./clipboard";
+
 test.describe("access without JavaScript", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
 
@@ -24,11 +27,53 @@ test.describe("access without JavaScript", () => {
     await expect(
       page.getByText(/Enable JavaScript to run the Sigma editor/u)
     ).toBeVisible();
+    const example = page.locator("#example");
+    await expect(example.getByRole("button")).toHaveCount(0);
+    await expect(
+      example.getByRole("link", { name: /Open in Compare/u })
+    ).toHaveCount(0);
+    await expect(example.locator("pre")).toHaveText([
+      /Image\|endswith/u,
+      /EventID=4688 NewProcessName=/u,
+      /imProcessCreate\s+\| where TargetProcessName endswith/u,
+    ]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBe(375);
     await page
       .getByRole("link", { name: "look up Windows event IDs and fields" })
       .click();
     await expect(page).toHaveURL(/\/eventlogs$/u);
   });
+});
+
+test("the converter example opens the same rule and copies the displayed query", async ({
+  page,
+}) => {
+  await trackClipboard(page);
+  await page.goto("/converter");
+  await page.getByRole("link", { name: "See an example" }).click();
+  const example = page.locator("#example");
+  await expect(example).toBeInViewport();
+  const link = example.getByRole("link", { name: /Open in Compare/u });
+  const hash = new URL(await link.evaluate((a: HTMLAnchorElement) => a.href))
+    .hash;
+  const state = decodeShareState(
+    new URLSearchParams(hash.slice(1)).get("s") ?? ""
+  );
+  const [rule, spl, kql] = await example.locator("pre code").allTextContents();
+  expect(state).toEqual({
+    rule,
+    backend: "splunk",
+    pipeline: "windows-audit",
+    targets: ["splunk", "microsoft_sentinel"],
+  });
+  await example.getByRole("button", { name: "Copy Splunk SPL" }).click();
+  await expect.poll(() => clipboard(page)).toBe(spl);
+  await example
+    .getByRole("button", { name: "Copy Microsoft Sentinel KQL" })
+    .click();
+  await expect.poll(() => clipboard(page)).toBe(kql);
 });
 
 test("the legacy Edge package points to the separate Chromium profile", async ({

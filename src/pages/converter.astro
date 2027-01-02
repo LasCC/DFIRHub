@@ -1,6 +1,7 @@
 ---
 import { MonitorCheck } from "lucide-react";
 
+import ConversionExample from "../components/converter/ConversionExample.astro";
 import { ConverterLayout } from "../components/converter/ConverterLayout";
 import { MONACO_LOADER } from "../components/converter/monaco";
 import { InfoHint } from "../components/ui/InfoHint";
@@ -14,10 +15,10 @@ import { SITE_NAME, SITE_URL } from "../lib/site";
 
 import "../components/converter/converter.css";
 
-const title = "Sigma Rule Converter";
+const title = "Sigma Rule Converter Online for Splunk, KQL and Elastic";
 const image = "/og-converter.png";
 const description =
-  "Free Sigma rule converter. Convert Sigma detection rules to Splunk, Kusto, Lucene and other SIEM queries in your browser.";
+  "Convert Sigma rules to Splunk SPL, Microsoft Sentinel KQL, Elastic and more in your browser. Compare queries and see how pipelines map Windows event fields.";
 const breadcrumbJsonLd = buildBreadcrumbJsonLd([
   { name: "Home", path: HOME_PATH },
   { name: "Sigma Converter", path: CONVERTER_PATH },
@@ -76,8 +77,11 @@ const applicationJsonLd = {
             />
           </div>
           <p>
-            Turn Sigma rules into queries for {backends.length} SIEM and EDR
-            targets.
+            Convert Sigma rules to {backends.length} targets including Splunk
+            SPL, KQL and Elastic.{" "}
+            <a class="underline underline-offset-4" href="#example">
+              See an example
+            </a>
           </p>
         </div>
         <span>
@@ -100,6 +104,7 @@ const applicationJsonLd = {
         </div>
       </ConverterLayout>
     </div>
+    <ConversionExample />
   </main>
   <script>
     import "../components/ui/infoHints";

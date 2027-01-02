@@ -50,6 +50,10 @@
   display: none;
 }
 
+.no-js .tool-page {
+  min-height: auto;
+}
+
 .converter {
   --edge: color-mix(in srgb, var(--overlay) 14%, transparent);
   --edge-hover: color-mix(in srgb, var(--overlay) 26%, transparent);

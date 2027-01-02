@@ -43,7 +43,11 @@ function indexPages() {
   );
   section(
     CONVERTER_PATH,
-    lastModified(["src/pages/converter.astro", "src/lib/sigma/backends.ts"])
+    lastModified([
+      "src/pages/converter.astro",
+      "src/components/converter/ConversionExample.astro",
+      "src/lib/sigma/backends.ts",
+    ])
   );
   section(
     DASHBOARD_PATH,
