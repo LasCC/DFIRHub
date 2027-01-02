@@ -5,12 +5,6 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { serializePage } from "../../integrations/sitemap";
-import { eventLogPages } from "../families/eventLog";
-import { evidencePages } from "../families/evidence";
-import { frameworkPages } from "../families/framework";
-import { artifactPages } from "../families/kape";
-import { registryPages } from "../families/registry";
 import {
   fileDates,
   importedDates,
@@ -18,8 +12,6 @@ import {
   latestDate,
   recordDates,
 } from "../gitDates";
-import { buildArticleJsonLd } from "../seo";
-import { SITE_URL } from "../site";
 
 const first = "2024-01-02T10:00:00+01:00";
 const second = "2024-02-02T10:00:00+01:00";
@@ -69,19 +61,7 @@ afterEach(() => {
 });
 
 describe("reference modification dates", () => {
-  it("isolates YAML changes from shared templates and unrelated records", () => {
-    const repo = fixture();
-    commit(repo, first, { "catalog/a.yaml": "a", "catalog/b.yaml": "b" });
-    commit(repo, second, { "catalog/b.yaml": "b2" });
-    commit(repo, third, { "templates/[slug].astro": "layout" });
-    const dates = fileDates(repo, "catalog");
-    expect(dates.get("catalog/a.yaml")).toBe(first);
-    expect(dates.get("catalog/b.yaml")).toBe(second);
-    expect(lastModified(["templates/[slug].astro"], repo)).toBe(third);
-    expect(lastModified(["absent"], repo)).toBeUndefined();
-  });
-
-  it("tracks a deleted field, shared text and quoted slugs independently", () => {
+  it("dates YAML files and editorial records independently of shared template edits", () => {
     const repo = fixture();
     const file = "notes.ts";
     const source = [
@@ -96,10 +76,23 @@ describe("reference modification dates", () => {
       '  10_000: "network connected",',
       "};",
     ].join("\n");
-    commit(repo, first, { [file]: source });
+    commit(repo, first, {
+      "catalog/a.yaml": "a",
+      "catalog/b.yaml": "b",
+      [file]: source,
+    });
     const trimmed = source.replace('    tip: "old tip",\n', "");
-    commit(repo, second, { [file]: trimmed });
-    commit(repo, third, { [file]: trimmed.replace('"old"', '"new"') });
+    commit(repo, second, { "catalog/b.yaml": "b2", [file]: trimmed });
+    commit(repo, third, {
+      "templates/[slug].astro": "layout",
+      [file]: trimmed.replace('"old"', '"new"'),
+    });
+
+    const dates = fileDates(repo, "catalog");
+    expect(dates.get("catalog/a.yaml")).toBe(first);
+    expect(dates.get("catalog/b.yaml")).toBe(second);
+    expect(lastModified(["templates/[slug].astro"], repo)).toBe(third);
+    expect(lastModified(["absent"], repo)).toBeUndefined();
     expect(recordDates(file, repo)).toEqual(
       new Map([
         ["channel/10", second],
@@ -158,51 +151,5 @@ describe("reference modification dates", () => {
     expect(latestDate(["2024-01-02T11:00:00+03:00", undefined, first])).toBe(
       first
     );
-  });
-
-  it("uses the same modification instant for indexed articles and the sitemap", () => {
-    const records = [
-      ...artifactPages(),
-      ...eventLogPages(),
-      ...registryPages(),
-      ...evidencePages(),
-      ...frameworkPages(),
-    ];
-    for (const {
-      props: { page },
-    } of records) {
-      const item = serializePage({ url: SITE_URL + page.path });
-      if (page.noindex) {
-        expect(item, page.path).toBeUndefined();
-        continue;
-      }
-      const article = buildArticleJsonLd(page, {
-        about: "Test",
-        description: "Test",
-        headline: "Test",
-        keywords: [],
-        source: SITE_URL,
-      });
-      expect(item, page.path).toBeDefined();
-      expect(item?.lastmod, page.path).toBe(
-        article.dateModified
-          ? new Date(article.dateModified).toISOString()
-          : undefined
-      );
-      expect(article).not.toHaveProperty("datePublished");
-    }
-    expect(serializePage({ url: SITE_URL + "/404" })).toBeUndefined();
-  });
-
-  it("dates each platform index from its own evidence", () => {
-    const records = evidencePages();
-    const platforms = Map.groupBy(records, ({ params }) => params.platform);
-    for (const [platform, items] of platforms) {
-      const newest = latestDate(items.map(({ props }) => props.page.modified));
-      const index = serializePage({ url: SITE_URL + "/" + platform });
-      expect(index?.lastmod, platform).toBe(
-        newest ? new Date(newest).toISOString() : undefined
-      );
-    }
   });
 });

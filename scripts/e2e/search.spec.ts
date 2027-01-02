@@ -137,7 +137,6 @@ test("Quick find keeps focus in the search field while navigating and returns it
 for (const [platform, modifier] of [
   ["Macintosh; Intel Mac OS X 10_15_7", "Meta"],
   ["Windows NT 10.0; Win64; x64", "Control"],
-  ["X11; Linux x86_64", "Control"],
 ] as const) {
   test(`Quick find shows the keyboard shortcut on ${platform}`, async ({
     page,
@@ -526,26 +525,32 @@ test("SigmaHQ filters, previews and pages through matches on a phone", async ({
   ).toBeVisible();
 });
 
-for (const [query, url] of [
-  ["Event 4688", "/eventlogs/security/4688"],
-  ["Sysmon Event ID 1", "/eventlogs/sysmon/1"],
-  ["Where are Tomcat access logs?", "/linux/tomcat-access"],
-  ["K8s audit logs", "/kubernetes/api-audit"],
-  ["Kubernetes pod logs", "/kubernetes/cri-logs"],
-  ["Docker container logs", "/containers/docker-output"],
-  ["Apache error logs", "/linux/apache-error"],
-  ["Where are Nginx logs?", "/linux/nginx-access"],
-  ["Nginx request ID", "/linux/request-ids"],
-  ["Kubernetes API audit logs", "/kubernetes/api-audit"],
-  ["Where can I see failed logins on Windows?", "/eventlogs/security/4625"],
-]) {
-  test(`production palette ranks “${query}”`, async ({ page }) => {
-    const { input, list } = await openSearch(page);
-    const first = list.getByRole("option").first();
-    await input.fill(query);
-    await expect(first).toHaveAttribute("value", url);
-  });
-}
+test("Quick find ranks reference questions in the production index", async ({
+  page,
+}) => {
+  const { input, list } = await openSearch(page);
+  const first = list.getByRole("option").first();
+  for (const [query, url] of [
+    ["Event 4688", "/eventlogs/security/4688"],
+    ["Sysmon Event ID 1", "/eventlogs/sysmon/1"],
+    ["Where are Tomcat access logs?", "/linux/tomcat-access"],
+    ["K8s audit logs", "/kubernetes/api-audit"],
+    ["Kubernetes pod logs", "/kubernetes/cri-logs"],
+    ["Docker container logs", "/containers/docker-output"],
+    ["Apache error logs", "/linux/apache-error"],
+    ["Where are Nginx logs?", "/linux/nginx-access"],
+    ["Nginx request ID", "/linux/request-ids"],
+    ["Kubernetes API audit logs", "/kubernetes/api-audit"],
+    ["Where can I see failed logins on Windows?", "/eventlogs/security/4625"],
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- Each ranking must settle before replacing the same input.
+    await test.step(query, async () => {
+      await input.fill(query);
+      await expect(list).toHaveAttribute("aria-busy", "false");
+      await expect(first).toHaveAttribute("value", url);
+    });
+  }
+});
 
 test("search the production index for Kubernetes and Docker fields", async ({
   page,

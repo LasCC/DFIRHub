@@ -3,44 +3,22 @@ import { existsSync } from "node:fs";
 import { dump } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
-import {
-  filterDirectory,
-  initialQuery,
-} from "../../components/dashboard/directory";
-import { searchLookupIndex } from "../../components/search/lookupIndex";
 import { referenceIcon } from "../applicationIcons";
-import { buildDirectory } from "../dashboard";
 import { frameworkPages } from "../families/framework";
 import { evidenceIcon } from "../frameworkArtwork";
 import { findingKinds, frameworks, kinds, parseFramework } from "../frameworks";
-import { buildHomeSearchIndex } from "../homeSearch";
 import { NAV_ITEMS } from "../navigation";
 import { getSiteCounts, sectionCounts } from "../siteCounts";
 
 const runKey = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
 
 describe("AI framework references", () => {
-  const index = buildHomeSearchIndex();
-  const rows = buildDirectory();
-  const query = { ...initialQuery, type: "AI Framework" } as const;
-
   it("publishes one profile per project and counts findings by evidence type", () => {
     const urls = frameworks.map((p) => p.href).toSorted();
     expect(getSiteCounts().aiFrameworkCount).toBe(frameworks.length);
     expect(NAV_ITEMS.find((item) => item.key === "ai-framework")?.href).toBe(
       "/ai-framework"
     );
-    expect(
-      index
-        .filter((item) => item.k === query.type)
-        .map((item) => item.h)
-        .toSorted()
-    ).toEqual(urls);
-    expect(
-      filterDirectory(rows, query)
-        .map((row) => row.url)
-        .toSorted()
-    ).toEqual(urls);
     const pages = frameworkPages();
     expect(pages.map(({ props }) => props.page.path).toSorted()).toEqual(urls);
     for (const { params, props } of pages) {
@@ -86,26 +64,6 @@ describe("AI framework references", () => {
       expect(links, p.slug).toHaveLength(3);
       expect(new Set(links.map((f) => f.shortcut)).size).toBe(3);
     }
-  });
-
-  it.each([
-    [runKey, "cyberstrikeai"],
-    ["SystemUpdate schtasks", "cyberstrikeai"],
-    ["__CSAI_PROBE_", "cyberstrikeai"],
-    ["artex-health-check", "artex"],
-    ["RDMNNOOP", "redamon"],
-    ["pswxssctlpswxss", "pentest-swarm"],
-    ["RedAmon-JsRecon/1.0", "redamon"],
-    ["model_providers.cairn.wire_api", "cairn"],
-    ["cs-mcp-transfer-", "cobalt-strike"],
-    ["/tmp/artex-shell-*.sock", "artex"],
-    ["X-OpenHack-Engagement", "openhack"],
-  ])("finds %s in both search indexes", (q, slug) => {
-    const url = `/ai-framework/${slug}`;
-    expect(searchLookupIndex(index, q).map((item) => item.h)).toContain(url);
-    expect(
-      filterDirectory(rows, { ...query, q }).map((row) => row.url)
-    ).toContain(url);
   });
 
   it("separates target activity from workers, controllers and deployment examples", () => {

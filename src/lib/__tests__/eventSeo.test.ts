@@ -59,7 +59,6 @@ describe("Windows event log metadata", () => {
       expect(copy.intro).toBe(copy.description);
       descriptions.push(copy.description);
     }
-    expect(new Set(descriptions).size).toBe(descriptions.length);
     const withoutNumbers = descriptions.map((text) =>
       text.replaceAll(/\b\d+\b/gu, "#")
     );

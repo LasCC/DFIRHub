@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { clipboard, trackClipboard } from "./clipboard";
+
 test("the Apps table follows search directly and keeps its accessible result count", async ({
   page,
 }) => {
@@ -805,18 +807,7 @@ for (const [url, slug, query, expected] of [
   test(`${url} copies the matched location without opening a reference`, async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      let value = "";
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: (text: string) => {
-            value = text;
-            return Promise.resolve();
-          },
-          readText: () => Promise.resolve(value),
-        },
-      });
-    });
+    await trackClipboard(page);
     await page.goto(url);
     const input = page.locator("main [data-search-input]");
     const row = page.locator(`[data-catalog-rows] li[data-slug="${slug}"]`);
@@ -828,9 +819,7 @@ for (const [url, slug, query, expected] of [
     await input.fill(query);
     await expect(row.locator(".entry-path")).toContainText(query);
     await copy.click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe(expected);
+    await expect.poll(() => clipboard(page)).toBe(expected);
     await expect(copy).toHaveAttribute("data-copied");
     await input.press("Escape");
     await expect(copy).toHaveAttribute("data-copy", original ?? "");

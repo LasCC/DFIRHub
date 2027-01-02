@@ -5,17 +5,10 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  filterDirectory,
-  initialQuery,
-} from "../../components/dashboard/directory";
-import { searchLookupIndex } from "../../components/search/lookupIndex";
 import { AI_TOOLS, aiTools } from "../aiTools";
 import { applicationIconForPath } from "../applicationIcons";
 import { getArtifactInsight } from "../artifactInsights";
-import { buildDirectory } from "../dashboard";
 import { catalogEntries } from "../evidence";
-import { buildHomeSearchIndex } from "../homeSearch";
 import {
   findTargetByReference,
   getTargetsByCategory,
@@ -68,30 +61,6 @@ describe("AI tools", () => {
         expect(linux.has(id), id).toBe(true);
         expect(windowsToolByLinux.get(id), id).toBe(slug);
       }
-    }
-  });
-
-  it("finds AI clients, filenames and table names in both search indexes", () => {
-    const index = buildHomeSearchIndex();
-    const rows = buildDirectory();
-    for (const [q, href] of [
-      ["opencode.db", "/artifact/opencode"],
-      ["session_v2", "/linux/opencode-sessions"],
-      ["Windsurf Windows", "/artifact/windsurf"],
-      ["Windsurf Linux", "/linux/windsurf-cascade"],
-      ["ChatGPT Windows", "/artifact/chatgpt"],
-      ["ChatGPT Linux", "/linux/chatgpt-exports"],
-      ["Claude Code Windows", "/artifact/claudecode"],
-      ["Claude Code Linux", "/linux/claude-sessions"],
-    ]) {
-      expect(
-        searchLookupIndex(index, q).map((hit) => hit.h),
-        q
-      ).toContain(href);
-      expect(
-        filterDirectory(rows, { ...initialQuery, q }).map((row) => row.url),
-        q
-      ).toContain(href);
     }
   });
 

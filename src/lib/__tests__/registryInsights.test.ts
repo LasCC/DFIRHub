@@ -7,13 +7,6 @@ const artifacts = loadRegistryArtifacts();
 const slugs = new Set(artifacts.map((artifact) => artifact.slug));
 
 describe("registry insights", () => {
-  it("covers every registry artifact", () => {
-    const missing = artifacts
-      .filter((artifact) => !getRegistryInsight(artifact.slug))
-      .map((artifact) => artifact.slug);
-    expect(missing).toEqual([]);
-  });
-
   it("links only to other registry artifacts", () => {
     const broken = artifacts.flatMap((artifact) =>
       (getRegistryInsight(artifact.slug)?.related ?? [])
@@ -23,7 +16,7 @@ describe("registry insights", () => {
     expect(broken).toEqual([]);
   });
 
-  it("gives an answer and something to check", () => {
+  it("gives every registry artifact an answer and something to check", () => {
     for (const artifact of artifacts) {
       const insight = getRegistryInsight(artifact.slug);
       expect(insight?.answer.length, artifact.slug).toBeGreaterThan(20);

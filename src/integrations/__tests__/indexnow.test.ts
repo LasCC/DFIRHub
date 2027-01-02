@@ -133,17 +133,6 @@ describe("production IndexNow notifications", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("requests a recrawl for removed URLs ahead of discoveries", async () => {
-    const { requests } = await deploy(
-      `<urlset>${page("")}${page("old")}</urlset>`,
-      page("") + page("new")
-    );
-    expect(requests).toHaveLength(1);
-    await expect(requests[0].json()).resolves.toMatchObject({
-      urlList: [`${SITE_URL}/old`, `${SITE_URL}/new`],
-    });
-  });
-
   it("skips the whole change set if a built sitemap is missing", async () => {
     const partialIndex = index.replace(
       "</sitemapindex>",
@@ -173,7 +162,7 @@ describe("production IndexNow notifications", () => {
     });
   });
 
-  it("includes every new guide even when a deploy adds more than 20", async () => {
+  it("sends removed URLs first, then all new guides and updated URLs", async () => {
     const { requests, show } = await deploy(
       `<urlset>${page("old")}${page("", "2026-12-29")}</urlset>`,
       page("", "2026-12-30") + newPages(164)

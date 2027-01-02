@@ -35,6 +35,9 @@ function png(pixel: number, width = 1200) {
 
 const home = "og-image.png";
 const chooser = "og/pages/eventlogs-1.png";
+const homeCard = png(0);
+const chooserCard = png(1);
+
 function html(route: string, file = home, title = `Analyst's tools ${route}`) {
   const description = `Evidence for ${route}`;
   const url = SITE_URL + route;
@@ -92,8 +95,8 @@ function fixture({ onTestFinished }: TestContext) {
   write("index.html", html("/"));
   write("404.html", html("/404"));
   write("eventlogs/1.html", html("/eventlogs/1", chooser));
-  write(home, png(0));
-  write(chooser, png(1));
+  write(home, homeCard);
+  write(chooser, chooserCard);
   write(
     "sitemap-index.xml",
     `<sitemapindex>
@@ -170,19 +173,24 @@ it("rejects a generic event preview even when copied to the right filename", (ct
   write("eventlogs/1.html", html("/eventlogs/1"));
   expect(run().stderr).toContain("expected a dedicated event ID card");
   write("eventlogs/1.html", html("/eventlogs/1", chooser));
-  write(chooser, png(0));
+  write(chooser, homeCard);
   expect(run().stderr).toContain("duplicate OG card");
 });
 
 it("rejects missing, undersized, truncated and corrupt PNG files", (ctx) => {
   const { write, run } = fixture(ctx);
-  write("eventlogs/1.html", html("/eventlogs/1", "missing.png"));
-  expect(run().stderr).toContain("missing or invalid local og:image");
-  const corrupt = png(1);
+  const corrupt = Buffer.from(chooserCard);
   corrupt[40] ^= 1;
-  for (const bytes of [png(1, 200), png(1).subarray(0, -1), corrupt]) {
-    write(home, bytes);
-    expect(run().stderr).toContain("invalid 1200x630 PNG");
+  write("404.html", html("/404", "missing.png"));
+  write(home, png(1, 200));
+  write(chooser, chooserCard.subarray(0, -1));
+  write("corrupt.png", corrupt);
+  write("extra.html", html("/extra", "corrupt.png"));
+  write("sitemap-1.xml", sitemap("/eventlogs/1", "/extra"));
+  const { stderr } = run();
+  expect(stderr).toContain("/404: missing or invalid local og:image");
+  for (const file of [home, chooser, "corrupt.png"]) {
+    expect(stderr).toContain(`invalid 1200x630 PNG ${file}`);
   }
 });
 

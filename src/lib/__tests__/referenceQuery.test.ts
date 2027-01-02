@@ -7,11 +7,132 @@ import {
 } from "../../components/dashboard/directory";
 import { searchLookupIndex } from "../../components/search/lookupIndex";
 import { buildDirectory } from "../dashboard";
+import { catalogEntries } from "../evidence";
+import { frameworks } from "../frameworks";
+import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
+import { NAV_ITEMS } from "../navigation";
 import { referenceQuery } from "../referenceQuery";
+import { RESULT_KINDS } from "../references";
+import {
+  AI_FRAMEWORK_PATH,
+  ARTIFACTS_PATH,
+  CLOUD_PATH,
+  CONTAINERS_PATH,
+  KUBERNETES_PATH,
+  LINUX_INDEX_PATH,
+  REGISTRY_INDEX_PATH,
+} from "../routes";
 
 const index = buildHomeSearchIndex();
 const rows = buildDirectory();
+
+describe("published search indexes", () => {
+  it.each([
+    ["Linux", catalogEntries("linux")],
+    ["Container", catalogEntries("containers")],
+    ["Kubernetes", catalogEntries("kubernetes")],
+    ["Cloud", catalogEntries("cloud")],
+    ["AI Framework", frameworks],
+  ] as const)(
+    "lists every %s reference on the homepage and dashboard",
+    (type, entries) => {
+      const urls = entries.map(({ href }) => href).toSorted();
+      expect(
+        index
+          .filter(({ k }) => k === type)
+          .map(({ h }) => h)
+          .toSorted()
+      ).toEqual(urls);
+      expect(
+        filterDirectory(rows, { ...initialQuery, type })
+          .map(({ url }) => url)
+          .toSorted()
+      ).toEqual(urls);
+    }
+  );
+
+  function expectMatch(q: string, url: string, type = initialQuery.type) {
+    expect(
+      searchLookupIndex(index, q).map((hit) => hit.h),
+      q
+    ).toContain(url);
+    expect(
+      filterDirectory(rows, { ...initialQuery, type, q }).map((row) => row.url),
+      q
+    ).toContain(url);
+  }
+
+  it("finds AI clients, files and table names across platforms", () => {
+    for (const [q, url] of [
+      ["opencode.db", "/artifact/opencode"],
+      ["session_v2", "/linux/opencode-sessions"],
+      ["Windsurf Windows", "/artifact/windsurf"],
+      ["Windsurf Linux", "/linux/windsurf-cascade"],
+      ["ChatGPT Windows", "/artifact/chatgpt"],
+      ["ChatGPT Linux", "/linux/chatgpt-exports"],
+      ["Claude Code Windows", "/artifact/claudecode"],
+      ["Claude Code Linux", "/linux/claude-sessions"],
+    ]) {
+      expectMatch(q, url);
+    }
+  });
+
+  it("finds collector names, alternate locations and provider fields", () => {
+    for (const [q, url] of [
+      ["crictl", "/containers/cri-inventory"],
+      ["hostconfig.json", "/containers/docker-mounts"],
+      ["repodigests", "/containers/image-identity"],
+      ["pods/exec", "/kubernetes/api-audit"],
+      ["k8s", "/kubernetes/cri-logs"],
+      ["ownerreferences", "/kubernetes/owner-chain"],
+      ["assumerole", "/cloud/aws-sts"],
+      ["storagebloblogs", "/cloud/azure-blob"],
+      ["tabledataread", "/cloud/gcp-bigquery"],
+      ["gcp", "/cloud/gcp-activity"],
+      ["authn_event_id", "/cloud/snowflake-access"],
+    ]) {
+      expectMatch(q, url);
+    }
+  });
+
+  it("finds alternate locations and fields with the Linux filter", () => {
+    for (const [q, slug] of [
+      ["/var/log/secure", "ssh-logins"],
+      ["/var/log/wtmp.db", "wtmpdb"],
+      ["transaction_history.sqlite", "dnf-history"],
+      ["moz_historyvisits", "firefox-history"],
+      ["/.config/mozilla/firefox", "firefox-history"],
+      ["/.mozilla/firefox", "firefox-history"],
+      ["sshd_config.d", "ssh-policy"],
+      ["rc.local", "sysv-init"],
+      ["auid", "linux-audit"],
+      ["_boot_id", "systemd-journal"],
+      ["randomizeddelaysec", "systemd-timers"],
+    ]) {
+      expectMatch(q, `/linux/${slug}`, "Linux");
+    }
+  });
+
+  it.each([
+    [
+      String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`,
+      "cyberstrikeai",
+    ],
+    ["SystemUpdate schtasks", "cyberstrikeai"],
+    ["__CSAI_PROBE_", "cyberstrikeai"],
+    ["artex-health-check", "artex"],
+    ["RDMNNOOP", "redamon"],
+    ["pswxssctlpswxss", "pentest-swarm"],
+    ["RedAmon-JsRecon/1.0", "redamon"],
+    ["model_providers.cairn.wire_api", "cairn"],
+    ["cs-mcp-transfer-", "cobalt-strike"],
+    ["/tmp/artex-shell-*.sock", "artex"],
+    ["X-OpenHack-Engagement", "openhack"],
+  ])("finds %s with the AI Framework filter", (q, slug) => {
+    expectMatch(q, `/ai-framework/${slug}`, "AI Framework");
+  });
+});
 
 describe("reference questions", () => {
   it.each([
@@ -105,5 +226,58 @@ describe("reference questions", () => {
     expect(catalogMatches(events, "What is Sysmon Event ID 1?")).toEqual([
       events[0],
     ]);
+  });
+});
+
+describe("Featured artifacts", () => {
+  const { topics, questions } = getHomepageData();
+  const published = new Set(index.map((item) => item.h));
+
+  it("connects the landing guide and a unique navigation shortcut to Linux", () => {
+    const linux = NAV_ITEMS.find(({ key }) => key === RESULT_KINDS.Linux.nav);
+    expect(linux?.href).toBe(LINUX_INDEX_PATH);
+    expect(
+      NAV_ITEMS.filter((item) => item.shortcut === linux?.shortcut)
+    ).toHaveLength(1);
+    const links = questions
+      .flatMap((q) => q.links)
+      .filter((link) => link.source === "linux");
+    expect(links.length).toBeGreaterThan(0);
+    for (const { href } of links) {
+      expect(published.has(href), href).toBe(true);
+    }
+  });
+
+  it("only sends readers to existing catalogs or references", () => {
+    expect(new Set(topics.map((topic) => topic.id)).size).toBe(topics.length);
+    for (const { href, links } of topics) {
+      expect([
+        AI_FRAMEWORK_PATH,
+        ARTIFACTS_PATH,
+        CLOUD_PATH,
+        CONTAINERS_PATH,
+        KUBERNETES_PATH,
+        LINUX_INDEX_PATH,
+        REGISTRY_INDEX_PATH,
+        links[0].href,
+      ]).toContain(href);
+      expect(links).toHaveLength(4);
+      expect(new Set(links.map((link) => link.href)).size).toBe(links.length);
+      for (const link of links) {
+        expect(published.has(link.href), link.href).toBe(true);
+      }
+    }
+  });
+
+  it("finds a suggested artifact for every example shown in the search bar", () => {
+    for (const { example, links } of topics) {
+      if (example) {
+        const [result] = searchLookupIndex(index, example.toLowerCase());
+        expect(
+          links.map((link) => link.href),
+          example
+        ).toContain(result?.h);
+      }
+    }
   });
 });

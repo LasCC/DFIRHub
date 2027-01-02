@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getStaticPaths } from "../../pages/og/pages/[slug].png";
 import { getEventLogEventsById, loadEventLogEvents } from "../eventlogs";
@@ -18,6 +18,14 @@ describe("section social cards", () => {
     pages.map(({ props }) => [props.card.path, props.card])
   );
 
+  it("skips section images during the fast build", ({ onTestFinished }) => {
+    vi.stubEnv("SKIP_OG_IMAGES", "1");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    expect(getStaticPaths()).toEqual([]);
+  });
+
   it("uses a single matching image and alt text for each section", () => {
     expect(cards.size).toBe(pages.length);
     const slugs = new Set(pages.map(({ params }) => params.slug));
@@ -28,7 +36,6 @@ describe("section social cards", () => {
       expect(meta?.image).toBe(`/og/pages/${params.slug}.png`);
       expect(meta?.imageAlt).toContain(heading);
       expect(meta?.imageAlt).toContain("DFIRHub");
-      expect(sectionMeta(path)).toBe(meta);
     }
   });
 

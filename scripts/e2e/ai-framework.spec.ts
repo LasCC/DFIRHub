@@ -4,23 +4,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { Finding, Framework } from "../../src/lib/frameworks";
+import { clipboard, trackClipboard } from "./clipboard";
 
 const directory = "/ai-framework";
-
-async function trackClipboard(page: Page) {
-  await page.addInitScript(() => {
-    let copied = "";
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        readText: () => Promise.resolve(copied),
-        writeText: (text: string) => {
-          copied = text;
-          return Promise.resolve();
-        },
-      },
-    });
-  });
-}
 
 test.describe("AI Framework before the page scripts load", () => {
   test.use({
@@ -311,9 +297,7 @@ test("AI Framework mobile search preserves target scope and copies the original 
   await page
     .getByRole("button", { name: "Copy indicator " + path, exact: true })
     .click();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe(path);
+  await expect.poll(() => clipboard(page)).toBe(path);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(360);
@@ -642,21 +626,15 @@ for (const engine of ["ripgrep", "PostgreSQL"]) {
       ]);
     expect(colors.length).toBeGreaterThanOrEqual(3);
     await hunt.getByRole("button", { name: /Copy hunt query/iu }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe(finding.hunt.query);
+    await expect.poll(() => clipboard(page)).toBe(finding.hunt.query);
     if (finding.hunt.engine === "ripgrep") {
       await hunt.getByRole("button", { name: /Copy regex/iu }).click();
-      await expect
-        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toBe(finding.hunt.pattern);
+      await expect.poll(() => clipboard(page)).toBe(finding.hunt.pattern);
       const indicator = reader.locator(".indicator-row code.shiki").first();
       await expect(indicator.locator(".tok-command").first()).toBeVisible();
       expect(await indicator.textContent()).toBe(finding.indicators[0]);
       await indicator.click();
-      await expect
-        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-        .toBe(finding.indicators[0]);
+      await expect.poll(() => clipboard(page)).toBe(finding.indicators[0]);
     }
   });
 }

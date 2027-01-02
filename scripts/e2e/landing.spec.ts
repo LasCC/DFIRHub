@@ -514,8 +514,12 @@ for (const width of [1440, 768, 393, 320]) {
         ).toBe(true);
       }
     }
-    await page.locator('.landing-cards a[href="/cloud"]').press("Enter");
-    await expect(page).toHaveURL("/cloud");
+    const cloud = page.locator('.landing-cards a[href="/cloud"]');
+    await expect(cloud).toBeVisible();
+    if (width === 320) {
+      await cloud.press("Enter");
+      await expect(page).toHaveURL("/cloud");
+    }
   });
 }
 

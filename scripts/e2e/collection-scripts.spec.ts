@@ -7,20 +7,10 @@ import {
   generateWsl,
 } from "../../src/lib/generators";
 import { getResolvedEntries, getTargetBySlug } from "../../src/lib/kapefiles";
+import { clipboard, trackClipboard } from "./clipboard";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    let copied = "";
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        readText: () => Promise.resolve(copied),
-        writeText: (text: string) => {
-          copied = text;
-          return Promise.resolve();
-        },
-      },
-    });
-  });
+  await trackClipboard(page);
 });
 
 for (const [format, generate] of [
@@ -82,9 +72,7 @@ for (const [format, generate] of [
     await page
       .getByRole("button", { name: "Copy command", exact: true })
       .click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      edited
-    );
+    expect(await clipboard(page)).toBe(edited);
   });
 }
 
@@ -96,12 +84,13 @@ test("KapeTriage remains readable and copyable when workers are unavailable", as
   });
   await page.goto("/artifact/kapetriage");
   const pre = page.locator("#command-output[aria-busy=false] pre");
-  await pre.press("End");
+  await pre.press("PageDown");
+  await expect(pre).toBeFocused();
   await expect
     .poll(() => pre.evaluate((node) => node.scrollTop))
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: "Copy command", exact: true }).click();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const copied = await clipboard(page);
   expect(copied.length).toBeGreaterThan(24_000);
   await expect(pre).toHaveJSProperty("innerText", copied);
 });

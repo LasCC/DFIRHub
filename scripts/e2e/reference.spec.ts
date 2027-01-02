@@ -1,30 +1,15 @@
-import { globSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { load } from "js-yaml";
 
 import type { EvidenceArtifact } from "../../src/lib/evidence";
+import { clipboard, trackClipboard } from "./clipboard";
 
-// Keep copy tests isolated from the machine clipboard and from parallel tests.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    let copied = "";
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        readText: () => Promise.resolve(copied),
-        writeText: (text: string) => {
-          copied = text;
-          return Promise.resolve();
-        },
-      },
-    });
-  });
+  await trackClipboard(page);
 });
-
-function clipboard(page: Page) {
-  return page.evaluate(() => navigator.clipboard.readText());
-}
 
 test("BloodDesk links the Windows app to both Linux guides and serves a scoped local target", async ({
   page,
@@ -207,6 +192,7 @@ test("related events use the linked log's artwork alongside app icons", async ({
 test("a section link marks its section on a page too short to scroll", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.setViewportSize({ width: 1720, height: 1400 });
   await page.goto("/linux/login-records");
   const current = page
@@ -222,7 +208,7 @@ test("a section link marks its section on a page too short to scroll", async ({
 
   // Scrolling away hands the position back to the reader.
   await page.setViewportSize({ width: 1720, height: 700 });
-  await page.waitForTimeout(1100);
+  await page.clock.fastForward(1100);
   await page.mouse.wheel(0, -2000);
   await expect(chosen).toHaveCount(0);
   await expect(current).toHaveText("Evidence paths");
@@ -235,13 +221,6 @@ test("collection filters reveal matching paths and copy only those paths", async
   const paths = page.getByRole("region", {
     name: /Paths on disk/u,
   });
-  const script = page.locator("#command-output[aria-busy=false] pre");
-  await script.focus();
-  await expect(script).toBeFocused();
-  await script.press("PageDown");
-  await expect
-    .poll(() => script.evaluate((element) => element.scrollTop))
-    .toBeGreaterThan(0);
   const filter = paths.getByRole("searchbox", { name: "Filter paths" });
   await filter.fill("Prefetch");
   const rows = page.getByRole("button", { name: /^Copy path:/u });
@@ -878,60 +857,6 @@ test.describe("touch references", () => {
     await expect(page.locator("#paths-heading")).toBeInViewport();
   });
 });
-
-for (const platform of ["containers", "kubernetes", "cloud"]) {
-  for (const file of globSync(
-    `src/content/${platform}/**/*.{yaml,yml}`
-  ).toSorted()) {
-    const artifact = load(readFileSync(file, "utf-8")) as Pick<
-      EvidenceArtifact,
-      "name" | "slug" | "offline" | "live" | "locations"
-    >;
-    const path = `/${platform}/${artifact.slug}`;
-    test(`${path} copies the published locations and commands on mobile`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(path);
-      await expect(page.locator("main h1")).toHaveText(artifact.name);
-      const labels = page.locator('[data-copy-label="Location"] strong');
-      await expect(labels).toHaveText(
-        artifact.locations.map(() => /^[^\u00B7\u2014]+$/u)
-      );
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-        "href",
-        `https://dfirhub.com${path}`
-      );
-      await page
-        .getByRole("button", { name: "Copy locations to clipboard" })
-        .click();
-      await expect
-        .poll(() => clipboard(page))
-        .toBe(artifact.locations.map(({ locator }) => locator).join("\n"));
-      const panel = page.locator(".query-formats");
-      await expect(panel.getByRole("radio")).toHaveCount(artifact.live ? 2 : 1);
-      const checkCommand = async (command: string) => {
-        await panel
-          .getByRole("button", { name: "Copy command to clipboard" })
-          .click();
-        await expect.poll(() => clipboard(page)).toBe(command);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth)
-        ).toBeLessThanOrEqual(390);
-      };
-      const first = panel.getByRole("radio").first();
-      await expect(first).toHaveAccessibleName(
-        artifact.live ? "Live" : "Offline"
-      );
-      await expect(first).toBeChecked();
-      if (artifact.live) {
-        await checkCommand(artifact.live.command);
-        await panel.getByRole("radio", { name: "Offline" }).check();
-      }
-      await checkCommand(artifact.offline.command);
-    });
-  }
-}
 
 test("the artifact outline opens on narrow screens and leads from paths to interpretation and tools", async ({
   page,

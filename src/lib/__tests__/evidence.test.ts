@@ -4,13 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dump, load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
-import {
-  filterDirectory,
-  initialQuery,
-} from "../../components/dashboard/directory";
-import { searchLookupIndex } from "../../components/search/lookupIndex";
 import { categoryImage } from "../categoryArtwork";
-import { buildDirectory } from "../dashboard";
 import {
   catalogEntries,
   evidence,
@@ -18,7 +12,6 @@ import {
   relatedLinks,
 } from "../evidence";
 import { evidencePages } from "../families/evidence";
-import { buildHomeSearchIndex } from "../homeSearch";
 import { NAV_ITEMS } from "../navigation";
 import { getSiteCounts } from "../siteCounts";
 
@@ -125,78 +118,47 @@ describe("Synthetic evidence", () => {
   );
 });
 
-describe("Container, Kubernetes and cloud evidence", () => {
+describe("Published evidence", () => {
   const counts = getSiteCounts();
-  const index = buildHomeSearchIndex();
-  const rows = buildDirectory();
   const pages = evidencePages();
+  const published = new Set(pages.map(({ props }) => props.page.path));
 
   it.each([
-    ["containers", "Container", counts.containerCount],
-    ["kubernetes", "Kubernetes", counts.kubernetesCount],
-    ["cloud", "Cloud", counts.cloudCount],
+    ["linux", counts.linuxCount],
+    ["containers", counts.containerCount],
+    ["kubernetes", counts.kubernetesCount],
+    ["cloud", counts.cloudCount],
   ] as const)(
-    "connects every %s record to its catalog, search, dashboard and share card",
-    (id, kind, count) => {
+    "publishes one page and share card per %s record",
+    (id, count) => {
       const entries = catalogEntries(id);
-      const hrefs = entries.map(({ href }) => href).toSorted();
-      expect(hrefs.length).toBeGreaterThan(0);
+      const routes = pages.filter(({ params }) => params.platform === id);
       expect(count).toBe(entries.length);
+      expect(routes).toHaveLength(entries.length);
       expect(NAV_ITEMS.find((item) => item.key === id)?.href).toBe(`/${id}`);
       expect(existsSync(`public/sources/${id}.svg`)).toBe(true);
-      expect(
-        index
-          .filter((item) => item.k === kind)
-          .map((item) => item.h)
-          .toSorted()
-      ).toEqual(hrefs);
-      expect(
-        filterDirectory(rows, { ...initialQuery, type: kind })
-          .map((row) => row.url)
-          .toSorted()
-      ).toEqual(hrefs);
+      const bySlug = new Map(
+        routes.map(({ params, props }) => [params.slug, props.page])
+      );
       for (const entry of entries) {
-        const page = pages.find(
-          ({ params }) => params.platform === id && params.slug === entry.slug
-        )?.props.page;
-        expect(page?.path).toBe(entry.href);
-        expect(page?.imagePath).toBe(`/og${entry.href}.png`);
-        expect(existsSync(`public${categoryImage(entry.icon)}`)).toBe(true);
+        expect(bySlug.get(entry.slug), entry.href).toMatchObject({
+          path: `/${id}/${entry.slug}`,
+          imagePath: `/og${entry.href}.png`,
+          noindex: false,
+          link: { name: entry.name },
+        });
         expect(
-          relatedLinks(entry).every((link) =>
-            evidence.some((target) => target.href === link.href)
-          )
+          existsSync(`public${categoryImage(entry.icon)}`),
+          entry.href
         ).toBe(true);
+        const links = relatedLinks(entry);
+        expect(links, entry.href).toHaveLength(entry.related.length);
+        for (const { href } of links) {
+          expect(published.has(href), `${entry.href} → ${href}`).toBe(true);
+        }
       }
     }
   );
-
-  it("finds collector names, alternate locations and API fields", () => {
-    for (const [term, href] of [
-      ["crictl", "/containers/cri-inventory"],
-      ["hostconfig.json", "/containers/docker-mounts"],
-      ["repodigests", "/containers/image-identity"],
-      ["pods/exec", "/kubernetes/api-audit"],
-      ["k8s", "/kubernetes/cri-logs"],
-      ["ownerreferences", "/kubernetes/owner-chain"],
-      ["assumerole", "/cloud/aws-sts"],
-      ["storagebloblogs", "/cloud/azure-blob"],
-      ["tabledataread", "/cloud/gcp-bigquery"],
-      ["gcp", "/cloud/gcp-activity"],
-      ["authn_event_id", "/cloud/snowflake-access"],
-    ]) {
-      expect(
-        searchLookupIndex(index, term).some((hit) => hit.h === href),
-        term
-      ).toBe(true);
-      expect(
-        filterDirectory(rows, { ...initialQuery, q: term }).some(
-          (hit) => hit.url === href
-        ),
-        term
-      ).toBe(true);
-    }
-  });
 
   it("scopes duplicate slugs by platform and validates qualified links", () => {
     const template = load(

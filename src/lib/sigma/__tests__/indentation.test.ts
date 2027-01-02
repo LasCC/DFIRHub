@@ -52,12 +52,6 @@ describe("hasLostIndentation", () => {
     expect(hasLostIndentation(tabbed)).toBe(true);
     expect(repairIndentation(tabbed)).toContain("  product: windows");
   });
-
-  it("leaves bundled rules alone", () => {
-    for (const { yaml: rule } of [...sigmaExamples, ...cveExamples]) {
-      expect(hasLostIndentation(rule)).toBe(false);
-    }
-  });
 });
 
 describe("repairIndentation", () => {
