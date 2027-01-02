@@ -1,5 +1,6 @@
 import type { HomeSearchItem } from "@/lib/homeSearch";
 import { referenceQuery } from "@/lib/referenceQuery";
+import { quickFindTitle } from "@/lib/references";
 import { matchLocation } from "@/lib/windowsPath";
 
 import type {
@@ -145,10 +146,7 @@ export function searchDevIndex(
         location: item.w,
         pathFilter: item.pathFilter,
         pathCount: item.detail?.pathCount ?? 0,
-        title:
-          source === "EventLog"
-            ? item.n.replace(/^(?<id>\d+) /u, "Event ID $<id>: ")
-            : item.n,
+        title: quickFindTitle(source, item.n),
         url: item.h,
       });
     }

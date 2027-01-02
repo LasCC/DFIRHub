@@ -2,6 +2,7 @@ import type { APIRoute, InferGetStaticPropsType } from "astro";
 
 import { buildDirectory } from "@/lib/dashboard";
 import type { Reference } from "@/lib/dashboard";
+import { quickFindTitle } from "@/lib/references";
 import type { SearchHitKind, SearchSummary } from "@/lib/references";
 import {
   artifactPath,
@@ -111,10 +112,7 @@ const picks: Record<SearchHitKind, string[]> = {
 function summary(row: Reference): SearchSummary {
   return {
     url: row.url,
-    title:
-      row.kind === "EventLog"
-        ? row.name.replace(/^(?<id>\d+) /u, "Event ID $<id>: ")
-        : row.name,
+    title: quickFindTitle(row.kind, row.name),
     kind: row.kind,
     category: row.category,
     // Collection rows in the dashboard list their members, not a path.

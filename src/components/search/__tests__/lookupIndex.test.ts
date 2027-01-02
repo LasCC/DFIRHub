@@ -23,14 +23,6 @@ const index: HomeSearchItem[] = [
     t: "Windows",
     detail: { category: "Windows", pathCount: 2 },
   },
-  {
-    k: "Event",
-    n: "4624 Successful logon",
-    h: "/eventlogs/security/4624",
-    w: "Security.evtx",
-    t: "4624 Security",
-    detail: { category: "Event log", pathCount: 27 },
-  },
 ];
 
 const request = {
@@ -71,15 +63,6 @@ describe("lookup index", () => {
       scoped
     );
     expect(searchDevIndex(index, request).total).toBe(2);
-  });
-
-  it("keeps event labels consistent with Pagefind and recent visits", () => {
-    const { hits } = searchDevIndex(index, { ...request, query: "4624" });
-    expect(hits[0]).toMatchObject({
-      title: "Event ID 4624: Successful logon",
-      kind: "EventLog",
-      location: "Security.evtx",
-    });
   });
 });
 

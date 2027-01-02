@@ -47,7 +47,11 @@ function indexPages() {
   );
   section(
     DASHBOARD_PATH,
-    lastModified(["src/pages/dashboard.astro", "src/lib/dashboard.ts"])
+    lastModified([
+      "src/pages/dashboard.astro",
+      "src/lib/dashboard.ts",
+      "src/lib/referenceIndex.ts",
+    ])
   );
   section(
     AI_FRAMEWORK_PATH,

@@ -105,6 +105,12 @@ export const RESULT_KINDS = {
 
 export type SearchHitKind = keyof typeof RESULT_KINDS;
 
+export function quickFindTitle(kind: SearchHitKind, name: string) {
+  return kind === "EventLog"
+    ? name.replace(/^(?<id>\d+) /u, "Event ID $<id>: ")
+    : name;
+}
+
 export function categoryLabel(category: string): string {
   return category === "Compound" ? "Collection" : category;
 }

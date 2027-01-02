@@ -5,23 +5,33 @@ import {
   filterDirectory,
   initialQuery,
 } from "../../components/dashboard/directory";
-import { searchLookupIndex } from "../../components/search/lookupIndex";
+import {
+  lookupKind,
+  searchDevIndex,
+  searchLookupIndex,
+} from "../../components/search/lookupIndex";
 import { buildDirectory } from "../dashboard";
-import { catalogEntries } from "../evidence";
+import { loadEventLogEvents } from "../eventlogs";
+import { catalogEntries, catalogs } from "../evidence";
 import { frameworks } from "../frameworks";
 import { getHomepageData } from "../homepage";
 import { buildHomeSearchIndex } from "../homeSearch";
+import { getCompoundTargets, getIndividualTargets } from "../kapefiles";
 import { NAV_ITEMS } from "../navigation";
 import { referenceQuery } from "../referenceQuery";
 import { RESULT_KINDS } from "../references";
+import { loadRegistryArtifacts } from "../registry";
 import {
   AI_FRAMEWORK_PATH,
+  artifactPath,
   ARTIFACTS_PATH,
   CLOUD_PATH,
   CONTAINERS_PATH,
+  eventLogPath,
   KUBERNETES_PATH,
   LINUX_INDEX_PATH,
   REGISTRY_INDEX_PATH,
+  registryPath,
 } from "../routes";
 
 const index = buildHomeSearchIndex();
@@ -29,18 +39,22 @@ const rows = buildDirectory();
 
 describe("published search indexes", () => {
   it.each([
-    ["Linux", catalogEntries("linux")],
-    ["Container", catalogEntries("containers")],
-    ["Kubernetes", catalogEntries("kubernetes")],
-    ["Cloud", catalogEntries("cloud")],
-    ["AI Framework", frameworks],
+    ["Artifact", getIndividualTargets().map(({ slug }) => artifactPath(slug))],
+    ["Collection", getCompoundTargets().map(({ slug }) => artifactPath(slug))],
+    ["Registry", loadRegistryArtifacts().map(({ slug }) => registryPath(slug))],
+    ["EventLog", loadEventLogEvents().map(({ slug }) => eventLogPath(slug))],
+    ...catalogs.map(
+      ({ kind, id }) =>
+        [kind, catalogEntries(id).map(({ href }) => href)] as const
+    ),
+    ["AI Framework", frameworks.map(({ href }) => href)],
   ] as const)(
     "lists every %s reference on the homepage and dashboard",
-    (type, entries) => {
-      const urls = entries.map(({ href }) => href).toSorted();
+    (type, paths) => {
+      const urls = paths.toSorted();
       expect(
         index
-          .filter(({ k }) => k === type)
+          .filter((item) => lookupKind(item) === type)
           .map(({ h }) => h)
           .toSorted()
       ).toEqual(urls);
@@ -51,6 +65,41 @@ describe("published search indexes", () => {
       ).toEqual(urls);
     }
   );
+
+  it("shows a collection's direct path at home and its members on the dashboard", () => {
+    const url = "/artifact/sophos";
+    const home = index.find((item) => item.h === url);
+    expect(home?.w).toBe("C:\\ProgramData\\Sophos\\*\\Logs\\");
+    expect(home?.paths).toBeUndefined();
+    expect(home?.detail?.pathCount).toBeGreaterThan(1);
+    expect(rows.find((row) => row.url === url)?.location).toBe(
+      "ApplicationEvents"
+    );
+  });
+
+  it("keeps the offline key when Windows has no live registry root", () => {
+    const url = "/registry/user-accounts-sam";
+    const key = "SAM\\Domains\\Account\\Users";
+    expect(index.find((item) => item.h === url)?.w).toBe(key);
+    expect(rows.find((row) => row.url === url)?.location).toBe(key);
+  });
+
+  it("gives Quick find a full event title and field count before Pagefind runs", () => {
+    const { hits } = searchDevIndex(index, {
+      category: null,
+      debounceTimeoutMs: 120,
+      kind: "EventLog",
+      limit: 1,
+      query: "Event 4624",
+    });
+    expect(hits[0]).toMatchObject({
+      title: "Event ID 4624: Successful logon",
+      kind: "EventLog",
+      location: "Security.evtx",
+      category: "Event log",
+    });
+    expect(hits[0].pathCount).toBeGreaterThan(1);
+  });
 
   function expectMatch(q: string, url: string, type = initialQuery.type) {
     expect(
