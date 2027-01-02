@@ -27,6 +27,9 @@ test.describe("access without JavaScript", () => {
     await expect(
       page.getByText(/Enable JavaScript to run the Sigma editor/u)
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "See an example" })
+    ).toBeInViewport();
     const example = page.locator("#example");
     await expect(example.getByRole("button")).toHaveCount(0);
     await expect(
@@ -45,6 +48,18 @@ test.describe("access without JavaScript", () => {
       .click();
     await expect(page).toHaveURL(/\/eventlogs$/u);
   });
+});
+
+test("phone users can jump from the converter heading to the example", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/converter");
+  await page.getByRole("link", { name: "See an example" }).click();
+  await expect(page.locator("#example-title")).toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: /Open in Compare/u })
+  ).toBeInViewport();
 });
 
 test("the converter example opens the same rule and copies the displayed query", async ({

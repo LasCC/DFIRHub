@@ -27,6 +27,10 @@
   color: var(--muted-foreground);
 }
 
+.converter-heading p a {
+  white-space: nowrap;
+}
+
 .converter-heading > span {
   display: inline-flex;
   align-items: center;
@@ -1326,7 +1330,7 @@ button.converter-select:hover,
     grid-row: span 2;
   }
   .converter-heading p {
-    display: none;
+    font-size: 0.8125rem;
   }
   .converter-heading > span {
     grid-column: 2;
