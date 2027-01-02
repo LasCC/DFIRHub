@@ -9,65 +9,7 @@ import { ARTIFACTS_PATH, artifactPath, categoryPath } from "../lib/routes";
 import { KAPEFILES_REPO_URL } from "../lib/site";
 
 const targets = loadAllTargets();
-const groups = groupCatalog(catalogTargets(targets), {
-  Apps: [
-    "anydesk",
-    "visualstudiocode",
-    "protonvpn",
-    "steam",
-    "screenconnect",
-    "telegram",
-  ],
-  "AI tools": [
-    "opencode",
-    "chatgpt",
-    "claudecode",
-    "windsurf",
-    "openaicodex",
-    "githubcopilot",
-  ],
-  Windows: ["eventlogs", "prefetch", "amcache", "srum", "mft", "jumplists"],
-  Browsers: [
-    "chrome",
-    "firefox",
-    "edgechromium",
-    "bravebrowser",
-    "ucbrowser",
-    "qqbrowser",
-  ],
-  Antivirus: [
-    "windowsdefender",
-    "trendmicro",
-    "crowdstrikefalcon",
-    "malwarebytes",
-    "sentinelone",
-    "sophos",
-  ],
-  Logs: [
-    "powershellconsole",
-    "iislogfiles",
-    "apacheaccesslog",
-    "mssqlerrorlog",
-    "nginxlogs",
-    "mongodblogs",
-  ],
-  P2P: [
-    "bittorrent",
-    "qbittorrent",
-    "utorrent",
-    "soulseek",
-    "emule",
-    "frostwire",
-  ],
-  Compound: [
-    "kapetriage",
-    "sans_triage",
-    "registryhives",
-    "evidenceofexecution",
-    "combinedlogs",
-    "webbrowsers",
-  ],
-});
+const groups = groupCatalog("artifacts", catalogTargets(targets));
 
 const evidenceGroups = [
   { question: "Program execution", slugs: ["prefetch", "amcache", "srum"] },

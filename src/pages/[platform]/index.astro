@@ -27,6 +27,7 @@ const title = `${kind} forensic artifacts`;
 const name = `${kind} artifacts`;
 const entries = catalogEntries(id);
 const groups = groupCatalog(
+  id,
   entries.map((artifact) => ({
     name: artifact.name,
     slug: artifact.slug,
@@ -44,35 +45,7 @@ const groups = groupCatalog(
     icon: artifact.icon,
     count: `${artifact.locations.length} ${unit}${artifact.locations.length === 1 ? "" : "s"}`,
     keywords: evidenceKeywords(artifact),
-  })),
-  id === "linux"
-    ? {
-        "Web and application logs": [
-          "tomcat-access",
-          "apache-access",
-          "nginx-access",
-          "web-request-bursts",
-          "request-ids",
-          "tomcat-catalina",
-        ],
-        "Database logs": [
-          "mysql-general-log",
-          "postgres-sessions",
-          "mariadb-audit",
-          "mongodb-log",
-          "redis-acl",
-          "mysql-binlog",
-        ],
-        "AI tools": [
-          "opencode-sessions",
-          "chatgpt-exports",
-          "claude-sessions",
-          "windsurf-cascade",
-          "codex-sessions",
-          "copilot-cli",
-        ],
-      }
-    : {}
+  }))
 );
 ---
 

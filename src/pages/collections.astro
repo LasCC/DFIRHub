@@ -3,26 +3,10 @@ import { catalogCollection } from "../components/artifacts/catalog";
 import Catalog from "../components/artifacts/Catalog.astro";
 import CatalogHeading from "../components/artifacts/CatalogHeading.astro";
 import CatalogPage from "../components/artifacts/CatalogPage.astro";
-import { collectionRow } from "../components/artifacts/collectionRow";
+import { collectionRows } from "../components/artifacts/collectionRow";
 import Attribution from "../components/reference/Attribution.astro";
-import { getCompoundTargets } from "../lib/kapefiles";
 import { artifactPath, COLLECTIONS_PATH } from "../lib/routes";
 import { KAPEFILES_REPO_URL } from "../lib/site";
-
-const highlights = [
-  "basiccollection",
-  "kapetriage",
-  "sans_triage",
-  "evidenceofexecution",
-  "remoteadmin",
-  "aicodingagents",
-];
-const collections = getCompoundTargets().map(collectionRow);
-const bySlug = new Map(collections.map((target) => [target.slug, target]));
-const featured = highlights.flatMap((slug) => bySlug.get(slug) ?? []);
-const others = collections
-  .filter(({ slug }) => !highlights.includes(slug))
-  .sort((a, b) => a.topic.localeCompare(b.topic));
 ---
 
 <CatalogPage
@@ -31,13 +15,13 @@ const others = collections
   breadcrumbs={[{ name: "Collections", path: COLLECTIONS_PATH }]}
   collection={{
     name: "Windows triage collections",
-    paths: [...featured, ...others].map(({ slug }) => artifactPath(slug)),
+    paths: collectionRows.map(({ slug }) => artifactPath(slug)),
   }}
 >
   <CatalogHeading
     slot="header"
     source="collections"
-    count={collections.length}
+    count={collectionRows.length}
     title="Windows triage collections"
   >
     Choose a task to review its artifacts, file paths and PowerShell commands.
@@ -49,7 +33,7 @@ const others = collections
     label="Search by collection or artifact"
     placeholder="Search by collection or included artifact"
     heading="Browse by task"
-    items={[...featured, ...others].map(catalogCollection)}
+    items={collectionRows.map(catalogCollection)}
     noun="collections"
   />
   <Attribution sources={[{ href: KAPEFILES_REPO_URL, label: "KapeFiles" }]} />

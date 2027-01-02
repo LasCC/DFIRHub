@@ -97,9 +97,7 @@ function coverage(findings: Finding[]) {
       <FilterPicker name="category" label="Evidence type" icon={ListFilter}>
         <option value="">All evidence</option>
         {kinds.map((kind) => (
-          <option data-label={kind} value={createSlug(kind)}>
-            {kind}
-          </option>
+          <option value={createSlug(kind)}>{kind}</option>
         ))}
       </FilterPicker>
       <FilterPicker name="platform" label="Platform" icon={Monitor}>

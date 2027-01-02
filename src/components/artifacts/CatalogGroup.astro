@@ -1,10 +1,6 @@
 ---
 import { categoryTint } from "../../lib/categoryArtwork";
-import {
-  ARTIFACTS_PATH,
-  categoryPath,
-  filteredListPath,
-} from "../../lib/routes";
+import { catalogCategoryPath } from "../../lib/routes";
 import { IconRef } from "../ui/IconRef";
 import type { CatalogSection } from "./catalog";
 import CatalogRow from "./CatalogRow.astro";
@@ -21,8 +17,7 @@ const {
   group: { id, label, items },
   itemName,
 } = Astro.props;
-const isArtifacts = basePath === ARTIFACTS_PATH;
-const href = isArtifacts ? categoryPath(label) : filteredListPath(basePath, id);
+const href = catalogCategoryPath(basePath, id);
 ---
 
 <section

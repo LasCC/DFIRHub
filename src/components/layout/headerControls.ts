@@ -1,12 +1,7 @@
 import { CATALOG_CATEGORY_CHANGE } from "@/lib/navigation";
 import { RESULT_KINDS } from "@/lib/references";
 import type { SearchSummary } from "@/lib/references";
-import {
-  ARTIFACTS_PATH,
-  categoryPath,
-  DASHBOARD_PATH,
-  filteredListPath,
-} from "@/lib/routes";
+import { catalogCategoryPath, DASHBOARD_PATH } from "@/lib/routes";
 import { THEME_CHANGE_EVENT } from "@/lib/site";
 
 import { readLibraryState, subscribeLibrary } from "../reference/library";
@@ -59,52 +54,55 @@ function updateLibrary(path: string) {
   }
 }
 
-// Catalog filters change without a page swap. Only uncommon categories need
-// an extra link beyond the shortcuts already in the HTML.
-function updateCategory(path: string, select: HTMLSelectElement) {
-  const { label, count, image } = select.selectedOptions[0]?.dataset ?? {};
-  const href =
-    path === ARTIFACTS_PATH
-      ? categoryPath(select.value)
-      : filteredListPath(path, select.value);
-  for (const parent of document.querySelectorAll<HTMLAnchorElement>(
-    ".nav-entry[data-active] a"
-  )) {
-    const section = parent.closest<HTMLElement>(".nav-section");
-    const links = section?.querySelector(".nav-children");
-    if (!section || !links) {
-      continue;
-    }
-    parent.ariaCurrent = label ? "location" : "page";
-    links.querySelector("[data-extra]")?.remove();
-    links.querySelector("[aria-current]")?.removeAttribute("aria-current");
-    if (!label) {
-      continue;
-    }
-    const match = links.querySelector<HTMLAnchorElement>(
-      `a[href="${CSS.escape(href)}"]`
-    );
-    if (match) {
-      match.ariaCurrent = "page";
-      continue;
-    }
-    const extra = links.querySelector("a")?.cloneNode(true);
-    if (!(extra instanceof HTMLAnchorElement)) {
-      continue;
-    }
-    extra.dataset.extra = "";
-    extra.ariaCurrent = "page";
-    extra.href = href;
-    extra.title = label;
-    const icon = extra.querySelector("img");
-    const src = image ?? parent.querySelector("img")?.src;
-    if (icon && src) {
-      icon.src = src;
-    }
-    extra.querySelector(".nav-child-name")?.replaceChildren(label);
-    extra.querySelector(".nav-total")?.replaceChildren(count ?? "");
-    links.append(extra);
+// Short lists fit under their heading. Long ones should reveal the active link
+// or start at the heading so the first categories are immediately reachable.
+function revealSection(section: Element | null, animate = false) {
+  const list = section?.closest(".rail-list");
+  if (!section || !list?.clientHeight) {
+    return;
   }
+  const active = section.querySelector("details[open] a[aria-current]");
+  const long = section.clientHeight > list.clientHeight;
+  const target = long && active ? active : section;
+  const smooth =
+    animate && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  target.scrollIntoView({
+    block: long && !active ? "start" : "nearest",
+    behavior: smooth ? "smooth" : "instant",
+  });
+}
+
+// Catalog filters change without a page swap.
+function updateCategory(path: string, category: string) {
+  const parent = document.querySelector<HTMLAnchorElement>(
+    ".nav-entry[data-active] a"
+  );
+  const section = parent?.closest(".nav-section");
+  if (!parent || !section) {
+    return;
+  }
+  const href = catalogCategoryPath(path, category);
+  const match = category
+    ? section.querySelector<HTMLAnchorElement>(
+        `.nav-children a[href="${CSS.escape(href)}"]`
+      )
+    : null;
+  const previous = section.querySelector(".nav-children [aria-current]");
+  if (previous === match) {
+    return;
+  }
+  parent.ariaCurrent = match ? "location" : "page";
+  previous?.removeAttribute("aria-current");
+  if (match) {
+    match.ariaCurrent = "page";
+  }
+  revealSection(section, true);
+}
+
+function revealActiveLibrary(container: ParentNode) {
+  revealSection(
+    container.querySelector(".nav-section:has(.nav-entry[data-active])")
+  );
 }
 
 function syncTheme() {
@@ -128,6 +126,9 @@ function syncRail() {
 
 function toggleRail() {
   const compact = document.documentElement.toggleAttribute("data-rail");
+  if (!compact) {
+    revealActiveLibrary(document);
+  }
   try {
     localStorage.setItem("dfirhub-rail", compact ? "compact" : "expanded");
   } catch {
@@ -155,8 +156,24 @@ export function installHeader() {
   document.addEventListener(
     "toggle",
     ({ target }) => {
-      if (target instanceof HTMLDetailsElement && target.open) {
-        target.closest(".nav-section")?.scrollIntoView({ block: "nearest" });
+      if (
+        target instanceof HTMLDetailsElement &&
+        target.matches(".nav-section > details")
+      ) {
+        // A page swap already renders the current group open. Play the
+        // entrance only when someone explicitly expands a group.
+        if (!target.open) {
+          target.removeAttribute("data-initially-open");
+        } else if (!target.hasAttribute("data-initially-open")) {
+          revealSection(target.closest(".nav-section"), true);
+        }
+      }
+      if (
+        target instanceof HTMLDialogElement &&
+        target.open &&
+        target.id === "navigation-menu"
+      ) {
+        revealActiveLibrary(target);
       }
     },
     true
@@ -196,12 +213,13 @@ export function installHeader() {
     const select = document.querySelector<HTMLSelectElement>(
       "[data-category-select]"
     );
-    const filter = () => select && updateCategory(path, select);
+    const filter = () => select && updateCategory(path, select.value);
     filter();
     window.addEventListener(CATALOG_CATEGORY_CHANGE, filter);
-    document
-      .querySelector(".workspace-rail .nav-section:has(details[open])")
-      ?.scrollIntoView({ block: "nearest" });
+    const rail = document.querySelector(".workspace-rail");
+    if (rail) {
+      revealActiveLibrary(rail);
+    }
     const update = () => updateLibrary(path);
     update();
     const unsubscribe = subscribeLibrary(update);

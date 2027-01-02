@@ -157,13 +157,32 @@ details[open] > .nav-disclosure svg {
   --active-branch: color-mix(in srgb, var(--nav-accent) 84%, var(--branch));
   margin: 3px 0 6px 31px;
 }
-details[open] > .nav-children {
-  animation: links-in 150ms var(--ease-out);
+@media screen and (prefers-reduced-motion: no-preference) {
+  details[open]:not([data-initially-open]) > .nav-children a {
+    animation: branch-in 300ms var(--ease-out) backwards;
+    /* Cap the stagger so long lists are ready just as quickly. */
+    animation-delay: calc(min(sibling-index() - 1, 10) * 18ms);
+  }
+  @supports (animation-timeline: view()) {
+    .nav-children a > :is(img, .nav-child-name) {
+      animation-name: category-link-in;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
 }
-@keyframes links-in {
+@keyframes branch-in {
   from {
-    opacity: 0;
-    transform: translateY(-3px);
+    opacity: 0.1;
+    translate: 0 -7px;
+  }
+}
+@keyframes category-link-in {
+  from {
+    opacity: 0.4;
+    translate: -7px 0;
   }
 }
 .nav-children a {

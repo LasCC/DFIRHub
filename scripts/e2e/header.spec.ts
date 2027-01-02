@@ -85,11 +85,46 @@ test("one navigation tree follows the breakpoint across page swaps", async ({
     "aria-current",
     "page"
   );
+  const categories = await page
+    .locator(".category-title")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const shortcuts = rail.locator('[data-source="linux"] .nav-children a');
+  expect(
+    await shortcuts.evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href"))
+    )
+  ).toEqual(categories);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await menu.tap();
   await expect(drawer.getByRole("link", linux)).toBeVisible();
   await expect(page.locator(".rail-links")).toHaveCount(1);
+});
+
+test("the drawer lists every collection and reveals the current one on a short screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.goto("/collections");
+  const topics = await page
+    .locator("#collections-list .entry-name")
+    .allTextContents();
+  const menu = page.getByRole("button", { name: "Open navigation menu" });
+  await menu.tap();
+  const links = page.locator('[data-source="collections"] .nav-children a');
+  expect(await links.locator(".nav-child-name").allTextContents()).toEqual(
+    topics
+  );
+  const last = links.last();
+  const path = await page
+    .locator("#collections-list .catalog-link")
+    .last()
+    .evaluate((link: HTMLAnchorElement) => link.pathname);
+  await last.tap();
+  await expect(page).toHaveURL(path);
+  await menu.tap();
+  await expect(last).toHaveAttribute("aria-current", "page");
+  await expect(last).toBeInViewport({ ratio: 1 });
 });
 
 test.describe("static landing header", () => {

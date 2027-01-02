@@ -1,0 +1,257 @@
+import type { catalogs } from "../../lib/evidence";
+
+export type CatalogId =
+  | "artifacts"
+  | "registry"
+  | "eventlogs"
+  | (typeof catalogs)[number]["id"];
+
+// A card can use a shorter label than the full search result.
+type Highlight = string | [slug: string, label: string];
+
+// The order of these groups is shared by the category cards, filters and sidebar.
+// Categories without a featured entry list follow in source order.
+export const catalogHighlights: Partial<
+  Record<CatalogId, Record<string, Highlight[]>>
+> = {
+  artifacts: {
+    Apps: [
+      "anydesk",
+      "visualstudiocode",
+      "protonvpn",
+      "steam",
+      "screenconnect",
+      "telegram",
+    ],
+    "AI tools": [
+      "opencode",
+      "chatgpt",
+      "claudecode",
+      "windsurf",
+      "openaicodex",
+      "githubcopilot",
+    ],
+    Windows: ["eventlogs", "prefetch", "amcache", "srum", "mft", "jumplists"],
+    Browsers: [
+      "chrome",
+      "firefox",
+      "edgechromium",
+      "bravebrowser",
+      "ucbrowser",
+      "qqbrowser",
+    ],
+    Antivirus: [
+      "windowsdefender",
+      "trendmicro",
+      "crowdstrikefalcon",
+      "malwarebytes",
+      "sentinelone",
+      "sophos",
+    ],
+    Logs: [
+      "powershellconsole",
+      "iislogfiles",
+      "apacheaccesslog",
+      "mssqlerrorlog",
+      "nginxlogs",
+      "mongodblogs",
+    ],
+    P2P: [
+      "bittorrent",
+      "qbittorrent",
+      "utorrent",
+      "soulseek",
+      "emule",
+      "frostwire",
+    ],
+    Compound: [
+      "kapetriage",
+      "sans_triage",
+      "registryhives",
+      "evidenceofexecution",
+      "combinedlogs",
+      "webbrowsers",
+    ],
+  },
+  linux: {
+    "Web and application logs": [
+      "tomcat-access",
+      "apache-access",
+      "nginx-access",
+      "web-request-bursts",
+      "request-ids",
+      "tomcat-catalina",
+    ],
+    "Database logs": [
+      "mysql-general-log",
+      "postgres-sessions",
+      "mariadb-audit",
+      "mongodb-log",
+      "redis-acl",
+      "mysql-binlog",
+    ],
+    "AI tools": [
+      "opencode-sessions",
+      "chatgpt-exports",
+      "claude-sessions",
+      "windsurf-cascade",
+      "codex-sessions",
+      "copilot-cli",
+    ],
+  },
+  registry: {
+    "Program Execution": [
+      "userassist",
+      "appcompatcache",
+      "runmru",
+      ["background-activity-moderator-bam", "BAM"],
+      "recentapps",
+      "jumplistdata",
+    ],
+    "User Activity": [
+      "recentdocs",
+      "typedpaths",
+      "typedurls",
+      "wordwheelquery",
+      "opensavemru",
+      "featureusage",
+    ],
+    Devices: [
+      "usbstor",
+      "usb",
+      "mountpoints2",
+      "mounted-devices",
+      "bluetooth-devices",
+      "volume-info-cache",
+    ],
+    Autoruns: [
+      "run-ntuser",
+      "run-system",
+      "runonce-ntuser",
+      "runonce-system",
+      "startup-programs",
+      "scheduled-tasks-taskcache",
+    ],
+    "System Info": [
+      "winlogon",
+      "shutdown-time",
+      "system-time-zone-information",
+      "network-adapters",
+      "windows-boot-volume",
+      "prefetch-status",
+    ],
+    "User Accounts": [],
+    "Threat Hunting": [
+      "winlogon-shell",
+      "winlogon-userinit",
+      "shadow-rdp-sessions",
+      "windows-defender",
+      "portproxy-configuration",
+      "powershell-info",
+    ],
+    "Installed Software": [
+      "app-paths",
+      "sysinternals",
+      "products",
+      "windows-app-list",
+      "file-extensions",
+      "add-remove-programs-entries",
+    ],
+    "Third Party Applications": [
+      "anydesk",
+      "teamviewer",
+      "connectwise-screenconnect",
+      "putty",
+      "winscp",
+      "7-zip",
+    ],
+    "Web Browsers": [],
+    "Cloud Storage": [],
+    "Event Logs": [],
+    "Network Shares": [],
+    "Microsoft Office": [],
+    Services: [],
+    "Microsoft Exchange": [],
+    "Volume Shadow Copies": [],
+  },
+  eventlogs: {
+    Security: [
+      "security/4624",
+      "security/4625",
+      ["security/4688", "Process created"],
+      ["security/4698", "Scheduled task created"],
+      ["security/5379", "Stored credentials read"],
+      "security/1102",
+    ],
+    Sysmon: [
+      "sysmon/1",
+      "sysmon/3",
+      "sysmon/7",
+      ["sysmon/11", "File created"],
+      ["sysmon/13", "Registry value set"],
+      ["sysmon/22", "DNS query"],
+    ],
+    System: [
+      ["system/7045", "Service installed"],
+      "system/7036",
+      "system/104",
+      ["system/6008", "Unexpected shutdown"],
+      ["system/12", "System startup"],
+      ["system/13", "System shutdown"],
+    ],
+    PowerShell: [
+      ["powershell/4104", "Script block logged"],
+      "powershell/4103",
+      "powershell/4100",
+      ["windows-powershell/400", "Engine started"],
+      ["windows-powershell/403", "Engine stopped"],
+      ["windows-powershell/800", "Pipeline execution details"],
+    ],
+    "Remote access": [
+      ["terminalservices-remoteconnectionmanager/1149", "RDP connection"],
+      ["terminalservices-localsessionmanager/21", "RDP session logon"],
+      ["terminalservices-localsessionmanager/24", "RDP session disconnected"],
+      ["terminalservices-localsessionmanager/25", "RDP session reconnected"],
+      ["winrm/91", "WinRM shell created"],
+      "openssh/4",
+    ],
+    Application: [
+      "application/1000",
+      "application/1001",
+      ["application/1002", "Program terminated"],
+      ["application/11707", "Installation completed"],
+      ["application/11724", "Program uninstalled"],
+      "application/1027",
+    ],
+    "Defender and policy": [
+      ["windows-defender/1116", "Threat detected"],
+      ["windows-defender/1117", "Protection action taken"],
+      ["windows-defender/5001", "Real-time protection off"],
+      ["windows-defender/5007", "Configuration changed"],
+      ["applocker-exe-and-dll/8004", "AppLocker block"],
+      [
+        "windows-firewall-with-advanced-security-firewall/2004",
+        "Firewall rule added",
+      ],
+    ],
+    "Windows operational": [
+      ["taskscheduler/106", "Scheduled task created"],
+      ["taskscheduler/140", "Scheduled task updated"],
+      ["partition-diagnostic/1006", "USB or VHD change"],
+      ["printservice/307", "Document printed"],
+      ["networkprofile/10000", "Network connected"],
+      ["wmi-activity/5861", "WMI consumer registered"],
+    ],
+    "Third party": [
+      [
+        "cisco-anyconnect-secure-mobility-client/2039",
+        "AnyConnect VPN connected",
+      ],
+      "crowdstrike-falcon-sensor-csfalconservice/3",
+      ["sentinelone/26", "File already quarantined"],
+      ["oalerts/300", "Office alert"],
+      ["kaspersky-security/3203", "Kaspersky threat detected"],
+      ["varonis/900", "Varonis volume information"],
+    ],
+  },
+};

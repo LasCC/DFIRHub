@@ -33,7 +33,6 @@ import "../search/palette.css";
 
 interface HeaderProps {
   currentPath: string;
-  sectionCounts: Record<string, number>;
   breadcrumbs?: { name: string; path: string; label?: string }[];
   collection: boolean;
 }
@@ -76,9 +75,8 @@ const converter = NAV_ITEMS.find((item) => item.key === "converter");
 
 interface NavigationProps {
   currentPath: string;
-  sectionCounts: HeaderProps["sectionCounts"];
   active: ReturnType<typeof section>;
-  currentSection?: { name: string; path: string };
+  currentSection?: string;
 }
 
 const libraryViews = [
@@ -112,13 +110,17 @@ function LibraryLinks({
   });
 }
 
-function getCurrentSection({ breadcrumbs, collection }: HeaderProps) {
+function getCurrentSection({
+  breadcrumbs,
+  collection,
+  currentPath,
+}: HeaderProps) {
   if (collection) {
-    return breadcrumbs?.at(-1);
+    return currentPath;
   }
   return breadcrumbs?.find(
     ({ path }) => path.startsWith("/category/") || path.includes("?category=")
-  );
+  )?.path;
 }
 
 function LibrarySection({
@@ -126,12 +128,11 @@ function LibrarySection({
   active,
   currentSection,
   currentPath,
-  sectionCounts,
 }: NavigationProps & { item: typeof DASHBOARD_ITEM }) {
   const { key, label, href } = item;
   const selected = active === key;
   const current = selected ? currentSection : undefined;
-  const links = librarySections(item, current);
+  const links = librarySections.get(key) ?? [];
   const isIndex = currentPath === href;
   const sectionState = isIndex && !current ? "page" : "location";
   const unit =
@@ -167,7 +168,7 @@ function LibrarySection({
         </a>
       </div>
       {links.length > 0 && (
-        <details open={selected}>
+        <details open={selected} data-initially-open={selected || undefined}>
           <summary className="nav-disclosure">
             <span className="sr-only">
               <span className="expand">Expand</span>
@@ -176,8 +177,7 @@ function LibrarySection({
             <IconRef name="chevron" size={14} />
           </summary>
           <div className="nav-children">
-            {links.map(({ name, path }) => {
-              const count = sectionCounts[path];
+            {links.map(({ name, path, count }) => {
               const description = `${count} ${unit}${count === 1 ? "" : "s"}`;
               return (
                 <a
@@ -185,7 +185,7 @@ function LibrarySection({
                   href={path}
                   title={`${name} (${description})`}
                   aria-current={
-                    current?.path === path
+                    current === path
                       ? currentPath === path || isIndex
                         ? "page"
                         : "location"
@@ -323,7 +323,6 @@ export function Header(props: HeaderProps) {
     active,
     currentPath,
     currentSection,
-    sectionCounts: props.sectionCounts,
   };
   const trail = breadcrumbs ?? [
     { name: "Workspace", path: DASHBOARD_PATH },

@@ -1,13 +1,26 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { findingKinds, frameworks, kinds } from "@/lib/frameworks";
 import { DASHBOARD_ITEM, NAV_ITEMS } from "@/lib/navigation";
 
 import { Header } from "../Header";
+import { librarySections } from "../librarySections";
+
+it("lists every AI evidence type and counts findings in each applicable category", () => {
+  const findings = frameworks.flatMap((p) => p.findings);
+  expect(librarySections.get("ai-framework")).toEqual(
+    kinds.map((kind) => ({
+      name: kind,
+      path: `/ai-framework?category=${kind.toLowerCase()}`,
+      count: findings.filter((f) => findingKinds(f).includes(kind)).length,
+    }))
+  );
+});
 
 describe.each(["/", "/artifact/prefetch"])("initial header at %s", (path) => {
   const html = renderToStaticMarkup(
-    <Header collection={false} currentPath={path} sectionCounts={{}} />
+    <Header collection={false} currentPath={path} />
   );
 
   it("opens and closes a labelled menu with native HTML controls", () => {

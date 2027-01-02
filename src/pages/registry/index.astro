@@ -18,6 +18,7 @@ import { REGISTRY_INDEX_PATH, registryPath } from "../../lib/routes";
 const artifacts = loadRegistryArtifacts();
 const batchInfo = getRegistryBatchInfo();
 const groups = groupCatalog(
+  "registry",
   artifacts.map((artifact) => ({
     category: artifact.category,
     slug: artifact.slug,
@@ -43,82 +44,7 @@ const groups = groupCatalog(
         entry.comment,
       ])
       .join(" "),
-  })),
-  {
-    "Program Execution": [
-      "userassist",
-      "appcompatcache",
-      "runmru",
-      ["background-activity-moderator-bam", "BAM"],
-      "recentapps",
-      "jumplistdata",
-    ],
-    "User Activity": [
-      "recentdocs",
-      "typedpaths",
-      "typedurls",
-      "wordwheelquery",
-      "opensavemru",
-      "featureusage",
-    ],
-    Devices: [
-      "usbstor",
-      "usb",
-      "mountpoints2",
-      "mounted-devices",
-      "bluetooth-devices",
-      "volume-info-cache",
-    ],
-    Autoruns: [
-      "run-ntuser",
-      "run-system",
-      "runonce-ntuser",
-      "runonce-system",
-      "startup-programs",
-      "scheduled-tasks-taskcache",
-    ],
-    "System Info": [
-      "winlogon",
-      "shutdown-time",
-      "system-time-zone-information",
-      "network-adapters",
-      "windows-boot-volume",
-      "prefetch-status",
-    ],
-    "User Accounts": [],
-    "Threat Hunting": [
-      "winlogon-shell",
-      "winlogon-userinit",
-      "shadow-rdp-sessions",
-      "windows-defender",
-      "portproxy-configuration",
-      "powershell-info",
-    ],
-    "Installed Software": [
-      "app-paths",
-      "sysinternals",
-      "products",
-      "windows-app-list",
-      "file-extensions",
-      "add-remove-programs-entries",
-    ],
-    "Third Party Applications": [
-      "anydesk",
-      "teamviewer",
-      "connectwise-screenconnect",
-      "putty",
-      "winscp",
-      "7-zip",
-    ],
-    "Web Browsers": [],
-    "Cloud Storage": [],
-    "Event Logs": [],
-    "Network Shares": [],
-    "Microsoft Office": [],
-    Services: [],
-    "Microsoft Exchange": [],
-    "Volume Shadow Copies": [],
-  }
+  }))
 );
 ---
 

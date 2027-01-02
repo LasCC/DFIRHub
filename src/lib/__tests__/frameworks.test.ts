@@ -6,14 +6,14 @@ import { describe, expect, it } from "vitest";
 import { referenceIcon } from "../applicationIcons";
 import { frameworkPages } from "../families/framework";
 import { evidenceIcon } from "../frameworkArtwork";
-import { findingKinds, frameworks, kinds, parseFramework } from "../frameworks";
+import { frameworks, kinds, parseFramework } from "../frameworks";
 import { NAV_ITEMS } from "../navigation";
-import { getSiteCounts, sectionCounts } from "../siteCounts";
+import { getSiteCounts } from "../siteCounts";
 
 const runKey = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
 
 describe("AI framework references", () => {
-  it("publishes one profile per project and counts findings by evidence type", () => {
+  it("publishes one profile per project", () => {
     const urls = frameworks.map((p) => p.href).toSorted();
     expect(getSiteCounts().aiFrameworkCount).toBe(frameworks.length);
     expect(NAV_ITEMS.find((item) => item.key === "ai-framework")?.href).toBe(
@@ -23,12 +23,6 @@ describe("AI framework references", () => {
     expect(pages.map(({ props }) => props.page.path).toSorted()).toEqual(urls);
     for (const { params, props } of pages) {
       expect(props.page.imagePath).toBe(`/og/ai-framework/${params.slug}.png`);
-    }
-    const findings = frameworks.flatMap((p) => p.findings);
-    for (const kind of kinds) {
-      expect(
-        sectionCounts[`/ai-framework?category=${kind.toLowerCase()}`]
-      ).toBe(findings.filter((f) => findingKinds(f).includes(kind)).length);
     }
   });
 

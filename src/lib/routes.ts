@@ -42,6 +42,12 @@ export function filteredListPath(listPath: string, categoryId: string): string {
   return `${listPath}?${CATEGORY_QUERY_PARAM}=${encodeURIComponent(categoryId)}`;
 }
 
+export function catalogCategoryPath(basePath: string, categoryId: string) {
+  return basePath === ARTIFACTS_PATH
+    ? categoryPath(categoryId)
+    : filteredListPath(basePath, categoryId);
+}
+
 export function searchListPath(listPath: string, query: string): string {
   return `${listPath}?${SEARCH_QUERY_PARAM}=${encodeURIComponent(query)}`;
 }

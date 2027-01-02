@@ -15,6 +15,22 @@ test("workspace motion follows navigation and stays still during filtering", asy
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/artifacts");
+  const card = page.locator(".catalog-grid .catalog-card").last();
+  await expect
+    .poll(() => card.evaluate((node) => Number(getComputedStyle(node).opacity)))
+    .toBeLessThan(1);
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveCSS("opacity", "1");
+  const group = navigation(page).locator('[data-source="artifacts"]');
+  const first = group.locator(".nav-children a").first();
+  await expect(first).toHaveCSS("animation-name", "none");
+  await group.locator("summary").click();
+  await group.locator("summary").click();
+  await expect(first).toHaveCSS("animation-name", "branch-in");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(first).toHaveCSS("animation-name", "none");
+  await expect(card).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     document.addEventListener("animationstart", (event) => {
       if (
@@ -547,10 +563,24 @@ test("library shortcuts follow catalog filters, including back and reset", async
   await expect(workloads).toBeHidden();
   await nav.getByRole("link", { name: "Registry", exact: true }).click();
   await expect(page).toHaveURL("/registry");
+  const registry = nav.locator('[data-source="registry"] .nav-children');
+  const categories = await category
+    .locator("option[value]:not([value=''])")
+    .evaluateAll((options) =>
+      options.map((option) => option.getAttribute("data-label"))
+    );
+  expect(await registry.locator(".nav-child-name").allTextContents()).toEqual(
+    categories
+  );
   await category.selectOption("volume-shadow-copies");
-  await expect(
-    nav.getByRole("link", { name: "Volume Shadow Copies" })
-  ).toHaveAttribute("aria-current", "page");
+  const shadowCopies = registry.getByRole("link", {
+    name: "Volume Shadow Copies",
+  });
+  await expect(shadowCopies).toHaveAttribute("aria-current", "page");
+  await expect(shadowCopies).toBeInViewport({ ratio: 1 });
+  await category.selectOption("");
+  await expect(shadowCopies).not.toHaveAttribute("aria-current");
+  await expect(registry.getByRole("link")).toHaveCount(categories.length);
 });
 
 test("an active library keeps its color and shortcuts across the rail and drawer", async ({

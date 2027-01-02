@@ -152,6 +152,33 @@
 .catalog-card:is(:hover, :focus-within) {
   border-color: color-mix(in srgb, var(--tint) 34%, var(--border));
 }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .catalog-emblem {
+    animation: emblem-in 400ms cubic-bezier(0.2, 0.85, 0.25, 1.25);
+  }
+  @supports (animation-timeline: view()) {
+    .catalog-grid > .catalog-card:not(:has(:focus-visible)) {
+      animation-name: category-card-in;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes emblem-in {
+  from {
+    scale: 0.8;
+    rotate: -7deg;
+  }
+}
+@keyframes category-card-in {
+  from {
+    opacity: 0.35;
+    translate: 0 16px;
+    scale: 0.98;
+  }
+}
 .category-title {
   --light-x: 1.8rem;
   --light-size: 15rem;
