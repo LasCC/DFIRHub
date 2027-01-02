@@ -100,9 +100,13 @@ function updateCategory(path: string, category: string) {
 }
 
 function revealActiveLibrary(container: ParentNode) {
-  revealSection(
-    container.querySelector(".nav-section:has(.nav-entry[data-active])")
+  const section = container.querySelector(
+    ".nav-section:has(.nav-entry[data-active])"
   );
+  const opening = section?.querySelector(
+    "details[open]:not([data-initially-open])"
+  );
+  revealSection(section, Boolean(opening));
 }
 
 function syncTheme() {
@@ -154,14 +158,27 @@ export function installHeader() {
   });
   window.addEventListener(THEME_CHANGE_EVENT, syncTheme);
   document.addEventListener(
+    "astro:before-swap",
+    ({ sourceElement, newDocument }) => {
+      // A library link opens its group on the incoming page. Keep groups that
+      // were already open steady when following a category link.
+      const group = sourceElement
+        ?.closest(".nav-section")
+        ?.querySelector("details");
+      if (group && !group.open) {
+        newDocument
+          .querySelector("[data-initially-open]")
+          ?.removeAttribute("data-initially-open");
+      }
+    }
+  );
+  document.addEventListener(
     "toggle",
     ({ target }) => {
       if (
         target instanceof HTMLDetailsElement &&
         target.matches(".nav-section > details")
       ) {
-        // A page swap already renders the current group open. Play the
-        // entrance only when someone explicitly expands a group.
         if (!target.open) {
           target.removeAttribute("data-initially-open");
         } else if (!target.hasAttribute("data-initially-open")) {

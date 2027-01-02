@@ -63,6 +63,23 @@ test("workspace motion follows navigation and stays still during filtering", asy
   await expect(content).toHaveCSS("animation-name", "none");
 });
 
+test("clicking a library name animates its categories only when opening the group", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dashboard");
+  const cloud = navigation(page).locator('[data-source="cloud"]');
+  const label = cloud.getByRole("link", { name: "Cloud", exact: true });
+  const category = cloud.getByRole("link", { name: "Control plane" });
+
+  await label.click();
+  await expect(page).toHaveURL("/cloud");
+  await expect(category).toHaveCSS("animation-name", "branch-in");
+  await category.click();
+  await expect(page).toHaveURL("/cloud?category=control-plane");
+  await expect(category).toHaveCSS("animation-name", "none");
+});
+
 test.describe("opening the library on a slow connection", () => {
   test.use({ serviceWorkers: "block" });
 
