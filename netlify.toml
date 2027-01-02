@@ -5,6 +5,9 @@ publish = "dist"
 [[plugins]]
 package = "/netlify/plugins/indexnow"
 
+[[plugins]]
+package = "/netlify/plugins/recent-assets"
+
 [build.environment]
 # Keep this version in sync with .nvmrc.
 NODE_VERSION = "26"
@@ -18,6 +21,24 @@ BUN_VERSION = "1.5.0"
 
 # Quick access redirects for popular artifacts
 # Popular shortcuts below, or use /a/<slug> for any artifact dynamically
+
+# The upstream NTFS event map moved to the System channel. Keep /eventlogs/55
+# available for the other providers that share the same event ID.
+[[redirects]]
+from = "/eventlogs/ntfs/55"
+to = "/eventlogs/system/55"
+status = 301
+
+[[redirects]]
+from = "/artifact"
+to = "/artifacts"
+status = 301
+
+# Browsers and crawlers also request the conventional icon URL directly.
+[[redirects]]
+from = "/favicon.ico"
+to = "/favicon-32x32.png"
+status = 200
 
 # Crawlers and people also ask for the singular name.
 [[redirects]]

@@ -1,0 +1,6 @@
+{
+  "name": "netlify-plugin-recent-assets-local",
+  "private": true,
+  "type": "module",
+  "main": "index.js"
+}
