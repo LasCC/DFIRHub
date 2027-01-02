@@ -80,6 +80,59 @@ test("BloodDesk links the Windows app to both Linux guides and serves a scoped l
   await checkGuide("blooddesk-sessions");
 });
 
+test("KuKu Remote separates user and pre-login audits and links the Linux agent timeline", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/category/apps");
+  await page.locator("#category-search").fill("KuKuRemoteService");
+  await page
+    .locator('#category-targets a[href="/artifact/kukuremote"]')
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "KuKu Remote"
+  );
+  await expect(
+    page.locator(".query-result:visible code").first()
+  ).toContainText("security_audit.jsonl*");
+  const source = "/targets/apps/KuKuRemote.tkape";
+  await expect(page.locator(`a[href="${source}"]`)).toBeVisible();
+  const response = await page.request.get(source);
+  expect(response.ok()).toBe(true);
+  const { Targets } = load(await response.text()) as {
+    Targets: { Path: string; FileMask: string }[];
+  };
+  await page
+    .getByRole("searchbox", { name: "Filter paths" })
+    .fill("security_audit");
+  const auditPaths = Targets.filter(
+    (target) => target.FileMask === "security_audit.jsonl*"
+  ).map((target) => target.Path + target.FileMask);
+  expect(auditPaths).toEqual([
+    String.raw`C:\Users\%user%\AppData\Roaming\KuKuRemote\security_audit.jsonl*`,
+    String.raw`C:\ProgramData\KuKuRemote\SystemHost\security_audit.jsonl*`,
+  ]);
+  await expect(page.locator(".path-entry:visible code")).toHaveText(auditPaths);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(390);
+  await page.getByRole("link", { name: "KuKu Remote agent sessions" }).click();
+  await expect(page).toHaveURL("/linux/kuku-remote");
+  await page.getByRole("radio", { name: "Offline" }).check();
+  await page.getByRole("button", { name: "Copy command to clipboard" }).click();
+  await expect
+    .poll(() => clipboard(page))
+    .toContain("./kuku-remote-audit.jsonl");
+  await expect(
+    page.locator('a[href="/samples/linux/kuku-remote-audit.jsonl"]')
+  ).toBeVisible();
+  await page
+    .getByRole("list", { name: "On Windows", exact: true })
+    .getByRole("link", { name: "KuKu Remote" })
+    .click();
+  await expect(page).toHaveURL("/artifact/kukuremote");
+});
+
 async function jump(page: Page, name: string) {
   const sections = page.getByRole("navigation", { name: "On this page" });
   await sections.getByRole("link", { name, exact: true }).click();

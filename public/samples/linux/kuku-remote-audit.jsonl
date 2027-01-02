@@ -1,0 +1,6 @@
+{"ts_ms":1735689600012,"event":"auth_pin_failed","session_id":"krps_1","detail":"client=Lab laptop locked_s=0"}
+{"ts_ms":1735689660123,"event":"controller_connected","session_id":"krps_2","detail":"client=Support platform=linux peer=cloud-relay relay=true"}
+{"ts_ms":1735689660456,"event":"terminal_open","session_id":"krps_2","detail":null}
+{"ts_ms":1735689670000,"event":"file_download","session_id":"krps_2","detail":"/home/lab/report.txt"}
+{"ts_ms":1735689720000,"event":"controller_disconnected","session_id":"krps_2","detail":null}
+{"ts_ms":1735689780000,"event":"daemon_stopped","session_id":"system","detail":"sigterm"}

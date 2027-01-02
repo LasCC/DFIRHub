@@ -152,6 +152,19 @@ const INSIGHTS: Record<string, ArtifactInsight> = {
     proves:
       "Files and folders each application opened, including files on removable and network drives, with open times.",
   },
+  kukuremote: {
+    parserModules: [],
+    proves:
+      "KuKu Remote writes session_connected to security_audit.jsonl after a controller authenticates. A failed PIN check appears as auth_pin_failed.",
+    tip: "Check both the user profile and the SystemHost folder. Session IDs can repeat after a restart. Use app.boot timestamps to tell the processes apart.",
+    related: [
+      "eventlogs",
+      "prefetch",
+      "scheduledtasks",
+      "registryhivesuser",
+      "registryhivessystem",
+    ],
+  },
   lnkfilesandjumplists: {
     parserModules: ["LECmd", "JLECmd"],
     proves:

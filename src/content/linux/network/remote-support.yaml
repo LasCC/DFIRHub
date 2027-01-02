@@ -35,7 +35,7 @@ live:
     ls -lt -- "$HOME/.anydesk" "$HOME/.local/share/logs/RustDesk/server"
   note: A missing directory can mean a different user, package or installation mode.
 
-related: [blooddesk, users-groups, linux-audit, systemd-journal]
+related: [blooddesk, kuku-remote, users-groups, linux-audit, systemd-journal]
 
 sources:
   - label: AnyDesk trace paths
